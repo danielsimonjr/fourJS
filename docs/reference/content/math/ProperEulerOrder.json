@@ -1,0 +1,53 @@
+{
+  "usage": "\"XYX\" | \"XZX\" | \"YXY\" | \"YZY\" | \"ZXZ\" | \"ZYZ\"",
+  "definition": "`ProperEulerOrder` is the string union of the six intrinsic rotation sequences whose first and last axes are the same.",
+  "otherImports": [
+    "import type { ProperEulerOrder } from 'fourJS/math';",
+    "import type { ProperEulerOrder } from '@fourjs/math';"
+  ],
+  "details": [
+    "`setQuaternionFromProperEuler` takes the value as its last argument. Its three angles, in radians, apply to the three letters in sequence.",
+    "The rotations are intrinsic: each one is about an axis of the already rotated frame. For `\"ZXZ\"` the rotation is the quaternion product Z * X * Z.",
+    "In terms of fixed axes, the last letter applies to a vector first.",
+    "The rotation is right-handed, and the quaternion components are in (x, y, z, w) order.",
+    "The orders that use three different axes, such as `\"XYZ\"`, are in the separate type `EulerOrder`.",
+    "The type exists only at compile time. `setQuaternionFromProperEuler` does not throw for another string."
+  ],
+  "exampleImports": "import { setQuaternionFromProperEuler, Quaternion, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The same three angles give a different rotation for each order. The components are in (x, y, z, w) order.",
+      "input": "const rows = ['XYX', 'XZX', 'YXY', 'YZY', 'ZXZ', 'ZYZ'].map((order) => {\n  const q = setQuaternionFromProperEuler(new Quaternion(), 0.3, 0.4, 0.5, order);\n  return order + ' ' + q.toArray().map((c) => c.toFixed(4)).join(' ');\n});\nconsole.log(rows.join('\\n'));\nassert.equal(new Set(rows.map((row) => row.slice(4))).size, 6);\nassert.deepEqual(rows, ['XYX 0.3817 0.1977 -0.0198 0.9027', 'XZX 0.3817 0.0198 0.1977 0.9027', 'YXY 0.1977 0.3817 0.0198 0.9027', 'YZY -0.0198 0.3817 0.1977 0.9027', 'ZXZ 0.1977 -0.0198 0.3817 0.9027', 'ZYZ 0.0198 0.1977 0.3817 0.9027']);",
+      "output": "XYX 0.3817 0.1977 -0.0198 0.9027\nXZX 0.3817 0.0198 0.1977 0.9027\nYXY 0.1977 0.3817 0.0198 0.9027\nYZY -0.0198 0.3817 0.1977 0.9027\nZXZ 0.1977 -0.0198 0.3817 0.9027\nZYZ 0.0198 0.1977 0.3817 0.9027",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The second letter is the axis of the middle angle. A positive quarter turn is right-handed.",
+      "input": "const quarter = Math.PI / 2;\nconst aboutX = setQuaternionFromProperEuler(new Quaternion(), 0, quarter, 0, 'ZXZ');\nconst aboutY = setQuaternionFromProperEuler(new Quaternion(), 0, quarter, 0, 'ZYZ');\nconst up = new Vector3(0, 0, 1).applyQuaternion(aboutX);\nconst side = new Vector3(0, 0, 1).applyQuaternion(aboutY);\nconst text = [up, side].map((v) => v.toArray().map((c) => Math.round(c) + 0).join(' ')).join(' | ');\nconsole.log(text);\nassert.equal(text, '0 -1 0 | 1 0 0');",
+      "output": "0 -1 0 | 1 0 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The order is the order of the factors in the quaternion product.",
+      "input": "const z = (angle) => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), angle);\nconst x = (angle) => new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), angle);\nconst product = z(0.3).multiply(x(0.4)).multiply(z(0.5));\nconst q = setQuaternionFromProperEuler(new Quaternion(), 0.3, 0.4, 0.5, 'ZXZ');\nconst same = q.equalsApprox(product, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An `EulerOrder` such as `\"XYZ\"` is not a `ProperEulerOrder`. TypeScript rejects it, but at run time the function returns `undefined`.",
+      "input": "const result = setQuaternionFromProperEuler(new Quaternion(), 0.3, 0.4, 0.5, 'XYZ');\nconsole.log(result);\nassert.equal(result, undefined);",
+      "output": "undefined",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "setQuaternionFromProperEuler",
+    "EulerOrder",
+    "Euler",
+    "Quaternion"
+  ]
+}

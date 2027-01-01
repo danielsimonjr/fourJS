@@ -1,0 +1,41 @@
+{
+  "usage": "DEFAULT_SCREEN_FAR",
+  "definition": "The far plane used by default for a ScreenCamera.",
+  "details": [
+    "The default far plane is `1000`.",
+    "The default far plane pairs with `DEFAULT_SCREEN_NEAR` to span Z = 0.",
+    "Pass `far` to override the default for a camera."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the exported default.",
+      "input": "import { DEFAULT_SCREEN_FAR } from '@danielsimonjr/fourjs/scene';\nconst result = DEFAULT_SCREEN_FAR;\nassert.equal(result, 1000);\nconsole.log(JSON.stringify(result));",
+      "output": "1000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the value when the camera option is omitted.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_FAR } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera().far;\nassert.equal(result, DEFAULT_SCREEN_FAR);\nconsole.log(JSON.stringify(result));",
+      "output": "1000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Choose the default explicitly in a camera option.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_FAR } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera({ far: DEFAULT_SCREEN_FAR }).far;\nassert.equal(result, 1000);\nconsole.log(JSON.stringify(result));",
+      "output": "1000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Override the default on one camera.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_FAR } from '@danielsimonjr/fourjs/scene';\nconst result = [new ScreenCamera({ far: 50 }).far, DEFAULT_SCREEN_FAR];\nassert.deepEqual(result, [50, 1000]);\nconsole.log(JSON.stringify(result));",
+      "output": "[50,1000]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["DEFAULT_SCREEN_NEAR", "ScreenCamera", "ScreenCameraOptions"]
+}

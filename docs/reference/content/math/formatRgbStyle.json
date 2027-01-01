@@ -1,0 +1,47 @@
+{
+  "usage": "formatRgbStyle(rgb, space = \"srgb\", management = defaults)",
+  "definition": "`formatRgbStyle(rgb, space?, management?)` converts a working RGB tuple to `space` (default `\"srgb\"`) and formats it in CSS color syntax (`rgb(r,g,b)` for `\"srgb\"`, or `color(<space> r g b)` for other spaces).",
+  "otherImports": [
+    "import { formatRgbStyle } from '@danielsimonjr/fourjs/math';",
+    "import { formatRgbStyle } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Copies `[...rgb]` and converts via `management.workingToColorSpace(..., space)` without mutating the input tuple.",
+    "When `space === \"srgb\"`, formats each channel as `Math.round(v * 255)` in `rgb(R,G,B)` with no spaces after commas.",
+    "When `space !== \"srgb\"`, formats each channel with `v.toFixed(3)` in `color(<space> R G B)`.",
+    "Unlike `packRgbHex`, `formatRgbStyle` does not clamp channels before formatting, so HDR values above 1 or negative out-of-gamut values appear directly in the output string.",
+    "The `space` name is written into `color(...)` unchanged."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Format linear working colors as CSS sRGB `rgb(...)` strings.",
+      "input": "const red = formatRgbStyle([1, 0, 0]);\nconst gray = formatRgbStyle([0.214041, 0.214041, 0.214041]);\nassert.equal(red, 'rgb(255,0,0)');\nassert.equal(gray, 'rgb(128,128,128)');\nconsole.log(red, '|', gray);",
+      "output": "rgb(255,0,0) | rgb(128,128,128)",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Format colors in non-sRGB spaces such as `\"display-p3\"` or `\"linear\"` using CSS `color(...)` syntax.",
+      "input": "const p3 = formatRgbStyle([1, 0, 0], 'display-p3');\nconst lin = formatRgbStyle([0.25, 0.5, 1], 'linear');\nassert.equal(lin, 'color(linear 0.250 0.500 1.000)');\nassert.equal(p3, 'color(display-p3 0.917 0.200 0.139)');\nconsole.log(p3, '|', lin);",
+      "output": "color(display-p3 0.917 0.200 0.139) | color(linear 0.250 0.500 1.000)",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`formatRgbStyle` leaves the input tuple unmodified.",
+      "input": "const c = [0.5, 0.25, 0.125];\nconst css = formatRgbStyle(c, 'linear');\nassert.deepEqual(c, [0.5, 0.25, 0.125]);\nassert.equal(css, 'color(linear 0.500 0.250 0.125)');\nconsole.log(css);",
+      "output": "color(linear 0.500 0.250 0.125)",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`formatRgbStyle` does not clamp channels, so HDR values above 1 emit numbers greater than 255 in `rgb(...)`.",
+      "input": "const hdr = formatRgbStyle([2, 0, 0], 'srgb');\nassert.equal(hdr, 'rgb(345,0,0)');\nconsole.log(hdr);",
+      "output": "rgb(345,0,0)",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["packRgbHex", "unpackRgbHex", "parseColor", "ColorManagement"]
+}

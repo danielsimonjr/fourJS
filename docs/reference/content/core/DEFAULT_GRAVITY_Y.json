@@ -1,0 +1,44 @@
+{
+  "usage": "DEFAULT_GRAVITY_Y",
+  "definition": "`DEFAULT_GRAVITY_Y` is the standard downward gravitational acceleration `-9.81` along the `+Y`-up axis, in units/s².",
+  "otherImports": [
+    "import { DEFAULT_GRAVITY_Y } from '@danielsimonjr/fourjs/core';",
+    "import { DEFAULT_GRAVITY_Y } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Equal to `-9.81` (signed Y component, with `+Y` up in both 2D and 3D worlds).",
+    "Shared from `@fourjs/core` so `@fourjs/physics` (default world gravity `(0, -9.81, 0)` / `(0, -9.81)`) and `@fourjs/particles` (default `uniformGravityField` acceleration) stay aligned without duplicating the constant."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect the default vertical gravitational acceleration.",
+      "input": "assert.equal(DEFAULT_GRAVITY_Y, -9.81);\nconsole.log(DEFAULT_GRAVITY_Y);",
+      "output": "-9.81",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Construct a 3D gravity vector and compute free-fall displacement after 2 seconds.",
+      "input": "const gravity = [0, DEFAULT_GRAVITY_Y, 0];\nconst t = 2;\nconst dy = 0.5 * gravity[1] * t * t;\nassert.ok(Math.abs(dy - (-19.62)) < 1e-12);\nassert.deepEqual(gravity, [0, -9.81, 0]);\nconsole.log(gravity, Number(dy.toFixed(2)));",
+      "output": "[0,-9.81,0] -19.62",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Verify sign and magnitude match downward `+Y`-up convention.",
+      "input": "assert.equal(DEFAULT_GRAVITY_Y < 0, true);\nassert.equal(Math.abs(DEFAULT_GRAVITY_Y), 9.81);\nconsole.log(DEFAULT_GRAVITY_Y < 0, Math.abs(DEFAULT_GRAVITY_Y));",
+      "output": "true 9.81",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`DEFAULT_GRAVITY_Y` is already signed negative; negating it again points gravity upward.",
+      "input": "const upward = -DEFAULT_GRAVITY_Y;\nassert.equal(upward, 9.81);\nassert.equal(upward > 0, true);\nconsole.log(DEFAULT_GRAVITY_Y, upward);",
+      "output": "-9.81 9.81",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["PACKAGE_NAME", "CHECKSUM_SEED"]
+}

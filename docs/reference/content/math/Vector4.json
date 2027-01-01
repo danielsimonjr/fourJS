@@ -1,0 +1,42 @@
+{
+  "usage": "new Vector4(x, y, z, w)",
+  "definition": "Stores four mutable numeric components, including the homogeneous component when used with a matrix.",
+  "details": [
+    "The constructor defaults all four components to zero, including w.",
+    "`dot` and `length` include the fourth component.",
+    "`applyMatrix4` writes the column-major matrix product across all four components.",
+    "A zero input stays zero when normalized."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the four components of a newly constructed vector.",
+      "input": "import { Vector4 } from '@danielsimonjr/fourjs/math';\nconst data = new Vector4(1, 2, 3, 4).toArray();\nassert.deepEqual(data, [1, 2, 3, 4]);\nconsole.log(JSON.stringify(data));",
+      "output": "[1,2,3,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform a homogeneous point with w equal to one.",
+      "input": "import { Matrix4, Vector4 } from '@danielsimonjr/fourjs/math';\nconst transform = new Matrix4().makeTranslation(2, 3, 4);\nconst point = new Vector4(1, 1, 1, 1).applyMatrix4(transform).toArray();\nassert.deepEqual(point, [3, 4, 5, 1]);\nconsole.log(JSON.stringify(point));",
+      "output": "[3,4,5,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare squared length with the dot product of the vector with itself.",
+      "input": "import { Vector4 } from '@danielsimonjr/fourjs/math';\nconst vector = new Vector4(1, 2, 2, 4);\nconst squared = vector.lengthSq();\nassert.equal(squared, 25);\nassert.equal(squared, vector.dot(vector));\nconsole.log(squared);",
+      "output": "25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Omitting w makes a vector unaffected by affine translation.",
+      "input": "import { Matrix4, Vector4 } from '@danielsimonjr/fourjs/math';\nconst translation = new Matrix4().makeTranslation(2, 3, 4);\nconst direction = new Vector4(1, 1, 1).applyMatrix4(translation).toArray();\nassert.deepEqual(direction, [1, 1, 1, 0]);\nconsole.log(JSON.stringify(direction));",
+      "output": "[1,1,1,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Vector2", "Vector3", "Matrix4"]
+}

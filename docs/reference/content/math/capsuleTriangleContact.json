@@ -1,0 +1,48 @@
+{
+  "usage": "capsuleTriangleContact(capsule, triangle, out)",
+  "definition": "Finds contact between a capsule and a filled triangle and writes the contact to the supplied object.",
+  "details": [
+    "The contact test is two-sided and includes tangencies and collapsed shapes.",
+    "On contact the function writes the closest witnesses on the axis and the triangle.",
+    "Depth is the radius minus the distance between the witnesses.",
+    "A miss returns null without updating the supplied contact.",
+    "A capsule with a negative radius returns null."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find contact where the central segment passes through the triangle face.",
+      "input": "import { Capsule, CapsuleTriangleContact, Triangle, Vector3, capsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst start = new Vector3(1, 1, -1);\nconst end = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nconst hit = capsuleTriangleContact(new Capsule(start, end, 0.5), triangle, out);\nassert.equal(hit, out);\nconst data = [out.depth, out.normal.toArray()];\nassert.deepEqual(data, [0.5, [0, 0, 1]]);\nconsole.log(JSON.stringify(data));",
+      "executed": true,
+      "output": "[0.5,[0,0,1]]"
+    },
+    {
+      "section": "Scope",
+      "description": "A capsule on the reverse side can touch the face with zero depth.",
+      "input": "import { Capsule, CapsuleTriangleContact, Triangle, Vector3, capsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst start = new Vector3(1, 1, -1);\nconst end = new Vector3(1, 1, -2);\nconst out = new CapsuleTriangleContact();\nassert.equal(capsuleTriangleContact(new Capsule(start, end, 1), triangle, out), out);\nassert.equal(out.depth, 0);\nassert.deepEqual(out.normal.toArray(), [0, 0, -1]);\nconsole.log(JSON.stringify([out.depth, out.normal.toArray()]));",
+      "executed": true,
+      "output": "[0,[0,0,-1]]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the depth with the distance between the witness points.",
+      "input": "import { Capsule, CapsuleTriangleContact, Triangle, Vector3, capsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nconst radius = 2;\nassert.equal(capsuleTriangleContact(new Capsule(point, point.clone(), radius), triangle, out), out);\nconst distance = out.pointOnAxis.distanceTo(out.pointOnTriangle);\nassert.equal(distance, 1);\nassert.equal(out.depth, radius - distance);\nconsole.log(out.depth);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A miss leaves the supplied contact at its previous value.",
+      "input": "import { Capsule, CapsuleTriangleContact, Triangle, Vector3, capsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nout.depth = 3;\nconst miss = capsuleTriangleContact(new Capsule(point, point.clone(), 0.5), triangle, out);\nassert.equal(miss, null);\nassert.equal(out.depth, 3);\nconsole.log(out.depth);",
+      "output": "3",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Capsule",
+    "CapsuleTriangleContact",
+    "Triangle",
+    "boxIntersectsTriangle"
+  ]
+}

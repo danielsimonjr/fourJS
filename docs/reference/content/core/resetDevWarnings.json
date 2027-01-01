@@ -1,0 +1,45 @@
+{
+  "usage": "resetDevWarnings()",
+  "definition": "`resetDevWarnings()` clears the keys remembered by `devWarnOnce`.",
+  "otherImports": [
+    "import { resetDevWarnings } from '@danielsimonjr/fourjs/core';",
+    "import { resetDevWarnings } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The function clears the existing key set when the set exists. It returns `undefined` even when no warning key has been recorded.",
+    "The next development call to `devWarnOnce` can emit for a cleared key.",
+    "The reset leaves the installed diagnostic handler in place."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { devWarnOnce, getDevConsoleFunction, setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Clear a key so its warning can appear again.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  const first = devWarnOnce('geometry', 'check vertices');\n  const duplicate = devWarnOnce('geometry', 'check vertices');\n  resetDevWarnings();\n  const afterReset = devWarnOnce('geometry', 'check vertices');\n  assert.deepEqual([first, duplicate, afterReset], [true, false, true]);\n  assert.equal(received.length, 2);\n  console.log(first, duplicate, afterReset);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "true false true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Clear multiple keys at the same time.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devWarnOnce('mesh', 'check mesh');\n  devWarnOnce('texture', 'check texture');\n  resetDevWarnings();\n  const mesh = devWarnOnce('mesh', 'check mesh');\n  const texture = devWarnOnce('texture', 'check texture');\n  assert.deepEqual([mesh, texture], [true, true]);\n  assert.equal(received.length, 4);\n  console.log(received.length);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Keep using the same diagnostic handler after the reset.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  const holder = getDevConsoleFunction();\n  resetDevWarnings();\n  assert.equal(getDevConsoleFunction(), holder);\n  devWarnOnce('surface', 'check surface');\n  assert.deepEqual(received, [['warn', '[fourJS] check surface']]);\n  console.log(received[0][1]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[fourJS] check surface",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Call the reset before any keys have been recorded.",
+      "input": "const result = resetDevWarnings();\nassert.equal(result, undefined);\nconsole.log(result);",
+      "output": "undefined",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["devWarnOnce", "devWarn", "setDevConsoleFunction"]
+}

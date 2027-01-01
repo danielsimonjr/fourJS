@@ -523,7 +523,7 @@ Per-file dependency data lives in [`dependency-graph.json`](./dependency-graph.j
 
 The graph counts declarations across the repository. Use [export surfaces](repo-tools/package-export-surfaces.json) to find names by package.
 
-| Claim           | Value | Source                                                    |
-| --------------- | ----- | --------------------------------------------------------- |
-| totalClasses    | 879   | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| totalInterfaces | 2024  | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| Claim           | Value     | Source                                                    |
+| --------------- | --------- | --------------------------------------------------------- |
+| totalClasses    | generated | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| totalInterfaces | generated | [dependency-graph.json](repo-tools/dependency-graph.json) |

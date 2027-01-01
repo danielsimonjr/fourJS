@@ -1,0 +1,51 @@
+{
+  "usage": "massFromDisplay(displayed, units)",
+  "definition": "`massFromDisplay(displayed, units)` converts an authored mass from the selected display unit to world mass units.",
+  "otherImports": [
+    "import { massFromDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { massFromDisplay } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Multiply by kilograms per display unit and divide by `scale.massToKilograms`.",
+    "The `custom` selector uses `scale.massToKilograms` as the display factor. The function returns the input directly when both factors match.",
+    "Apply conversions at the display or authoring boundary. A round trip through unequal factors can round."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { massToDisplay, resolveUnitSystem } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert an authored mass to world units.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram', scale: { massToKilograms: 2 } });\nconst result = massFromDisplay(6000, units);\nassert.deepEqual(result, 3);\nconsole.log(result);",
+      "output": "3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a custom display unit equal to one world mass unit.",
+      "input": "const units = resolveUnitSystem({ mass: 'custom', scale: { massToKilograms: 2 } });\nconst result = massFromDisplay(2.5, units);\nassert.deepEqual(result, 2.5);\nconsole.log(result);",
+      "output": "2.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Apply the inverse in the same unit system.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram', scale: { massToKilograms: 2 } });\nconst result = massToDisplay(massFromDisplay(6000, units), units);\nassert.deepEqual(result, 6000);\nconsole.log(result);",
+      "output": "6000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Preserve the sign of a negative input.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram', scale: { massToKilograms: 2 } });\nconst result = massFromDisplay(-6000, units);\nassert.deepEqual(result, -3);\nconsole.log(result);",
+      "output": "-3",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "massToDisplay",
+    "MassUnit",
+    "worldMassToKilograms",
+    "formatMass",
+    "resolveUnitSystem"
+  ]
+}

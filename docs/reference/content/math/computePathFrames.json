@@ -1,0 +1,48 @@
+{
+  "usage": "computePathFrames(path, segments, closed = false)",
+  "definition": "`computePathFrames(path, segments, closed?)` computes `segments + 1` right-handed orthonormal `(tangent, normal, binormal)` frames along `path` using parallel transport, optionally distributing residual twist around a closed loop.",
+  "otherImports": [
+    "import { computePathFrames } from '@danielsimonjr/fourjs/math';",
+    "import { computePathFrames } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "`segments` must be a positive safe integer; otherwise `computePathFrames` throws `RangeError(\"Path frames need a positive integer segment count.\")`.",
+    "Calls `path.getTangentAt(i / segments)` for `i = 0, ..., segments` and normalizes each returned tangent using `Math.hypot`. Any zero-length or non-finite tangent throws `RangeError(\"A path frame needs a finite nonzero tangent at each sample.\")`.",
+    "The initial normal at `i = 0` selects the world axis aligned with the smallest absolute component of `tangents[0]` (`+Z` if `|z| <= |x|` and `|z| <= |y|`, else `+Y` if `|y| <= |x|`, else `+X`), sets `axis = normalize(tangent x worldAxis)`, and sets `normal = tangent x axis`.",
+    "Each subsequent normal `i > 0` parallel-transports `normals[i - 1]` by rotating about `previous x tangent` by `Math.atan2(|previous x tangent|, previous . tangent)` radians (via right-handed `(x, y, z, w)` `Quaternion.setFromAxisAngle`) whenever `|previous x tangent| > Number.EPSILON`.",
+    "Each binormal is computed as `tangent x normal`, forming a right-handed orthonormal frame `(tangent, normal, binormal)` at every sample.",
+    "When `closed` is `true`, the angular discrepancy between `normals[0]` and `normals[segments]` about `tangents[0]` is spread linearly across `i = 1, ..., segments` by rotating `normals[i]` around `tangents[i]` and recomputing `binormals[i] = tangents[i] x normals[i]`."
+  ],
+  "exampleImports": "import { Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute 5 frames (4 segments) along a quarter-circle path in the XY plane.",
+      "input": "const arc = {\n  getTangentAt(t) {\n    const a = t * (Math.PI / 2);\n    return { x: -Math.sin(a), y: Math.cos(a), z: 0 };\n  },\n};\nconst frames = computePathFrames(arc, 4);\nassert.equal(frames.tangents.length, 5);\nassert.ok(Math.abs(frames.tangents[4].x - -1) < 1e-12);\nassert.ok(Math.abs(frames.tangents[4].y) < 1e-12);\nassert.equal(frames.normals.length, 5);\nassert.equal(frames.binormals.length, 5);\nassert.ok(Math.abs(frames.tangents[4].dot(frames.normals[4])) < 1e-12);\nassert.ok(Math.abs(frames.binormals[4].length() - 1) < 1e-12);\nconsole.log(frames.tangents.length, frames.tangents[4].x.toFixed(4), frames.tangents[4].y.toFixed(4));",
+      "output": "5 -1.0000 0.0000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "With `closed = true`, distribute twist along a 3D path whose end tangents coincide, so the final normal aligns with the starting normal.",
+      "input": "const loop = {\n  getTangentAt(t) {\n    const a = 2 * Math.PI * t;\n    return { x: -Math.sin(a), y: Math.cos(a) + 0.6 * Math.cos(2 * a), z: 0.8 * Math.sin(3 * a) + 0.3 };\n  },\n};\nconst open = computePathFrames(loop, 32);\nconst frames = computePathFrames(loop, 32, true);\nconst openDot = open.normals[0].dot(open.normals[32]);\nconst dot = frames.normals[0].dot(frames.normals[32]);\nassert.ok(openDot < 0.5);\nassert.ok(Math.abs(dot - 1) < 1e-9);\nconsole.log(dot.toFixed(6));",
+      "output": "1.000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "At every sample `i`, `binormals[i]` equals `tangents[i] x normals[i]` and all three vectors are mutually orthogonal unit vectors.",
+      "input": "const helix = {\n  getTangentAt(t) {\n    const a = Math.PI * t;\n    return { x: -Math.sin(a), y: Math.cos(a), z: 0.5 };\n  },\n};\nconst frames = computePathFrames(helix, 8);\nlet maxErr = 0;\nfor (let i = 0; i <= 8; i++) {\n  const cross = new Vector3().crossVectors(frames.tangents[i], frames.normals[i]);\n  maxErr = Math.max(maxErr, cross.distanceTo(frames.binormals[i]), Math.abs(frames.tangents[i].dot(frames.normals[i])));\n}\nassert.ok(maxErr < 1e-12);\nconsole.log(maxErr.toFixed(12));",
+      "output": "0.000000000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `segments < 1` or a path returning a zero tangent throws `RangeError`.",
+      "input": "const straight = { getTangentAt: () => ({ x: 1, y: 0, z: 0 }) };\nconst zero = { getTangentAt: () => ({ x: 0, y: 0, z: 0 }) };\nlet e1 = '';\ntry { computePathFrames(straight, 0); } catch (e) { e1 = e.name; }\nlet e2 = '';\ntry { computePathFrames(zero, 2); } catch (e) { e2 = e.name; }\nassert.equal(e1, 'RangeError');\nassert.equal(e2, 'RangeError');\nconsole.log(e1, e2);",
+      "output": "RangeError RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["PathFrames", "Vector3", "Quaternion"]
+}

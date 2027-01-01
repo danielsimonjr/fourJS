@@ -1,0 +1,54 @@
+{
+  "usage": "resetLeakRegistry()",
+  "definition": "`resetLeakRegistry()` clears the pending finalized-leak queue and id lookup table, resets the next tracking id back to `1`, and drops the shared `FinalizationRegistry` reference for test isolation.",
+  "otherImports": [
+    "import { resetLeakRegistry } from '@danielsimonjr/fourjs/core';",
+    "import { resetLeakRegistry } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Clears the internal `byId` map, empties the `pending` leak queue, resets `nextId` to `1`, and sets the lazy `registry` reference to `undefined`.",
+    "Runs unconditionally (not gated by `DEV`).",
+    "Does not clear the internal `live` `WeakMap` (which has no `clear()` method): an undisposed object registered before `resetLeakRegistry()` retains its old `trackedDisposableId` until disposed or collected; `reportFinalized(oldId)` is a no-op until a new registration reuses that id, after which it acts on the new record.",
+    "Re-tracking a pre-reset, undisposed object returns its old id without registering it again, and `disposeTracked` on such an object cannot unregister it from the dropped `FinalizationRegistry` (so a late callback from that old registry could match a reused id).",
+    "Does not clear `devWarnOnce` warning keys; pair `resetLeakRegistry()` with `resetDevWarnings()` in tests so reused numeric ids are not deduplicated."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { auditFinalizedLeaks, disposeTracked, reportFinalized, resetDevWarnings, setDevConsoleFunction, trackDisposable, trackedDisposableId } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Reset the leak registry so newly tracked objects restart at id `1`.",
+      "input": "resetLeakRegistry();\nconst a = {};\nconst id1 = trackDisposable(a, 'first', 'a.ts:1');\ndisposeTracked(a);\nconst b = {};\nconst id2 = trackDisposable(b, 'second', 'b.ts:1');\ndisposeTracked(b);\nresetLeakRegistry();\nconst c = {};\nconst id3 = trackDisposable(c, 'third', 'c.ts:1');\ndisposeTracked(c);\nassert.equal(id1, 1);\nassert.equal(id2, 2);\nassert.equal(id3, 1);\nconsole.log(id1, id2, id3);",
+      "output": "1 2 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Discard queued pending leaks before calling `auditFinalizedLeaks()`.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst obj = {};\nconst id = trackDisposable(obj, 'discarded', 'd.ts:1');\nreportFinalized(id);\nresetLeakRegistry();\nconst emitted = auditFinalizedLeaks();\nassert.equal(emitted, 0);\nconsole.log(emitted);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Combine `resetLeakRegistry()` with `resetDevWarnings()` to isolate consecutive leak-audit test cases.",
+      "input": "const msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  resetLeakRegistry();\n  resetDevWarnings();\n  reportFinalized(trackDisposable({}, 'case-1', 't.ts:1'));\n  const c1 = auditFinalizedLeaks();\n  resetLeakRegistry();\n  resetDevWarnings();\n  reportFinalized(trackDisposable({}, 'case-2', 't.ts:2'));\n  const c2 = auditFinalizedLeaks();\n  assert.equal(c1, 1);\n  assert.equal(c2, 1);\n  assert.equal(msgs.length, 2);\n  console.log(c1, c2, msgs.length);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 1 2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An undisposed object from before `resetLeakRegistry()` still reports its old id from `trackedDisposableId`, even though `reportFinalized` no longer finds that record.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst lingering = {};\nconst oldId = trackDisposable(lingering, 'old', 'old.ts:1');\nresetLeakRegistry();\nconst stillTracked = trackedDisposableId(lingering);\nreportFinalized(oldId);\nconst leaks = auditFinalizedLeaks();\ndisposeTracked(lingering);\nassert.equal(oldId, 1);\nassert.equal(stillTracked, 1);\nassert.equal(leaks, 0);\nconsole.log(oldId, stillTracked, leaks);",
+      "output": "1 1 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "trackDisposable",
+    "disposeTracked",
+    "trackedDisposableId",
+    "reportFinalized",
+    "auditFinalizedLeaks",
+    "resetDevWarnings"
+  ]
+}

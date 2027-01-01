@@ -1,0 +1,41 @@
+{
+  "usage": "ScreenCameraOptions",
+  "definition": "Options for the surface size, pixel units, origin, and depth bounds of a ScreenCamera.",
+  "details": [
+    "All fields are optional. The width, height, and resolution default to one.",
+    "Width and height use logical pixels. Resolution is the number of device pixels per logical pixel.",
+    "Supply `near` and `far` to change the depth bounds."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default size and resolution.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({});\nconst result = [camera.width, camera.height, camera.resolution];\nassert.deepEqual(result, [1, 1, 1]);\nconsole.log(JSON.stringify(result));",
+      "output": "[1,1,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use the same surface size with both unit modes.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst size = { width: 8, height: 4, resolution: 2 };\nconst logical = new ScreenCamera({ ...size, units: 'logical' });\nconst physical = new ScreenCamera({ ...size, units: 'physical' });\nconst result = [logical.pixelWidth, logical.pixelHeight, physical.pixelWidth, physical.pixelHeight];\nassert.deepEqual(result, [8, 4, 16, 8]);\nconsole.log(JSON.stringify(result));",
+      "output": "[8,4,16,8]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supply explicit depth bounds.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ near: -20, far: 40 });\nconst result = [camera.near, camera.far];\nassert.deepEqual(result, [-20, 40]);\nconsole.log(JSON.stringify(result));",
+      "output": "[-20,40]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a non-finite surface width.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nassert.throws(() => new ScreenCamera({ width: Infinity }), /width must be/);\nconst result = \"Non-finite width rejected\";\nconsole.log(JSON.stringify(result));",
+      "output": "\"Non-finite width rejected\"",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScreenCamera", "ScreenOrigin", "ScreenUnits"]
+}

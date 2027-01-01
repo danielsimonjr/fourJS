@@ -1,0 +1,46 @@
+{
+  "usage": "sampleUuid(source)",
+  "definition": "`sampleUuid(source)` generates a lowercase RFC 4122 version-4 UUID string using four calls to `source.nextFloat01()`.",
+  "otherImports": [
+    "import { sampleUuid } from '@danielsimonjr/fourjs/math';",
+    "import { sampleUuid } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Draws exactly 4 values from `source.nextFloat01()`, writes each `value * 0xffffffff` as a little-endian unsigned 32-bit integer into a 16-byte buffer, and sets the version-4 nibble (`bytes[6] = (bytes[6] & 15) | 64`) and RFC 4122 variant bits (`bytes[8] = (bytes[8] & 63) | 128`).",
+    "Formats the 16 bytes as lowercase hexadecimal separated into `8-4-4-4-12` groups (36 characters total).",
+    "Character index 14 is always `'4'` and character index 19 is always one of `'8'`, `'9'`, `'a'`, or `'b'`.",
+    "With a deterministic `UniformRandomSource` such as `createMulberry32`, `sampleUuid` produces reproducible UUIDs."
+  ],
+  "exampleImports": "import { createMulberry32 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Generate a deterministic version-4 UUID from a seeded stream.",
+      "input": "const id = sampleUuid(createMulberry32(42));\nassert.equal(id.length, 36);\nassert.equal(id[14], '4');\nassert.ok('89ab'.includes(id[19]));\nassert.equal(id, '7befe199-892b-4372-bf32-3bdaacb073ab');\nconsole.log(id);",
+      "output": "7befe199-892b-4372-bf32-3bdaacb073ab",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Verify that `sampleUuid` consumes exactly 4 draws from the source.",
+      "input": "let draws = 0;\nconst base = createMulberry32(9);\nconst tracked = { nextFloat01() { draws++; return base.nextFloat01(); } };\nconst id = sampleUuid(tracked);\nassert.equal(draws, 4);\nassert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);\nassert.equal(id[19], '9');\nconsole.log(draws, id[14], id[19]);",
+      "output": "4 4 9",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Two streams with the same seed generate identical UUID sequences.",
+      "input": "const a = sampleUuid(createMulberry32(100));\nconst b = sampleUuid(createMulberry32(100));\nassert.equal(a, b);\nconsole.log(a === b);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A constant zero source still produces a structurally valid v4 UUID because version and variant bits are forced into bytes 6 and 8.",
+      "input": "const zeroId = sampleUuid({ nextFloat01: () => 0 });\nassert.equal(zeroId, '00000000-0000-4000-8000-000000000000');\nconsole.log(zeroId);",
+      "output": "00000000-0000-4000-8000-000000000000",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["createMulberry32", "UniformRandomSource"]
+}
