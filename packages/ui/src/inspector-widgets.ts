@@ -41,27 +41,6 @@ export interface NumberInputOptions extends UIWidgetOptions {
   scrubSensitivity?: number;
 }
 
-function clampAndSnapNumber(
-  next: number,
-  min: number,
-  max: number,
-  step: number,
-): number {
-  if (Number.isFinite(min) && Number.isFinite(max)) {
-    return resolveValue(next, min, max, step);
-  }
-  let resolved = next;
-  if (resolved < min) resolved = min;
-  if (resolved > max) resolved = max;
-  if (step > 0) {
-    const anchor = Number.isFinite(min) ? min : 0;
-    resolved = anchor + Math.round((resolved - anchor) / step) * step;
-    if (resolved > max) resolved -= step;
-    if (resolved < min) resolved += step;
-  }
-  return resolved;
-}
-
 /**
  * Numeric spin/scrub input widget for scene transforms, material scalars, and
  * engineering parameters.
@@ -116,7 +95,7 @@ export class NumberInput extends UIWidget {
     this.unit = options.unit ?? "";
     this.scrubSensitivity = scrubSensitivity;
     const initial = requireFinite("NumberInput", "value", options.value ?? 0);
-    this.#value = clampAndSnapNumber(initial, min, max, step);
+    this.#value = resolveValue(initial, min, max, step);
 
     this.addSubscription(
       this.on("keydown", (event) => {
@@ -136,7 +115,7 @@ export class NumberInput extends UIWidget {
   }
 
   #resolve(next: number, step: number): void {
-    const resolved = clampAndSnapNumber(next, this.min, this.max, step);
+    const resolved = resolveValue(next, this.min, this.max, step);
     if (resolved === this.#value) return;
     const previous = this.#value;
     this.#value = resolved;
@@ -479,8 +458,9 @@ export class ColorPicker extends UIWidget {
   }
 
   #commitChange(previousHex: number, previous: ColorPickerState): void {
-    this.notifyContentChange();
     const current = this.packedHex;
+    const currentState = this.colorState;
+    this.notifyContentChange();
     if (current !== previousHex && this.listenerCount("uivaluechange") > 0) {
       this.emit("uivaluechange", {
         widget: this,
@@ -488,7 +468,7 @@ export class ColorPicker extends UIWidget {
         current,
       });
     }
-    this.#onColorChange?.(this.colorState, previous);
+    this.#onColorChange?.(currentState, previous);
   }
 
   #handleKey(event: SceneKeyEvent): void {
@@ -823,7 +803,7 @@ export class TreeView<T = unknown> extends UIWidget {
         if (child) this.select(child.item.id);
       }
     } else if (key === "ArrowLeft" && current) {
-      if (current.hasChildren && current.expanded) {
+      if (current.hasChildren && current.expanded && !this.#filterText) {
         this.collapse(current.item.id);
       } else if (current.parentId !== null) {
         this.select(current.parentId);

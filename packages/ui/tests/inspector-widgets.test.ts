@@ -104,6 +104,36 @@ describe("NumberInput", () => {
     expect(() => new NumberInput({ value: Number.NaN })).toThrow(RangeError);
   });
 
+  it.each([0, Number.NEGATIVE_INFINITY])(
+    "keeps an aligned decimal at the upper bound with minimum %s",
+    (min) => {
+      const input = new NumberInput({ min, max: 0.3, step: 0.1, value: 0.3 });
+      expect(input.value).toBe(0.3);
+    },
+  );
+
+  it.each([-Number.MAX_VALUE, Number.NEGATIVE_INFINITY])(
+    "keeps the snapped value finite with minimum %s",
+    (min) => {
+      const input = new NumberInput({
+        min,
+        max: Number.MAX_VALUE,
+        step: min === Number.NEGATIVE_INFINITY ? 0.5 : 1,
+        value: Number.MAX_VALUE,
+      });
+      expect(input.value).toBe(Number.MAX_VALUE);
+    },
+  );
+
+  it("keeps a negative value finite when stepping back would overflow", () => {
+    const input = new NumberInput({
+      max: -1.2e308,
+      step: 1e308,
+      value: -1.2e308,
+    });
+    expect(input.value).toBe(-1.2e308);
+  });
+
   it("supports keyboard stepping, modifier multipliers, Home/End, scrubbing, and text parsing", () => {
     const input = new NumberInput({
       value: 2,
@@ -242,6 +272,29 @@ describe("ColorPicker", () => {
     expect(() => picker.setHex(1.5)).toThrow(RangeError);
     expect(() => picker.setHex(Number.NaN)).toThrow(RangeError);
     expect(() => new ColorPicker({ hex: -1 })).toThrow(RangeError);
+  });
+
+  it("reports each color transition when a value listener changes the color", () => {
+    const onColorChange = vi.fn();
+    const picker = new ColorPicker({ hex: "#ff0000", onColorChange });
+    picker.on("uivaluechange", ({ current }) => {
+      if (current === 0x00ff00) picker.setHex("#0000ff");
+    });
+
+    picker.setHex("#00ff00");
+
+    expect(picker.hex).toBe("#0000ff");
+    expect(onColorChange).toHaveBeenCalledTimes(2);
+    expect(onColorChange).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ hue: 240 }),
+      expect.objectContaining({ hue: 120 }),
+    );
+    expect(onColorChange).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ hue: 120 }),
+      expect.objectContaining({ hue: 0 }),
+    );
   });
 
   it("maps wheel points, SV square points, and keyboard nudges", () => {
@@ -425,6 +478,20 @@ describe("TreeView", () => {
     expect(
       () => new TreeView({ items: [{ id: "   ", label: "Blank" }] }),
     ).toThrow(TypeError);
+  });
+
+  it("moves to the visible parent without collapsing a filtered branch", () => {
+    const tree = new TreeView({ items: sampleTree });
+    tree.expand("rig");
+    tree.setFilter("maincam");
+    tree.select("rig");
+
+    tree.emit("keydown", keyEvent(tree, "ArrowLeft") as never);
+
+    expect(tree.selectedId).toBe("scene");
+    tree.setFilter("");
+    expect(tree.isExpanded("rig")).toBe(true);
+    expect(tree.visibleRows.map((row) => row.item.id)).toContain("main-cam");
   });
 
   it("supports full WAI-ARIA keyboard navigation and activation", () => {

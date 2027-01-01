@@ -13,6 +13,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add `NumberInput`, `ColorPicker`, and `TreeView` widgets to `@fourjs/ui` with numeric scrubbing/stepping, `@fourjs/math`-backed HSV/RGB/Hex conversion, polar wheel & SV square local-coordinate mapping, ancestor-preserving tree filtering, and WAI-ARIA keyboard navigation.
 - The accessibility mirror projects the value, bounds and axis that a widget reports. It projects the value of `NumberInput` and `ColorPicker` and one `treeitem` for each visible `TreeView` row. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
 - `ColorPicker` reports hue, saturation, value and opacity changes through `onColorChange`, and `colorState` returns all four. Its `uivaluechange` event reports only packed color changes.
+- Preserve aligned decimal bounds and finite values in `NumberInput`. Preserve saved expansion while navigating a filtered `TreeView`. Report each `ColorPicker` transition when a listener changes the color.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
