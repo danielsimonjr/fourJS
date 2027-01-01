@@ -12,6 +12,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add tree-shakeable `TexturePreviewWidget` (channel isolation, zoom/pan, mip inspection, EV exposure bias, pixel sampler), `MaterialSwatchWidget` (PBR parameter editor, studio presets, dirty tracking, JSON import/export), and `CameraRigWidget` (perspective/ortho lens controls, 35mm focal-length/FOV conversion, aspect presets, view bookmarks) to `@fourjs/ui`.
 
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
