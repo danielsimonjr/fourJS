@@ -1,48 +1,45 @@
 {
   "usage": "PACKAGE_NAME",
-  "definition": "`PACKAGE_NAME` is the string constant `\"@fourjs/core\"` identifying the core engine package.",
+  "definition": "The `PACKAGE_NAME` string identifies the core package. Its value is `\"@fourjs/core\"` in the workspace build and `\"@danielsimonjr/fourjs-core\"` in the published npm build.",
   "otherImports": [
-    "import { PACKAGE_NAME } from 'fourJS/core';",
-    "import { PACKAGE_NAME } from '@fourjs/core';"
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs/core';",
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
-    "Defined as the constant string literal `\"@fourjs/core\"` in `packages/core/src/index.ts`.",
-    "The value is the internal workspace name; it does not change with the specifier used to import it (for example the umbrella `fourJS/core` subpath)."
+    "The workspace value matches the name in `packages/core/package.json`.",
+    "The release step rewrites the constant in the emitted code to `\"@danielsimonjr/fourjs-core\"`.",
+    "The export is a read-only ES module binding."
   ],
   "exampleImports": "import assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
-      "description": "Read the package name constant.",
-      "input": "assert.equal(PACKAGE_NAME, '@fourjs/core');\nconsole.log(PACKAGE_NAME);",
-      "output": "@fourjs/core",
-      "executed": true
+      "description": "Check that the package identifier is a string with the core suffix.",
+      "input": "assert.equal(typeof PACKAGE_NAME, 'string');\nassert.ok(PACKAGE_NAME.endsWith('core'));\nconsole.log(PACKAGE_NAME.endsWith('core'));",
+      "executed": true,
+      "output": "true"
     },
     {
       "section": "Scope",
-      "description": "Check the package scope prefix and string type.",
-      "input": "const isScoped = typeof PACKAGE_NAME === 'string' && PACKAGE_NAME.startsWith('@fourjs/');\nassert.equal(isScoped, true);\nconsole.log(isScoped, PACKAGE_NAME.split('/')[1]);",
-      "output": "true core",
-      "executed": true
+      "description": "Check the identifiers used by the workspace and published builds.",
+      "input": "const known = ['@fourjs/core', '@danielsimonjr/fourjs-core'].includes(PACKAGE_NAME);\nassert.equal(known, true);\nconsole.log(known);",
+      "executed": true,
+      "output": "true"
     },
     {
       "section": "Properties and Relations",
-      "description": "Compare `PACKAGE_NAME` against the unscoped subpath name.",
-      "input": "const subpath = PACKAGE_NAME.slice('@fourjs/'.length);\nassert.equal(subpath, 'core');\nassert.equal(PACKAGE_NAME.length, 12);\nconsole.log(subpath, PACKAGE_NAME.length);",
-      "output": "core 12",
-      "executed": true
+      "description": "Check that both builds use a scoped package name.",
+      "input": "const scoped = PACKAGE_NAME.startsWith('@');\nassert.equal(scoped, true);\nconsole.log(scoped);",
+      "executed": true,
+      "output": "true"
     },
     {
       "section": "Possible Issues",
-      "description": "`PACKAGE_NAME` holds the scoped workspace name `\"@fourjs/core\"`, not the umbrella package specifier `\"fourJS/core\"`.",
-      "input": "assert.notEqual(PACKAGE_NAME, 'fourJS/core');\nassert.equal(PACKAGE_NAME, '@fourjs/core');\nconsole.log(PACKAGE_NAME === 'fourJS/core', PACKAGE_NAME);",
-      "output": "false @fourjs/core",
-      "executed": true
+      "description": "Compare the package identifier with the umbrella import specifier.",
+      "input": "const isUmbrellaSpecifier = PACKAGE_NAME === '@danielsimonjr/fourjs/core';\nassert.equal(isUmbrellaSpecifier, false);\nconsole.log(isUmbrellaSpecifier);",
+      "executed": true,
+      "output": "false"
     }
   ],
-  "seeAlso": [
-    "DEFAULT_GRAVITY_Y",
-    "CHECKSUM_SEED",
-    "FourError"
-  ]
+  "seeAlso": ["DEFAULT_GRAVITY_Y", "CHECKSUM_SEED", "FourError"]
 }

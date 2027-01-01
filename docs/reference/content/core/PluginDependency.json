@@ -2,8 +2,8 @@
   "usage": "{ name, range }",
   "definition": "`PluginDependency` names another plugin that must install first and specifies the versions of that plugin the dependent accepts.",
   "otherImports": [
-    "import type { PluginDependency } from 'fourJS/core';",
-    "import type { PluginDependency } from '@fourjs/core';"
+    "import type { PluginDependency } from '@danielsimonjr/fourjs/core';",
+    "import type { PluginDependency } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`name` is the other plugin's `FourPlugin.name`. The host looks for that exact name in the same installation set.",

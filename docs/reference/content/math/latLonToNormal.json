@@ -2,8 +2,8 @@
   "usage": "latLonToNormal(latLon, out)",
   "definition": "`latLonToNormal({ lat, lon }, out)` writes the unit ECEF geodetic up vector (`+X` prime meridian equator, `+Y` 90 degrees east, `+Z` north) into `out` and returns `out`.",
   "otherImports": [
-    "import { latLonToNormal } from 'fourJS/math';",
-    "import { latLonToNormal } from '@fourjs/math';"
+    "import { latLonToNormal } from '@danielsimonjr/fourjs/math';",
+    "import { latLonToNormal } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Reads `lat` and `lon` in radians, clamps `lat` to `[-Math.PI / 2, Math.PI / 2]`, and writes `out.x = cos(angle) * cos(lon)`, `out.y = cos(angle) * sin(lon)`, `out.z = sin(angle)`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LatLon",
-    "latLonFromDegrees",
-    "ecefFromLatLonAlt"
-  ]
+  "seeAlso": ["LatLon", "latLonFromDegrees", "ecefFromLatLonAlt"]
 }

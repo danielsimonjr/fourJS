@@ -2,8 +2,8 @@
   "usage": "formatLength(worldUnits, units, fractionDigits?)",
   "definition": "`formatLength(worldUnits, units, fractionDigits?)` converts an engine length to the selected display unit and returns a labelled string.",
   "otherImports": [
-    "import { formatLength } from 'fourJS/core';",
-    "import { formatLength } from '@fourjs/core';"
+    "import { formatLength } from '@danielsimonjr/fourjs/core';",
+    "import { formatLength } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The function converts the value with `lengthToDisplay` and reads the symbol with `unitSymbol`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "lengthToDisplay",
-    "unitSymbol",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["lengthToDisplay", "unitSymbol", "resolveUnitSystem"]
 }

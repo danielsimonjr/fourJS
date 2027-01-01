@@ -2,8 +2,8 @@
   "usage": "\"second\" | \"millisecond\"",
   "definition": "`TimeUnit` selects the unit for displayed durations and authored time values. Engine times use seconds.",
   "otherImports": [
-    "import type { TimeUnit } from 'fourJS/core';",
-    "import type { TimeUnit } from '@fourjs/core';"
+    "import type { TimeUnit } from '@danielsimonjr/fourjs/core';",
+    "import type { TimeUnit } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The selector occupies `UnitSystem.time`.",

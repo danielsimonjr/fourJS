@@ -2,8 +2,8 @@
   "usage": "unpackRgbHex(value, out = [0, 0, 0], space = \"srgb\", management = defaults)",
   "definition": "`unpackRgbHex(value, out?, space?, management?)` decodes a packed 24-bit `0xRRGGBB` integer in `space` (default `\"srgb\"`) into working RGB via `management.colorSpaceToWorking`, writes it into `out`, and returns `out`.",
   "otherImports": [
-    "import { unpackRgbHex } from 'fourJS/math';",
-    "import { unpackRgbHex } from '@fourjs/math';"
+    "import { unpackRgbHex } from '@danielsimonjr/fourjs/math';",
+    "import { unpackRgbHex } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Applies `Math.floor(value)` and extracts red `((value >> 16) & 255) / 255`, green `((value >> 8) & 255) / 255`, and blue `(value & 255) / 255`.",
@@ -42,10 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "packRgbHex",
-    "formatRgbStyle",
-    "ColorManagement",
-    "ColorRGB"
-  ]
+  "seeAlso": ["packRgbHex", "formatRgbStyle", "ColorManagement", "ColorRGB"]
 }

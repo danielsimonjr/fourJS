@@ -2,8 +2,8 @@
   "usage": "satisfiesPluginRange(version, range)",
   "definition": "`satisfiesPluginRange(version, range)` tests whether a numeric version triple satisfies a range in the fourJS plugin grammar.",
   "otherImports": [
-    "import { satisfiesPluginRange } from 'fourJS/core';",
-    "import { satisfiesPluginRange } from '@fourjs/core';"
+    "import { satisfiesPluginRange } from '@danielsimonjr/fourjs/core';",
+    "import { satisfiesPluginRange } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Write `version` as `X.Y.Z` with digits in each field. The function parses the version even for the wildcard `*`.",

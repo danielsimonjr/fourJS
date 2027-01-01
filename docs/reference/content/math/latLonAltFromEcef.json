@@ -2,8 +2,8 @@
   "usage": "latLonAltFromEcef(point, ellipsoid, out)",
   "definition": "`latLonAltFromEcef({ x, y, z }, ellipsoid, out)` converts an Earth-centered, Earth-fixed (ECEF) Cartesian point to geodetic latitude, east-positive longitude (radians), and ellipsoidal height in `out`, returning `out`.",
   "otherImports": [
-    "import { latLonAltFromEcef } from 'fourJS/math';",
-    "import { latLonAltFromEcef } from '@fourjs/math';"
+    "import { latLonAltFromEcef } from '@danielsimonjr/fourjs/math';",
+    "import { latLonAltFromEcef } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Validates `ellipsoid` first (`semiMajorAxis` positive finite, `0 <= firstEccentricitySquared < 1`), throwing `RangeError` if invalid.",

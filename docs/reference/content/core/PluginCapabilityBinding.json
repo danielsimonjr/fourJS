@@ -2,8 +2,8 @@
   "usage": "{ capability, value }",
   "definition": "`PluginCapabilityBinding` pairs a capability token with the value a host provides for that token.",
   "otherImports": [
-    "import type { PluginCapabilityBinding } from 'fourJS/core';",
-    "import type { PluginCapabilityBinding } from '@fourjs/core';"
+    "import type { PluginCapabilityBinding } from '@danielsimonjr/fourjs/core';",
+    "import type { PluginCapabilityBinding } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The interface declares readonly `capability: PluginCapability<unknown>` and `value: unknown` fields. Use `bindCapability` to express the relationship between the token and the value type.",

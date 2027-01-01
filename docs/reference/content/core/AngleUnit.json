@@ -2,8 +2,8 @@
   "usage": "\"radian\" | \"degree\"",
   "definition": "`AngleUnit` selects the unit for displayed angles and authored angle values. Engine angles use radians.",
   "otherImports": [
-    "import type { AngleUnit } from 'fourJS/core';",
-    "import type { AngleUnit } from '@fourjs/core';"
+    "import type { AngleUnit } from '@danielsimonjr/fourjs/core';",
+    "import type { AngleUnit } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The selector occupies `UnitSystem.angle`.",

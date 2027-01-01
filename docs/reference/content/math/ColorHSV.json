@@ -2,8 +2,8 @@
   "usage": "[hue, saturation, value]",
   "definition": "`ColorHSV` is a mutable three-element tuple holding hue in turns, saturation, and value in the input RGB space.",
   "otherImports": [
-    "import type { ColorHSV } from 'fourJS/math';",
-    "import type { ColorHSV } from '@fourjs/math';"
+    "import type { ColorHSV } from '@danielsimonjr/fourjs/math';",
+    "import type { ColorHSV } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The type is `[hue: number, saturation: number, value: number]` and exists only at compile time.",
@@ -43,10 +43,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "hsvToRGB",
-    "rgbToHSV",
-    "ColorHSL",
-    "ColorRGB"
-  ]
+  "seeAlso": ["hsvToRGB", "rgbToHSV", "ColorHSL", "ColorRGB"]
 }

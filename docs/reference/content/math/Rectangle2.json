@@ -37,8 +37,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Box2",
-    "Vector2"
-  ]
+  "seeAlso": ["Box2", "Vector2"]
 }

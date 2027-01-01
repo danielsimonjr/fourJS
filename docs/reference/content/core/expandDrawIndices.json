@@ -2,8 +2,8 @@
   "usage": "expandDrawIndices(mode, vertexCount, source?)",
   "definition": "`expandDrawIndices(mode, vertexCount, source?)` expands a connected primitive topology (`line-strip`, `line-loop`, `triangle-strip`, or `triangle-fan`) into an independent line-list or triangle-list `Uint16Array` or `Uint32Array` index buffer without duplicating vertex attributes.",
   "otherImports": [
-    "import { expandDrawIndices } from 'fourJS/core';",
-    "import { expandDrawIndices } from '@fourjs/core';"
+    "import { expandDrawIndices } from '@danielsimonjr/fourjs/core';",
+    "import { expandDrawIndices } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Validates `vertexCount` as a safe integer in `[0, 2**32]` and `mode` as a valid `ConnectedTopology`; throws `RangeError` on invalid `vertexCount`, invalid `mode`, invalid `source.length`, or any `source[i]` that is not a safe integer in `[0, vertexCount - 1]`.",
@@ -43,7 +43,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ConnectedTopology"
-  ]
+  "seeAlso": ["ConnectedTopology"]
 }

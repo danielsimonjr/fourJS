@@ -2,8 +2,8 @@
   "usage": "trackedDisposableId(resource)",
   "definition": "`trackedDisposableId(resource)` returns the positive numeric leak-tracking id assigned to `resource` by `trackDisposable`, or `0` if `resource` is untracked, already disposed, or running in a production build.",
   "otherImports": [
-    "import { trackedDisposableId } from 'fourJS/core';",
-    "import { trackedDisposableId } from '@fourjs/core';"
+    "import { trackedDisposableId } from '@danielsimonjr/fourjs/core';",
+    "import { trackedDisposableId } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Returns `0` when `DEV` is `false`.",

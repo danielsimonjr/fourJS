@@ -2,8 +2,8 @@
   "usage": "encodeFloat16(value)",
   "definition": "`encodeFloat16(value)` encodes a JavaScript number as an IEEE 754 binary16 (half-precision float) stored in an unsigned 16-bit integer, using round-to-nearest-even and finite overflow saturation.",
   "otherImports": [
-    "import { encodeFloat16 } from 'fourJS/core';",
-    "import { encodeFloat16 } from '@fourjs/core';"
+    "import { encodeFloat16 } from '@danielsimonjr/fourjs/core';",
+    "import { encodeFloat16 } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "First rounds `value` to binary32 via a module-level `Float32Array(1)`, then converts the 32-bit pattern to binary16.",
@@ -43,7 +43,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "decodeFloat16"
-  ]
+  "seeAlso": ["decodeFloat16"]
 }

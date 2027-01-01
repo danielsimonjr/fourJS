@@ -2,8 +2,8 @@
   "usage": "new SphericalHarmonics3()",
   "definition": "`SphericalHarmonics3` represents a three-band (9-coefficient) real spherical harmonics RGB radiance field and evaluates directional radiance or hemispherical diffuse irradiance.",
   "otherImports": [
-    "import { SphericalHarmonics3 } from 'fourJS/math';",
-    "import { SphericalHarmonics3 } from '@fourjs/math';"
+    "import { SphericalHarmonics3 } from '@danielsimonjr/fourjs/math';",
+    "import { SphericalHarmonics3 } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "`coefficients` is a read-only array of 9 mutable `Vector3` instances ordered by increasing degree and order: `L00`, `L1,-1`, `L1,0`, `L1,1`, `L2,-2`, `L2,-1`, `L2,0`, `L2,1`, `L2,2`, initialized to `(0, 0, 0)`.",
@@ -44,9 +44,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Vector3"
-  ],
+  "seeAlso": ["Vector3"],
   "members": {
     "coefficients": "Read-only array of 9 mutable `Vector3` linear RGB coefficients (`L00` through `L22`).",
     "getBasisAt": "Static method writing the 9 real spherical harmonic basis values at unit `direction` into `out`.",

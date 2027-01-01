@@ -2,8 +2,8 @@
   "usage": "SpaceMode",
   "definition": "`SpaceMode` is the shared vocabulary of six coordinate-frame mode names: `\"world\"`, `\"screen\"`, `\"viewport\"`, `\"camera\"`, `\"billboard\"`, and `\"local-plane\"`.",
   "otherImports": [
-    "import type { SpaceMode } from 'fourJS/core';",
-    "import type { SpaceMode } from '@fourjs/core';"
+    "import type { SpaceMode } from '@danielsimonjr/fourjs/core';",
+    "import type { SpaceMode } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`\"world\"`: the scene's world coordinate frame and the default (`DEFAULT_SPACE_MODE`).",
@@ -46,9 +46,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "DEFAULT_SPACE_MODE",
-    "SPACE_MODES",
-    "isSimulationSpaceMode"
-  ]
+  "seeAlso": ["DEFAULT_SPACE_MODE", "SPACE_MODES", "isSimulationSpaceMode"]
 }

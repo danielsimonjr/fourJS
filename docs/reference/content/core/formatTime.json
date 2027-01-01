@@ -2,8 +2,8 @@
   "usage": "formatTime(seconds, units, fractionDigits?)",
   "definition": "`formatTime(seconds, units, fractionDigits?)` converts an engine time to the selected display unit and returns a labelled string.",
   "otherImports": [
-    "import { formatTime } from 'fourJS/core';",
-    "import { formatTime } from '@fourjs/core';"
+    "import { formatTime } from '@danielsimonjr/fourjs/core';",
+    "import { formatTime } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The function converts the value with `timeToDisplay` and reads the symbol with `unitSymbol`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "timeToDisplay",
-    "unitSymbol",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["timeToDisplay", "unitSymbol", "resolveUnitSystem"]
 }

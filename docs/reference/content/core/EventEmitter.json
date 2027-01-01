@@ -2,8 +2,8 @@
   "usage": "new EventEmitter<EventMap>()",
   "definition": "`EventEmitter<EventMap>` is a typed synchronous event emitter that delivers events in registration order, applies removals immediately, defers mid-dispatch additions to the next emission, and queues re-entrant emissions of the same event type.",
   "otherImports": [
-    "import { EventEmitter } from 'fourJS/core';",
-    "import { EventEmitter } from '@fourjs/core';"
+    "import { EventEmitter } from '@danielsimonjr/fourjs/core';",
+    "import { EventEmitter } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`on(type, listener)` and `once(type, listener)` register callbacks in order and return an idempotent `Unsubscribe` function. The same callback may be registered multiple times; each registration fires independently, and `off(type, listener)` removes the earliest still-registered occurrence.",
@@ -44,10 +44,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "EventListener",
-    "Unsubscribe"
-  ],
+  "seeAlso": ["EventListener", "Unsubscribe"],
   "members": {
     "on": "Registers `listener` for `type` in registration order and returns an idempotent `Unsubscribe` function.",
     "once": "Registers `listener` for a single delivery of `type` and returns an idempotent `Unsubscribe` function.",

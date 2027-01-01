@@ -38,9 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "RgbSpaceDefinition",
-    "convertRgbColor",
-    "srgbToLinearRGBA"
-  ]
+  "seeAlso": ["RgbSpaceDefinition", "convertRgbColor", "srgbToLinearRGBA"]
 }

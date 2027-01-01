@@ -2,8 +2,8 @@
   "usage": "resetDevWarnings()",
   "definition": "`resetDevWarnings()` clears the keys remembered by `devWarnOnce`.",
   "otherImports": [
-    "import { resetDevWarnings } from 'fourJS/core';",
-    "import { resetDevWarnings } from '@fourjs/core';"
+    "import { resetDevWarnings } from '@danielsimonjr/fourjs/core';",
+    "import { resetDevWarnings } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The function clears the existing key set when the set exists. It returns `undefined` even when no warning key has been recorded.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "devWarnOnce",
-    "devWarn",
-    "setDevConsoleFunction"
-  ]
+  "seeAlso": ["devWarnOnce", "devWarn", "setDevConsoleFunction"]
 }

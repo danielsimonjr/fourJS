@@ -2,8 +2,8 @@
   "usage": "\"kilogram\" | \"gram\" | \"custom\"",
   "definition": "`MassUnit` selects the unit for displayed masses and authored mass values.",
   "otherImports": [
-    "import type { MassUnit } from 'fourJS/core';",
-    "import type { MassUnit } from '@fourjs/core';"
+    "import type { MassUnit } from '@danielsimonjr/fourjs/core';",
+    "import type { MassUnit } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The selector occupies `UnitSystem.mass`.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "UnitSystem",
-    "resolveUnitSystem",
-    "unitSymbol",
-    "massToDisplay"
-  ]
+  "seeAlso": ["UnitSystem", "resolveUnitSystem", "unitSymbol", "massToDisplay"]
 }

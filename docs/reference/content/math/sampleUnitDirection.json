@@ -2,8 +2,8 @@
   "usage": "sampleUnitDirection(source, out = new Vector3())",
   "definition": "`sampleUnitDirection(source, out?)` samples a direction uniformly over the 3D unit sphere using two draws from `source.nextFloat01()`, writes it into `out`, and returns `out`.",
   "otherImports": [
-    "import { sampleUnitDirection } from 'fourJS/math';",
-    "import { sampleUnitDirection } from '@fourjs/math';"
+    "import { sampleUnitDirection } from '@danielsimonjr/fourjs/math';",
+    "import { sampleUnitDirection } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Consumes exactly 2 draws: `angle = 2 * Math.PI * u1` (azimuth in `[0, 2*pi)` radians) and `y = 2 * u2 - 1` (uniform height in `[-1, 1)`), with `radius = Math.sqrt(1 - y * y)`.",

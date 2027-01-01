@@ -2,8 +2,8 @@
   "usage": "SimulationStep<Input>",
   "definition": "`SimulationStep<Input>` is the request payload delivered by `SplitSimulation.step(input)` to its simulation worker, pairing the caller's step `input` with the mutable `Float64Array` `state` buffer.",
   "otherImports": [
-    "import type { SimulationStep } from 'fourJS/core';",
-    "import type { SimulationStep } from '@fourjs/core';"
+    "import type { SimulationStep } from '@danielsimonjr/fourjs/core';",
+    "import type { SimulationStep } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`readonly input: Input`: the input value supplied by the host to `SplitSimulation.step(input)`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "SplitSimulation",
-    "PoolWorker",
-    "WorkerPool"
-  ]
+  "seeAlso": ["SplitSimulation", "PoolWorker", "WorkerPool"]
 }

@@ -2,8 +2,8 @@
   "usage": "timeFromDisplay(displayed, units)",
   "definition": "`timeFromDisplay(displayed, units)` converts an authored time to engine seconds.",
   "otherImports": [
-    "import { timeFromDisplay } from 'fourJS/core';",
-    "import { timeFromDisplay } from '@fourjs/core';"
+    "import { timeFromDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { timeFromDisplay } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The `millisecond` selector multiplies the displayed value by `0.001`.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "timeToDisplay",
-    "TimeUnit",
-    "resolveUnitSystem",
-    "formatTime"
-  ]
+  "seeAlso": ["timeToDisplay", "TimeUnit", "resolveUnitSystem", "formatTime"]
 }

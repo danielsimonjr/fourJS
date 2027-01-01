@@ -2,8 +2,8 @@
   "usage": "decodeFloat16(bits)",
   "definition": "`decodeFloat16(bits)` decodes a 16-bit IEEE 754 binary16 bit pattern into a JavaScript number, handling normal, subnormal, signed-zero, infinity, and `NaN` encodings.",
   "otherImports": [
-    "import { decodeFloat16 } from 'fourJS/core';",
-    "import { decodeFloat16 } from '@fourjs/core';"
+    "import { decodeFloat16 } from '@danielsimonjr/fourjs/core';",
+    "import { decodeFloat16 } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Reads bit 15 as the sign (`0x8000`), bits 14..10 as the 5-bit biased exponent (`(bits >>> 10) & 31`), and bits 9..0 as the 10-bit fraction (`bits & 1023`). Higher bits beyond bit 15 are ignored.",
@@ -42,7 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "encodeFloat16"
-  ]
+  "seeAlso": ["encodeFloat16"]
 }

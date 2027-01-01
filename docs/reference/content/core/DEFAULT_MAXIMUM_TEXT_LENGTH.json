@@ -2,8 +2,8 @@
   "usage": "DEFAULT_MAXIMUM_TEXT_LENGTH",
   "definition": "`DEFAULT_MAXIMUM_TEXT_LENGTH` is the default ceiling (`33_554_432`, 32 Mi UTF-16 code units) on JSON text length enforced by `parseUntrustedJson`.",
   "otherImports": [
-    "import { DEFAULT_MAXIMUM_TEXT_LENGTH } from 'fourJS/core';",
-    "import { DEFAULT_MAXIMUM_TEXT_LENGTH } from '@fourjs/core';"
+    "import { DEFAULT_MAXIMUM_TEXT_LENGTH } from '@danielsimonjr/fourjs/core';",
+    "import { DEFAULT_MAXIMUM_TEXT_LENGTH } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Equal to `33554432` (`32 * 1024 * 1024`) UTF-16 code units (`string.length`).",

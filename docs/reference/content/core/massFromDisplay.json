@@ -2,8 +2,8 @@
   "usage": "massFromDisplay(displayed, units)",
   "definition": "`massFromDisplay(displayed, units)` converts an authored mass from the selected display unit to world mass units.",
   "otherImports": [
-    "import { massFromDisplay } from 'fourJS/core';",
-    "import { massFromDisplay } from '@fourjs/core';"
+    "import { massFromDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { massFromDisplay } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Multiply by kilograms per display unit and divide by `scale.massToKilograms`.",

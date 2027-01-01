@@ -2,8 +2,8 @@
   "usage": "convertRgbColor(source, from, to, out = [0, 0, 0])",
   "definition": "`convertRgbColor(source, from, to, out?)` converts an RGB tuple between two D65 `RgbColorSpace` encodings without clipping, writes the result into `out`, and returns `out`.",
   "otherImports": [
-    "import { convertRgbColor } from 'fourJS/math';",
-    "import { convertRgbColor } from '@fourjs/math';"
+    "import { convertRgbColor } from '@danielsimonjr/fourjs/math';",
+    "import { convertRgbColor } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "When `from === to`, copies `source[0..2]` directly into `out` and returns `out` without applying transfer or matrix transforms.",

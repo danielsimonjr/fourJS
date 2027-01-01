@@ -2,8 +2,8 @@
   "usage": "kelvinToLinearRGB(kelvin, out = [0, 0, 0])",
   "definition": "`kelvinToLinearRGB(kelvin, out?)` approximates the linear sRGB color of a blackbody light source at correlated color temperature `kelvin` (clamped to 1000-40000 K), writes it into `out`, and returns `out`.",
   "otherImports": [
-    "import { kelvinToLinearRGB } from 'fourJS/math';",
-    "import { kelvinToLinearRGB } from '@fourjs/math';"
+    "import { kelvinToLinearRGB } from '@danielsimonjr/fourjs/math';",
+    "import { kelvinToLinearRGB } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Clamps `kelvin` to `[1000, 40000]`, sets `t = clamped / 100`, computes Tanner Helland's logarithmic and power fits in 8-bit sRGB `[0, 255]`, divides by 255, and decodes to linear light via `srgbToLinearRGB(out, out)`.",
@@ -42,8 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ColorRGB",
-    "srgbToLinearRGB"
-  ]
+  "seeAlso": ["ColorRGB", "srgbToLinearRGB"]
 }

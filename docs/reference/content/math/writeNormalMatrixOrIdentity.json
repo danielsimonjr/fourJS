@@ -38,9 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Matrix3",
-    "Matrix4",
-    "Vector3"
-  ]
+  "seeAlso": ["Matrix3", "Matrix4", "Vector3"]
 }

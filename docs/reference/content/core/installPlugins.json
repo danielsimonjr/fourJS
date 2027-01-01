@@ -2,8 +2,8 @@
   "usage": "await installPlugins(plugins, bindings?)",
   "definition": "`installPlugins(plugins, bindings?)` installs a set of plugin values with optional host capability bindings and resolves to the sealed `PluginContext`.",
   "otherImports": [
-    "import { installPlugins } from 'fourJS/core';",
-    "import { installPlugins } from '@fourjs/core';"
+    "import { installPlugins } from '@danielsimonjr/fourjs/core';",
+    "import { installPlugins } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Before running any callback, the runtime checks names, versions, engine compatibility, and dependencies. An empty or duplicate name, malformed version or range, incompatible version, missing dependency, or cycle rejects the call with a `FourError` whose code is `INVALID_APPLICATION_STATE`.",

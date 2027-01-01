@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Line3",
-    "Box3",
-    "Sphere",
-    "capsuleTriangleContact"
-  ]
+  "seeAlso": ["Line3", "Box3", "Sphere", "capsuleTriangleContact"]
 }

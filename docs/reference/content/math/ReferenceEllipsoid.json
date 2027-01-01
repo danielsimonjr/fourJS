@@ -2,8 +2,8 @@
   "usage": "{ semiMajorAxis: number; firstEccentricitySquared: number }",
   "definition": "`ReferenceEllipsoid` is the interface specifying the equatorial radius `semiMajorAxis` and squared eccentricity `firstEccentricitySquared` of a rotational reference ellipsoid.",
   "otherImports": [
-    "import type { ReferenceEllipsoid } from 'fourJS/math';",
-    "import type { ReferenceEllipsoid } from '@fourjs/math';"
+    "import type { ReferenceEllipsoid } from '@danielsimonjr/fourjs/math';",
+    "import type { ReferenceEllipsoid } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The interface exists only at compile time with two required properties: `semiMajorAxis` (must be positive and finite) and `firstEccentricitySquared` (must lie in `[0, 1)`).",

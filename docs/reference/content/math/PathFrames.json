@@ -2,8 +2,8 @@
   "usage": "{ readonly tangents: readonly Vector3[]; readonly normals: readonly Vector3[]; readonly binormals: readonly Vector3[]; }",
   "definition": "`PathFrames` is the interface returned by `computePathFrames`, holding parallel arrays of unit `tangents`, `normals`, and `binormals` along a sampled path.",
   "otherImports": [
-    "import type { PathFrames } from 'fourJS/math';",
-    "import type { PathFrames } from '@fourjs/math';"
+    "import type { PathFrames } from '@danielsimonjr/fourjs/math';",
+    "import type { PathFrames } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The interface exists only at compile time and has three read-only array properties: `tangents`, `normals`, and `binormals`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "computePathFrames",
-    "Vector3",
-    "Quaternion"
-  ]
+  "seeAlso": ["computePathFrames", "Vector3", "Quaternion"]
 }

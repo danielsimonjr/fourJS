@@ -2,8 +2,8 @@
   "usage": "new PluginHost(capabilities?)",
   "definition": "`new PluginHost(capabilities?)` creates a standalone host for capability bindings and explicit plugin installation and removal.",
   "otherImports": [
-    "import { PluginHost } from 'fourJS/core';",
-    "import { PluginHost } from '@fourjs/core';"
+    "import { PluginHost } from '@danielsimonjr/fourjs/core';",
+    "import { PluginHost } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`provide(capability, value)` and `add(plugin)` append a binding or plugin and return the host for chaining. `added` lists all added plugins in insertion order.",

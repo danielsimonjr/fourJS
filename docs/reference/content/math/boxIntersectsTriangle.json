@@ -38,9 +38,5 @@
       "output": "false"
     }
   ],
-  "seeAlso": [
-    "Box3",
-    "Triangle",
-    "capsuleTriangleContact"
-  ]
+  "seeAlso": ["Box3", "Triangle", "capsuleTriangleContact"]
 }

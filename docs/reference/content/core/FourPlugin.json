@@ -2,8 +2,8 @@
   "usage": "{ name, version, dependencies?, engineRange?, install(context), uninstall?(context) }",
   "definition": "`FourPlugin` describes a plugin value with an installation callback and optional dependency, compatibility, and cleanup declarations.",
   "otherImports": [
-    "import type { FourPlugin } from 'fourJS/core';",
-    "import type { FourPlugin } from '@fourjs/core';"
+    "import type { FourPlugin } from '@danielsimonjr/fourjs/core';",
+    "import type { FourPlugin } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Provide a non-empty `name` and a `version` in `X.Y.Z` form. Plugin names must be unique within an installation set.",

@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Box2",
-    "Sphere",
-    "Vector3",
-    "boxIntersectsTriangle"
-  ]
+  "seeAlso": ["Box2", "Sphere", "Vector3", "boxIntersectsTriangle"]
 }

@@ -2,8 +2,8 @@
   "usage": "JsonValue",
   "definition": "`JsonValue` is the recursive readonly TypeScript union of values that `JSON.stringify` can represent losslessly: `null`, `boolean`, `number`, `string`, readonly arrays of `JsonValue`, and readonly plain records of `JsonValue`.",
   "otherImports": [
-    "import type { JsonValue } from 'fourJS/core';",
-    "import type { JsonValue } from '@fourjs/core';"
+    "import type { JsonValue } from '@danielsimonjr/fourjs/core';",
+    "import type { JsonValue } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Excludes non-JSON JavaScript values such as `undefined`, functions, `symbol`, `bigint`, `Date`, and `Map` at the type level.",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "cloneJsonValue",
-    "parseUntrustedJson",
-    "UntrustedJsonLimits"
-  ]
+  "seeAlso": ["cloneJsonValue", "parseUntrustedJson", "UntrustedJsonLimits"]
 }

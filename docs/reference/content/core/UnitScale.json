@@ -2,8 +2,8 @@
   "usage": "{ lengthToMeters, massToKilograms }",
   "definition": "`UnitScale` gives the SI equivalent of one world length unit and one world mass unit.",
   "otherImports": [
-    "import type { UnitScale } from 'fourJS/core';",
-    "import type { UnitScale } from '@fourjs/core';"
+    "import type { UnitScale } from '@danielsimonjr/fourjs/core';",
+    "import type { UnitScale } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The read-only factors express metres per world length unit and kilograms per world mass unit.",

@@ -2,8 +2,8 @@
   "usage": "disposeAll(items)",
   "definition": "`disposeAll(items)` calls `dispose()` on every item in an iterable in reverse insertion order, continuing past failures and re-throwing the first error encountered.",
   "otherImports": [
-    "import { disposeAll } from 'fourJS/core';",
-    "import { disposeAll } from '@fourjs/core';"
+    "import { disposeAll } from '@danielsimonjr/fourjs/core';",
+    "import { disposeAll } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Materializes `items` with `[...items].reverse()` so resources acquired later (for example, a render target or joint) are torn down before the resources they depend on (a device or body).",
@@ -44,7 +44,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Disposable"
-  ]
+  "seeAlso": ["Disposable"]
 }

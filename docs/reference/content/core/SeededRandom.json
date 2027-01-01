@@ -2,8 +2,8 @@
   "usage": "new SeededRandom(seed)",
   "definition": "`SeededRandom` is a deterministic xorshift128 pseudo-random number stream initialized from a single finite number that is reduced to a uint32 seed.",
   "otherImports": [
-    "import { SeededRandom } from 'fourJS/core';",
-    "import { SeededRandom } from '@fourjs/core';"
+    "import { SeededRandom } from '@danielsimonjr/fourjs/core';",
+    "import { SeededRandom } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Uses Marsaglia's xorshift128 generator with shift triple `(11, 8, 19)` and period `2^128 - 1`. The four internal uint32 state words are expanded from `seed >>> 0` via a SplitMix32-style avalanche (`0x9e3779b9`, `0x21f0aaad`, `0x735a2d97`), with the first word OR-ed with `1` so the all-zero absorbing state is unreachable.",
@@ -43,10 +43,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "CHECKSUM_SEED",
-    "appendChecksumFloat"
-  ],
+  "seeAlso": ["CHECKSUM_SEED", "appendChecksumFloat"],
   "members": {
     "seed": "Read-only uint32 seed reduced from the constructor argument via `seed >>> 0`.",
     "reset": "Rewinds the internal xorshift128 state to `this.seed` and returns `this`.",

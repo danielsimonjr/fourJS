@@ -2,8 +2,8 @@
   "usage": "string | readonly ScalarColorStop[]",
   "definition": "`ScalarColorPalette` is the union of either a registered palette name (`string`) or an authored array of `ScalarColorStop` entries accepted by `ScalarColorMap`.",
   "otherImports": [
-    "import type { ScalarColorPalette } from 'fourJS/math';",
-    "import type { ScalarColorPalette } from '@fourjs/math';"
+    "import type { ScalarColorPalette } from '@danielsimonjr/fourjs/math';",
+    "import type { ScalarColorPalette } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The type is `string | readonly ScalarColorStop[]` and exists only at compile time.",
@@ -42,8 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ScalarColorStop",
-    "ScalarColorMap"
-  ]
+  "seeAlso": ["ScalarColorStop", "ScalarColorMap"]
 }

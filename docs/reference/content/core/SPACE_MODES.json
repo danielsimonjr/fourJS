@@ -2,8 +2,8 @@
   "usage": "SPACE_MODES",
   "definition": "`SPACE_MODES` is the frozen array of all six `SpaceMode` names in declaration order: `[\"world\", \"screen\", \"viewport\", \"camera\", \"billboard\", \"local-plane\"]`.",
   "otherImports": [
-    "import { SPACE_MODES } from 'fourJS/core';",
-    "import { SPACE_MODES } from '@fourjs/core';"
+    "import { SPACE_MODES } from '@danielsimonjr/fourjs/core';",
+    "import { SPACE_MODES } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Created with `Object.freeze([...])` so callers cannot mutate, sort, or splice the shared array.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "SpaceMode",
-    "DEFAULT_SPACE_MODE",
-    "isSimulationSpaceMode"
-  ]
+  "seeAlso": ["SpaceMode", "DEFAULT_SPACE_MODE", "isSimulationSpaceMode"]
 }

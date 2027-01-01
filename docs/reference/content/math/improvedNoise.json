@@ -2,8 +2,8 @@
   "usage": "improvedNoise(x, y, z)",
   "definition": "`improvedNoise(x, y, z)` evaluates Ken Perlin's deterministic 3D improved gradient noise at coordinates `(x, y, z)`.",
   "otherImports": [
-    "import { improvedNoise } from 'fourJS/math';",
-    "import { improvedNoise } from '@fourjs/math';"
+    "import { improvedNoise } from '@danielsimonjr/fourjs/math';",
+    "import { improvedNoise } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Uses Ken Perlin's fixed 256-entry reference permutation table, so the same `(x, y, z)` always returns the same number.",
@@ -43,8 +43,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "SimplexNoise",
-    "MathUtils"
-  ]
+  "seeAlso": ["SimplexNoise", "MathUtils"]
 }

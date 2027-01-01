@@ -37,9 +37,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "srgbToLinear",
-    "linearToSrgbRGBA",
-    "srgbToLinearRGB"
-  ]
+  "seeAlso": ["srgbToLinear", "linearToSrgbRGBA", "srgbToLinearRGB"]
 }

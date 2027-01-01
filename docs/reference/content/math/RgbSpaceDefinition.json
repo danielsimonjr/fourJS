@@ -2,8 +2,8 @@
   "usage": "{ readonly primaries; readonly whitePoint; readonly transfer; readonly toXYZ; readonly fromXYZ; readonly luminanceCoefficients; ... }",
   "definition": "`RgbSpaceDefinition` is the interface describing an RGB color space's primaries, white point, transfer function, row-major XYZ conversion matrices, and luminance weights for `ColorManagement`.",
   "otherImports": [
-    "import type { RgbSpaceDefinition } from 'fourJS/math';",
-    "import type { RgbSpaceDefinition } from '@fourjs/math';"
+    "import type { RgbSpaceDefinition } from '@danielsimonjr/fourjs/math';",
+    "import type { RgbSpaceDefinition } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The interface exists only at compile time and requires `primaries` (6 CIE xy numbers `[rx, ry, gx, gy, bx, by]`), `whitePoint` (`[wx, wy]`), `transfer` (`\"linear\" | \"srgb\"`), row-major 3x3 `toXYZ` and `fromXYZ` tuples (9 numbers each), and `luminanceCoefficients` (`[red, green, blue]`).",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ColorManagement",
-    "RgbColorSpace",
-    "convertRgbaPixels"
-  ]
+  "seeAlso": ["ColorManagement", "RgbColorSpace", "convertRgbaPixels"]
 }

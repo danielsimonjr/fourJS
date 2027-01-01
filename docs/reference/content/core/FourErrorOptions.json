@@ -2,8 +2,8 @@
   "usage": "FourErrorOptions",
   "definition": "`FourErrorOptions` specifies optional structured `context` metadata and an underlying `cause` passed to the `FourError` constructor.",
   "otherImports": [
-    "import type { FourErrorOptions } from 'fourJS/core';",
-    "import type { FourErrorOptions } from '@fourjs/core';"
+    "import type { FourErrorOptions } from '@danielsimonjr/fourjs/core';",
+    "import type { FourErrorOptions } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`context?: Record<string, unknown>`: optional structured diagnostic fields assigned directly onto `error.context` when not `undefined`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "FourError",
-    "FourErrorCode",
-    "isFourError"
-  ]
+  "seeAlso": ["FourError", "FourErrorCode", "isFourError"]
 }

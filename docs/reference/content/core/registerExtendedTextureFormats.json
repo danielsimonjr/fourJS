@@ -2,8 +2,8 @@
   "usage": "registerExtendedTextureFormats()",
   "definition": "`registerExtendedTextureFormats()` installs the 28 optional BC, ETC2, EAC, and ASTC block-compressed format descriptors into `textureBlockLayouts` so texture creation and capability lookup can recognize all 31 formats.",
   "otherImports": [
-    "import { registerExtendedTextureFormats } from 'fourJS/core';",
-    "import { registerExtendedTextureFormats } from '@fourjs/core';"
+    "import { registerExtendedTextureFormats } from '@danielsimonjr/fourjs/core';",
+    "import { registerExtendedTextureFormats } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Merges the 28 extended `TextureBlockLayout` entries into the shared `textureBlockLayouts` registry via `Object.assign`, keeping those tables tree-shakeable for consumers that only need the 3 default formats (`bc7-rgba-unorm`, `etc2-rgba8unorm`, `astc-4x4-unorm`).",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "textureBlockLayouts",
-    "TextureBlockFormat",
-    "TextureBlockLayout"
-  ]
+  "seeAlso": ["textureBlockLayouts", "TextureBlockFormat", "TextureBlockLayout"]
 }

@@ -2,8 +2,8 @@
   "usage": "DEFAULT_SPACE_MODE",
   "definition": "`DEFAULT_SPACE_MODE` is the `SpaceMode` value `\"world\"`, the mode assumed when none is declared.",
   "otherImports": [
-    "import { DEFAULT_SPACE_MODE } from 'fourJS/core';",
-    "import { DEFAULT_SPACE_MODE } from '@fourjs/core';"
+    "import { DEFAULT_SPACE_MODE } from '@danielsimonjr/fourjs/core';",
+    "import { DEFAULT_SPACE_MODE } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Equals the string literal `\"world\"`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "SpaceMode",
-    "SPACE_MODES",
-    "isSimulationSpaceMode"
-  ]
+  "seeAlso": ["SpaceMode", "SPACE_MODES", "isSimulationSpaceMode"]
 }

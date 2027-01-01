@@ -2,8 +2,8 @@
   "usage": "computePathFrames(path, segments, closed = false)",
   "definition": "`computePathFrames(path, segments, closed?)` computes `segments + 1` right-handed orthonormal `(tangent, normal, binormal)` frames along `path` using parallel transport, optionally distributing residual twist around a closed loop.",
   "otherImports": [
-    "import { computePathFrames } from 'fourJS/math';",
-    "import { computePathFrames } from '@fourjs/math';"
+    "import { computePathFrames } from '@danielsimonjr/fourjs/math';",
+    "import { computePathFrames } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "`segments` must be a positive safe integer; otherwise `computePathFrames` throws `RangeError(\"Path frames need a positive integer segment count.\")`.",
@@ -44,9 +44,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "PathFrames",
-    "Vector3",
-    "Quaternion"
-  ]
+  "seeAlso": ["PathFrames", "Vector3", "Quaternion"]
 }

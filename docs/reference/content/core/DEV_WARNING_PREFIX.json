@@ -2,8 +2,8 @@
   "usage": "DEV_WARNING_PREFIX",
   "definition": "`DEV_WARNING_PREFIX` is the string prefix that the core diagnostic helpers add to their messages.",
   "otherImports": [
-    "import { DEV_WARNING_PREFIX } from 'fourJS/core';",
-    "import { DEV_WARNING_PREFIX } from '@fourjs/core';"
+    "import { DEV_WARNING_PREFIX } from '@danielsimonjr/fourjs/core';",
+    "import { DEV_WARNING_PREFIX } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The prefix is the literal string `\"[fourJS]\"`.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "devLog",
-    "devWarn",
-    "devError",
-    "DevConsoleFunction"
-  ]
+  "seeAlso": ["devLog", "devWarn", "devError", "DevConsoleFunction"]
 }

@@ -2,8 +2,8 @@
   "usage": "PoolWorker<Input, Output, Transfer>",
   "definition": "`PoolWorker<Input, Output, Transfer>` is the minimal structural worker interface required by `WorkerPool` and `SplitSimulation`, matching the request/reply subset of a browser `Worker`.",
   "otherImports": [
-    "import type { PoolWorker } from 'fourJS/core';",
-    "import type { PoolWorker } from '@fourjs/core';"
+    "import type { PoolWorker } from '@danielsimonjr/fourjs/core';",
+    "import type { PoolWorker } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`postMessage(message: Input, transfer: Transfer[]): void`: sends one request payload and its transferable list to the worker.",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "WorkerPool",
-    "SplitSimulation",
-    "SimulationStep"
-  ]
+  "seeAlso": ["WorkerPool", "SplitSimulation", "SimulationStep"]
 }

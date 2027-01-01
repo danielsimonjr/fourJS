@@ -2,8 +2,8 @@
   "usage": "lengthFromDisplay(displayed, units)",
   "definition": "`lengthFromDisplay(displayed, units)` converts an authored length from the selected display unit to world length units.",
   "otherImports": [
-    "import { lengthFromDisplay } from 'fourJS/core';",
-    "import { lengthFromDisplay } from '@fourjs/core';"
+    "import { lengthFromDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { lengthFromDisplay } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Multiply by metres per display unit and divide by `scale.lengthToMeters`.",

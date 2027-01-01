@@ -2,8 +2,8 @@
   "usage": "SI_UNITS",
   "definition": "`SI_UNITS` is the shared unit system with metre, kilogram, second, and radian selectors and both scale factors set to one.",
   "otherImports": [
-    "import { SI_UNITS } from 'fourJS/core';",
-    "import { SI_UNITS } from '@fourjs/core';"
+    "import { SI_UNITS } from '@danielsimonjr/fourjs/core';",
+    "import { SI_UNITS } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The object and its nested `scale` are frozen.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "UnitSystem",
-    "UnitScale",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["UnitSystem", "UnitScale", "resolveUnitSystem"]
 }

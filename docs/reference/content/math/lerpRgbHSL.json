@@ -2,8 +2,8 @@
   "usage": "lerpRgbHSL(from, to, alpha, out)",
   "definition": "`lerpRgbHSL(from, to, alpha, out)` converts `from` and `to` to HSL, linearly interpolates each HSL channel by `alpha` (allowing extrapolation), converts back to RGB in `out`, and returns `out`.",
   "otherImports": [
-    "import { lerpRgbHSL } from 'fourJS/math';",
-    "import { lerpRgbHSL } from '@fourjs/math';"
+    "import { lerpRgbHSL } from '@danielsimonjr/fourjs/math';",
+    "import { lerpRgbHSL } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Computes `[h, s, l] = rgbToHSL(from, [0, 0, 0])` and `[bh, bs, bl] = rgbToHSL(to, out)`, then evaluates `hslToRGB([h + (bh - h) * alpha, s + (bs - s) * alpha, l + (bl - l) * alpha], out)`.",
@@ -42,11 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "offsetRgbHSL",
-    "rgbToHSL",
-    "hslToRGB",
-    "ColorHSL",
-    "ColorRGB"
-  ]
+  "seeAlso": ["offsetRgbHSL", "rgbToHSL", "hslToRGB", "ColorHSL", "ColorRGB"]
 }

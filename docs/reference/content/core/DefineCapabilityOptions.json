@@ -2,8 +2,8 @@
   "usage": "{ revocable? }",
   "definition": "`DefineCapabilityOptions` supplies the optional `revocable` flag for a capability token created by `defineCapability`.",
   "otherImports": [
-    "import type { DefineCapabilityOptions } from 'fourJS/core';",
-    "import type { DefineCapabilityOptions } from '@fourjs/core';"
+    "import type { DefineCapabilityOptions } from '@danielsimonjr/fourjs/core';",
+    "import type { DefineCapabilityOptions } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Omit `revocable` or pass `false` to create a non-revocable token. Pass `true` to create a revocable token.",

@@ -38,8 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Cylindrical",
-    "Vector3"
-  ]
+  "seeAlso": ["Cylindrical", "Vector3"]
 }

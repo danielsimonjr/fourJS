@@ -2,8 +2,8 @@
   "usage": "isSimulationSpaceMode(mode)",
   "definition": "`isSimulationSpaceMode(mode)` returns `true` if and only if `mode` is `\"world\"` or `\"local-plane\"`, the two `SpaceMode` values in which physics simulation normally operates.",
   "otherImports": [
-    "import { isSimulationSpaceMode } from 'fourJS/core';",
-    "import { isSimulationSpaceMode } from '@fourjs/core';"
+    "import { isSimulationSpaceMode } from '@danielsimonjr/fourjs/core';",
+    "import { isSimulationSpaceMode } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Evaluates `mode === \"world\" || mode === \"local-plane\"`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "SpaceMode",
-    "DEFAULT_SPACE_MODE",
-    "SPACE_MODES"
-  ]
+  "seeAlso": ["SpaceMode", "DEFAULT_SPACE_MODE", "SPACE_MODES"]
 }

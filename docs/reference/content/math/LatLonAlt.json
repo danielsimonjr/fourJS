@@ -2,8 +2,8 @@
   "usage": "{ lat: number; lon: number; alt: number }",
   "definition": "`LatLonAlt` extends `LatLon` with `alt`, the ellipsoidal height measured along the geodetic normal in the same units as the ellipsoid's `semiMajorAxis`.",
   "otherImports": [
-    "import type { LatLonAlt } from 'fourJS/math';",
-    "import type { LatLonAlt } from '@fourjs/math';"
+    "import type { LatLonAlt } from '@danielsimonjr/fourjs/math';",
+    "import type { LatLonAlt } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The interface exists only at compile time and defines `lat` (radians), `lon` (east-positive radians), and `alt` (height above the reference ellipsoid in ellipsoid units, meters for `Wgs84Ellipsoid`).",

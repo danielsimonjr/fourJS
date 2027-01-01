@@ -2,8 +2,8 @@
   "usage": "ComponentHostBinding",
   "definition": "`ComponentHostBinding` is the mutable `{ host: ComponentHost | null }` view of `Component.host` used by `ComponentRegistry` to bind a component on attach and clear it on detach.",
   "otherImports": [
-    "import type { ComponentHostBinding } from 'fourJS/core';",
-    "import type { ComponentHostBinding } from '@fourjs/core';"
+    "import type { ComponentHostBinding } from '@danielsimonjr/fourjs/core';",
+    "import type { ComponentHostBinding } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Declares a single writable property `host: ComponentHost | null`, mirroring the `readonly host` property on `Component`.",

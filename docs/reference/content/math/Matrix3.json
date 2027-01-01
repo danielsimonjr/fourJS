@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Matrix2",
-    "Matrix4",
-    "Vector3",
-    "writeNormalMatrixOrIdentity"
-  ]
+  "seeAlso": ["Matrix2", "Matrix4", "Vector3", "writeNormalMatrixOrIdentity"]
 }

@@ -2,8 +2,8 @@
   "usage": "PluginCapability<T>",
   "definition": "`PluginCapability<T>` is a named key that associates a host capability with the type `T` of its value.",
   "otherImports": [
-    "import type { PluginCapability } from 'fourJS/core';",
-    "import type { PluginCapability } from '@fourjs/core';"
+    "import type { PluginCapability } from '@danielsimonjr/fourjs/core';",
+    "import type { PluginCapability } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`name` is the lookup key. A second token with the same name can look up the same value.",

@@ -2,8 +2,8 @@
   "usage": "defineCapability(name, options?)",
   "definition": "`defineCapability(name, options?)` creates a token for a capability the host can provide to a plugin.",
   "otherImports": [
-    "import { defineCapability } from 'fourJS/core';",
-    "import { defineCapability } from '@fourjs/core';"
+    "import { defineCapability } from '@danielsimonjr/fourjs/core';",
+    "import { defineCapability } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The result has `name` and `revocable` fields. The function uses `false` when `options.revocable` is omitted.",

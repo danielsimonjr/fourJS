@@ -2,8 +2,8 @@
   "usage": "rgbToHSV(rgb, out)",
   "definition": "`rgbToHSV([r, g, b], out)` converts an RGB tuple into `[hue, saturation, value]` (hue in turns), writes the result into `out`, and returns `out`.",
   "otherImports": [
-    "import { rgbToHSV } from 'fourJS/math';",
-    "import { rgbToHSV } from '@fourjs/math';"
+    "import { rgbToHSV } from '@danielsimonjr/fourjs/math';",
+    "import { rgbToHSV } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Computes `value = Math.max(r, g, b)` and `chroma = value - Math.min(r, g, b)`.",
@@ -42,10 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "hsvToRGB",
-    "ColorHSV",
-    "rgbToHSL",
-    "ColorRGB"
-  ]
+  "seeAlso": ["hsvToRGB", "ColorHSV", "rgbToHSL", "ColorRGB"]
 }

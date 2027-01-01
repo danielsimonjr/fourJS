@@ -2,8 +2,8 @@
   "usage": "PACKAGE_NAME",
   "definition": "`PACKAGE_NAME` is a string constant naming the fourJS math package: `\"@fourjs/math\"` in the workspace source, `\"@danielsimonjr/fourjs-math\"` in the published npm build.",
   "otherImports": [
-    "import { PACKAGE_NAME } from 'fourJS/math';",
-    "import { PACKAGE_NAME } from '@fourjs/math';"
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs/math';",
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "In the workspace source and build the value is `\"@fourjs/math\"`, which matches the name in `packages/math/package.json`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "MathUtils",
-    "constructionCount",
-    "resetConstructionCount"
-  ]
+  "seeAlso": ["MathUtils", "constructionCount", "resetConstructionCount"]
 }

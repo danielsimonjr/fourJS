@@ -2,8 +2,8 @@
   "usage": "radixSort(values, options?)",
   "definition": "`radixSort(values, options?)` stably sorts an array or typed array in place by unsigned 32-bit integer keys using four 8-bit LSD radix passes.",
   "otherImports": [
-    "import { radixSort } from 'fourJS/core';",
-    "import { radixSort } from '@fourjs/core';"
+    "import { radixSort } from '@danielsimonjr/fourjs/core';",
+    "import { radixSort } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Supports two call forms: sorting numeric sequences directly (default `key = Number`) or sorting arbitrary records via `options.key(value)` returning a numeric key.",
@@ -45,7 +45,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "RadixSortOptions"
-  ]
+  "seeAlso": ["RadixSortOptions"]
 }

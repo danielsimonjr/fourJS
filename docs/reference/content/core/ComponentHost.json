@@ -2,8 +2,8 @@
   "usage": "ComponentHost",
   "definition": "`ComponentHost` is the structural host interface exposed to attached `Component` instances, providing `addComponent`, `getComponent`, and `removeComponent` without coupling `@fourjs/core` to `@fourjs/scene`.",
   "otherImports": [
-    "import type { ComponentHost } from 'fourJS/core';",
-    "import type { ComponentHost } from '@fourjs/core';"
+    "import type { ComponentHost } from '@danielsimonjr/fourjs/core';",
+    "import type { ComponentHost } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`addComponent<T extends Component>(component: T): T`: attaches a component to the host and returns it. In `ComponentRegistry`, adding a different instance with an already-attached `typeName` detaches the old instance without disposing it, and a missing string `typeName` throws `FourError` (`\"INVALID_SCENE_GRAPH\"`).",

@@ -2,8 +2,8 @@
   "usage": "latLonFromDegrees(latitude, longitude, out)",
   "definition": "`latLonFromDegrees(latitude, longitude, out)` converts `latitude` and `longitude` from degrees to radians, writes them to `out.lat` and `out.lon`, and returns `out`.",
   "otherImports": [
-    "import { latLonFromDegrees } from 'fourJS/math';",
-    "import { latLonFromDegrees } from '@fourjs/math';"
+    "import { latLonFromDegrees } from '@danielsimonjr/fourjs/math';",
+    "import { latLonFromDegrees } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Multiplies both inputs by `MathUtils.DEG2RAD` (`Math.PI / 180`) via `MathUtils.degToRad`.",

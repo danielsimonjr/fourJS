@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Vector2",
-    "Vector4",
-    "Matrix4",
-    "Quaternion"
-  ]
+  "seeAlso": ["Vector2", "Vector4", "Matrix4", "Quaternion"]
 }

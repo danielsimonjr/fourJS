@@ -2,8 +2,8 @@
   "usage": "resetLeakRegistry()",
   "definition": "`resetLeakRegistry()` clears the pending finalized-leak queue and id lookup table, resets the next tracking id back to `1`, and drops the shared `FinalizationRegistry` reference for test isolation.",
   "otherImports": [
-    "import { resetLeakRegistry } from 'fourJS/core';",
-    "import { resetLeakRegistry } from '@fourjs/core';"
+    "import { resetLeakRegistry } from '@danielsimonjr/fourjs/core';",
+    "import { resetLeakRegistry } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Clears the internal `byId` map, empties the `pending` leak queue, resets `nextId` to `1`, and sets the lazy `registry` reference to `undefined`.",

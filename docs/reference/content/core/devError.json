@@ -2,8 +2,8 @@
   "usage": "devError(message, ...details)",
   "definition": "`devError(message, ...details)` reports an error diagnostic when `DEV` is `true`.",
   "otherImports": [
-    "import { devError } from 'fourJS/core';",
-    "import { devError } from '@fourjs/core';"
+    "import { devError } from '@danielsimonjr/fourjs/core';",
+    "import { devError } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The dispatcher sends level `\"error\"` and the message prefixed with `\"[fourJS] \"` to the installed handler. It calls `console.error` when the handler is `null`.",

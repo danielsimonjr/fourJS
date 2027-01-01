@@ -2,8 +2,8 @@
   "usage": "formatMass(worldMass, units, fractionDigits?)",
   "definition": "`formatMass(worldMass, units, fractionDigits?)` converts an engine mass to the selected display unit and returns a labelled string.",
   "otherImports": [
-    "import { formatMass } from 'fourJS/core';",
-    "import { formatMass } from '@fourjs/core';"
+    "import { formatMass } from '@danielsimonjr/fourjs/core';",
+    "import { formatMass } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The function converts the value with `massToDisplay` and reads the symbol with `unitSymbol`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "massToDisplay",
-    "unitSymbol",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["massToDisplay", "unitSymbol", "resolveUnitSystem"]
 }

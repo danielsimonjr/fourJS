@@ -2,8 +2,8 @@
   "usage": "disposeTracked(resource)",
   "definition": "`disposeTracked(resource)` marks a tracked object as properly disposed and unregisters it from the `FinalizationRegistry`, preventing a later finalization from reporting a leak.",
   "otherImports": [
-    "import { disposeTracked } from 'fourJS/core';",
-    "import { disposeTracked } from '@fourjs/core';"
+    "import { disposeTracked } from '@danielsimonjr/fourjs/core';",
+    "import { disposeTracked } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "No-op in production (`DEV` is `false`) and when `resource` is not currently tracked.",

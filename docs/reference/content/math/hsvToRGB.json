@@ -2,8 +2,8 @@
   "usage": "hsvToRGB(hsv, out)",
   "definition": "`hsvToRGB([h, s, v], out)` converts a `ColorHSV` tuple (hue in turns, saturation, value) into normalized RGB written into `out`, and returns `out`.",
   "otherImports": [
-    "import { hsvToRGB } from 'fourJS/math';",
-    "import { hsvToRGB } from '@fourjs/math';"
+    "import { hsvToRGB } from '@danielsimonjr/fourjs/math';",
+    "import { hsvToRGB } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Wraps hue modulo 1 turn via `h - Math.floor(h)` (so negative hues and hues `>= 1` wrap periodically) and clamps both `s` and `v` to `[0, 1]`.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "rgbToHSV",
-    "ColorHSV",
-    "hslToRGB",
-    "ColorRGB"
-  ]
+  "seeAlso": ["rgbToHSV", "ColorHSV", "hslToRGB", "ColorRGB"]
 }

@@ -2,8 +2,8 @@
   "usage": "reportFinalized(id)",
   "definition": "`reportFinalized(id)` marks tracking record `id` as garbage-collected, enqueueing it for `auditFinalizedLeaks()` if the resource was never passed to `disposeTracked`.",
   "otherImports": [
-    "import { reportFinalized } from 'fourJS/core';",
-    "import { reportFinalized } from '@fourjs/core';"
+    "import { reportFinalized } from '@danielsimonjr/fourjs/core';",
+    "import { reportFinalized } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Serves as both the internal `FinalizationRegistry` held-value callback and a deterministic test hook so suites do not wait for nondeterministic garbage collection.",

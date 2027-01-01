@@ -37,9 +37,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "parseColor",
-    "srgbToLinearRGB",
-    "ColorRGB"
-  ]
+  "seeAlso": ["parseColor", "srgbToLinearRGB", "ColorRGB"]
 }

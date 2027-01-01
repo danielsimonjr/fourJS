@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Euler",
-    "Matrix4",
-    "Vector3",
-    "setQuaternionFromProperEuler"
-  ]
+  "seeAlso": ["Euler", "Matrix4", "Vector3", "setQuaternionFromProperEuler"]
 }

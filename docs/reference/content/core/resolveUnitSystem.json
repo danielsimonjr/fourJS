@@ -2,8 +2,8 @@
   "usage": "resolveUnitSystem(init?)",
   "definition": "`resolveUnitSystem(init?)` fills and validates a unit system and returns its frozen record.",
   "otherImports": [
-    "import { resolveUnitSystem } from 'fourJS/core';",
-    "import { resolveUnitSystem } from '@fourjs/core';"
+    "import { resolveUnitSystem } from '@danielsimonjr/fourjs/core';",
+    "import { resolveUnitSystem } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "With no input, the function returns the shared `SI_UNITS` object.",

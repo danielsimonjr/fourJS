@@ -2,8 +2,8 @@
   "usage": "parseUntrustedJson(text, label, limits?)",
   "definition": "`parseUntrustedJson(text, label, limits?)` parses a JSON string under explicit UTF-16 text-length and iterative nesting-depth bounds, rejecting oversized or overly nested input with `FourError` (`UNTRUSTED_INPUT_REJECTED`).",
   "otherImports": [
-    "import { parseUntrustedJson } from 'fourJS/core';",
-    "import { parseUntrustedJson } from '@fourjs/core';"
+    "import { parseUntrustedJson } from '@danielsimonjr/fourjs/core';",
+    "import { parseUntrustedJson } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Checks `text.length <= maximumTextLength` (default `DEFAULT_MAXIMUM_TEXT_LENGTH = 33_554_432`) before calling `JSON.parse`, preventing parse-tree allocation for oversized text.",

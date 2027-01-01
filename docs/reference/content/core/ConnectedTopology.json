@@ -2,8 +2,8 @@
   "usage": "ConnectedTopology",
   "definition": "`ConnectedTopology` is the union of the four connected primitive topologies accepted by `expandDrawIndices`: `\"line-loop\"`, `\"line-strip\"`, `\"triangle-strip\"`, and `\"triangle-fan\"`.",
   "otherImports": [
-    "import type { ConnectedTopology } from 'fourJS/core';",
-    "import type { ConnectedTopology } from '@fourjs/core';"
+    "import type { ConnectedTopology } from '@danielsimonjr/fourjs/core';",
+    "import type { ConnectedTopology } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`\"line-strip\"`: expands `N` vertices (`N >= 2`) into `N - 1` independent line segments (`2 * (N - 1)` indices).",
@@ -42,7 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "expandDrawIndices"
-  ]
+  "seeAlso": ["expandDrawIndices"]
 }

@@ -38,9 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "EulerOrder",
-    "Quaternion",
-    "Matrix4"
-  ]
+  "seeAlso": ["EulerOrder", "Quaternion", "Matrix4"]
 }

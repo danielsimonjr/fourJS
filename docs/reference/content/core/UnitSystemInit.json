@@ -2,8 +2,8 @@
   "usage": "{ length?, mass?, time?, angle?, scale? }",
   "definition": "`UnitSystemInit` supplies optional fields to `resolveUnitSystem`.",
   "otherImports": [
-    "import type { UnitSystemInit } from 'fourJS/core';",
-    "import type { UnitSystemInit } from '@fourjs/core';"
+    "import type { UnitSystemInit } from '@danielsimonjr/fourjs/core';",
+    "import type { UnitSystemInit } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Each display selector is optional. The `scale` record and its individual factors are also optional.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "UnitSystem",
-    "UnitScale",
-    "SI_UNITS",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["UnitSystem", "UnitScale", "SI_UNITS", "resolveUnitSystem"]
 }

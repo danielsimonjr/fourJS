@@ -2,8 +2,8 @@
   "usage": "PLUGIN_API_VERSION",
   "definition": "`PLUGIN_API_VERSION` is the plugin API version that the host checks against a plugin's `engineRange`.",
   "otherImports": [
-    "import { PLUGIN_API_VERSION } from 'fourJS/core';",
-    "import { PLUGIN_API_VERSION } from '@fourjs/core';"
+    "import { PLUGIN_API_VERSION } from '@danielsimonjr/fourjs/core';",
+    "import { PLUGIN_API_VERSION } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The current value is the string `\"0.1.0\"`. The plugin API version is independent of package versions.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "FourPlugin",
-    "satisfiesPluginRange",
-    "installPlugins"
-  ]
+  "seeAlso": ["FourPlugin", "satisfiesPluginRange", "installPlugins"]
 }

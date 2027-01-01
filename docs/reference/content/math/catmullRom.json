@@ -2,8 +2,8 @@
   "usage": "catmullRom(t, before, start, end, after)",
   "definition": "`catmullRom(t, before, start, end, after)` evaluates the uniform cubic Catmull-Rom spline span between `start` (`t = 0`) and `end` (`t = 1`) using `before` and `after` to compute endpoint tangents.",
   "otherImports": [
-    "import { catmullRom } from 'fourJS/math';",
-    "import { catmullRom } from '@fourjs/math';"
+    "import { catmullRom } from '@danielsimonjr/fourjs/math';",
+    "import { catmullRom } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The span uses uniform central-difference tangents: `startTangent = (end - before) / 2` at `t = 0` and `endTangent = (after - start) / 2` at `t = 1`.",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "quadraticBezier",
-    "cubicBezier",
-    "MathUtils"
-  ]
+  "seeAlso": ["quadraticBezier", "cubicBezier", "MathUtils"]
 }

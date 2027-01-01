@@ -2,8 +2,8 @@
   "usage": "quadraticBezier(t, start, control, end)",
   "definition": "`quadraticBezier(t, start, control, end)` evaluates the scalar quadratic Bezier polynomial `(1 - t)^2 * start + 2 * (1 - t) * t * control + t^2 * end` at parameter `t`.",
   "otherImports": [
-    "import { quadraticBezier } from 'fourJS/math';",
-    "import { quadraticBezier } from '@fourjs/math';"
+    "import { quadraticBezier } from '@danielsimonjr/fourjs/math';",
+    "import { quadraticBezier } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "At `t = 0` the value equals `start`, and at `t = 1` the value equals `end`.",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "cubicBezier",
-    "catmullRom",
-    "MathUtils"
-  ]
+  "seeAlso": ["cubicBezier", "catmullRom", "MathUtils"]
 }

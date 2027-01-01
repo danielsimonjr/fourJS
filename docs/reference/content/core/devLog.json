@@ -2,8 +2,8 @@
   "usage": "devLog(message, ...details)",
   "definition": "`devLog(message, ...details)` reports an informational diagnostic when `DEV` is `true`.",
   "otherImports": [
-    "import { devLog } from 'fourJS/core';",
-    "import { devLog } from '@fourjs/core';"
+    "import { devLog } from '@danielsimonjr/fourjs/core';",
+    "import { devLog } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The dispatcher sends level `\"log\"` and the message prefixed with `\"[fourJS] \"` to the installed handler. It calls `console.log` when the handler is `null`.",

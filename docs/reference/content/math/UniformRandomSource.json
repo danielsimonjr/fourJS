@@ -2,8 +2,8 @@
   "usage": "{ nextFloat01(): number }",
   "definition": "`UniformRandomSource` is the interface for random number streams that supply uniform floating-point samples in `[0, 1)` to sampling functions in `@danielsimonjr/fourjs/math`.",
   "otherImports": [
-    "import type { UniformRandomSource } from 'fourJS/math';",
-    "import type { UniformRandomSource } from '@fourjs/math';"
+    "import type { UniformRandomSource } from '@danielsimonjr/fourjs/math';",
+    "import type { UniformRandomSource } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The interface exists only at compile time and defines a single method: `nextFloat01(): number`.",

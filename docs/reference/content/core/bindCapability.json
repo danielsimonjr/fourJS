@@ -2,8 +2,8 @@
   "usage": "bindCapability(capability, value)",
   "definition": "`bindCapability(capability, value)` returns a binding that pairs a capability token with the value its host will provide.",
   "otherImports": [
-    "import { bindCapability } from 'fourJS/core';",
-    "import { bindCapability } from '@fourjs/core';"
+    "import { bindCapability } from '@danielsimonjr/fourjs/core';",
+    "import { bindCapability } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The token and value are returned directly in the binding. The generic signature associates the token's value type with `value` at compile time.",

@@ -2,8 +2,8 @@
   "usage": "trackDisposable(resource, label, creationSite?)",
   "definition": "`trackDisposable(resource, label, creationSite?)` registers an object with the development leak registry and `FinalizationRegistry` so garbage collection without `disposeTracked(resource)` can be reported by `auditFinalizedLeaks()`, returning a positive numeric id (or `0` in production).",
   "otherImports": [
-    "import { trackDisposable } from 'fourJS/core';",
-    "import { trackDisposable } from '@fourjs/core';"
+    "import { trackDisposable } from '@danielsimonjr/fourjs/core';",
+    "import { trackDisposable } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Returns `0` immediately without registering when `DEV` is `false`.",

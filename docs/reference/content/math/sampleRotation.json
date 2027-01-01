@@ -2,8 +2,8 @@
   "usage": "sampleRotation(source, out = new Quaternion())",
   "definition": "`sampleRotation(source, out?)` samples a uniformly distributed 3D unit rotation quaternion in `(x, y, z, w)` order using Shoemake's three-draw construction and writes it into `out`.",
   "otherImports": [
-    "import { sampleRotation } from 'fourJS/math';",
-    "import { sampleRotation } from '@fourjs/math';"
+    "import { sampleRotation } from '@danielsimonjr/fourjs/math';",
+    "import { sampleRotation } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Consumes exactly 3 draws `(u1, u2, u3)` from `source.nextFloat01()`: `a = 2 * Math.PI * u1` (radians), `b = 2 * Math.PI * u2` (radians), `r = Math.sqrt(1 - u3)`, and `s = Math.sqrt(u3)`.",

@@ -2,8 +2,8 @@
   "usage": "textureBlockLayouts",
   "definition": "`textureBlockLayouts` is the null-prototype lookup table mapping active `TextureBlockFormat` names to their `TextureBlockLayout` descriptors, pre-populated with `bc7-rgba-unorm`, `etc2-rgba8unorm`, and `astc-4x4-unorm` and extensible via `registerExtendedTextureFormats()`.",
   "otherImports": [
-    "import { textureBlockLayouts } from 'fourJS/core';",
-    "import { textureBlockLayouts } from '@fourjs/core';"
+    "import { textureBlockLayouts } from '@danielsimonjr/fourjs/core';",
+    "import { textureBlockLayouts } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Created with `__proto__: null` so prototype property names like `\"toString\"` or `\"constructor\"` cannot collide with format lookups.",

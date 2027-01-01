@@ -2,8 +2,8 @@
   "usage": "kilogramsToWorldMass(kilograms, units)",
   "definition": "`kilogramsToWorldMass(kilograms, units)` converts kilograms to world mass units.",
   "otherImports": [
-    "import { kilogramsToWorldMass } from 'fourJS/core';",
-    "import { kilogramsToWorldMass } from '@fourjs/core';"
+    "import { kilogramsToWorldMass } from '@danielsimonjr/fourjs/core';",
+    "import { kilogramsToWorldMass } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The function divides its input by `units.scale.massToKilograms`.",

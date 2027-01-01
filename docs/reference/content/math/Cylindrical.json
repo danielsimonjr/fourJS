@@ -37,8 +37,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Spherical",
-    "Vector3"
-  ]
+  "seeAlso": ["Spherical", "Vector3"]
 }

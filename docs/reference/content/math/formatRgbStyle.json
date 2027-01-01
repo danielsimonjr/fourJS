@@ -2,8 +2,8 @@
   "usage": "formatRgbStyle(rgb, space = \"srgb\", management = defaults)",
   "definition": "`formatRgbStyle(rgb, space?, management?)` converts a working RGB tuple to `space` (default `\"srgb\"`) and formats it in CSS color syntax (`rgb(r,g,b)` for `\"srgb\"`, or `color(<space> r g b)` for other spaces).",
   "otherImports": [
-    "import { formatRgbStyle } from 'fourJS/math';",
-    "import { formatRgbStyle } from '@fourjs/math';"
+    "import { formatRgbStyle } from '@danielsimonjr/fourjs/math';",
+    "import { formatRgbStyle } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Copies `[...rgb]` and converts via `management.workingToColorSpace(..., space)` without mutating the input tuple.",
@@ -43,10 +43,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "packRgbHex",
-    "unpackRgbHex",
-    "parseColor",
-    "ColorManagement"
-  ]
+  "seeAlso": ["packRgbHex", "unpackRgbHex", "parseColor", "ColorManagement"]
 }

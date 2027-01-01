@@ -2,8 +2,8 @@
   "usage": "convertRgbaPixels(management, source, from, to, output)",
   "definition": "`convertRgbaPixels(management, source, from, to, output)` converts packed straight-alpha RGBA pixels from color space `from` to `to` using `management`, writing into `output` and returning `output`.",
   "otherImports": [
-    "import { convertRgbaPixels } from 'fourJS/math';",
-    "import { convertRgbaPixels } from '@fourjs/math';"
+    "import { convertRgbaPixels } from '@danielsimonjr/fourjs/math';",
+    "import { convertRgbaPixels } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Requires `source.length % 4 === 0` and `source.length === output.length`; otherwise throws `RangeError(\"Expected equally sized buffers containing complete RGBA pixels.\")`.",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "RgbaPixelBuffer",
-    "ColorManagement",
-    "RgbSpaceDefinition"
-  ]
+  "seeAlso": ["RgbaPixelBuffer", "ColorManagement", "RgbSpaceDefinition"]
 }

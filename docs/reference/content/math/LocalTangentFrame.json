@@ -2,8 +2,8 @@
   "usage": "new LocalTangentFrame(origin, ellipsoid = Wgs84Ellipsoid, handedness = \"right\", scale = 1)",
   "definition": "`LocalTangentFrame` transforms points between Earth-centered, Earth-fixed (ECEF) coordinates and a fixed local East-Up-North/South tangent frame anchored at a geodetic `origin`.",
   "otherImports": [
-    "import { LocalTangentFrame } from 'fourJS/math';",
-    "import { LocalTangentFrame } from '@fourjs/math';"
+    "import { LocalTangentFrame } from '@danielsimonjr/fourjs/math';",
+    "import { LocalTangentFrame } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Local axes align `+X` with east and `+Y` with geodetic up; north is `-Z` when `handedness` is `\"right\"` (default) and `+Z` when `handedness` is `\"left\"`.",

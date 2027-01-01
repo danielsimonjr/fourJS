@@ -2,8 +2,8 @@
   "usage": "getDevConsoleFunction()",
   "definition": "`getDevConsoleFunction()` returns the current core diagnostic handler or `null` while diagnostics use the host console.",
   "otherImports": [
-    "import { getDevConsoleFunction } from 'fourJS/core';",
-    "import { getDevConsoleFunction } from '@fourjs/core';"
+    "import { getDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+    "import { getDevConsoleFunction } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The initial handler is `null`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "setDevConsoleFunction",
-    "DevConsoleFunction",
-    "devWarn"
-  ]
+  "seeAlso": ["setDevConsoleFunction", "DevConsoleFunction", "devWarn"]
 }

@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "DepthRange",
-    "Matrix4",
-    "Plane",
-    "Sphere"
-  ]
+  "seeAlso": ["DepthRange", "Matrix4", "Plane", "Sphere"]
 }

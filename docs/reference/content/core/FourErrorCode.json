@@ -2,8 +2,8 @@
   "usage": "FourErrorCode",
   "definition": "`FourErrorCode` is the string literal union of machine-readable error codes carried by `FourError.code`.",
   "otherImports": [
-    "import type { FourErrorCode } from 'fourJS/core';",
-    "import type { FourErrorCode } from '@fourjs/core';"
+    "import type { FourErrorCode } from '@danielsimonjr/fourjs/core';",
+    "import type { FourErrorCode } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Contains 13 engine error codes: `\"RENDERER_INITIALIZATION_FAILED\"`, `\"UNSUPPORTED_GPU_FEATURE\"`, `\"ASSET_LOAD_FAILED\"`, `\"SHADER_COMPILATION_FAILED\"`, `\"CONTEXT_LOST\"`, `\"DEVICE_LOST\"`, `\"INVALID_SCENE_GRAPH\"`, `\"INVALID_APPLICATION_STATE\"`, `\"INVALID_RENDER_GRAPH\"`, `\"PHYSICS_SOLVER_FAILED\"`, `\"SERIALIZATION_VERSION_MISMATCH\"`, `\"UNTRUSTED_INPUT_REJECTED\"`, and `\"NOT_IMPLEMENTED\"`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "FourError",
-    "FourErrorOptions",
-    "isFourError"
-  ]
+  "seeAlso": ["FourError", "FourErrorOptions", "isFourError"]
 }

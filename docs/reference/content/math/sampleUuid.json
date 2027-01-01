@@ -2,8 +2,8 @@
   "usage": "sampleUuid(source)",
   "definition": "`sampleUuid(source)` generates a lowercase RFC 4122 version-4 UUID string using four calls to `source.nextFloat01()`.",
   "otherImports": [
-    "import { sampleUuid } from 'fourJS/math';",
-    "import { sampleUuid } from '@fourjs/math';"
+    "import { sampleUuid } from '@danielsimonjr/fourjs/math';",
+    "import { sampleUuid } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Draws exactly 4 values from `source.nextFloat01()`, writes each `value * 0xffffffff` as a little-endian unsigned 32-bit integer into a 16-byte buffer, and sets the version-4 nibble (`bytes[6] = (bytes[6] & 15) | 64`) and RFC 4122 variant bits (`bytes[8] = (bytes[8] & 63) | 128`).",
@@ -42,8 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "createMulberry32",
-    "UniformRandomSource"
-  ]
+  "seeAlso": ["createMulberry32", "UniformRandomSource"]
 }

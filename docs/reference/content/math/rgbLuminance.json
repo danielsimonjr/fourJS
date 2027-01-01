@@ -2,8 +2,8 @@
   "usage": "rgbLuminance(source, space = \"linear\")",
   "definition": "`rgbLuminance(source, space?)` returns the CIE Y relative luminance of an RGB tuple in `space` (default `\"linear\"`), with diffuse D65 white `[1, 1, 1]` equal to 1.",
   "otherImports": [
-    "import { rgbLuminance } from 'fourJS/math';",
-    "import { rgbLuminance } from '@fourjs/math';"
+    "import { rgbLuminance } from '@danielsimonjr/fourjs/math';",
+    "import { rgbLuminance } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Uses the second row of the D65 RGB-to-XYZ matrix for the space's primaries: `[0.212639, 0.7151687, 0.0721923]` for sRGB/linear, `[0.2289746, 0.6917385, 0.0792869]` for Display P3, and `[0.2627002, 0.6779981, 0.0593017]` for Rec. 2020.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "RgbColorSpace",
-    "convertRgbColor",
-    "srgbToLinear"
-  ]
+  "seeAlso": ["RgbColorSpace", "convertRgbColor", "srgbToLinear"]
 }

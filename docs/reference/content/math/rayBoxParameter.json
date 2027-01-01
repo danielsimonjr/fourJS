@@ -38,9 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Ray",
-    "Box3",
-    "rayTriangleParameter"
-  ]
+  "seeAlso": ["Ray", "Box3", "rayTriangleParameter"]
 }

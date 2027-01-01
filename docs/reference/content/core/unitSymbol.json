@@ -2,8 +2,8 @@
   "usage": "unitSymbol(units, quantity)",
   "definition": "`unitSymbol(units, quantity)` returns the display symbol for a selected physical quantity.",
   "otherImports": [
-    "import { unitSymbol } from 'fourJS/core';",
-    "import { unitSymbol } from '@fourjs/core';"
+    "import { unitSymbol } from '@danielsimonjr/fourjs/core';",
+    "import { unitSymbol } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`quantity` selects the `length`, `mass`, `time`, or `angle` field.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "UnitQuantity",
-    "UnitSystem",
-    "formatLength",
-    "formatAngle"
-  ]
+  "seeAlso": ["UnitQuantity", "UnitSystem", "formatLength", "formatAngle"]
 }

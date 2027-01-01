@@ -2,8 +2,8 @@
   "usage": "new ComponentRegistry(host?)",
   "definition": "`ComponentRegistry` stores at most one attached `Component` per `typeName` in insertion order, drives attach/detach/dispose lifecycle hooks for non-re-entrant calls, and implements `ComponentHost`.",
   "otherImports": [
-    "import { ComponentRegistry } from 'fourJS/core';",
-    "import { ComponentRegistry } from '@fourjs/core';"
+    "import { ComponentRegistry } from '@danielsimonjr/fourjs/core';",
+    "import { ComponentRegistry } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "When constructed without `host`, the registry passes itself as the `ComponentHost` to attached components; a host object such as a scene `Node` passes itself (`new ComponentRegistry(this)`). Backing `Map` storage is allocated lazily on first `add` or `components` access.",

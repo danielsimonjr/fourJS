@@ -2,8 +2,8 @@
   "usage": "\"meter\" | \"centimeter\" | \"millimeter\" | \"custom\"",
   "definition": "`LengthUnit` selects the unit for displayed lengths and authored length values.",
   "otherImports": [
-    "import type { LengthUnit } from 'fourJS/core';",
-    "import type { LengthUnit } from '@fourjs/core';"
+    "import type { LengthUnit } from '@danielsimonjr/fourjs/core';",
+    "import type { LengthUnit } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The selector occupies `UnitSystem.length`.",

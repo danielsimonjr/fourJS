@@ -2,8 +2,8 @@
   "usage": "cubicBezier(t, start, firstControl, secondControl, end)",
   "definition": "`cubicBezier(t, start, firstControl, secondControl, end)` evaluates the scalar cubic Bezier polynomial `(1 - t)^3 * start + 3 * (1 - t)^2 * t * firstControl + 3 * (1 - t) * t^2 * secondControl + t^3 * end` at parameter `t`.",
   "otherImports": [
-    "import { cubicBezier } from 'fourJS/math';",
-    "import { cubicBezier } from '@fourjs/math';"
+    "import { cubicBezier } from '@danielsimonjr/fourjs/math';",
+    "import { cubicBezier } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "At `t = 0` the value equals `start`, and at `t = 1` the value equals `end`.",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "quadraticBezier",
-    "catmullRom",
-    "MathUtils"
-  ]
+  "seeAlso": ["quadraticBezier", "catmullRom", "MathUtils"]
 }

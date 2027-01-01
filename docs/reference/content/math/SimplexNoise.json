@@ -2,8 +2,8 @@
   "usage": "new SimplexNoise(random?)",
   "definition": "`SimplexNoise` generates simplex gradient noise in 2D, 3D, and 4D using either the built-in deterministic permutation table or a caller-supplied random generator.",
   "otherImports": [
-    "import { SimplexNoise } from 'fourJS/math';",
-    "import { SimplexNoise } from '@fourjs/math';"
+    "import { SimplexNoise } from '@danielsimonjr/fourjs/math';",
+    "import { SimplexNoise } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Without a `random` argument, `new SimplexNoise()` copies the fixed 256-entry reference permutation table, producing a deterministic field.",
@@ -44,11 +44,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "improvedNoise",
-    "createMulberry32",
-    "UniformRandomSource"
-  ],
+  "seeAlso": ["improvedNoise", "createMulberry32", "UniformRandomSource"],
   "members": {
     "sample2": "Samples 2D simplex gradient noise at `(x, y)`.",
     "sample3": "Samples 3D simplex gradient noise at `(x, y, z)`.",

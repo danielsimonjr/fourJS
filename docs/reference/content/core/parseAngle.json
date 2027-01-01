@@ -2,8 +2,8 @@
   "usage": "parseAngle(text)",
   "definition": "`parseAngle(text)` reads an angle labelled with `°` or `rad` and returns radians.",
   "otherImports": [
-    "import { parseAngle } from 'fourJS/core';",
-    "import { parseAngle } from '@fourjs/core';"
+    "import { parseAngle } from '@danielsimonjr/fourjs/core';",
+    "import { parseAngle } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "A signed decimal can include an exponent. The decimal separator is a point.",
@@ -42,9 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "angleFromDisplay",
-    "angleToDisplay",
-    "formatAngle"
-  ]
+  "seeAlso": ["angleFromDisplay", "angleToDisplay", "formatAngle"]
 }

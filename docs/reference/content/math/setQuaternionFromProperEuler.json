@@ -37,9 +37,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ProperEulerOrder",
-    "Quaternion",
-    "Euler"
-  ]
+  "seeAlso": ["ProperEulerOrder", "Quaternion", "Euler"]
 }

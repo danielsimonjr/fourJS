@@ -2,8 +2,8 @@
   "usage": "cloneJsonValue(value, path = \"value\")",
   "definition": "`cloneJsonValue(value, path?)` validates that `value` is lossless JSON and returns a deep-frozen copy of it.",
   "otherImports": [
-    "import { cloneJsonValue } from 'fourJS/core';",
-    "import { cloneJsonValue } from '@fourjs/core';"
+    "import { cloneJsonValue } from '@danielsimonjr/fourjs/core';",
+    "import { cloneJsonValue } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Normalizes `-0` to `0` at every nesting level and freezes every cloned array and plain object (`Object.prototype` or `null` prototype).",
@@ -43,10 +43,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "JsonValue",
-    "parseUntrustedJson",
-    "FourError",
-    "isFourError"
-  ]
+  "seeAlso": ["JsonValue", "parseUntrustedJson", "FourError", "isFourError"]
 }

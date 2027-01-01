@@ -2,8 +2,8 @@
   "usage": "ecefFromLatLonAlt(latLonAlt, ellipsoid, out)",
   "definition": "`ecefFromLatLonAlt({ lat, lon, alt }, ellipsoid, out)` converts geodetic coordinates in radians and ellipsoidal height to an Earth-centered, Earth-fixed (ECEF) Cartesian point in `out` and returns `out`.",
   "otherImports": [
-    "import { ecefFromLatLonAlt } from 'fourJS/math';",
-    "import { ecefFromLatLonAlt } from '@fourjs/math';"
+    "import { ecefFromLatLonAlt } from '@danielsimonjr/fourjs/math';",
+    "import { ecefFromLatLonAlt } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "ECEF axes follow `+X` through the equator at the prime meridian (`lat = 0, lon = 0`), `+Y` at 90 degrees east (`lat = 0, lon = pi/2`), and `+Z` through the north pole (`lat = pi/2`).",

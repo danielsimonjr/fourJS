@@ -2,8 +2,8 @@
   "usage": "RadixSortOptions<T>",
   "definition": "`RadixSortOptions<T>` configures sort direction and optional disjoint scratch storage for `radixSort`.",
   "otherImports": [
-    "import type { RadixSortOptions } from 'fourJS/core';",
-    "import type { RadixSortOptions } from '@fourjs/core';"
+    "import type { RadixSortOptions } from '@danielsimonjr/fourjs/core';",
+    "import type { RadixSortOptions } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`descending?: boolean`: when `true`, sorts from largest to smallest uint32 key while preserving stability; defaults to ascending (`false`).",
@@ -41,7 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "radixSort"
-  ]
+  "seeAlso": ["radixSort"]
 }

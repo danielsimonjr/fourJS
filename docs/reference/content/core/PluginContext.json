@@ -2,8 +2,8 @@
   "usage": "context.get(capability) | context.require(capability) | context.capabilities | context.plugins",
   "definition": "`PluginContext` gives a plugin access to the host's capability values during its lifecycle callbacks. The context also reports capability names and installed plugins.",
   "otherImports": [
-    "import type { PluginContext } from 'fourJS/core';",
-    "import type { PluginContext } from '@fourjs/core';"
+    "import type { PluginContext } from '@danielsimonjr/fourjs/core';",
+    "import type { PluginContext } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`get(capability)` looks up the token's name and returns the value or `undefined`. `require(capability)` throws a `FourError` with code `INVALID_APPLICATION_STATE` when `get` returns `undefined`.",
@@ -42,10 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "FourPlugin",
-    "PluginCapability",
-    "PluginHost",
-    "installPlugins"
-  ]
+  "seeAlso": ["FourPlugin", "PluginCapability", "PluginHost", "installPlugins"]
 }

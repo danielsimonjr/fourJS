@@ -2,8 +2,8 @@
   "usage": "CHECKSUM_SEED",
   "definition": "`CHECKSUM_SEED` is the 32-bit FNV-1a offset basis (`2166136261`, `0x811c9dc5`) used to initialize replay checksums.",
   "otherImports": [
-    "import { CHECKSUM_SEED } from 'fourJS/core';",
-    "import { CHECKSUM_SEED } from '@fourjs/core';"
+    "import { CHECKSUM_SEED } from '@danielsimonjr/fourjs/core';",
+    "import { CHECKSUM_SEED } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Equal to the unsigned 32-bit integer `2166136261` (`0x811c9dc5`).",
@@ -40,8 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "appendChecksumFloat",
-    "SeededRandom"
-  ]
+  "seeAlso": ["appendChecksumFloat", "SeededRandom"]
 }

@@ -2,8 +2,8 @@
   "usage": "new Halton2DSequence(count, baseX = 2, baseY = 3, width = 1, height = 1)",
   "definition": "`Halton2DSequence` generates a cyclic 2D sequence of centered Halton low-discrepancy offsets divided by `width` and `height` in constant storage.",
   "otherImports": [
-    "import { Halton2DSequence } from 'fourJS/math';",
-    "import { Halton2DSequence } from '@fourjs/math';"
+    "import { Halton2DSequence } from '@danielsimonjr/fourjs/math';",
+    "import { Halton2DSequence } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Constructing a sequence immediately advances to sample 1 (`index = 1`), so `x` and `y` hold the first sample before `next()` is called. Construction calls `noteConstruction()`.",
@@ -44,10 +44,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "constructionCount",
-    "createMulberry32"
-  ],
+  "seeAlso": ["constructionCount", "createMulberry32"],
   "members": {
     "x": "Read-only getter returning the current horizontal offset `(radicalInverse(index, baseX) - 0.5) / width`.",
     "y": "Read-only getter returning the current vertical offset `(radicalInverse(index, baseY) - 0.5) / height`.",

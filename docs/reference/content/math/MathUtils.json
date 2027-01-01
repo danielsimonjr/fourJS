@@ -2,8 +2,8 @@
   "usage": "MathUtils.<member>",
   "definition": "`MathUtils` is an exported utility object providing scalar arithmetic, interpolation, damping, angle conversion, power-of-two helpers, binomial coefficients, and normalized vertex-component encoding.",
   "otherImports": [
-    "import { MathUtils } from 'fourJS/math';",
-    "import { MathUtils } from '@fourjs/math';"
+    "import { MathUtils } from '@danielsimonjr/fourjs/math';",
+    "import { MathUtils } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "`DEG2RAD` is `Math.PI / 180` and `RAD2DEG` is `180 / Math.PI`; `degToRad` and `radToDeg` multiply by these constants.",

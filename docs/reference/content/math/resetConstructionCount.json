@@ -2,8 +2,8 @@
   "usage": "resetConstructionCount()",
   "definition": "`resetConstructionCount()` resets the module-level math construction counter to 0 and returns `undefined`.",
   "otherImports": [
-    "import { resetConstructionCount } from 'fourJS/math';",
-    "import { resetConstructionCount } from '@fourjs/math';"
+    "import { resetConstructionCount } from '@danielsimonjr/fourjs/math';",
+    "import { resetConstructionCount } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "After calling `resetConstructionCount()`, `constructionCount()` returns 0 until another instrumented math object is constructed.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "constructionCount",
-    "Vector3",
-    "Quaternion"
-  ]
+  "seeAlso": ["constructionCount", "Vector3", "Quaternion"]
 }

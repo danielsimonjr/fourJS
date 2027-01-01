@@ -38,9 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Vector3",
-    "Ray",
-    "Triangle"
-  ]
+  "seeAlso": ["Vector3", "Ray", "Triangle"]
 }

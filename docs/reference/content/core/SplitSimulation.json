@@ -2,8 +2,8 @@
   "usage": "new SplitSimulation<Input>(create, length, allowShared?)",
   "definition": "`SplitSimulation<Input>` drives a single stateful simulation worker one step at a time, passing a `Float64Array` state buffer across the worker boundary and returning an independent snapshot copy after each step.",
   "otherImports": [
-    "import { SplitSimulation } from 'fourJS/core';",
-    "import { SplitSimulation } from '@fourjs/core';"
+    "import { SplitSimulation } from '@danielsimonjr/fourjs/core';",
+    "import { SplitSimulation } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Validates `length` as a positive safe integer (`Number.isSafeInteger(length) && length >= 1`), throwing `RangeError` otherwise. The worker is created lazily on the first `step()` call via an internal `WorkerPool` with `limit = 1`.",
@@ -44,11 +44,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "SimulationStep",
-    "WorkerPool",
-    "PoolWorker"
-  ],
+  "seeAlso": ["SimulationStep", "WorkerPool", "PoolWorker"],
   "members": {
     "shared": "Read-only boolean indicating whether the state `Float64Array` uses shared (`SharedArrayBuffer`) storage rather than a transferable `ArrayBuffer`.",
     "step": "Advances the simulation by one step with `input`, validates the returned `Float64Array`, and resolves to a detached `slice()` snapshot.",

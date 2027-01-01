@@ -2,8 +2,8 @@
   "usage": "angleToDisplay(radians, units)",
   "definition": "`angleToDisplay(radians, units)` converts an engine angle from radians to the selected display unit.",
   "otherImports": [
-    "import { angleToDisplay } from 'fourJS/core';",
-    "import { angleToDisplay } from '@fourjs/core';"
+    "import { angleToDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { angleToDisplay } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The `degree` selector divides the input by `Math.PI / 180`.",

@@ -2,8 +2,8 @@
   "usage": "new ScalarColorMap(palette = \"rainbow\", intervals = 32)",
   "definition": "`ScalarColorMap` builds a quantized linear-RGB lookup table over a clamped scalar domain `[min, max]` for false-color sampling and RGBA legend generation.",
   "otherImports": [
-    "import { ScalarColorMap } from 'fourJS/math';",
-    "import { ScalarColorMap } from '@fourjs/math';"
+    "import { ScalarColorMap } from '@danielsimonjr/fourjs/math';",
+    "import { ScalarColorMap } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Constructs a lookup table with `intervals + 1` inclusive color entries (default `palette = \"rainbow\"`, `intervals = 32`) over default domain `[0, 1]`. `intervals` must be a positive safe integer (`>= 1`); otherwise throws `RangeError`.",
@@ -44,11 +44,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ScalarColorPalette",
-    "ScalarColorStop",
-    "ColorRGB"
-  ],
+  "seeAlso": ["ScalarColorPalette", "ScalarColorStop", "ColorRGB"],
   "members": {
     "intervals": "Read-only getter returning the number of intervals between the inclusive lookup endpoints.",
     "registerPalette": "Static method validating and registering or replacing a global named palette.",

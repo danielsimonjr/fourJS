@@ -38,9 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Box3",
-    "Capsule",
-    "Vector3"
-  ]
+  "seeAlso": ["Box3", "Capsule", "Vector3"]
 }

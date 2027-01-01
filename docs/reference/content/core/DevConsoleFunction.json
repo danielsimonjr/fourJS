@@ -2,8 +2,8 @@
   "usage": "DevConsoleFunction",
   "definition": "`DevConsoleFunction` describes the callback that receives core development diagnostics.",
   "otherImports": [
-    "import type { DevConsoleFunction } from 'fourJS/core';",
-    "import type { DevConsoleFunction } from '@fourjs/core';"
+    "import type { DevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+    "import type { DevConsoleFunction } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The callback parameters are `level: \"log\" | \"warn\" | \"error\"`, `message: string`, and `...details: unknown[]`. The declared return type is `void`.",

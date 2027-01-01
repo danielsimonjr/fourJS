@@ -2,8 +2,8 @@
   "usage": "DEFAULT_MAXIMUM_DEPTH",
   "definition": "`DEFAULT_MAXIMUM_DEPTH` is the default ceiling (`1024` levels) on JSON nesting depth enforced by `parseUntrustedJson`.",
   "otherImports": [
-    "import { DEFAULT_MAXIMUM_DEPTH } from 'fourJS/core';",
-    "import { DEFAULT_MAXIMUM_DEPTH } from '@fourjs/core';"
+    "import { DEFAULT_MAXIMUM_DEPTH } from '@danielsimonjr/fourjs/core';",
+    "import { DEFAULT_MAXIMUM_DEPTH } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Equal to `1024`, counting the parsed root value itself as level 1 (`{}` has depth 1; `{\"a\": 1}` has depth 2).",

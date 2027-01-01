@@ -2,8 +2,8 @@
   "usage": "constructionCount()",
   "definition": "`constructionCount()` returns the number of instrumented math objects constructed since the last call to `resetConstructionCount()`.",
   "otherImports": [
-    "import { constructionCount } from 'fourJS/math';",
-    "import { constructionCount } from '@fourjs/math';"
+    "import { constructionCount } from '@danielsimonjr/fourjs/math';",
+    "import { constructionCount } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The counter tracks module-level allocation instrumentation across instrumented math constructors such as `Vector3`, `Quaternion`, `Halton2DSequence`, and `LocalTangentFrame`.",

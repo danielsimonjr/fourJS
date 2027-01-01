@@ -2,8 +2,8 @@
   "usage": "Wgs84Ellipsoid",
   "definition": "`Wgs84Ellipsoid` is a frozen object containing the WGS 84 reference ellipsoid constants in meters.",
   "otherImports": [
-    "import { Wgs84Ellipsoid } from 'fourJS/math';",
-    "import { Wgs84Ellipsoid } from '@fourjs/math';"
+    "import { Wgs84Ellipsoid } from '@danielsimonjr/fourjs/math';",
+    "import { Wgs84Ellipsoid } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "`semiMajorAxis` is `6378137` m and `flattening` is `1 / 298.257223563`.",

@@ -2,8 +2,8 @@
   "usage": "Disposable",
   "definition": "`Disposable` is the fourJS interface for resources with explicit lifetime teardown via a plain `dispose(): void` method.",
   "otherImports": [
-    "import type { Disposable } from 'fourJS/core';",
-    "import type { Disposable } from '@fourjs/core';"
+    "import type { Disposable } from '@danielsimonjr/fourjs/core';",
+    "import type { Disposable } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Declares a single member: `dispose(): void`.",
@@ -41,7 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "disposeAll"
-  ]
+  "seeAlso": ["disposeAll"]
 }

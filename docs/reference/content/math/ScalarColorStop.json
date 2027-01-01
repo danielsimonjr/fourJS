@@ -2,8 +2,8 @@
   "usage": "readonly [position: number, rgb: number]",
   "definition": "`ScalarColorStop` is a read-only two-element tuple `[position, rgb]` pairing a normalized stop position in `[0, 1]` with a packed 24-bit integer color (`0x000000` to `0xffffff`) for `ScalarColorMap`.",
   "otherImports": [
-    "import type { ScalarColorStop } from 'fourJS/math';",
-    "import type { ScalarColorStop } from '@fourjs/math';"
+    "import type { ScalarColorStop } from '@danielsimonjr/fourjs/math';",
+    "import type { ScalarColorStop } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The type is `readonly [position: number, rgb: number]` and exists only at compile time.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ScalarColorPalette",
-    "ScalarColorMap",
-    "ColorRGB"
-  ]
+  "seeAlso": ["ScalarColorPalette", "ScalarColorMap", "ColorRGB"]
 }

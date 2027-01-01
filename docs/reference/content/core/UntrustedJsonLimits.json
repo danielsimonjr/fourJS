@@ -2,8 +2,8 @@
   "usage": "UntrustedJsonLimits",
   "definition": "`UntrustedJsonLimits` specifies optional text-length and nesting-depth bounds passed to `parseUntrustedJson`.",
   "otherImports": [
-    "import type { UntrustedJsonLimits } from 'fourJS/core';",
-    "import type { UntrustedJsonLimits } from '@fourjs/core';"
+    "import type { UntrustedJsonLimits } from '@danielsimonjr/fourjs/core';",
+    "import type { UntrustedJsonLimits } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`maximumTextLength?: number`: maximum document length in UTF-16 code units; defaults to `DEFAULT_MAXIMUM_TEXT_LENGTH` (`33_554_432`).",

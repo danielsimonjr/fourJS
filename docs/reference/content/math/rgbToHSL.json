@@ -37,9 +37,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "hslToRGB",
-    "rgbToHSV",
-    "ColorHSL"
-  ]
+  "seeAlso": ["hslToRGB", "rgbToHSV", "ColorHSL"]
 }

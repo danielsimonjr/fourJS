@@ -2,8 +2,8 @@
   "usage": "EventListener<Event>",
   "definition": "`EventListener<Event>` is the callback type `(event: Event) => void` invoked by `EventEmitter` when an event of the corresponding type is dispatched.",
   "otherImports": [
-    "import type { EventListener } from 'fourJS/core';",
-    "import type { EventListener } from '@fourjs/core';"
+    "import type { EventListener } from '@danielsimonjr/fourjs/core';",
+    "import type { EventListener } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Takes a single payload argument of type `Event` and has return type `void` (any return value is ignored by `EventEmitter.emit`).",
@@ -40,8 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "EventEmitter",
-    "Unsubscribe"
-  ]
+  "seeAlso": ["EventEmitter", "Unsubscribe"]
 }

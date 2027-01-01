@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "capsuleTriangleContact",
-    "Capsule",
-    "Triangle",
-    "Vector3"
-  ]
+  "seeAlso": ["capsuleTriangleContact", "Capsule", "Triangle", "Vector3"]
 }

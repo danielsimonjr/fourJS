@@ -38,10 +38,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Line3",
-    "Plane",
-    "rayBoxParameter",
-    "rayTriangleParameter"
-  ]
+  "seeAlso": ["Line3", "Plane", "rayBoxParameter", "rayTriangleParameter"]
 }

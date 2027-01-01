@@ -2,8 +2,8 @@
   "usage": "new FourError(code, message, options?)",
   "definition": "`FourError` is the standard engine `Error` subclass carrying a machine-readable `FourErrorCode`, optional structured `context`, and standard ES2022 `Error.cause`.",
   "otherImports": [
-    "import { FourError } from 'fourJS/core';",
-    "import { FourError } from '@fourjs/core';"
+    "import { FourError } from '@danielsimonjr/fourjs/core';",
+    "import { FourError } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Extends native `Error` and overrides `readonly name = \"FourError\"`.",
@@ -42,11 +42,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "FourErrorCode",
-    "FourErrorOptions",
-    "isFourError"
-  ],
+  "seeAlso": ["FourErrorCode", "FourErrorOptions", "isFourError"],
   "members": {
     "name": "Read-only string identifier always set to `\"FourError\"`.",
     "code": "Read-only `FourErrorCode` identifying the failure category.",

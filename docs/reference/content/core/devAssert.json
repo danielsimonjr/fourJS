@@ -2,8 +2,8 @@
   "usage": "devAssert(condition, code, message, context?)",
   "definition": "`devAssert(condition, code, message, context?)` throws a `FourError` when `DEV` is `true` and `condition` is `false`.",
   "otherImports": [
-    "import { devAssert } from 'fourJS/core';",
-    "import { devAssert } from '@fourjs/core';"
+    "import { devAssert } from '@danielsimonjr/fourjs/core';",
+    "import { devAssert } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "When `DEV` is `false` or the condition is `true`, the function returns `undefined`.",
@@ -42,10 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "DEV",
-    "FourError",
-    "FourErrorCode",
-    "devError"
-  ]
+  "seeAlso": ["DEV", "FourError", "FourErrorCode", "devError"]
 }

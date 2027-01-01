@@ -2,8 +2,8 @@
   "usage": "createMulberry32(seed = 1234567)",
   "definition": "`createMulberry32(seed?)` returns an independent deterministic Mulberry32 `UniformRandomSource` whose `nextFloat01()` method yields uniform floating-point numbers in `[0, 1)`.",
   "otherImports": [
-    "import { createMulberry32 } from 'fourJS/math';",
-    "import { createMulberry32 } from '@fourjs/math';"
+    "import { createMulberry32 } from '@danielsimonjr/fourjs/math';",
+    "import { createMulberry32 } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The default `seed` is `1234567`.",

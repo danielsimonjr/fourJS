@@ -2,8 +2,8 @@
   "usage": "Uint8Array | Uint8ClampedArray | Float32Array | Float64Array",
   "definition": "`RgbaPixelBuffer` is the union of typed-array types representing packed straight-alpha RGBA pixel buffers accepted by `convertRgbaPixels`.",
   "otherImports": [
-    "import type { RgbaPixelBuffer } from 'fourJS/math';",
-    "import type { RgbaPixelBuffer } from '@fourjs/math';"
+    "import type { RgbaPixelBuffer } from '@danielsimonjr/fourjs/math';",
+    "import type { RgbaPixelBuffer } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The union consists of `Uint8Array`, `Uint8ClampedArray`, `Float32Array`, and `Float64Array`, and exists only at compile time.",
@@ -42,8 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "convertRgbaPixels",
-    "ColorManagement"
-  ]
+  "seeAlso": ["convertRgbaPixels", "ColorManagement"]
 }

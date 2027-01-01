@@ -2,8 +2,8 @@
   "usage": "Float32Array | Uint32Array | Uint16Array | Uint8Array | Uint8ClampedArray | Int32Array | Int16Array | Int8Array",
   "definition": "`ComponentArray` is the union of typed-array types accepted by `MathUtils.normalize` and `MathUtils.denormalize` for normalized vertex attribute components.",
   "otherImports": [
-    "import type { ComponentArray } from 'fourJS/math';",
-    "import type { ComponentArray } from '@fourjs/math';"
+    "import type { ComponentArray } from '@danielsimonjr/fourjs/math';",
+    "import type { ComponentArray } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The union consists of `Float32Array`, `Uint32Array`, `Uint16Array`, `Uint8Array`, `Uint8ClampedArray`, `Int32Array`, `Int16Array`, and `Int8Array`.",
@@ -42,7 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "MathUtils"
-  ]
+  "seeAlso": ["MathUtils"]
 }

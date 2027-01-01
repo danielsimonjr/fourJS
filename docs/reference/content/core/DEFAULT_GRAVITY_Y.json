@@ -2,8 +2,8 @@
   "usage": "DEFAULT_GRAVITY_Y",
   "definition": "`DEFAULT_GRAVITY_Y` is the standard downward gravitational acceleration `-9.81` along the `+Y`-up axis, in units/s².",
   "otherImports": [
-    "import { DEFAULT_GRAVITY_Y } from 'fourJS/core';",
-    "import { DEFAULT_GRAVITY_Y } from '@fourjs/core';"
+    "import { DEFAULT_GRAVITY_Y } from '@danielsimonjr/fourjs/core';",
+    "import { DEFAULT_GRAVITY_Y } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Equal to `-9.81` (signed Y component, with `+Y` up in both 2D and 3D worlds).",
@@ -40,8 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "PACKAGE_NAME",
-    "CHECKSUM_SEED"
-  ]
+  "seeAlso": ["PACKAGE_NAME", "CHECKSUM_SEED"]
 }

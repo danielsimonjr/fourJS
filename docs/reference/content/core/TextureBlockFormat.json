@@ -2,8 +2,8 @@
   "usage": "TextureBlockFormat",
   "definition": "`TextureBlockFormat` is the union of all 31 native block-compressed 2D texture format identifiers supported across `@fourjs/core` (3 base formats plus 28 extended formats enabled by `registerExtendedTextureFormats`).",
   "otherImports": [
-    "import type { TextureBlockFormat } from 'fourJS/core';",
-    "import type { TextureBlockFormat } from '@fourjs/core';"
+    "import type { TextureBlockFormat } from '@danielsimonjr/fourjs/core';",
+    "import type { TextureBlockFormat } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Includes 3 built-in formats always present in `textureBlockLayouts`: `\"bc7-rgba-unorm\"`, `\"etc2-rgba8unorm\"`, and `\"astc-4x4-unorm\"`.",

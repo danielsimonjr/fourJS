@@ -2,8 +2,8 @@
   "usage": "auditFinalizedLeaks()",
   "definition": "`auditFinalizedLeaks()` drains the queue of resources finalized without `disposeTracked`, emits a deduplicated development warning for each via `devWarnOnce`, and returns the number of warnings emitted.",
   "otherImports": [
-    "import { auditFinalizedLeaks } from 'fourJS/core';",
-    "import { auditFinalizedLeaks } from '@fourjs/core';"
+    "import { auditFinalizedLeaks } from '@danielsimonjr/fourjs/core';",
+    "import { auditFinalizedLeaks } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Returns `0` without touching the queue when `DEV` is `false`.",

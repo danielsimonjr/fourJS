@@ -2,8 +2,8 @@
   "usage": "metersToWorldLength(meters, units)",
   "definition": "`metersToWorldLength(meters, units)` converts metres to world length units.",
   "otherImports": [
-    "import { metersToWorldLength } from 'fourJS/core';",
-    "import { metersToWorldLength } from '@fourjs/core';"
+    "import { metersToWorldLength } from '@danielsimonjr/fourjs/core';",
+    "import { metersToWorldLength } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The function divides its input by `units.scale.lengthToMeters`.",

@@ -2,8 +2,8 @@
   "usage": "devWarn(message, ...details)",
   "definition": "`devWarn(message, ...details)` reports a warning when `DEV` is `true`.",
   "otherImports": [
-    "import { devWarn } from 'fourJS/core';",
-    "import { devWarn } from '@fourjs/core';"
+    "import { devWarn } from '@danielsimonjr/fourjs/core';",
+    "import { devWarn } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The dispatcher sends level `\"warn\"` and the message prefixed with `\"[fourJS] \"` to the installed handler. It calls `console.warn` when the handler is `null`.",

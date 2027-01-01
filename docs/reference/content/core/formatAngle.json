@@ -2,8 +2,8 @@
   "usage": "formatAngle(radians, units, fractionDigits?)",
   "definition": "`formatAngle(radians, units, fractionDigits?)` converts an engine angle to the selected display unit and returns a labelled string.",
   "otherImports": [
-    "import { formatAngle } from 'fourJS/core';",
-    "import { formatAngle } from '@fourjs/core';"
+    "import { formatAngle } from '@danielsimonjr/fourjs/core';",
+    "import { formatAngle } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The function converts the value with `angleToDisplay` and reads the symbol with `unitSymbol`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "angleToDisplay",
-    "unitSymbol",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["angleToDisplay", "unitSymbol", "resolveUnitSystem"]
 }

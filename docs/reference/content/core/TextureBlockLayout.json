@@ -2,8 +2,8 @@
   "usage": "TextureBlockLayout",
   "definition": "`TextureBlockLayout` is a readonly tuple describing a native block-compressed GPU texture format's Vulkan format enum, byte size per block, block width (and optional non-square height), linear and sRGB WebGL enums, and required WebGL extension name(s).",
   "otherImports": [
-    "import type { TextureBlockLayout } from 'fourJS/core';",
-    "import type { TextureBlockLayout } from '@fourjs/core';"
+    "import type { TextureBlockLayout } from '@danielsimonjr/fourjs/core';",
+    "import type { TextureBlockLayout } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Tuple elements in order: `[0] vk: number`, `[1] bytes: number`, `[2] blockWidth: number`, `[3] gl: number`, `[4] glSrgb: number`, `[5] extension: string`, `[6] srgbExtension?: string`, `[7] blockHeight?: number`.",

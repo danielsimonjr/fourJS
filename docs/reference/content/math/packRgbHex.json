@@ -2,8 +2,8 @@
   "usage": "packRgbHex(rgb, space = \"srgb\", management = defaults)",
   "definition": "`packRgbHex(rgb, space?, management?)` converts a working RGB tuple into `space` (default `\"srgb\"`), clamps each channel to `[0, 1]`, rounds to 8-bit bytes, and returns a packed 24-bit integer `0xRRGGBB`.",
   "otherImports": [
-    "import { packRgbHex } from 'fourJS/math';",
-    "import { packRgbHex } from '@fourjs/math';"
+    "import { packRgbHex } from '@danielsimonjr/fourjs/math';",
+    "import { packRgbHex } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Copies `[...rgb]` before calling `management.workingToColorSpace(..., space)`, so the caller's input `rgb` tuple is never mutated.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "unpackRgbHex",
-    "formatRgbStyle",
-    "ColorManagement",
-    "ColorRGB"
-  ]
+  "seeAlso": ["unpackRgbHex", "formatRgbStyle", "ColorManagement", "ColorRGB"]
 }

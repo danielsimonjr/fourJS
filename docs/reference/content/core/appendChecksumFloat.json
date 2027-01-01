@@ -2,8 +2,8 @@
   "usage": "appendChecksumFloat(state, value)",
   "definition": "`appendChecksumFloat(state, value)` quantizes `value` onto a `1e-6` grid and folds its signed 64-bit two's-complement grid index into a 32-bit FNV-1a digest `state` without allocating.",
   "otherImports": [
-    "import { appendChecksumFloat } from 'fourJS/core';",
-    "import { appendChecksumFloat } from '@fourjs/core';"
+    "import { appendChecksumFloat } from '@danielsimonjr/fourjs/core';",
+    "import { appendChecksumFloat } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Quantizes `value` as `q = Math.round(value * 1e6)` (ties toward `+Infinity`), so `+0` and `-0` encode identically.",
@@ -42,8 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "CHECKSUM_SEED",
-    "SeededRandom"
-  ]
+  "seeAlso": ["CHECKSUM_SEED", "SeededRandom"]
 }

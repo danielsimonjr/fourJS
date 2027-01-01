@@ -2,8 +2,8 @@
   "usage": "{ lat: number; lon: number }",
   "definition": "`LatLon` is the interface representing geodetic latitude and east-positive longitude in radians.",
   "otherImports": [
-    "import type { LatLon } from 'fourJS/math';",
-    "import type { LatLon } from '@fourjs/math';"
+    "import type { LatLon } from '@danielsimonjr/fourjs/math';",
+    "import type { LatLon } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The interface exists only at compile time and has two numeric properties: `lat` (geodetic latitude in radians) and `lon` (east-positive longitude in radians).",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LatLonAlt",
-    "latLonFromDegrees",
-    "latLonToNormal"
-  ]
+  "seeAlso": ["LatLonAlt", "latLonFromDegrees", "latLonToNormal"]
 }

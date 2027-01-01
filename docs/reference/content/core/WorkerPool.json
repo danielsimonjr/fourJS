@@ -2,8 +2,8 @@
   "usage": "new WorkerPool<Input, Output, Transfer>(create?, limit?)",
   "definition": "`WorkerPool<Input, Output, Transfer>` manages a lazily created pool of `PoolWorker` instances, executing at most one request per worker at a time and dispatching queued requests in FIFO submission order.",
   "otherImports": [
-    "import { WorkerPool } from 'fourJS/core';",
-    "import { WorkerPool } from '@fourjs/core';"
+    "import { WorkerPool } from '@danielsimonjr/fourjs/core';",
+    "import { WorkerPool } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`limit` defaults to `4` and must be a positive safe integer (`Number.isSafeInteger(limit) && limit >= 1`); passing or setting an invalid value throws `RangeError`. Lowering `limit` immediately terminates idle workers above the new cap while allowing in-flight requests to finish; raising `limit` immediately drains queued requests.",
@@ -44,11 +44,7 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "PoolWorker",
-    "SplitSimulation",
-    "SimulationStep"
-  ],
+  "seeAlso": ["PoolWorker", "SplitSimulation", "SimulationStep"],
   "members": {
     "setWorkerCreator": "Replaces the factory used to construct future workers; existing workers stay in the pool.",
     "limit": "Gets or sets the maximum number of concurrent workers (positive safe integer; defaults to `4`).",

@@ -2,8 +2,8 @@
   "usage": "\"srgb\" | \"linear\" | \"display-p3\" | \"display-p3-linear\" | \"rec2020-linear\"",
   "definition": "`RgbColorSpace` is the string union of D65 RGB encodings supported by `convertRgbColor` and `rgbLuminance`.",
   "otherImports": [
-    "import type { RgbColorSpace } from 'fourJS/math';",
-    "import type { RgbColorSpace } from '@fourjs/math';"
+    "import type { RgbColorSpace } from '@danielsimonjr/fourjs/math';",
+    "import type { RgbColorSpace } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "The five values are `\"srgb\"` (sRGB primaries with sRGB transfer), `\"linear\"` (linear sRGB primaries), `\"display-p3\"` (Display P3 primaries with sRGB transfer), `\"display-p3-linear\"` (linear Display P3 primaries), and `\"rec2020-linear\"` (linear BT.2020 primaries).",

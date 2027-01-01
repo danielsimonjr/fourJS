@@ -2,8 +2,8 @@
   "usage": "offsetRgbHSL(rgb, hue, saturation, lightness, out)",
   "definition": "`offsetRgbHSL(rgb, hue, saturation, lightness, out)` converts `rgb` to HSL, adds `hue` (in turns), `saturation`, and `lightness` offsets, converts back to RGB in `out`, and returns `out`.",
   "otherImports": [
-    "import { offsetRgbHSL } from 'fourJS/math';",
-    "import { offsetRgbHSL } from '@fourjs/math';"
+    "import { offsetRgbHSL } from '@danielsimonjr/fourjs/math';",
+    "import { offsetRgbHSL } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Calls `rgbToHSL(rgb, out)` followed by `hslToRGB([h + hue, s + saturation, l + lightness], out)`.",
@@ -42,11 +42,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "lerpRgbHSL",
-    "rgbToHSL",
-    "hslToRGB",
-    "ColorHSL",
-    "ColorRGB"
-  ]
+  "seeAlso": ["lerpRgbHSL", "rgbToHSL", "hslToRGB", "ColorHSL", "ColorRGB"]
 }

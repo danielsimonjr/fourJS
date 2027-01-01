@@ -2,8 +2,8 @@
   "usage": "\"length\" | \"mass\" | \"time\" | \"angle\"",
   "definition": "`UnitQuantity` selects which physical quantity to read from a unit system.",
   "otherImports": [
-    "import type { UnitQuantity } from 'fourJS/core';",
-    "import type { UnitQuantity } from '@fourjs/core';"
+    "import type { UnitQuantity } from '@danielsimonjr/fourjs/core';",
+    "import type { UnitQuantity } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The four values match the selector keys on `UnitSystem`.",
@@ -40,10 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "UnitSystem",
-    "unitSymbol",
-    "SI_UNITS",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["UnitSystem", "unitSymbol", "SI_UNITS", "resolveUnitSystem"]
 }

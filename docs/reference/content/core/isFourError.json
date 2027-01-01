@@ -2,8 +2,8 @@
   "usage": "isFourError(value)",
   "definition": "`isFourError(value)` returns `true` if and only if `value` is an instance of `FourError`, narrowing `unknown` caught values to `FourError`.",
   "otherImports": [
-    "import { isFourError } from 'fourJS/core';",
-    "import { isFourError } from '@fourjs/core';"
+    "import { isFourError } from '@danielsimonjr/fourjs/core';",
+    "import { isFourError } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Implemented directly as `value instanceof FourError`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "FourError",
-    "FourErrorCode",
-    "FourErrorOptions"
-  ]
+  "seeAlso": ["FourError", "FourErrorCode", "FourErrorOptions"]
 }

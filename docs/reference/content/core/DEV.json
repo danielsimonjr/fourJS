@@ -2,8 +2,8 @@
   "usage": "DEV",
   "definition": "`DEV` is the development-mode flag used by the core diagnostics.",
   "otherImports": [
-    "import { DEV } from 'fourJS/core';",
-    "import { DEV } from '@fourjs/core';"
+    "import { DEV } from '@danielsimonjr/fourjs/core';",
+    "import { DEV } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The flag reads `__FOUR_DEV__` when that identifier is defined. It defaults to `true` when the identifier is absent.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "devWarn",
-    "devWarnOnce",
-    "devAssert"
-  ]
+  "seeAlso": ["devWarn", "devWarnOnce", "devAssert"]
 }

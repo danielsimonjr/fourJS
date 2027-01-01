@@ -2,8 +2,8 @@
   "usage": "{ length, mass, time, angle, scale }",
   "definition": "`UnitSystem` holds four display selectors and the two world-to-SI scale factors.",
   "otherImports": [
-    "import type { UnitSystem } from 'fourJS/core';",
-    "import type { UnitSystem } from '@fourjs/core';"
+    "import type { UnitSystem } from '@danielsimonjr/fourjs/core';",
+    "import type { UnitSystem } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The `length`, `mass`, `time`, and `angle` fields select display units.",
@@ -41,10 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "UnitSystemInit",
-    "UnitScale",
-    "SI_UNITS",
-    "resolveUnitSystem"
-  ]
+  "seeAlso": ["UnitSystemInit", "UnitScale", "SI_UNITS", "resolveUnitSystem"]
 }

@@ -2,8 +2,8 @@
   "usage": "setDevConsoleFunction(handler)",
   "definition": "`setDevConsoleFunction(handler)` sets the callback for core development diagnostics. Pass `null` to restore the host console.",
   "otherImports": [
-    "import { setDevConsoleFunction } from 'fourJS/core';",
-    "import { setDevConsoleFunction } from '@fourjs/core';"
+    "import { setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+    "import { setDevConsoleFunction } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "The setter replaces the stored handler and returns `undefined`.",

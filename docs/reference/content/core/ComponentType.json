@@ -2,8 +2,8 @@
   "usage": "ComponentType<T>",
   "definition": "`ComponentType<T>` is the constructor-and-key token type for a `Component` class, carrying `readonly typeName: string` and a constructor signature `new (...args: never[]) => T`.",
   "otherImports": [
-    "import type { ComponentType } from 'fourJS/core';",
-    "import type { ComponentType } from '@fourjs/core';"
+    "import type { ComponentType } from '@danielsimonjr/fourjs/core';",
+    "import type { ComponentType } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "`readonly typeName: string`: the lookup key used by `ComponentRegistry.get(type)`, `ComponentRegistry.has(type)`, and `ComponentHost.getComponent(type)`.",

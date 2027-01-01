@@ -2,8 +2,8 @@
   "usage": "sampleVectorComponents(source, out)",
   "definition": "`sampleVectorComponents(source, out)` fills each component of a `Vector2`, `Vector3`, or `Vector4` with independent draws from `source.nextFloat01()` and returns `out`.",
   "otherImports": [
-    "import { sampleVectorComponents } from 'fourJS/math';",
-    "import { sampleVectorComponents } from '@fourjs/math';"
+    "import { sampleVectorComponents } from '@danielsimonjr/fourjs/math';",
+    "import { sampleVectorComponents } from '@danielsimonjr/fourjs-math';"
   ],
   "details": [
     "Detects vector arity via `'w' in out` (4 draws for `Vector4`), else `'z' in out` (3 draws for `Vector3`), else 2 draws (`Vector2`).",

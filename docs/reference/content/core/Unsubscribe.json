@@ -2,8 +2,8 @@
   "usage": "Unsubscribe",
   "definition": "`Unsubscribe` is the zero-argument cleanup function `() => void` returned by `EventEmitter.on` and `EventEmitter.once` to remove that specific listener registration.",
   "otherImports": [
-    "import type { Unsubscribe } from 'fourJS/core';",
-    "import type { Unsubscribe } from '@fourjs/core';"
+    "import type { Unsubscribe } from '@danielsimonjr/fourjs/core';",
+    "import type { Unsubscribe } from '@danielsimonjr/fourjs-core';"
   ],
   "details": [
     "Idempotent: calling the same `Unsubscribe` function more than once is a no-op.",
@@ -41,8 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "EventEmitter",
-    "EventListener"
-  ]
+  "seeAlso": ["EventEmitter", "EventListener"]
 }
