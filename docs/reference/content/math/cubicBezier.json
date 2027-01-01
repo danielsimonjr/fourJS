@@ -1,0 +1,50 @@
+{
+  "usage": "cubicBezier(t, start, firstControl, secondControl, end)",
+  "definition": "`cubicBezier(t, start, firstControl, secondControl, end)` evaluates the scalar cubic Bezier polynomial `(1 - t)^3 * start + 3 * (1 - t)^2 * t * firstControl + 3 * (1 - t) * t^2 * secondControl + t^3 * end` at parameter `t`.",
+  "otherImports": [
+    "import { cubicBezier } from 'fourJS/math';",
+    "import { cubicBezier } from '@fourjs/math';"
+  ],
+  "details": [
+    "At `t = 0` the value equals `start`, and at `t = 1` the value equals `end`.",
+    "At `t = 0.5` the value is `(start + 3 * firstControl + 3 * secondControl + end) / 8`.",
+    "The parameter `t` is not clamped, so values outside `[0, 1]` extrapolate along the cubic polynomial.",
+    "The function is pure and allocates no objects."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a cubic Bezier at its endpoints and midpoint.",
+      "input": "const samples = [0, 0.5, 1].map((t) => cubicBezier(t, 0, 0, 1, 1));\nassert.deepEqual(samples, [0, 0.5, 1]);\nconsole.log(samples);",
+      "output": "[0,0.5,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Evaluate an asymmetric S-curve and extrapolate at `t = 2`.",
+      "input": "const mid = cubicBezier(0.5, 0, 4, 0, 2);\nconst ext = cubicBezier(2, 0, 0, 1, 1);\nassert.equal(mid, 1.75);\nassert.equal(ext, -4);\nconsole.log(mid, ext);",
+      "output": "1.75 -4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Degree elevation of `quadraticBezier(t, a, b, c)` into `cubicBezier(t, a, (a + 2*b)/3, (c + 2*b)/3, c)` produces identical values.",
+      "input": "import { quadraticBezier } from '@danielsimonjr/fourjs/math';\nconst a = 1, b = 5, c = 2;\nconst c1 = (a + 2 * b) / 3;\nconst c2 = (c + 2 * b) / 3;\nconst maxDiff = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => Math.abs(quadraticBezier(t, a, b, c) - cubicBezier(t, a, c1, c2, c))));\nassert.ok(maxDiff < 1e-12);\nconsole.log(maxDiff.toFixed(12));",
+      "output": "0.000000000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Cubic Bezier values are not bounded by `[start, end]` when control points lie outside that interval, and `t` is not clamped.",
+      "input": "const overshoot = cubicBezier(0.5, 0, 4, 4, 0);\nassert.equal(overshoot, 3);\nconsole.log(overshoot);",
+      "output": "3",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "quadraticBezier",
+    "catmullRom",
+    "MathUtils"
+  ]
+}

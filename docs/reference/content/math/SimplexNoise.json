@@ -1,0 +1,57 @@
+{
+  "usage": "new SimplexNoise(random?)",
+  "definition": "`SimplexNoise` generates simplex gradient noise in 2D, 3D, and 4D using either the built-in deterministic permutation table or a caller-supplied random generator.",
+  "otherImports": [
+    "import { SimplexNoise } from 'fourJS/math';",
+    "import { SimplexNoise } from '@fourjs/math';"
+  ],
+  "details": [
+    "Without a `random` argument, `new SimplexNoise()` copies the fixed 256-entry reference permutation table, producing a deterministic field.",
+    "When `random` is provided, the constructor calls `random()` 256 times and stores `Math.floor(n * 256)` into the 256-byte hash table. Each return value must satisfy `n >= 0 && n < 1`; otherwise the constructor throws `RangeError(\"Noise random source must return values in [0,1).\")`.",
+    "`sample2(x, y)` evaluates 2D simplex noise (radius threshold 0.5, output scale 70), `sample3(x, y, z)` evaluates 3D simplex noise (radius threshold 0.6, output scale 32), and `sample4(x, y, z, w)` evaluates 4D simplex noise (radius threshold 0.6, output scale 27).",
+    "Internal scratch typed arrays (`#position`, `#lattice`, `#rank`, `#distance`) are reused across calls, so sampling allocates no heap objects.",
+    "Because the hash table is indexed modulo 256 (`& 255`), lattice hashing repeats every 256 lattice steps along each simplex axis.",
+    "The 3D and 4D kernels use a squared radius of 0.6, so `sample3` and `sample4` have small jumps (observed up to about 0.006) at some simplex boundaries. Do not rely on them for strict continuity."
+  ],
+  "exampleImports": "import { createMulberry32 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample deterministic 2D, 3D, and 4D simplex noise with the default permutation.",
+      "input": "const noise = new SimplexNoise();\nconst v2 = noise.sample2(0.5, 0.25);\nconst v3 = noise.sample3(0.5, 0.25, 0.75);\nconst v4 = noise.sample4(0.5, 0.25, 0.75, 0.125);\nassert.ok(Math.abs(v2 - -0.647149) < 1e-6);\nassert.ok(Math.abs(v3 - 0.482431) < 1e-6);\nassert.ok(Math.abs(v4 - -0.035043) < 1e-6);\nconsole.log(v2.toFixed(6), v3.toFixed(6), v4.toFixed(6));",
+      "output": "-0.647149 0.482431 -0.035043",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Construct two noise fields from identically seeded `createMulberry32` streams and verify repeatability.",
+      "input": "const r1 = createMulberry32(99);\nconst r2 = createMulberry32(99);\nconst b1 = new SimplexNoise(() => r1.nextFloat01());\nconst b2 = new SimplexNoise(() => r2.nextFloat01());\nconst s1 = b1.sample3(1.2, 3.4, 5.6);\nconst s2 = b2.sample3(1.2, 3.4, 5.6);\nassert.equal(s1, s2);\nassert.ok(Math.abs(s1 - 0.391790) < 1e-6);\nconsole.log(s1.toFixed(6), s1 === s2);",
+      "output": "0.391790 true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Two default `SimplexNoise` instances produce identical values at all coordinates, and `sample2(0, 0)` / `sample3(0, 0, 0)` evaluate to 0 at the origin.",
+      "input": "const n1 = new SimplexNoise();\nconst n2 = new SimplexNoise();\nconst origin2 = n1.sample2(0, 0);\nconst origin3 = n1.sample3(0, 0, 0);\nconst same = n1.sample4(1.5, -2.25, 0.75, 3.1) === n2.sample4(1.5, -2.25, 0.75, 3.1);\nassert.equal(origin2, 0);\nassert.equal(origin3, 0);\nassert.equal(same, true);\nconsole.log(origin2, origin3, same);",
+      "output": "0 0 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `random` callback returning 1, a negative number, or `NaN` throws a `RangeError`. Create the generator once: `() => createMulberry32(42).nextFloat01()` restarts the stream on each call and fills the table with one value.",
+      "input": "let err = '';\ntry {\n  new SimplexNoise(() => 1);\n} catch (e) {\n  err = e.name + ': ' + e.message;\n}\nassert.equal(err, 'RangeError: Noise random source must return values in [0,1).');\nconsole.log(err);",
+      "output": "RangeError: Noise random source must return values in [0,1).",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "improvedNoise",
+    "createMulberry32",
+    "UniformRandomSource"
+  ],
+  "members": {
+    "sample2": "Samples 2D simplex gradient noise at `(x, y)`.",
+    "sample3": "Samples 3D simplex gradient noise at `(x, y, z)`.",
+    "sample4": "Samples 4D simplex gradient noise at `(x, y, z, w)`."
+  }
+}

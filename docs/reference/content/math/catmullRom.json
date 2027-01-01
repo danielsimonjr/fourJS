@@ -1,0 +1,50 @@
+{
+  "usage": "catmullRom(t, before, start, end, after)",
+  "definition": "`catmullRom(t, before, start, end, after)` evaluates the uniform cubic Catmull-Rom spline span between `start` (`t = 0`) and `end` (`t = 1`) using `before` and `after` to compute endpoint tangents.",
+  "otherImports": [
+    "import { catmullRom } from 'fourJS/math';",
+    "import { catmullRom } from '@fourjs/math';"
+  ],
+  "details": [
+    "The span uses uniform central-difference tangents: `startTangent = (end - before) / 2` at `t = 0` and `endTangent = (after - start) / 2` at `t = 1`.",
+    "At `t = 0` the value equals `start`, and at `t = 1` the value equals `end`.",
+    "The parameter `t` is not clamped; values outside `[0, 1]` extrapolate along the cubic Hermite polynomial of the span.",
+    "For four equally spaced collinear knots `(before, start, end, after)` with constant step, the span is linear across `[0, 1]`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a Catmull-Rom span at `t = 0`, `0.5`, and `1`.",
+      "input": "const samples = [0, 0.5, 1].map((t) => catmullRom(t, 0, 1, 2, 0));\nassert.deepEqual(samples, [1, 1.6875, 2]);\nconsole.log(samples);",
+      "output": "[1,1.6875,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Collinear uniformly spaced knots produce exact linear values across `[0, 1]`.",
+      "input": "const samples = [0, 0.25, 0.5, 0.75, 1].map((t) => catmullRom(t, 0, 2, 4, 6));\nassert.deepEqual(samples, [2, 2.5, 3, 3.5, 4]);\nconsole.log(samples);",
+      "output": "[2,2.5,3,3.5,4]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The span matches a cubic Bezier with inner control points `start + startTangent / 3` and `end - endTangent / 3`.",
+      "input": "import { cubicBezier } from '@danielsimonjr/fourjs/math';\nconst before = 0, start = 1, end = 3, after = 2;\nconst c1 = start + (end - before) / 6;\nconst c2 = end - (after - start) / 6;\nconst maxDiff = Math.max(...[0, 0.25, 0.5, 0.75, 1].map((t) => Math.abs(catmullRom(t, before, start, end, after) - cubicBezier(t, start, c1, c2, end))));\nassert.ok(maxDiff < 1e-12);\nconsole.log(maxDiff.toFixed(12));",
+      "output": "0.000000000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A sharp jump in the outer knots `before` or `after` can overshoot beyond `[start, end]` inside `(0, 1)`.",
+      "input": "const peak = catmullRom(0.5, -10, 0, 0, -10);\nassert.equal(peak, 1.25);\nconsole.log(peak);",
+      "output": "1.25",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "quadraticBezier",
+    "cubicBezier",
+    "MathUtils"
+  ]
+}

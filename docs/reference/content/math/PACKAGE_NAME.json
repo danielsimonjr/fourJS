@@ -1,0 +1,49 @@
+{
+  "usage": "PACKAGE_NAME",
+  "definition": "`PACKAGE_NAME` is a string constant naming the fourJS math package: `\"@fourjs/math\"` in the workspace source, `\"@danielsimonjr/fourjs-math\"` in the published npm build.",
+  "otherImports": [
+    "import { PACKAGE_NAME } from 'fourJS/math';",
+    "import { PACKAGE_NAME } from '@fourjs/math';"
+  ],
+  "details": [
+    "In the workspace source and build the value is `\"@fourjs/math\"`, which matches the name in `packages/math/package.json`.",
+    "The publish step rewrites quoted `@fourjs/<name>` strings in the emitted code to `@danielsimonjr/fourjs-<name>`, so the published value is `\"@danielsimonjr/fourjs-math\"`.",
+    "The export is a read-only ES module constant binding."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the math package identifier.",
+      "input": "assert.equal(typeof PACKAGE_NAME, 'string');\nassert.ok(PACKAGE_NAME.endsWith('math'));\nconsole.log(PACKAGE_NAME.endsWith('math'));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Accept both the workspace name and the published name.",
+      "input": "const known = ['@fourjs/math', '@danielsimonjr/fourjs-math'].includes(PACKAGE_NAME);\nassert.equal(known, true);\nconsole.log(known);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The name is scoped in both builds.",
+      "input": "const scoped = PACKAGE_NAME.startsWith('@');\nassert.equal(scoped, true);\nconsole.log(scoped);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`PACKAGE_NAME` is not the umbrella subpath specifier `@danielsimonjr/fourjs/math`.",
+      "input": "const isSubpath = PACKAGE_NAME === '@danielsimonjr/fourjs/math';\nassert.equal(isSubpath, false);\nconsole.log(isSubpath);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "MathUtils",
+    "constructionCount",
+    "resetConstructionCount"
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "usage": "MathUtils.<member>",
+  "definition": "`MathUtils` is an exported utility object providing scalar arithmetic, interpolation, damping, angle conversion, power-of-two helpers, binomial coefficients, and normalized vertex-component encoding.",
+  "otherImports": [
+    "import { MathUtils } from 'fourJS/math';",
+    "import { MathUtils } from '@fourjs/math';"
+  ],
+  "details": [
+    "`DEG2RAD` is `Math.PI / 180` and `RAD2DEG` is `180 / Math.PI`; `degToRad` and `radToDeg` multiply by these constants.",
+    "`clamp(value, min, max)` computes `Math.max(min, Math.min(value, max))`. `euclideanModulo(value, modulus)` wraps into `[0, modulus)` for a positive modulus.",
+    "`lerp(start, end, factor)` computes `(1 - factor) * start + factor * end` and extrapolates outside `[0, 1]`. `inverseLerp(start, end, value)` returns 0 when `start === end`. `mapLinear` linearly maps between intervals with extrapolation.",
+    "`damp(start, target, rate, seconds)` applies frame-rate-independent exponential damping using `lerp(start, target, 1 - Math.exp(-rate * seconds))`.",
+    "`smoothstep(value, min, max)` (cubic, zero first derivative at endpoints) and `smootherstep(value, min, max)` (quintic, zero first and second derivatives at endpoints) return 0 for `value <= min` and 1 for `value >= max`.",
+    "`pingpong(value, length = 1)` produces a triangle wave between 0 and `length` for positive `length`.",
+    "`isPowerOfTwo(value)` accepts positive integer powers of two including values larger than 32 bits (`2 ** Math.round(Math.log2(value)) === value`). `ceilPowerOfTwo` and `floorPowerOfTwo` compute `2 ** Math.ceil(q)` and `2 ** Math.floor(q)` with `q = Math.log(value) / Math.LN2`. Floating-point rounding of `q` makes some results wrong: in Node.js (V8), `ceilPowerOfTwo(2 ** 29)` returns `2 ** 30`, and `floorPowerOfTwo(2 ** 48 - 1)` returns `2 ** 48`.",
+    "`getNormalizationScale(array)` returns the positive integer denominator for `Uint32Array` (4294967295), `Uint16Array` (65535), `Uint8Array` / `Uint8ClampedArray` (255), `Int32Array` (2147483647), `Int16Array` (32767), and `Int8Array` (127), or `undefined` for other views such as `Float32Array`.",
+    "`normalize(value, array)` returns `value` unchanged for `Float32Array`, or `Math.round(value * scale)` for supported integer typed arrays without clamping; unsupported array types throw `Error(\"Invalid component type.\")`.",
+    "`denormalize(value, array)` returns `value` unchanged for `Float32Array`, or `Math.max(value / scale, -1)` for supported integer typed arrays so the minimum signed integer (such as `-128` in `Int8Array`) maps to `-1`.",
+    "`binomialCoefficient(n, k)` requires nonnegative safe integers (otherwise throws `RangeError`), returns 0 when `k > n`, uses exact `BigInt` arithmetic internally, rounds the result to a `number` (exact up to `2 ** 53`), and returns `Infinity` if the result exceeds finite double-precision range."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Clamp, interpolate, and convert angles.",
+      "input": "const clamped = MathUtils.clamp(15, 0, 10);\nconst mid = MathUtils.lerp(10, 20, 0.25);\nconst rad = MathUtils.degToRad(180);\nconst deg = MathUtils.radToDeg(Math.PI / 2);\nassert.equal(clamped, 10);\nassert.equal(mid, 12.5);\nassert.ok(Math.abs(rad - Math.PI) < 1e-12);\nassert.ok(Math.abs(deg - 90) < 1e-12);\nconsole.log(clamped, mid, rad.toFixed(6), deg);",
+      "output": "10 12.5 3.141593 90",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test smooth transitions, powers of two beyond 32 bits, binomial coefficients, and normalized integer components.",
+      "input": "const s1 = MathUtils.smoothstep(0.5, 0, 1);\nconst s2 = MathUtils.smootherstep(0.5, 0, 1);\nconst bigPow = MathUtils.isPowerOfTwo(2 ** 40);\nconst choose = MathUtils.binomialCoefficient(10, 3);\nconst i8 = new Int8Array(1);\nconst enc = MathUtils.normalize(0.5, i8);\nconst dec = MathUtils.denormalize(-128, i8);\nassert.equal(s1, 0.5);\nassert.equal(s2, 0.5);\nassert.equal(bigPow, true);\nassert.equal(choose, 120);\nassert.equal(enc, 64);\nassert.equal(dec, -1);\nconsole.log(s1, s2, bigPow, choose, enc, dec);",
+      "output": "0.5 0.5 true 120 64 -1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`inverseLerp` inverts `lerp` for distinct endpoints, and `damp` decays the remaining gap by `exp(-rate * seconds)`.",
+      "input": "const t = MathUtils.inverseLerp(2, 10, 4);\nconst back = MathUtils.lerp(2, 10, t);\nconst damped = MathUtils.damp(0, 10, 2, 0.5);\nconst expected = 10 * (1 - Math.exp(-1));\nassert.equal(t, 0.25);\nassert.equal(back, 4);\nassert.ok(Math.abs(damped - expected) < 1e-12);\nconsole.log(t, back, damped.toFixed(6));",
+      "output": "0.25 4 6.321206",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`inverseLerp` returns 0 for coincident endpoints, `binomialCoefficient` throws `RangeError` for negative inputs, and `normalize` throws `Error` for `Float64Array`. `ceilPowerOfTwo` can overshoot an exact large power of two.",
+      "input": "const same = MathUtils.inverseLerp(5, 5, 10);\nlet binomErr = '';\ntry { MathUtils.binomialCoefficient(-1, 2); } catch (e) { binomErr = e.name; }\nlet normErr = '';\ntry { MathUtils.normalize(0.5, new Float64Array(1)); } catch (e) { normErr = e.name; }\nassert.equal(same, 0);\nassert.equal(binomErr, 'RangeError');\nassert.equal(normErr, 'Error');\nconst over = MathUtils.ceilPowerOfTwo(2 ** 29) === 2 ** 30;\nassert.equal(over, true);\nconsole.log(same, binomErr, normErr, over);",
+      "output": "0 RangeError Error true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ComponentArray",
+    "quadraticBezier",
+    "cubicBezier",
+    "catmullRom",
+    "improvedNoise"
+  ],
+  "members": {
+    "DEG2RAD": "Multiplier `Math.PI / 180` converting degrees to radians.",
+    "RAD2DEG": "Multiplier `180 / Math.PI` converting radians to degrees.",
+    "clamp": "Restricts a number to the closed interval `[min, max]`.",
+    "euclideanModulo": "Wraps `value` into `[0, modulus)` for a positive modulus.",
+    "mapLinear": "Linearly maps `value` from `[fromMin, fromMax]` to `[toMin, toMax]`, extrapolating outside the range.",
+    "inverseLerp": "Returns the interpolation factor `(value - start) / (end - start)`, or 0 when `start === end`.",
+    "lerp": "Linearly interpolates `(1 - factor) * start + factor * end`, extrapolating outside `[0, 1]`.",
+    "damp": "Applies exponential damping toward `target` at decay `rate` over `seconds`.",
+    "pingpong": "Returns a triangle wave in `[0, length]` with default `length = 1`.",
+    "smoothstep": "Returns cubic Hermite smoothstep across `[min, max]`, clamped to `[0, 1]`.",
+    "smootherstep": "Returns quintic smoothstep across `[min, max]` with zero first and second derivatives at endpoints.",
+    "degToRad": "Converts degrees to radians.",
+    "radToDeg": "Converts radians to degrees.",
+    "isPowerOfTwo": "Returns `true` if `value` is a positive integer power of two, including values above 32 bits.",
+    "ceilPowerOfTwo": "Returns `2 ** Math.ceil(Math.log(value) / Math.LN2)` for a positive `value`; rounding can give the next power up (in Node.js, `2 ** 29` gives `2 ** 30`).",
+    "floorPowerOfTwo": "Returns `2 ** Math.floor(Math.log(value) / Math.LN2)` for a positive `value`; rounding can give a power above `value` (in Node.js, `2 ** 48 - 1` gives `2 ** 48`).",
+    "getNormalizationScale": "Returns the positive integer normalization denominator for supported integer typed arrays, or `undefined`.",
+    "normalize": "Encodes a floating-point component for normalized vertex attribute storage; passes `Float32Array` values through unchanged.",
+    "denormalize": "Decodes a normalized vertex attribute component to floating point, clamping signed integers at `-1`.",
+    "binomialCoefficient": "Computes `C(n, k)` for nonnegative safe integers, rounded to a `number`; returns 0 if `k > n` or `Infinity` on float overflow."
+  }
+}
