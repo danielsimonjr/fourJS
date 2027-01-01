@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SceneKeyEvent } from "@fourjs/input";
-import { Node } from "@fourjs/scene";
+import { SceneKeyEvent } from "@fourjs/input";
+import { Group } from "@fourjs/scene";
 import {
   LayerMatrixWidget,
   TransformInspectorWidget,
@@ -17,20 +17,14 @@ function makeKeyEvent(
   key: string,
   shift = false,
 ): SceneKeyEvent {
-  return {
+  return new SceneKeyEvent({
     type: "keydown",
     key,
     code: key,
     repeat: false,
     modifiers: { alt: false, ctrl: false, meta: false, shift },
     target,
-    currentTarget: target,
-    phase: "target",
-    propagationStopped: false,
-    defaultPrevented: false,
-    stopPropagation() {},
-    preventDefault() {},
-  };
+  });
 }
 
 describe("TransformInspectorWidget", () => {
@@ -91,7 +85,7 @@ describe("TransformInspectorWidget", () => {
     expect(widget.inspectedScale).toEqual([1, 1, 1]);
 
     // Apply to and sync from @fourjs/scene Node
-    const node = new Node({ name: "Cube" });
+    const node = new Group();
     widget.setPosition(3, 4, 5);
     widget.setRotationEuler(0, 90, 0);
     widget.setScale(2, 2, 2);
