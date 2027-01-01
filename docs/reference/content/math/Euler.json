@@ -1,0 +1,42 @@
+{
+  "usage": "new Euler(x, y, z, order)",
+  "definition": "Stores three rotation angles in radians and their intrinsic axis order.",
+  "details": [
+    "The default order is XYZ and all three angles default to zero.",
+    "`setFromQuaternion` expects a normalized quaternion.",
+    "`reorder` preserves the represented orientation and discards whole revolutions.",
+    "`setFromRotationMatrix` sets the last axis angle to zero at gimbal lock."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the components and order of the default rotation.",
+      "input": "import { Euler } from '@danielsimonjr/fourjs/math';\nconst angles = new Euler().toArray();\nassert.deepEqual(angles, [0, 0, 0, \"XYZ\"]);\nconsole.log(JSON.stringify(angles));",
+      "output": "[0,0,0,\"XYZ\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Extract a quarter turn about x from a unit quaternion.",
+      "input": "import { Euler, Quaternion, Vector3 } from '@danielsimonjr/fourjs/math';\nconst rotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);\nconst angles = new Euler().setFromQuaternion(rotation);\nassert.ok(Math.abs(angles.x - Math.PI / 2) < 1e-12);\nassert.ok(Math.abs(angles.y) < 1e-12 && Math.abs(angles.z) < 1e-12);\nconsole.log((angles.x / (2 * Math.PI)).toFixed(2));",
+      "output": "0.25",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing the order preserves the represented orientation.",
+      "input": "import { Euler, Quaternion } from '@danielsimonjr/fourjs/math';\nconst angles = new Euler(0.1, 0.2, 0.3, \"XYZ\");\nconst before = new Quaternion().setFromEuler(angles);\nangles.reorder(\"ZYX\");\nconst after = new Quaternion().setFromEuler(angles);\nassert.equal(angles.order, \"ZYX\");\nconst agreement = Math.abs(before.toArray().reduce((sum, value, index) => sum + value * after.toArray()[index], 0));\nassert.ok(Math.abs(agreement - 1) < 1e-12);\nconsole.log(agreement.toFixed(6));",
+      "output": "1.000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reordering discards an extra full turn.",
+      "input": "import { Euler } from '@danielsimonjr/fourjs/math';\nconst angles = new Euler(2 * Math.PI, 0, 0).reorder(\"ZYX\");\nassert.ok(Math.abs(angles.x) < 1e-12);\nconsole.log(Math.abs(angles.x).toFixed(6));",
+      "output": "0.000000",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["EulerOrder", "Quaternion", "Matrix4"]
+}

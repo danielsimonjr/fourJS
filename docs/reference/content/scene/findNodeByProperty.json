@@ -1,0 +1,44 @@
+{
+  "usage": "findNodeByProperty(root, property, value)",
+  "definition": "Return the first node whose property strictly equals the supplied value, or `undefined` if no node matches.",
+  "otherImports": [
+    "import { findNodeByProperty } from '@danielsimonjr/fourjs/scene';",
+    "import { findNodeByProperty } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The search visits the root and its descendants in depth-first insertion order.",
+    "The comparison is strict equality. The search does not change the property value or test visibility first."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, findNodesByProperty } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find a child by its name.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nchild.name = 'target';\nconst result = findNodeByProperty(root, 'name', 'target') === child;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A matching root wins over its descendants.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nroot.name = child.name = 'target';\nconst result = findNodeByProperty(root, 'name', 'target') === root;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the first matching node with all matches.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nchild.name = leaf.name = 'target';\nconst result = findNodesByProperty(root, 'name', 'target')[0] === findNodeByProperty(root, 'name', 'target');\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A string Boolean does not strictly equal a Boolean property.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nconst result = findNodeByProperty(root, 'visible', 'true') === undefined;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["findNodesByProperty", "walkSubtree", "Node"]
+}

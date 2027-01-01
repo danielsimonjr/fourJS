@@ -1,0 +1,49 @@
+{
+  "usage": "radixSort(values, options?)",
+  "definition": "`radixSort(values, options?)` stably sorts an array or typed array in place by unsigned 32-bit integer keys using four 8-bit LSD radix passes.",
+  "otherImports": [
+    "import { radixSort } from '@danielsimonjr/fourjs/core';",
+    "import { radixSort } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Supports two call forms: sorting numeric sequences directly (default `key = Number`) or sorting arbitrary records via `options.key(value)` returning a numeric key.",
+    "Each of the four byte passes (`shift = 0, 8, 16, 24`) applies `>>>` to the key, so keys are converted as by ToUint32. Passing `options.descending: true` reverses the bucket order with XOR `255`.",
+    "Preserves the relative order of elements with equal uint32 keys (stable sort).",
+    "Accepts optional `options.scratch` storage of length `>= values.length` to avoid allocating a temporary element array (a 256-entry count table is still allocated). The contents of `scratch` are overwritten. Returns early without validating `scratch` when `values.length < 2`.",
+    "When `values.length >= 2`, throws `RangeError` if `options.scratch` is shorter than `values.length`, aliases `values`, or is a typed-array view overlapping `values` in the same `ArrayBuffer`.",
+    "Fractional parts are ignored and `NaN` or infinite keys count as `0`: `[1.9, 1.2, 0.5]` sorts to `[0.5, 1.9, 1.2]`. The `key` function is called repeatedly for each element, so it must return the same value every time.",
+    "Elements are written through `scratch`, so a typed-array `scratch` with a narrower element type than `values` silently corrupts the data."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sort a `Uint32Array` in place in ascending order.",
+      "input": "const arr = new Uint32Array([42, 7, 1024, 0, 7]);\nradixSort(arr);\nassert.deepEqual(Array.from(arr), [0, 7, 7, 42, 1024]);\nconsole.log(arr);",
+      "output": "[0,7,7,42,1024]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Sort records stably by an extracted uint32 key in descending order using caller-supplied scratch space.",
+      "input": "const items = [\n  { id: 'a', key: 2 },\n  { id: 'b', key: 5 },\n  { id: 'c', key: 2 },\n  { id: 'd', key: 1 }\n];\nconst scratch = new Array(items.length);\nradixSort(items, { descending: true, scratch, key: (item) => item.key });\nconst ids = items.map((x) => x.id);\nassert.deepEqual(ids, ['b', 'a', 'c', 'd']);\nconsole.log(ids);",
+      "output": "[\"b\",\"a\",\"c\",\"d\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Elements with equal keys retain their original relative order in both ascending and descending modes.",
+      "input": "const records = [\n  { k: 10, tag: 1 },\n  { k: 10, tag: 2 },\n  { k: 10, tag: 3 }\n];\nradixSort(records, { key: (r) => r.k });\nassert.deepEqual(records.map((r) => r.tag), [1, 2, 3]);\nradixSort(records, { descending: true, key: (r) => r.k });\nassert.deepEqual(records.map((r) => r.tag), [1, 2, 3]);\nconsole.log(records.map((r) => r.tag));",
+      "output": "[1,2,3]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Negative numbers wrap to unsigned 32-bit values (`-1` becomes `4294967295` and sorts last), and overlapping typed-array scratch throws `RangeError`.",
+      "input": "const nums = [5, -1, 0];\nradixSort(nums);\nassert.deepEqual(nums, [0, 5, -1]);\nconst buf = new ArrayBuffer(16);\nconst a = new Uint32Array(buf, 0, 3);\nconst b = new Uint32Array(buf, 4, 3);\nlet errName = '';\ntry {\n  radixSort(a, { scratch: b });\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(nums, errName);",
+      "output": "[0,5,-1] RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["RadixSortOptions"]
+}

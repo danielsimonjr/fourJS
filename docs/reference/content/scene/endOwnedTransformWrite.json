@@ -1,0 +1,50 @@
+{
+  "usage": "endOwnedTransformWrite()",
+  "definition": "Closes the scope opened by the matching `beginOwnedTransformWrite()` call.",
+  "otherImports": [
+    "import { endOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+    "import { endOwnedTransformWrite } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "Each call decreases the active owned-write depth.",
+    "Closing an inner scope leaves the outer scope active.",
+    "Call this once for each opening call. The caller must keep the calls balanced.",
+    "An unmatched closing call can make the depth negative. Always pair opening and closing calls."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { beginOwnedTransformWrite, isOwnedTransformWrite, runOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Close a single active scope.",
+      "input": "beginOwnedTransformWrite();\ntry {\n  assert.equal(isOwnedTransformWrite(), true);\n} finally {\n  endOwnedTransformWrite();\n}\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Scope",
+      "description": "Close the inner scope of a nested write.",
+      "input": "const states = [];\nbeginOwnedTransformWrite();\ntry {\n  beginOwnedTransformWrite();\n  try {\n    states.push(isOwnedTransformWrite());\n  } finally {\n    endOwnedTransformWrite();\n  }\n  states.push(isOwnedTransformWrite());\n} finally {\n  endOwnedTransformWrite();\n}\nstates.push(isOwnedTransformWrite());\nassert.deepEqual(states, [true, true, false]);\nconsole.log(JSON.stringify(states));",
+      "executed": true,
+      "output": "[true,true,false]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check the closing call’s return value.",
+      "input": "let result;\nbeginOwnedTransformWrite();\ntry {\n  assert.equal(isOwnedTransformWrite(), true);\n} finally {\n  result = endOwnedTransformWrite();\n}\nassert.equal(result, undefined);\nconsole.log(String(result));",
+      "executed": true,
+      "output": "undefined"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Use finally to close a scope after an exception.",
+      "input": "assert.throws(() => {\n  beginOwnedTransformWrite();\n  try {\n    throw new Error('write failed');\n  } finally {\n    endOwnedTransformWrite();\n  }\n}, /write failed/);\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "beginOwnedTransformWrite",
+    "isOwnedTransformWrite",
+    "runOwnedTransformWrite"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "usage": "auditFinalizedLeaks()",
+  "definition": "`auditFinalizedLeaks()` drains the queue of resources finalized without `disposeTracked`, emits a deduplicated development warning for each via `devWarnOnce`, and returns the number of warnings emitted.",
+  "otherImports": [
+    "import { auditFinalizedLeaks } from '@danielsimonjr/fourjs/core';",
+    "import { auditFinalizedLeaks } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Returns `0` without touching the queue when `DEV` is `false`.",
+    "Drains pending leak records in FIFO order (`pending.shift()`), calling `devWarnOnce(\"finalized-leak:\" + record.id, ...)` with the resource's `label` and `creationSite`.",
+    "Returns the count of records for which `devWarnOnce` returned `true`. Calling `auditFinalizedLeaks()` a second time when no new leaks have been queued returns `0`.",
+    "Deduplication keys are `finalized-leak:<id>`. After `resetLeakRegistry()` without `resetDevWarnings()`, a reused id that already produced a warning is suppressed by `devWarnOnce`; its record is still drained from the queue and is not counted."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { reportFinalized, resetDevWarnings, resetLeakRegistry, setDevConsoleFunction, trackDisposable } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Drain queued finalized leaks and inspect the emitted warning count.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst warnings = [];\nsetDevConsoleFunction((lvl, msg) => warnings.push([lvl, msg]));\ntry {\n  const a = {};\n  const b = {};\n  const idA = trackDisposable(a, 'tex-a', 'init.ts:10');\n  const idB = trackDisposable(b, 'tex-b', 'init.ts:11');\n  reportFinalized(idA);\n  reportFinalized(idB);\n  const first = auditFinalizedLeaks();\n  const second = auditFinalizedLeaks();\n  assert.equal(first, 2);\n  assert.equal(second, 0);\n  assert.equal(warnings.length, 2);\n  console.log(first, second);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "2 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Verify drained warnings preserve FIFO order and include each record's label and creation site.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  const firstObj = {};\n  const secondObj = {};\n  const id1 = trackDisposable(firstObj, 'first-res', 'site-1');\n  const id2 = trackDisposable(secondObj, 'second-res', 'site-2');\n  reportFinalized(id1);\n  reportFinalized(id2);\n  const count = auditFinalizedLeaks();\n  assert.equal(count, 2);\n  assert.ok(msgs[0].includes('\"first-res\"') && msgs[0].includes('site-1'));\n  assert.ok(msgs[1].includes('\"second-res\"') && msgs[1].includes('site-2'));\n  console.log(count, msgs[0].includes('site-1'), msgs[1].includes('site-2'));\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "2 true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Returns `0` when the queue is empty or when all tracked resources were disposed before finalization.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nimport { disposeTracked } from '@danielsimonjr/fourjs/core';\nconst obj = {};\nconst id = trackDisposable(obj, 'clean', 'ok.ts:1');\ndisposeTracked(obj);\nreportFinalized(id);\nconst count = auditFinalizedLeaks();\nassert.equal(count, 0);\nconsole.log(count);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Resetting only `resetLeakRegistry()` without `resetDevWarnings()` reuses id `1`, whose `devWarnOnce` key is already remembered, so `auditFinalizedLeaks()` returns `0`.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  const id1 = trackDisposable({}, 'run-1', 'a.ts:1');\n  reportFinalized(id1);\n  const count1 = auditFinalizedLeaks();\n  resetLeakRegistry();\n  const id2 = trackDisposable({}, 'run-2', 'b.ts:1');\n  reportFinalized(id2);\n  const count2 = auditFinalizedLeaks();\n  assert.equal(id1, 1);\n  assert.equal(id2, 1);\n  assert.equal(count1, 1);\n  assert.equal(count2, 0);\n  console.log(count1, count2);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "trackDisposable",
+    "disposeTracked",
+    "reportFinalized",
+    "trackedDisposableId",
+    "resetLeakRegistry",
+    "devWarnOnce"
+  ]
+}

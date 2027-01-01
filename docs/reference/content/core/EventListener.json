@@ -1,0 +1,44 @@
+{
+  "usage": "EventListener<Event>",
+  "definition": "`EventListener<Event>` is the callback type `(event: Event) => void` invoked by `EventEmitter` when an event of the corresponding type is dispatched.",
+  "otherImports": [
+    "import type { EventListener } from '@danielsimonjr/fourjs/core';",
+    "import type { EventListener } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Takes a single payload argument of type `Event` and has return type `void` (any return value is ignored by `EventEmitter.emit`).",
+    "Passed to `EventEmitter.on`, `EventEmitter.once`, `EventEmitter.off`, and optionally `EventEmitter.listenerCount`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { EventEmitter } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Register an `EventListener` with `EventEmitter.on` and receive emitted payloads.",
+      "input": "const emitter = new EventEmitter();\nconst seen = [];\nconst listener = (dt) => { seen.push(dt); };\nemitter.on('tick', listener);\nemitter.emit('tick', 16);\nemitter.emit('tick', 32);\nassert.deepEqual(seen, [16, 32]);\nconsole.log(seen);",
+      "output": "[16,32]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reuse the same listener reference with `listenerCount` and `off`.",
+      "input": "const emitter = new EventEmitter();\nconst handler = () => {};\nemitter.on('ping', handler);\nemitter.on('ping', handler);\nconst before = emitter.listenerCount('ping', handler);\nemitter.off('ping', handler);\nconst after = emitter.listenerCount('ping', handler);\nassert.equal(before, 2);\nassert.equal(after, 1);\nconsole.log(before, after);",
+      "output": "2 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A listener registered via `once` receives one delivery and is removed before being invoked.",
+      "input": "const emitter = new EventEmitter();\nlet countDuring = -1;\nconst listener = () => { countDuring = emitter.listenerCount('ready'); };\nemitter.once('ready', listener);\nemitter.emit('ready', undefined);\nassert.equal(countDuring, 0);\nassert.equal(emitter.listenerCount('ready'), 0);\nconsole.log(countDuring, emitter.listenerCount('ready'));",
+      "output": "0 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "If a listener throws during `emit`, subsequent listeners for that dispatch are skipped, though the emitter remains usable for later emissions.",
+      "input": "const emitter = new EventEmitter();\nconst log = [];\nemitter.on('run', () => { log.push('first'); throw new Error('boom'); });\nemitter.on('run', () => { log.push('second'); });\nlet errMsg = '';\ntry { emitter.emit('run', null); } catch (e) { errMsg = e.message; }\nassert.deepEqual(log, ['first']);\nassert.throws(() => emitter.emit('run', null), /boom/);\nassert.deepEqual(log, ['first', 'first']);\nassert.equal(errMsg, 'boom');\nconsole.log(log, errMsg);",
+      "output": "[\"first\",\"first\"] boom",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["EventEmitter", "Unsubscribe"]
+}

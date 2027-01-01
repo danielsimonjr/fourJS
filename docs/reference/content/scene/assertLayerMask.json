@@ -1,0 +1,44 @@
+{
+  "usage": "assertLayerMask(mask, field)",
+  "definition": "Check a mask and throw `FourError` with code `INVALID_SCENE_GRAPH` if it is outside the accepted integer ranges.",
+  "otherImports": [
+    "import { assertLayerMask } from '@danielsimonjr/fourjs/scene';",
+    "import { assertLayerMask } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "For a valid mask the function returns `undefined`.",
+    "The error includes the supplied `field` and `mask` in its context."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { isLayerMask } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A valid mask returns without an error.",
+      "input": "const result = assertLayerMask(1, 'visibility') === undefined;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Validate a signed mask with the high bit set.",
+      "input": "const result = assertLayerMask(-2147483648, 'visibility') === undefined;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use `isLayerMask` first when a Boolean result is needed.",
+      "input": "const result = isLayerMask(3.5);\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a value outside the unsigned range.",
+      "input": "assert.throws(() => assertLayerMask(4294967296, 'visibility'), { code: 'INVALID_SCENE_GRAPH' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["isLayerMask", "LayerMask", "applyLayers"]
+}

@@ -1,0 +1,42 @@
+{
+  "usage": "new Plane(normal, constant)",
+  "definition": "Represents the plane defined by the dot product of its normal with a position, plus the constant, equal to zero.",
+  "details": [
+    "`setFromNormalAndCoplanarPoint` computes the constant from the negative dot product of the normal and the point.",
+    "`distanceToPoint` divides by the normal length to return a signed perpendicular distance.",
+    "`projectPoint` writes an orthogonal projection to a supplied vector.",
+    "A zero normal has no defined signed distance."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Measure signed distances above and below a plane.",
+      "input": "import { Plane, Vector3 } from '@danielsimonjr/fourjs/math';\nconst plane = new Plane(new Vector3(0, 1, 0), -2);\nconst distances = [plane.distanceToPoint(new Vector3(0, 5, 0)), plane.distanceToPoint(new Vector3(0, 0, 0))];\nassert.deepEqual(distances, [3, -2]);\nconsole.log(JSON.stringify(distances));",
+      "output": "[3,-2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Project a point onto a plane with a nonunit normal.",
+      "input": "import { Plane, Vector3 } from '@danielsimonjr/fourjs/math';\nconst plane = new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 2, 0), new Vector3(0, 3, 0));\nconst point = plane.projectPoint(new Vector3(1, 6, 2), new Vector3()).toArray();\nassert.deepEqual(point, [1, 3, 2]);\nconsole.log(JSON.stringify(point));",
+      "output": "[1,3,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Normalizing the plane preserves its signed distances.",
+      "input": "import { Plane, Vector3 } from '@danielsimonjr/fourjs/math';\nconst plane = new Plane(new Vector3(0, 2, 0), -6);\nconst point = new Vector3(0, 5, 0);\nconst before = plane.distanceToPoint(point);\nconst after = plane.normalize().distanceToPoint(point);\nassert.deepEqual([before, after], [2, 2]);\nconsole.log(JSON.stringify([before, after]));",
+      "output": "[2,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A zero normal and zero constant produce an undefined distance.",
+      "input": "import { Plane, Vector3 } from '@danielsimonjr/fourjs/math';\nconst plane = new Plane(new Vector3(), 0);\nconst undefinedDistance = Number.isNaN(plane.distanceToPoint(new Vector3(1, 2, 3)));\nassert.equal(undefinedDistance, true);\nconsole.log(undefinedDistance);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Vector3", "Ray", "Triangle"]
+}

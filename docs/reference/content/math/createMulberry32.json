@@ -1,0 +1,53 @@
+{
+  "usage": "createMulberry32(seed = 1234567)",
+  "definition": "`createMulberry32(seed?)` returns an independent deterministic Mulberry32 `UniformRandomSource` whose `nextFloat01()` method yields uniform floating-point numbers in `[0, 1)`.",
+  "otherImports": [
+    "import { createMulberry32 } from '@danielsimonjr/fourjs/math';",
+    "import { createMulberry32 } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The default `seed` is `1234567`.",
+    "Each call to `nextFloat01()` advances the internal 32-bit state by adding `0x6d2b79f5` (truncated with `| 0`), mixes bits with `Math.imul`, and divides the unsigned 32-bit result (`>>> 0`) by `4294967296` (`2^32`), so values always satisfy `0 <= x < 1`.",
+    "Two streams constructed with the same seed produce identical sequences and maintain independent state.",
+    "The truncation applies to the sum `seed + 0x6d2b79f5`, not to `seed`. Integer seeds that differ by `2^32` produce identical sequences, and a fractional part is discarded with the sum, so `-0.5` gives the sequence of `-1`, not of `0`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Draw three deterministic floats in `[0, 1)` from a seeded Mulberry32 stream.",
+      "input": "const rng = createMulberry32(42);\nconst values = [rng.nextFloat01(), rng.nextFloat01(), rng.nextFloat01()];\nassert.ok(values.every((v) => v >= 0 && v < 1));\nconst rng2 = createMulberry32(42);\nassert.deepEqual(values, [rng2.nextFloat01(), rng2.nextFloat01(), rng2.nextFloat01()]);\nassert.deepEqual(values.map((v) => v.toFixed(6)), ['0.601104', '0.448291', '0.852466']);\nconsole.log(values.map((v) => v.toFixed(6)));",
+      "output": "[\"0.601104\",\"0.448291\",\"0.852466\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Omitting `seed` uses the default seed `1234567`.",
+      "input": "const def = createMulberry32();\nconst explicit = createMulberry32(1234567);\nconst a = def.nextFloat01();\nconst b = explicit.nextFloat01();\nassert.equal(a, b);\nassert.equal(a.toFixed(6), '0.607468');\nconsole.log(a.toFixed(6), a === b);",
+      "output": "0.607468 true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Separate instances do not share mutable state, even when started from the same seed.",
+      "input": "const s1 = createMulberry32(7);\nconst s2 = createMulberry32(7);\ns1.nextFloat01();\nconst a2 = s1.nextFloat01();\nconst b1 = s2.nextFloat01();\nconst b2 = s2.nextFloat01();\nassert.notEqual(a2, b1);\nassert.equal(a2, b2);\nconsole.log(a2 === b2);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Because the state is truncated to 32 bits with `| 0`, `seed` and `seed + 2^32` produce the exact same sequence.",
+      "input": "const a = createMulberry32(1);\nconst b = createMulberry32(1 + 2 ** 32);\nconst same = a.nextFloat01() === b.nextFloat01();\nassert.equal(same, true);\nconsole.log(same);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UniformRandomSource",
+    "sampleUuid",
+    "sampleVectorComponents",
+    "sampleUnitDirection",
+    "sampleRotation",
+    "SimplexNoise"
+  ]
+}

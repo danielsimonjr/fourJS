@@ -1,0 +1,41 @@
+{
+  "usage": "rgbToHSL(rgb, out)",
+  "definition": "Converts normalized RGB channels to hue in turns, saturation and lightness.",
+  "details": [
+    "The function derives chroma and lightness from the maximum and minimum channels.",
+    "An achromatic input yields zero hue and zero saturation.",
+    "The function writes the HSL tuple to the supplied output and returns it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert saturated red and reuse the supplied output tuple.",
+      "input": "import { rgbToHSL } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0];\nassert.equal(rgbToHSL([1, 0, 0], out), out);\nassert.deepEqual(out, [0, 1, 0.5]);\nconsole.log(JSON.stringify(out));",
+      "output": "[0,1,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert cyan to hue measured in turns.",
+      "input": "import { rgbToHSL } from '@danielsimonjr/fourjs/math';\nconst hsl = rgbToHSL([0, 1, 1], [0, 0, 0]);\nassert.deepEqual(hsl, [0.5, 1, 0.5]);\nconsole.log(JSON.stringify(hsl));",
+      "output": "[0.5,1,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trip an RGB color through the HSL representation.",
+      "input": "import { hslToRGB, rgbToHSL } from '@danielsimonjr/fourjs/math';\nconst color = [0, 0.5, 0.5];\nconst hsl = rgbToHSL(color, [0, 0, 0]);\nconst restored = hslToRGB(hsl, [0, 0, 0]);\nassert.deepEqual(restored, color);\nconsole.log(JSON.stringify(restored));",
+      "output": "[0,0.5,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A gray has no chromatic hue. The returned hue and saturation are zero.",
+      "input": "import { rgbToHSL } from '@danielsimonjr/fourjs/math';\nconst gray = rgbToHSL([0.25, 0.25, 0.25], [0, 0, 0]);\nassert.deepEqual(gray, [0, 0, 0.25]);\nconsole.log(JSON.stringify(gray));",
+      "output": "[0,0,0.25]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["hslToRGB", "rgbToHSV", "ColorHSL"]
+}
