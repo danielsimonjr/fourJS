@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — Rhino test coverage
+
+- Allow more time for the Rhino legacy damaged-field test when coverage is enabled.
+
 ### 2027-01-01 — Browser probe startup
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.

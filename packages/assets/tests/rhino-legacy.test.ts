@@ -303,6 +303,13 @@ function chunksOf(file: ArrayBuffer) {
   return visits;
 }
 
+// Coverage instrumentation adds overhead to the repeated parse calls.
+const worker = globalThis as typeof globalThis & {
+  __vitest_worker__?: { config?: { coverage?: { enabled?: boolean } } };
+};
+const damagedFieldTimeout =
+  worker.__vitest_worker__?.config?.coverage?.enabled === true ? 120_000 : 60_000;
+
 it("answers every damaged field with a result or a refusal", () => {
   let seed = 3;
   const random = (limit: number) =>
@@ -352,4 +359,4 @@ it("answers every damaged field with a result or a refusal", () => {
     }
   }
   expect(refused).toBeGreaterThan(names.length * 400);
-}, 60_000);
+}, damagedFieldTimeout);
