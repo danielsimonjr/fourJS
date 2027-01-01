@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "totalFiles": 3593,
   "byDisposition": {
     "reachable": 1426,
@@ -4435,7 +4435,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 504
+      "loc": 505
     },
     {
       "file": "packages/core/tests/radix-sort.test.ts",
@@ -11778,7 +11778,7 @@
       "package": "@fourjs/math",
       "area": "tests",
       "disposition": "test",
-      "loc": 138
+      "loc": 140
     },
     {
       "file": "packages/math/tests/color.test.ts",
@@ -19030,7 +19030,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 335
+      "loc": 337
     },
     {
       "file": "packages/ui/src/browser.ts",
@@ -19576,7 +19576,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 258
+      "loc": 261
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -19632,7 +19632,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 419
+      "loc": 410
     },
     {
       "file": "packages/ui/src/numbers.ts",

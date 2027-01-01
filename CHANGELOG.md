@@ -12,6 +12,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add tree-shakeable `LightRigWidget` (`kelvinToLinearRgb`, `LIGHT_RIG_PRESETS`, solo mode, JSON import/export), `EnvironmentMapWidget` (IBL source, EV exposure, 3-axis rotation, fog), and `AnimationClipPlayerWidget` (deterministic play/pause/stop/scrub/repeat/pingpong transport) to `@fourjs/ui`.
 
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
