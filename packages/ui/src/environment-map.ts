@@ -5,7 +5,11 @@
 
 import type { Unsubscribe } from "@fourjs/core";
 import type { Vector2 } from "@fourjs/math";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  registerTrackedLayoutPrototype,
+  UIWidget,
+  type UIWidgetOptions,
+} from "./widget.js";
 
 /** Environment lighting source mode. */
 export type EnvironmentSourceKind = "none" | "color" | "equirect" | "room";
@@ -91,6 +95,9 @@ export class EnvironmentMapWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
   }
 
   /** Active environment source kind. */
@@ -258,3 +265,5 @@ export class EnvironmentMapWidget extends UIWidget {
     }
   }
 }
+
+registerTrackedLayoutPrototype(EnvironmentMapWidget.prototype);

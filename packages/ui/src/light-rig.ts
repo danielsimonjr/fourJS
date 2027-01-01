@@ -4,9 +4,13 @@
  * serialization.
  */
 
-import type { Unsubscribe } from "@fourjs/core";
+import { parseUntrustedJson, type Unsubscribe } from "@fourjs/core";
 import type { Vector2 } from "@fourjs/math";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  registerTrackedLayoutPrototype,
+  UIWidget,
+  type UIWidgetOptions,
+} from "./widget.js";
 
 /** Supported light types in {@link LightRigWidget}. */
 export type LightRigKind =
@@ -250,6 +254,9 @@ function normalizeLight(init: LightRigEntryInit): LightRigEntry {
           ]
         : [1, 1, 1];
   const pos = init.position ?? [0, 4, 0];
+  if (!isTriple(pos)) {
+    throw new RangeError(`Light "${id}" needs three finite position values.`);
+  }
   return {
     id,
     name: init.name.trim() || id,
@@ -284,6 +291,9 @@ export class LightRigWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
   }
 
   /** All configured lights in insertion order. */
@@ -383,7 +393,7 @@ export class LightRigWidget extends UIWidget {
   fromJson(json: string): number {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(json);
+      parsed = parseUntrustedJson(json, "Light rig JSON");
     } catch (err) {
       throw new Error("Invalid light rig JSON payload.", { cause: err });
     }
@@ -414,6 +424,8 @@ export class LightRigWidget extends UIWidget {
 
   #emit(reason: LightRigChangeReason): void {
     this.notifyContentChange();
+    // The number of lights sets the intrinsic height.
+    this.markUiDirty(true);
     const event: LightRigChangeEvent = {
       reason,
       lightCount: this.#lights.size,
@@ -424,3 +436,5 @@ export class LightRigWidget extends UIWidget {
     }
   }
 }
+
+registerTrackedLayoutPrototype(LightRigWidget.prototype);

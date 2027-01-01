@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Lighting rig, environment map, and animation clip player widgets in `@fourjs/ui`
 
 - Add tree-shakeable `LightRigWidget` (`kelvinToLinearRgb`, `LIGHT_RIG_PRESETS`, solo mode, JSON import/export), `EnvironmentMapWidget` (IBL source, EV exposure, 3-axis rotation, fog), and `AnimationClipPlayerWidget` (deterministic play/pause/stop/scrub/repeat/pingpong transport) to `@fourjs/ui`.
+- Disposal stops clip playback and releases the listeners of all three widgets. `LightRigWidget` requires finite light positions and limits the size and depth of an imported document.
 - `LightRigWidget.fromJson` rejects wrongly typed fields and duplicate ids. `AnimationClipPlayerWidget.step` handles a ping-pong step of any length and holds the playhead at speed 0.
 
 ### 2026-12-31 — Relative tolerance for sRGB reference comparisons

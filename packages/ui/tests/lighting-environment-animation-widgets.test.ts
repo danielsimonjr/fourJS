@@ -343,3 +343,84 @@ describe("@fourjs/ui AnimationClipPlayerWidget", () => {
     unsub();
   });
 });
+
+describe("studio widget lifecycle and limits", () => {
+  it("stops playback and releases listeners on dispose", () => {
+    let calls = 0;
+    const onChange = (): void => {
+      calls++;
+    };
+    const player = new AnimationClipPlayerWidget({
+      clips: [{ id: "a", name: "A", duration: 1 }],
+      onChange,
+    });
+    const environment = new EnvironmentMapWidget({ onChange });
+    const rig = new LightRigWidget({ onChange });
+    player.play();
+    calls = 0;
+    for (const widget of [player, environment, rig]) widget.dispose();
+    player.step(0.5);
+    environment.setExposureEv(1);
+    rig.applyPreset("threePoint");
+    expect(calls).toBe(0);
+    expect([player.playing, player.time]).toEqual([false, 0]);
+  });
+
+  it("plays a replaced ping-pong clip forward again", () => {
+    const player = new AnimationClipPlayerWidget({
+      clips: [{ id: "a", name: "A", duration: 1 }],
+      loopMode: "pingpong",
+    });
+    player.play();
+    player.step(1.5);
+    expect(player.time).toBeCloseTo(0.5);
+    player.addClip({ id: "a", name: "A", duration: 2 });
+    player.step(0.25);
+    expect(player.time).toBeCloseTo(0.75);
+  });
+
+  it("keeps the playhead finite when the step overflows", () => {
+    for (const loopMode of ["once", "repeat", "pingpong"] as const) {
+      for (const speed of [Number.MAX_VALUE, -Number.MAX_VALUE]) {
+        const player = new AnimationClipPlayerWidget({
+          clips: [{ id: "a", name: "A", duration: 2 }],
+          loopMode,
+          speed,
+        });
+        player.play();
+        player.step(1e10);
+        expect(player.time).toBeGreaterThanOrEqual(0);
+        expect(player.time).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it("rejects light positions that JSON cannot hold", () => {
+    const light = { id: "k", name: "K", kind: "point" } as const;
+    const position = [Number.NaN, 4, 0] as const;
+    expect(
+      () => new LightRigWidget({ lights: [{ ...light, position }] }),
+    ).toThrow(RangeError);
+    const rig = new LightRigWidget({ lights: [light] });
+    expect(() => rig.addLight({ ...light, position })).toThrow(RangeError);
+    expect(() => rig.updateLight("k", { position })).toThrow(RangeError);
+    expect(rig.fromJson(rig.toJson())).toBe(1);
+  });
+
+  it("rejects a light rig document that is nested too deep", () => {
+    const rig = new LightRigWidget();
+    const deep = "[".repeat(5000) + "]".repeat(5000);
+    expect(() => rig.fromJson(deep)).toThrow(/Invalid light rig JSON/);
+  });
+
+  it("lays out again when the number of lights changes", () => {
+    const rig = new LightRigWidget();
+    rig.layout();
+    const before = rig.measuredHeight;
+    for (let i = 0; i < 6; i++) {
+      rig.addLight({ id: `l${i}`, name: "L", kind: "point" });
+    }
+    rig.layout();
+    expect(rig.measuredHeight).toBeGreaterThan(before);
+  });
+});

@@ -6,7 +6,11 @@
 
 import type { Unsubscribe } from "@fourjs/core";
 import type { Vector2 } from "@fourjs/math";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  registerTrackedLayoutPrototype,
+  UIWidget,
+  type UIWidgetOptions,
+} from "./widget.js";
 
 /** Playback loop mode for {@link AnimationClipPlayerWidget}. */
 export type AnimationClipLoopMode = "once" | "repeat" | "pingpong";
@@ -109,6 +113,10 @@ export class AnimationClipPlayerWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#playing = false;
+      this.#listeners.clear();
+    });
   }
 
   /** All registered animation clips in insertion order. */
@@ -172,6 +180,7 @@ export class AnimationClipPlayerWidget extends UIWidget {
       this.#activeClipId = normalized.id;
     } else if (this.#activeClipId === normalized.id) {
       this.#time = Math.min(this.#time, normalized.duration);
+      this.#pingPongDir = 1;
     }
     this.#emit("clip");
     return normalized;
@@ -274,7 +283,9 @@ export class AnimationClipPlayerWidget extends UIWidget {
       return;
     }
 
-    const delta = deltaSeconds * this.#speed;
+    // The bound keeps the sums below finite when the product overflows.
+    const limit = Number.MAX_VALUE / 4;
+    const delta = Math.max(-limit, Math.min(limit, deltaSeconds * this.#speed));
     if (delta === 0) return;
     let next = this.#time + delta;
 
@@ -330,3 +341,5 @@ export class AnimationClipPlayerWidget extends UIWidget {
     }
   }
 }
+
+registerTrackedLayoutPrototype(AnimationClipPlayerWidget.prototype);
