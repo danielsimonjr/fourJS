@@ -1,5 +1,5 @@
 import { exportRgbe, type DecodedTexels } from "fourJS/assets";
-import { linearToSrgb } from "fourJS/math";
+import { Euler, linearToSrgb, type EulerOrder } from "fourJS/math";
 import {
   decodeFloat16,
   encodeFloat16,
@@ -33,8 +33,17 @@ function color(rgb: readonly number[]) {
 function degrees(radians: number) {
   return wrap(((radians % (2 * Math.PI)) * 180) / Math.PI);
 }
-function eulerDegrees(angle?: { x: number; y: number; z: number }) {
-  if (!angle) return [0, 0, 0] as const;
+/** The editor stores XYZ angles. Convert the angles of another axis order. */
+function eulerDegrees(rotation?: {
+  x: number;
+  y: number;
+  z: number;
+  order?: EulerOrder;
+}) {
+  if (!rotation) return [0, 0, 0] as const;
+  const { x, y, z, order = "XYZ" } = rotation;
+  const angle =
+    order === "XYZ" ? rotation : new Euler(x, y, z, order).reorder("XYZ");
   return [degrees(angle.x), degrees(angle.y), degrees(angle.z)] as const;
 }
 function wrap(degrees: number) {

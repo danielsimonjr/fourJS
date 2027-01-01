@@ -5,6 +5,7 @@ import {
   uvMatrix,
   type UvSlot,
 } from "./texture-uv.js";
+import { authoredPointStyle } from "./point-display.js";
 import { channel, transformUV } from "./trace-material.js";
 import { ShaderPointMaterial, StandardMaterial } from "fourJS/materials";
 import {
@@ -568,13 +569,14 @@ export function traceScene(
       node.bindGeometry.mode === "points"
     ) {
       const mat = node.material;
+      const { size, sizeAttenuation } = authoredPointStyle(mat);
       pushPointBillboards(
         node.updateCpuGeometry(undefined, mat, true),
         resolveWorldTransform(node),
         rgb(mat.baseColor),
         mat.opacity * mat.baseColor[3],
-        4,
-        true,
+        size,
+        sizeAttenuation,
         mat.vertexColors,
         mat.map,
         mat.transparent,

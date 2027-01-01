@@ -91,7 +91,7 @@ export function buildMd2Import(
   });
   const material = new StandardMaterial({
     baseColor: [1, 1, 1, 1],
-    ...(skinTexture ? { colorMap: skinTexture } : {}),
+    ...(skinTexture ? { map: skinTexture } : {}),
     metalness: 0,
     roughness: 0.6,
     side: "double",

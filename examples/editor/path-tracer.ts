@@ -113,6 +113,13 @@ function vertex(values: Float32Array, hit: SurfaceHit, size: number): Vec {
     attribute(values, hit, size, 2),
   ];
 }
+/** The share of light that passes through the surface, before the metal share. */
+function transmitted(hit: SurfaceHit) {
+  const { transmission = 0, maps } = hit.mesh;
+  if (!(transmission > 0)) return 0;
+  const map = maps?.transmission;
+  return clamp(transmission * (map ? channel(map, ...hitUV(hit, map), 0) : 1));
+}
 function coverage(hit: SurfaceHit) {
   const {
     opacity,
@@ -337,7 +344,7 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
   function occludes(hit: SurfaceHit) {
     if (hit.mesh.castShadow === false) return false;
     if (!covered(hit)) return false;
-    const trans = hit.mesh.transmission ?? 0;
+    const trans = transmitted(hit);
     return trans <= 0 || random() >= trans * 0.85;
   }
   function path(x: number, y: number) {
@@ -648,20 +655,7 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
         ? 1 - clamp(Math.max(...sheenColor) * sheenGrazing * 0.5)
         : 1;
 
-      const transmission =
-        mesh.transmission && mesh.transmission > 0
-          ? clamp(
-              mesh.transmission *
-                (maps?.transmission
-                  ? channel(
-                      maps.transmission,
-                      ...hitUV(target, maps.transmission),
-                      0,
-                    )
-                  : 1),
-            ) *
-            (1 - metalness)
-          : 0;
+      const transmission = transmitted(target) * (1 - metalness);
 
       const base = scale(
         mul(paint, plus(white, fresnel, -1)),

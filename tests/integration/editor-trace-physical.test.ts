@@ -182,6 +182,46 @@ describe("editor path tracer physical scattering layers", () => {
     expect(cyanGlass[2]).toBeGreaterThan(cyanGlass[0] + 100);
   });
 
+  it("casts a shadow where the transmission map is black", () => {
+    const shade = (map?: number) => {
+      const root = new Group();
+      const light = new DirectionalLight({ intensity: 3, castShadow: true });
+      light.position.set(0, 0, 5);
+      light.lookAt(new Vector3(0, 0, 0));
+      const floorMat = new StandardMaterial({ roughness: 1 });
+      const glassMat = new StandardMaterial({
+        transmission: 1,
+        side: "double",
+      });
+      const image =
+        map === undefined
+          ? null
+          : new Texture({
+              width: 1,
+              height: 1,
+              data: Uint8Array.of(map, map, map, 255),
+            });
+      if (image) glassMat.transmissionMap = image;
+      const floor = quad(floorMat, 0);
+      floor.receiveShadow = true;
+      // The camera is between the floor and the glass, so it sees only the shadow.
+      const glass = quad(glassMat, 2);
+      glass.castShadow = true;
+      root.add(light, floor, glass);
+      const pixel = renderRoot(root, {
+        cameraZ: 1.5,
+        samples: 64,
+        darkWorld: true,
+      })[0];
+      for (const mesh of [floor, glass]) mesh.geometry.dispose();
+      for (const resource of [floorMat, glassMat, image]) resource?.dispose();
+      return pixel;
+    };
+    expect(shade()).toBeGreaterThan(40);
+    expect(shade(255)).toBeGreaterThan(40);
+    expect(shade(0)).toBeLessThan(5);
+  });
+
   it("applies thin-film iridescence color shift depending on film thickness", () => {
     const make = (iridescence: number, thicknessNm: number) => {
       const root = new Group();

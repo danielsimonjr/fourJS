@@ -2,8 +2,9 @@ import { exportMeshSceneObj } from "fourJS";
 import { writeModelArchive } from "fourJS/assets";
 import { Material, StandardMaterial, UnlitMaterial } from "fourJS/materials";
 import { linearToSrgb } from "fourJS/math";
-import { Mesh } from "fourJS/render";
+import { Mesh, Texture } from "fourJS/render";
 import type { Node } from "fourJS/scene";
+import { textureImage } from "./model-json.js";
 
 function sanitizeFileBase(name: string | undefined): string {
   const clean = (name ?? "")
@@ -110,14 +111,41 @@ export function exportObjMtlArchive(selected: Node, sceneName?: string): Blob {
     throw new Error("Choose an object with geometry to export.");
 
   const mtlHeader = "# fourJS editor Wavefront MTL\n";
+  const encoder = new TextEncoder();
+  const images = new Map<Texture, string | undefined>();
+  const files: { name: string; data: Uint8Array }[] = [];
+  /** Add the color map to the archive once. Return its file name, or undefined without pixels. */
+  function colorMap(map: Texture) {
+    if (images.has(map)) return images.get(map);
+    const url = textureImage(map);
+    const name = url && `${base}_${files.length + 1}.png`;
+    if (url && name)
+      files.push({
+        name,
+        data: Uint8Array.from(atob(url.slice(url.indexOf(",") + 1)), (c) =>
+          c.charCodeAt(0),
+        ),
+      });
+    images.set(map, name);
+    return name;
+  }
   const mtlBody = ordered
-    .map(([name, mat]) => writeMtlEntry(name, mat))
+    .map(([name, mat]) => {
+      const entry = writeMtlEntry(name, mat);
+      if (
+        !(mat instanceof StandardMaterial || mat instanceof UnlitMaterial) ||
+        !(mat.map instanceof Texture)
+      )
+        return entry;
+      const image = colorMap(mat.map);
+      return `${entry}\n${image ? `map_Kd ${image}` : "# The color map has no pixels to export."}`;
+    })
     .join("\n\n");
   const mtl = mtlHeader + (mtlBody ? mtlBody + "\n" : "");
-  const encoder = new TextEncoder();
   const archive = writeModelArchive([
     { name: objName, data: encoder.encode(obj) },
     { name: mtlName, data: encoder.encode(mtl) },
+    ...files,
   ]);
   return new Blob([archive], { type: "application/zip" });
 }

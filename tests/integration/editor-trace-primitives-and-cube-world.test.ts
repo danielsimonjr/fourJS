@@ -7,6 +7,7 @@ import { Mesh, Texture, liveTextureCount } from "fourJS/render";
 import { Group, PerspectiveCamera } from "fourJS/scene";
 import { createAssembly } from "../../examples/editor/assemblies.js";
 import { openProject } from "../../examples/editor/formats.js";
+import type { SurfaceOptions } from "../../examples/editor/material-options.js";
 import { decodeHDR } from "../../examples/editor/panorama.js";
 import { traceImage } from "../../examples/editor/path-tracer.js";
 import { pointDisplay } from "../../examples/editor/point-display.js";
@@ -132,6 +133,51 @@ describe("editor CPU path tracer sprites, lines, and point clouds", () => {
       expect(corner[2]).toBeLessThan(10);
     } finally {
       display.dispose();
+      material.dispose();
+      geometry.dispose();
+    }
+  });
+});
+
+describe("editor point size in Render Image", () => {
+  it("traces the authored points at the size of the viewport", () => {
+    const geometry = new BufferGeometry({
+      positions: new Float32Array([0, 0, 0]),
+      mode: "points",
+    });
+    const material = new StandardMaterial();
+    const mesh = new Mesh(geometry, material);
+    const display = pointDisplay(geometry);
+    const root = new Group();
+    root.add(mesh);
+    const camera = new PerspectiveCamera({
+      fieldOfView: Math.PI / 3,
+      aspect: 1,
+    });
+    camera.position.z = 5;
+    const width = (options: SurfaceOptions, authoring: boolean) => {
+      display.update(material, options, [1, 1, 1, 1], 0);
+      display.display(mesh, authoring);
+      const { positions } = traceScene(root, camera, 128, 128).meshes[0];
+      const xs = positions.filter((_, i) => i % 3 === 0);
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    try {
+      for (const options of [
+        {},
+        { pointSize: 20 },
+        { pointSize: 8, sizeAttenuation: true },
+      ])
+        expect(width(options, true), JSON.stringify(options)).toBeCloseTo(
+          width(options, false),
+          6,
+        );
+      expect(width({ pointSize: 20 }, true)).toBeGreaterThan(
+        width({ pointSize: 2 }, true),
+      );
+    } finally {
+      display.dispose();
+      mesh.dispose();
       material.dispose();
       geometry.dispose();
     }

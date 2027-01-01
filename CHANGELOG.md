@@ -25,6 +25,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Wire `@fourjs/ui/editor`'s built-in pure-TS JavaScript language service (`registerJsLanguageFeatures`) into `examples/editor/script-intellisense.ts` for live syntax diagnostics, document symbols, folding, and identifier highlights alongside script API completions and hover docs.
 - Implement exact Cineon, AgX, and Khronos PBR Neutral tone-mapping curves in `examples/editor/path-tracer.ts` (matching `@fourjs/render`'s `shaderToneMapRgb` across all 7 viewport modes) and apply linear-space Beer-Lambert distance fog across secondary reflection and refraction bounces.
+- Import MD2 models together with their skin image in `examples/editor`. A blank skin name or a skin path outside the selected files no longer stops the import.
+- Write the color map of each material into the OBJ+MTL archive of the editor as a PNG file with a `map_Kd` line.
+- Make the CPU path tracer of the editor follow the viewport: shadow rays read the transmission map, Render Image uses the point size of the item, and each texel of an odd texture size contributes to the next mip level.
+- Keep the orientation of an Object JSON world whose background or environment rotation uses an Euler order other than `XYZ`.
 
 ### 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
 

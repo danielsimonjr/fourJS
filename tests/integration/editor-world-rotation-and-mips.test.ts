@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { Quaternion, type EulerOrder } from "fourJS/math";
 import { Texture, encodeFloat16 } from "fourJS/render";
 import { Group } from "fourJS/scene";
 import { exportModel, openProject } from "../../examples/editor/formats.js";
@@ -108,6 +109,98 @@ it("round-trips 3-axis X/Y/Z background and environment rotations through Object
   } finally {
     hdr.dispose();
   }
+});
+
+it("keeps the orientation of an Object JSON background with another Euler order", async () => {
+  const rotation = (values: readonly (number | string)[]) => {
+    const [x, y, z, order] = values as [number, number, number, EulerOrder];
+    return new Quaternion().setFromEuler({ x, y, z, order });
+  };
+  const source = [Math.PI / 4, Math.PI / 3, 0, "ZYX"];
+  const one = 15360; // 1 as a half float
+  const doc = {
+    metadata: { version: 4.7, type: "Object" },
+    images: [
+      {
+        uuid: "half",
+        url: {
+          width: 1,
+          height: 1,
+          type: "Uint16Array",
+          data: [one, one, one, one],
+        },
+      },
+    ],
+    textures: [
+      {
+        uuid: "sky",
+        image: "half",
+        mapping: 303,
+        type: 1016,
+        format: 1023,
+        colorSpace: "srgb-linear",
+        flipY: false,
+      },
+    ],
+    object: {
+      type: "Scene",
+      uuid: "world",
+      background: "sky",
+      backgroundRotation: source,
+    },
+  };
+  const opened = await openProject([
+    new File([JSON.stringify(doc)], "world.json"),
+  ]);
+  const hdr = new Texture({
+    width: 1,
+    height: 1,
+    format: "rgba32float",
+    data: new Float32Array([1, 1, 1, 1]),
+  });
+  try {
+    const written = JSON.parse(
+      await exportModel(
+        new Group(),
+        "json",
+        [],
+        undefined,
+        undefined,
+        opened.settings,
+        () => hdr,
+      ).text(),
+    ) as { object: { backgroundRotation: (number | string)[] } };
+    expect(
+      rotation(source).angleTo(rotation(written.object.backgroundRotation)),
+    ).toBeLessThan(1e-5);
+  } finally {
+    hdr.dispose();
+  }
+});
+
+it("gives every texel of an odd size a share of the next mip level", () => {
+  const row = (...values: number[]): TraceTexture => ({
+    width: values.length,
+    height: 1,
+    rgba: Uint8Array.from(values.flatMap((v) => [v, v, v, 255])),
+    filter: "linear",
+    mipmaps: true,
+    wrapS: "clamp-to-edge",
+    wrapT: "clamp-to-edge",
+  });
+  for (const values of [
+    [255, 0, 0],
+    [0, 255, 0],
+    [0, 0, 255],
+  ])
+    expect(channel(row(...values), 0.5, 0.5, 0, false, 1)).toBeCloseTo(
+      1 / 3,
+      5,
+    );
+  // Five texels fill two: the middle texel belongs half to each side.
+  const five = row(0, 0, 255, 0, 0);
+  expect(channel(five, 0.25, 0.5, 0, false, 1)).toBeCloseTo(0.2, 5);
+  expect(channel(five, 0.75, 0.5, 0, false, 1)).toBeCloseTo(0.2, 5);
 });
 
 it("samples 3-axis X and Z rotated cube backgrounds in the CPU path tracer", () => {

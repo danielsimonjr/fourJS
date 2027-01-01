@@ -427,9 +427,15 @@ async function readModel(
       const asset = await read(createMd2Loader(limits));
       let skin: Texture | null = null;
       for (const candidate of asset.skins) {
-        const skinFile = local.find(candidate, file);
+        if (!candidate.trim()) continue;
+        let skinFile: File | undefined;
+        try {
+          skinFile = local.find(candidate, file);
+        } catch {
+          // Game files often name an absolute path. It selects no local skin.
+        }
         if (!skinFile) continue;
-        skin = new Texture(await local.image(local.url(skinFile), file));
+        skin = new Texture(await local.image(local.url(skinFile)));
         break;
       }
       return buildMd2Import(asset, ranges, skin);

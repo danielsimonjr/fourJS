@@ -40,6 +40,19 @@ const mipCache = new WeakMap<
   { color?: MipLevel[]; linear?: MipLevel[] }
 >();
 
+/** The texels below each texel of the next level, with the share of each. An odd size gives the
+ * texel on a border to both sides. */
+function footprints(from: number, to: number) {
+  return Array.from({ length: to }, (_, i) => {
+    const start = (i * from) / to;
+    const end = ((i + 1) * from) / to;
+    const taps: [index: number, weight: number][] = [];
+    for (let j = Math.floor(start); j < end; j++)
+      taps.push([j, ((Math.min(end, j + 1) - Math.max(start, j)) * to) / from]);
+    return taps;
+  });
+}
+
 function buildMipPyramid(image: TraceTexture, color: boolean): MipLevel[] {
   const entry = mipCache.get(image) ?? {};
   const existing = color ? entry.color : entry.linear;
@@ -67,21 +80,17 @@ function buildMipPyramid(image: TraceTexture, color: boolean): MipLevel[] {
     const nextW = Math.max(1, prevW >> 1);
     const nextH = Math.max(1, prevH >> 1);
     const next = new Float32Array(nextW * nextH * 4);
+    const columns = footprints(prevW, nextW);
+    const rows = footprints(prevH, nextH);
     for (let y = 0; y < nextH; y++) {
-      const sy0 = Math.min(prevH - 1, y * 2);
-      const sy1 = Math.min(prevH - 1, y * 2 + 1);
       for (let x = 0; x < nextW; x++) {
-        const sx0 = Math.min(prevW - 1, x * 2);
-        const sx1 = Math.min(prevW - 1, x * 2 + 1);
-        const a = (sy0 * prevW + sx0) * 4;
-        const b = (sy0 * prevW + sx1) * 4;
-        const c = (sy1 * prevW + sx0) * 4;
-        const d = (sy1 * prevW + sx1) * 4;
         const dst = (y * nextW + x) * 4;
-        for (let k = 0; k < 4; k++) {
-          next[dst + k] =
-            0.25 * (prev[a + k] + prev[b + k] + prev[c + k] + prev[d + k]);
-        }
+        for (const [sy, wy] of rows[y])
+          for (const [sx, wx] of columns[x]) {
+            const src = (sy * prevW + sx) * 4;
+            for (let k = 0; k < 4; k++)
+              next[dst + k] += wx * wy * prev[src + k];
+          }
       }
     }
     levels.push({ width: nextW, height: nextH, data: next });

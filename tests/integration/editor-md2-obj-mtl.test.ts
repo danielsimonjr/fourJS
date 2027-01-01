@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { readModelArchive } from "fourJS/assets";
 import { boxGeometry } from "fourJS/geometry";
 import { StandardMaterial, UnlitMaterial } from "fourJS/materials";
 import { linearToSrgb } from "fourJS/math";
-import { Mesh } from "fourJS/render";
+import { Mesh, Texture } from "fourJS/render";
 import { Group } from "fourJS/scene";
 import {
   exportExtensions,
@@ -27,7 +27,7 @@ function makeMd2(
   const numVertices = frames[0].vertices.length;
   const numTexCoords = numVertices;
   const numTriangles = 1;
-  const numSkins = skin ? 1 : 0;
+  const numSkins = skin === undefined ? 0 : 1;
   const frameSize = 40 + 4 * numVertices;
   const skinOffset = 68;
   const uvOffset = skinOffset + numSkins * 64;
@@ -98,7 +98,134 @@ function makeMd2(
   return bytes;
 }
 
+const png = Uint8Array.from(
+  atob(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpLjAAAAABJRU5ErkJggg==",
+  ),
+  (c) => c.charCodeAt(0),
+);
+
+/** Stand in for the image decoder of the browser. */
+function stubImageDecoder() {
+  vi.stubGlobal("createImageBitmap", () =>
+    Promise.resolve({ width: 1, height: 1, close() {} }),
+  );
+  vi.stubGlobal(
+    "OffscreenCanvas",
+    class {
+      getContext() {
+        return {
+          drawImage() {},
+          getImageData: () => ({ data: new Uint8ClampedArray(4).fill(255) }),
+        };
+      }
+    },
+  );
+}
+
+const triangle = [
+  {
+    name: "stand01",
+    vertices: [
+      [0, 0, 0],
+      [2, 0, 0],
+      [0, 0, 2],
+    ] as [number, number, number][],
+  },
+];
+
 describe("editor animated MD2 import and OBJ+MTL export", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("imports an MD2 with the skin file that it names", async () => {
+    stubImageDecoder();
+    for (const name of ["skin.png", "models/x/skin.png"]) {
+      const [item] = await importModels([
+        new File([makeMd2(triangle, name)], "hero.md2"),
+        new File([png], "skin.png"),
+      ]);
+      expect(item.texture, name).toMatch(/^data:image\/png;base64,/);
+    }
+  });
+
+  it("imports an MD2 whose skin name is blank or names no selected file", async () => {
+    stubImageDecoder();
+    for (const name of [
+      "",
+      "  ",
+      "missing.png",
+      "/models/x/skin.pcx",
+      "C:\\models\\skin.pcx",
+    ]) {
+      const items = await importModels([
+        new File([makeMd2(triangle, name)], "hero.md2"),
+        new File([png], "skin.png"),
+      ]);
+      expect(items, JSON.stringify(name)).toHaveLength(1);
+    }
+  });
+
+  it("writes the color map of a material into the OBJ archive", async () => {
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        getContext: () => ({
+          createImageData: (w: number, h: number) => ({
+            data: new Uint8ClampedArray(w * h * 4),
+          }),
+          putImageData() {},
+        }),
+        toDataURL: () =>
+          "data:image/png;base64," + btoa(String.fromCharCode(...png)),
+      }),
+    });
+    const map = new Texture({
+      width: 1,
+      height: 1,
+      data: Uint8Array.of(255, 0, 0, 255),
+    });
+    const materials = [
+      new StandardMaterial({ map }),
+      new UnlitMaterial({ map }),
+      new StandardMaterial(),
+    ];
+    const root = new Group();
+    const meshes = materials.map((material, i) => {
+      const mesh = new Mesh(boxGeometry(), material);
+      mesh.name = "Part" + String(i);
+      return mesh;
+    });
+    root.add(...meshes);
+    try {
+      const archive = readModelArchive(
+        new Uint8Array(
+          await exportModel(root, "obj-mtl", [], undefined, undefined, {
+            ...initialSettings,
+            sceneName: "Props",
+          }).arrayBuffer(),
+        ),
+      );
+      const images = [...archive.names].filter((name) => name.endsWith(".png"));
+      // Two materials share one texture, so the archive holds one image.
+      expect(images).toHaveLength(1);
+      expect(await archive.read(images[0])).toEqual(png);
+      const mtl = new TextDecoder().decode(await archive.read("Props.mtl"));
+      const maps = mtl
+        .split("newmtl ")
+        .slice(1)
+        .map((entry) => /^map_Kd (.+)$/m.exec(entry)?.[1]);
+      expect(maps).toEqual([images[0], images[0], undefined]);
+    } finally {
+      for (const mesh of meshes) {
+        mesh.geometry.dispose();
+        mesh.dispose();
+      }
+      for (const material of materials) material.dispose();
+      map.dispose();
+    }
+  });
+
   it("imports animated MD2 frames as editable morph targets and named clips", async () => {
     const md2Bytes = makeMd2([
       {
