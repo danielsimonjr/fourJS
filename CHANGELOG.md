@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — `@fourjs/ui` studio workbench widgets (`Toolbar`, `ToastHost`, `AssetGrid`)
 
 - Add three tree-shakeable retained-mode studio workbench widgets to `@fourjs/ui` (`Toolbar`, `ToastHost`, `AssetGrid`) with WAI-ARIA roles, roving/2D keyboard traversal, deterministic second-based toast timers (§7a, §33), and virtualized asset grid windowing (0 bytes added to `ui-demo`).
+- Restore toolbar focus when tools become available. Preserve focused assets across filters and discard selection for assets removed from the catalog.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 

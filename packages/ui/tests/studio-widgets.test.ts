@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { SceneKeyEvent } from "@fourjs/input";
+import { SceneKeyEvent, dispatchKeyEvent } from "@fourjs/input";
 import {
   AssetGrid,
+  Button,
   ToastHost,
   Toolbar,
   type AssetGridActivateEvent,
@@ -9,37 +10,31 @@ import {
   type ToolbarActivateEvent,
 } from "../src/index.js";
 
-function keyEvent(
+function press(
+  widget: Toolbar | AssetGrid,
   key: string,
   mods: { shift?: boolean; ctrl?: boolean } = {},
 ): SceneKeyEvent {
-  const evt = {
+  const event = new SceneKeyEvent({
     type: "keydown",
     key,
     code: key,
-    repeat: false,
-    modifiers: {
-      alt: false,
-      ctrl: Boolean(mods.ctrl),
-      meta: false,
-      shift: Boolean(mods.shift),
-    },
-    target: null,
-    currentTarget: null,
-    phase: "target",
-    propagationStopped: false,
-    defaultPrevented: false,
-    stopPropagation() {
-      evt.propagationStopped = true;
-    },
-    preventDefault() {
-      evt.defaultPrevented = true;
-    },
-  };
-  return evt as unknown as SceneKeyEvent;
+    modifiers: mods,
+    target: widget,
+  });
+  dispatchKeyEvent(event, [widget]);
+  return event;
 }
 
 describe("Toolbar", () => {
+  it("restores keyboard focus when a tool becomes available again", () => {
+    const toolbar = new Toolbar({ items: [{ id: "move", label: "Move" }] });
+    toolbar.setItemDisabled("move", true);
+    expect(toolbar.focusedItemId).toBeNull();
+    toolbar.setItemDisabled("move", false);
+    expect(toolbar.focusedItemId).toBe("move");
+  });
+
   it("supports action buttons, stateful toggles, exclusive tool groups, separators, and roving keyboard nav", () => {
     const activated: ToolbarActivateEvent[] = [];
     const toolbar = new Toolbar({
@@ -70,28 +65,28 @@ describe("Toolbar", () => {
     expect(toolbar.isPressed("move")).toBe(false);
 
     // ArrowRight moves focus across interactive items, skipping separators and disabled items.
-    toolbar.emit("keydown", keyEvent("ArrowRight"));
+    press(toolbar, "ArrowRight");
     expect(toolbar.focusedItemId).toBe("move");
-    toolbar.emit("keydown", keyEvent("Enter"));
+    press(toolbar, "Enter");
     expect(toolbar.getGroupValue("gizmo")).toBe("move");
     expect(toolbar.isPressed("select")).toBe(false);
     expect(toolbar.isPressed("move")).toBe(true);
     expect(activated.at(-1)?.itemId).toBe("move");
 
     // End jumps to last enabled item ("play"); ArrowLeft skips disabled "locked" to "snap".
-    toolbar.emit("keydown", keyEvent("End"));
+    press(toolbar, "End");
     expect(toolbar.focusedItemId).toBe("play");
-    toolbar.emit("keydown", keyEvent("ArrowLeft"));
+    press(toolbar, "ArrowLeft");
     expect(toolbar.focusedItemId).toBe("snap");
-    toolbar.emit("keydown", keyEvent(" "));
+    press(toolbar, " ");
     expect(toolbar.isPressed("snap")).toBe(true);
-    toolbar.emit("keydown", keyEvent(" "));
+    press(toolbar, " ");
     expect(toolbar.isPressed("snap")).toBe(false);
 
     // Home returns to first enabled item; ArrowLeft wraps to last.
-    toolbar.emit("keydown", keyEvent("Home"));
+    press(toolbar, "Home");
     expect(toolbar.focusedItemId).toBe("select");
-    toolbar.emit("keydown", keyEvent("ArrowLeft"));
+    press(toolbar, "ArrowLeft");
     expect(toolbar.focusedItemId).toBe("play");
 
     // Disabled / separator / unknown activation is ignored.
@@ -115,19 +110,19 @@ describe("Toolbar", () => {
         { id: "b", label: "B" },
       ],
     });
-    vbar.emit("keydown", keyEvent("ArrowRight"));
+    press(vbar, "ArrowRight");
     expect(vbar.focusedItemId).toBe("a");
-    vbar.emit("keydown", keyEvent("ArrowDown"));
+    press(vbar, "ArrowDown");
     expect(vbar.focusedItemId).toBe("b");
-    vbar.emit("keydown", keyEvent("ArrowUp"));
+    press(vbar, "ArrowUp");
     expect(vbar.focusedItemId).toBe("a");
     vbar.setItems([]);
     expect(vbar.focusedItemId).toBeNull();
-    vbar.emit("keydown", keyEvent("ArrowDown"));
+    press(vbar, "ArrowDown");
     expect(vbar.focusedItemId).toBeNull();
 
     toolbar.disabled = true;
-    toolbar.emit("keydown", keyEvent("ArrowRight"));
+    press(toolbar, "ArrowRight");
     expect(toolbar.activate("select")).toBe(false);
   });
 });
@@ -197,6 +192,26 @@ describe("ToastHost", () => {
 });
 
 describe("AssetGrid", () => {
+  it("keeps focus on the same asset after filtering and drops selection only on removal", () => {
+    const items = [
+      { id: "a", name: "Audio", category: "audio" },
+      { id: "b", name: "Model B", category: "model" },
+      { id: "c", name: "Model C", category: "model" },
+    ];
+    const grid = new AssetGrid({ items });
+    grid.select("c");
+    press(grid, "ArrowRight");
+    grid.setCategory("model");
+    expect(grid.filteredItems[grid.focusedIndex]?.id).toBe("b");
+    grid.setCategory("audio");
+    expect(grid.selectedIds).toEqual([]);
+    grid.setCategory(null);
+    expect(grid.selectedIds).toEqual(["c"]);
+    grid.setItems(items.slice(0, 2));
+    grid.setItems(items);
+    expect(grid.selectedIds).toEqual([]);
+  });
+
   it("filters, virtualizes rows, supports 2D keyboard navigation, multi-select, and activation", () => {
     const activated: AssetGridActivateEvent[] = [];
     const items = [
@@ -240,32 +255,32 @@ describe("AssetGrid", () => {
     grid.setScrollTop(80);
     expect(grid.visibleRange().startRow).toBe(1);
 
-    grid.emit("keydown", keyEvent("ArrowRight"));
+    press(grid, "ArrowRight");
     expect(grid.focusedIndex).toBe(1);
-    grid.emit("keydown", keyEvent("ArrowDown"));
+    press(grid, "ArrowDown");
     expect(grid.focusedIndex).toBe(4);
-    grid.emit("keydown", keyEvent("ArrowLeft"));
+    press(grid, "ArrowLeft");
     expect(grid.focusedIndex).toBe(3);
-    grid.emit("keydown", keyEvent("ArrowUp"));
+    press(grid, "ArrowUp");
     expect(grid.focusedIndex).toBe(0);
-    grid.emit("keydown", keyEvent("End"));
+    press(grid, "End");
     expect(grid.focusedIndex).toBe(5);
-    grid.emit("keydown", keyEvent("Home"));
+    press(grid, "Home");
     expect(grid.focusedIndex).toBe(0);
 
     // Unhandled key is ignored.
-    grid.emit("keydown", keyEvent("Escape"));
+    press(grid, "Escape");
     expect(grid.focusedIndex).toBe(0);
 
     // Multi-select with Shift+ArrowRight & toggleSelect & Enter activation.
     grid.select("m1");
-    grid.emit("keydown", keyEvent("ArrowRight", { shift: true }));
+    press(grid, "ArrowRight", { shift: true });
     expect(grid.selectedIds).toEqual(["m1", "m2"]);
     grid.toggleSelect("t1");
     expect(grid.selectedIds).toEqual(["m1", "m2", "t1"]);
     grid.toggleSelect("m2");
     expect(grid.selectedIds).toEqual(["m1", "t1"]);
-    grid.emit("keydown", keyEvent("Enter"));
+    press(grid, "Enter");
     expect(activated.at(-1)?.item.id).toBe("m2");
 
     // Category and query filtering (matches name and tags).
@@ -288,10 +303,38 @@ describe("AssetGrid", () => {
     expect(single.columns).toBe(4);
     single.setItems([]);
     expect(single.visibleRange().items.length).toBe(0);
-    single.emit("keydown", keyEvent("ArrowDown"));
+    press(single, "ArrowDown");
     expect(single.focusedIndex).toBe(-1);
     expect(single.activateFocused()).toBe(false);
     grid.disabled = true;
-    grid.emit("keydown", keyEvent("ArrowRight"));
+    press(grid, "ArrowRight");
   });
+});
+
+it("leaves navigation keys from child widgets to the child", () => {
+  const toolbar = new Toolbar({
+    items: [
+      { id: "move", label: "Move" },
+      { id: "rotate", label: "Rotate" },
+    ],
+  });
+  const grid = new AssetGrid({
+    items: [
+      { id: "a", name: "Audio", category: "audio" },
+      { id: "b", name: "Model", category: "model" },
+    ],
+  });
+  for (const widget of [toolbar, grid]) {
+    const child = new Button();
+    const event = new SceneKeyEvent({
+      type: "keydown",
+      key: "ArrowRight",
+      code: "ArrowRight",
+      target: child,
+    });
+    dispatchKeyEvent(event, [widget, child]);
+    expect(event.defaultPrevented).toBe(false);
+  }
+  expect(toolbar.focusedItemId).toBe("move");
+  expect(grid.focusedIndex).toBe(0);
 });

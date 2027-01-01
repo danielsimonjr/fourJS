@@ -162,11 +162,7 @@ export class Toolbar extends UIWidget {
     const target = this.#items.find((item) => item.id === itemId);
     if (!target) return false;
     target.disabled = disabled;
-    if (
-      this.#focusedIndex >= 0 &&
-      this.#items[this.#focusedIndex]?.id === itemId &&
-      disabled
-    ) {
+    if (!this.#isInteractive(this.#items[this.#focusedIndex])) {
       this.#focusedIndex = this.#findFirstInteractive();
     }
     return true;
@@ -177,7 +173,7 @@ export class Toolbar extends UIWidget {
     itemId: string,
     source: WidgetActivationSource = "programmatic",
   ): boolean {
-    if (this.disabled) return false;
+    if (this.disabled || !this.enabled) return false;
     const index = this.#items.findIndex((item) => item.id === itemId);
     const target = index >= 0 ? this.#items[index] : undefined;
     if (!target || target.disabled || target.separator) return false;
@@ -225,7 +221,15 @@ export class Toolbar extends UIWidget {
   }
 
   #onKeyDown(event: SceneKeyEvent): void {
-    if (this.disabled || this.#items.length === 0) return;
+    if (
+      event.target !== this ||
+      event.defaultPrevented ||
+      this.disabled ||
+      !this.enabled ||
+      this.#items.length === 0
+    ) {
+      return;
+    }
     const nextKey =
       this.orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
     const prevKey = this.orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
@@ -565,6 +569,12 @@ export class AssetGrid extends UIWidget {
       ...item,
       ...(item.tags && { tags: [...item.tags] }),
     }));
+    if (this.#selection.size > 0) {
+      const catalogIds = new Set(items.map((item) => item.id));
+      for (const id of this.#selection) {
+        if (!catalogIds.has(id)) this.#selection.delete(id);
+      }
+    }
     this.#applyFilters();
   }
 
@@ -631,13 +641,14 @@ export class AssetGrid extends UIWidget {
   /** Activates the currently focused item and notifies listeners. */
   activateFocused(source: WidgetActivationSource = "programmatic"): boolean {
     const item = this.#filtered[this.#focusedIndex];
-    if (!item) return false;
+    if (!item || this.disabled || !this.enabled) return false;
     this.#onActivate?.({ item, index: this.#focusedIndex });
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
   }
 
   #applyFilters(): void {
+    const focusedId = this.#filtered[this.#focusedIndex]?.id;
     this.#filtered = this.#allItems.filter((item) => {
       if (this.#category !== null && item.category !== this.#category) {
         return false;
@@ -651,18 +662,23 @@ export class AssetGrid extends UIWidget {
       }
       return true;
     });
-    if (this.#filtered.length === 0) {
-      this.#focusedIndex = -1;
-    } else if (
-      this.#focusedIndex < 0 ||
-      this.#focusedIndex >= this.#filtered.length
-    ) {
-      this.#focusedIndex = 0;
-    }
+    const focusedIndex = this.#filtered.findIndex(
+      (item) => item.id === focusedId,
+    );
+    this.#focusedIndex =
+      this.#filtered.length === 0 ? -1 : Math.max(0, focusedIndex);
   }
 
   #onKeyDown(event: SceneKeyEvent): void {
-    if (this.disabled || this.#filtered.length === 0) return;
+    if (
+      event.target !== this ||
+      event.defaultPrevented ||
+      this.disabled ||
+      !this.enabled ||
+      this.#filtered.length === 0
+    ) {
+      return;
+    }
     const last = this.#filtered.length - 1;
     let next = this.#focusedIndex;
     if (event.key === "ArrowRight") next = Math.min(last, next + 1);
