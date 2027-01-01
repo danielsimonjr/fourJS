@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { threeAliases } from "../src/compat/aliases.js";
+
+// Use Node to load both sides of the export comparison in the same module graph.
+const { importBuiltBarrel, importSourceBarrel } = createRequire(
+  import.meta.url,
+)("./fixtures/import-source-barrel.mjs") as {
+  importBuiltBarrel: (specifier: string) => Promise<object>;
+  importSourceBarrel: (url: URL) => Promise<object>;
+};
 
 const manifest = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
@@ -49,10 +58,10 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
       expect(new URL(map.sources[0], types).href).toBe(
         new URL(source, import.meta.url).href,
       );
-      const original = (await import(/* @vite-ignore */ source)) as object;
-      const compiled = (await import(
-        /* @vite-ignore */ manifest.name + path.slice(1)
-      )) as object;
+      const original = await importSourceBarrel(
+        new URL(source, import.meta.url),
+      );
+      const compiled = await importBuiltBarrel(manifest.name + path.slice(1));
       const names = Object.keys(original).sort();
       expect(names.length).toBeGreaterThan(0);
       expect(Object.keys(compiled).sort()).toEqual(names);
