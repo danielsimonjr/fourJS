@@ -1,9 +1,9 @@
 {
   "generated": "2027-01-01",
-  "totalFiles": 3605,
+  "totalFiles": 3589,
   "byDisposition": {
     "reachable": 1423,
-    "build-entry": 130,
+    "build-entry": 114,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1557,
+    "src": 1541,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 535,
+    "fourJS": 519,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5208,118 +5208,6 @@
       "loc": 294
     },
     {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/AfterImageNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 70
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/BilateralBlurNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 74
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/BloomNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 102
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/ChromaticAberrationNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 67
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/DenoiseNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 75
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/DepthOfFieldNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 101
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/DotScreenNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 57
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/FilmNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 47
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/FXAANode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 49
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/GaussianBlurNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 97
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/Lut3DNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 60
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/OutlineNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 102
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/PixelationPassNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 76
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/RGBShiftNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 55
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/SharpenNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 71
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/display/SobelOperatorNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 49
-    },
-    {
       "file": "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
       "package": "fourJS",
       "area": "src",
@@ -5380,7 +5268,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 111
+      "loc": 79
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

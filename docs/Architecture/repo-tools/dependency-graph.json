@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "schemaVersion": "2.0.0",
     "language": "typescript",
-    "totalFiles": 4483,
+    "totalFiles": 4467,
     "totalModules": 6,
-    "totalExports": 14746
+    "totalExports": 14727
   },
   "modules": {
     "benchmarks": {
@@ -16561,114 +16561,8 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
-            "file": "packages/materials/src/index.ts",
-            "imports": ["NodeMaterialBuilder"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/render-webgl/src/index.ts",
-            "imports": ["emitShaderGraphGlsl"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/render-webgpu/src/index.ts",
-            "imports": ["emitShaderGraphWgsl"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/three.ts",
-            "imports": [
-              "BoxGeometry",
-              "Mesh",
-              "MeshBasicMaterial",
-              "PerspectiveCamera",
-              "Scene"
-            ],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": ["float", "vec2", "vec3", "vec4"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/AfterImageNode.ts",
-            "imports": ["default", "afterImage"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/BilateralBlurNode.ts",
-            "imports": ["default", "bilateralBlur"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/BloomNode.ts",
-            "imports": ["default", "bloom"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/ChromaticAberrationNode.ts",
-            "imports": ["default", "chromaticAberration"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/DenoiseNode.ts",
-            "imports": ["default", "denoise"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/DepthOfFieldNode.ts",
-            "imports": ["default", "dof"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/DotScreenNode.ts",
-            "imports": ["default", "dotScreen"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/FilmNode.ts",
-            "imports": ["default", "film"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/FXAANode.ts",
-            "imports": ["default", "fxaa"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/GaussianBlurNode.ts",
-            "imports": ["default", "gaussianBlur", "premultipliedGaussianBlur"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/Lut3DNode.ts",
-            "imports": ["default", "lut3D"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/OutlineNode.ts",
-            "imports": ["default", "outline"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/PixelationPassNode.ts",
-            "imports": ["default", "pixelationPass"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/RGBShiftNode.ts",
-            "imports": ["default", "rgbShift"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/SharpenNode.ts",
-            "imports": ["default", "sharpen"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/tsl/display/SobelOperatorNode.ts",
-            "imports": ["default", "sobel"],
+            "file": "packages/fourjs/src/compat/aliases.ts",
+            "imports": ["threeAliases"],
             "typeOnly": false
           }
         ],
@@ -97847,351 +97741,6 @@
         ],
         "exports": []
       },
-      "packages/fourjs/src/compat/addons/tsl/display/AfterImageNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": ["clamp", "float", "max", "vec4", "TslInput", "TslNode"],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["afterImage"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/BilateralBlurNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "exp",
-              "float",
-              "max",
-              "mix",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["bilateralBlur"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/BloomNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "clamp",
-              "dot",
-              "float",
-              "max",
-              "smoothstep",
-              "vec3",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["bloom"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/ChromaticAberrationNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "float",
-              "length",
-              "mix",
-              "saturate",
-              "uv",
-              "vec2",
-              "vec3",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["chromaticAberration"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/DenoiseNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "clamp",
-              "float",
-              "mix",
-              "normalize",
-              "vec3",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["denoise"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/DepthOfFieldNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "abs",
-              "clamp",
-              "float",
-              "max",
-              "mix",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["dof"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/DotScreenNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "cos",
-              "dot",
-              "float",
-              "saturate",
-              "sin",
-              "uv",
-              "vec3",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["dotScreen"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/FXAANode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "dot",
-              "dFdx",
-              "dFdy",
-              "mix",
-              "saturate",
-              "vec3",
-              "vec4",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["fxaa"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/FilmNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "float",
-              "fract",
-              "saturate",
-              "sin",
-              "uv",
-              "vec2",
-              "vec3",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["film"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/GaussianBlurNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/math.ts",
-            "imports": ["Vector2"],
-            "typeOnly": false
-          },
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": ["float", "max", "vec4", "TslInput", "TslNode"],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["gaussianBlur", "premultipliedGaussianBlur"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/Lut3DNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "clamp",
-              "float",
-              "mix",
-              "saturate",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["lut3D"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/OutlineNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/cameras.ts",
-            "imports": ["Camera"],
-            "typeOnly": true
-          },
-          {
-            "file": "packages/fourjs/src/compat/object3d.ts",
-            "imports": ["Object3D", "Scene"],
-            "typeOnly": true
-          },
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "clamp",
-              "float",
-              "saturate",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["TslOutlineOptions", "outline"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/PixelationPassNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/cameras.ts",
-            "imports": ["Camera"],
-            "typeOnly": true
-          },
-          {
-            "file": "packages/fourjs/src/compat/object3d.ts",
-            "imports": ["Scene"],
-            "typeOnly": true
-          },
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "float",
-              "floor",
-              "max",
-              "uv",
-              "vec2",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["TslPixelationOptions", "pixelationPass"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/RGBShiftNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "cos",
-              "float",
-              "saturate",
-              "sin",
-              "vec3",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["rgbShift"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/SharpenNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "dFdx",
-              "dFdy",
-              "float",
-              "saturate",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["sharpen"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/display/SobelOperatorNode.ts": {
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/tsl.ts",
-            "imports": [
-              "dot",
-              "dFdx",
-              "dFdy",
-              "saturate",
-              "sqrt",
-              "vec3",
-              "vec4",
-              "TslNode"
-            ],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["sobel"]
-      },
       "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
@@ -155060,29 +154609,29 @@
     }
   },
   "statistics": {
-    "totalTypeScriptFiles": 4483,
-    "totalSourceFiles": 4483,
+    "totalTypeScriptFiles": 4467,
+    "totalSourceFiles": 4467,
     "totalModules": 6,
-    "totalLinesOfCode": 1161841,
-    "totalExports": 14746,
-    "entryRoots": 124,
-    "reachableFiles": 1551,
+    "totalLinesOfCode": 1160482,
+    "totalExports": 14727,
+    "entryRoots": 108,
+    "reachableFiles": 1535,
     "dormantFiles": 16,
     "orphanedFiles": 12,
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2233,
+    "totalTypeOnlyImports": 2229,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 195,
+    "unusedExportsCount": 193,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 876,
-    "totalInterfaces": 2017,
-    "totalFunctions": 3784,
+    "totalInterfaces": 2015,
+    "totalFunctions": 3767,
     "totalTypeGuards": 78,
     "totalEnums": 25,
     "totalConstants": 2089,
@@ -155167,22 +154716,6 @@
       "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
       "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
       "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/AfterImageNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/BilateralBlurNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/BloomNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/ChromaticAberrationNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/DenoiseNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/DepthOfFieldNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/DotScreenNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/FilmNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/FXAANode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/GaussianBlurNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/Lut3DNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/OutlineNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/PixelationPassNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/RGBShiftNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/SharpenNode.ts",
-      "packages/fourjs/src/compat/addons/tsl/display/SobelOperatorNode.ts",
       "packages/geometry/src/index.ts",
       "packages/input/src/index.ts",
       "packages/materials/src/index.ts",
@@ -155215,7 +154748,7 @@
       "packages/wasm-kernels/src/physics-soft.ts",
       "packages/wasm-kernels/src/render.ts"
     ],
-    "reachableCount": 1551,
+    "reachableCount": 1535,
     "dormantCount": 16,
     "orphaned": [
       "packages/geometry/benchmarks/ear-filter.mjs",

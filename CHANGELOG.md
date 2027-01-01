@@ -8,9 +8,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-31 — TSL display post-processing nodes
+### 2026-12-31 — r187 TSL post-processing display nodes
 
-- Add 16 `three/addons/tsl/display/*` post-processing display node routes (`AfterImageNode`, `BilateralBlurNode`, `BloomNode`, `ChromaticAberrationNode`, `DenoiseNode`, `DepthOfFieldNode`, `DotScreenNode`, `FilmNode`, `FXAANode`, `GaussianBlurNode`, `Lut3DNode`, `OutlineNode`, `PixelationPassNode`, `RGBShiftNode`, `SharpenNode`, `SobelOperatorNode`).
+- Record 16 unavailable routes in the r187 parity status and backlog.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

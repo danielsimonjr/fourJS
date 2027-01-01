@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 92 files
+- **packages/fourjs/compat**: 76 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 375            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 359            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10956,253 +10956,6 @@ graph LR
 **Exports:**
 
 - Default: `WGSLEncoder`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/AfterImageNode.ts` - Temporal persistence after-image TSL display node blending the current frame
-
-**Internal Dependencies:**
-
-| File              | Imports                                      | Type   |
-| ----------------- | -------------------------------------------- | ------ |
-| `../../../tsl.js` | `clamp, float, max, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `afterImage`
-- Default: `AfterImageNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/BilateralBlurNode.ts` - Edge-preserving bilateral blur TSL display node combining spatial and
-
-**Internal Dependencies:**
-
-| File              | Imports                                         | Type   |
-| ----------------- | ----------------------------------------------- | ------ |
-| `../../../tsl.js` | `exp, float, max, mix, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `bilateralBlur`
-- Default: `BilateralBlurNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/BloomNode.ts` - Multi-scale HDR bloom TSL display node extracting luminance above
-
-**Internal Dependencies:**
-
-| File              | Imports                                                             | Type   |
-| ----------------- | ------------------------------------------------------------------- | ------ |
-| `../../../tsl.js` | `clamp, dot, float, max, smoothstep, vec3, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `bloom`
-- Default: `BloomNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/ChromaticAberrationNode.ts` - Radial chromatic aberration TSL display node introducing RGB fringe
-
-**Internal Dependencies:**
-
-| File              | Imports                                                                 | Type   |
-| ----------------- | ----------------------------------------------------------------------- | ------ |
-| `../../../tsl.js` | `float, length, mix, saturate, uv, vec2, vec3, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `chromaticAberration`
-- Default: `ChromaticAberrationNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/DenoiseNode.ts` - Poisson / geometry-guided TSL denoise display node attenuating noisy
-
-**Internal Dependencies:**
-
-| File              | Imports                                                       | Type   |
-| ----------------- | ------------------------------------------------------------- | ------ |
-| `../../../tsl.js` | `clamp, float, mix, normalize, vec3, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `denoise`
-- Default: `DenoiseNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/DepthOfFieldNode.ts` - Optical depth-of-field TSL display node computing circle-of-confusion from
-
-**Internal Dependencies:**
-
-| File              | Imports                                                | Type   |
-| ----------------- | ------------------------------------------------------ | ------ |
-| `../../../tsl.js` | `abs, clamp, float, max, mix, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `dof`
-- Default: `DepthOfFieldNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/DotScreenNode.ts` - Halftone dot-screen TSL display node modulating luminance against a rotated
-
-**Internal Dependencies:**
-
-| File              | Imports                                                             | Type   |
-| ----------------- | ------------------------------------------------------------------- | ------ |
-| `../../../tsl.js` | `cos, dot, float, saturate, sin, uv, vec3, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `dotScreen`
-- Default: `DotScreenNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/FilmNode.ts` - Analog photographic film-grain TSL display node adding deterministic screen-
-
-**Internal Dependencies:**
-
-| File              | Imports                                                                | Type   |
-| ----------------- | ---------------------------------------------------------------------- | ------ |
-| `../../../tsl.js` | `float, fract, saturate, sin, uv, vec2, vec3, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `film`
-- Default: `FilmNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/FXAANode.ts` - Fast approximate anti-aliasing (FXAA) TSL display node smoothing high-
-
-**Internal Dependencies:**
-
-| File              | Imports                                               | Type   |
-| ----------------- | ----------------------------------------------------- | ------ |
-| `../../../tsl.js` | `dot, dFdx, dFdy, mix, saturate, vec3, vec4, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `fxaa`
-- Default: `FXAANode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/GaussianBlurNode.ts` - Separable Gaussian blur TSL display node with configurable sigma, direction,
-
-**Internal Dependencies:**
-
-| File               | Imports                               | Type   |
-| ------------------ | ------------------------------------- | ------ |
-| `../../../math.js` | `Vector2`                             | Import |
-| `../../../tsl.js`  | `float, max, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `gaussianBlur`, `premultipliedGaussianBlur`
-- Default: `GaussianBlurNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/Lut3DNode.ts` - 3D color lookup table (LUT) grading TSL display node applying tetrahedral /
-
-**Internal Dependencies:**
-
-| File              | Imports                                                | Type   |
-| ----------------- | ------------------------------------------------------ | ------ |
-| `../../../tsl.js` | `clamp, float, mix, saturate, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `lut3D`
-- Default: `Lut3DNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/OutlineNode.ts` - Selective silhouette outline TSL display node exposing visible and hidden
-
-**Internal Dependencies:**
-
-| File                   | Imports                                           | Type               |
-| ---------------------- | ------------------------------------------------- | ------------------ |
-| `../../../cameras.js`  | `Camera`                                          | Import (type-only) |
-| `../../../object3d.js` | `Object3D, Scene`                                 | Import (type-only) |
-| `../../../tsl.js`      | `clamp, float, saturate, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Interfaces: `TslOutlineOptions`
-- Functions: `outline`
-- Default: `OutlineNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/PixelationPassNode.ts` - Pixelated low-resolution pass TSL display node quantizing screen-space UVs
-
-**Internal Dependencies:**
-
-| File                   | Imports                                                | Type               |
-| ---------------------- | ------------------------------------------------------ | ------------------ |
-| `../../../cameras.js`  | `Camera`                                               | Import (type-only) |
-| `../../../object3d.js` | `Scene`                                                | Import (type-only) |
-| `../../../tsl.js`      | `float, floor, max, uv, vec2, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Interfaces: `TslPixelationOptions`
-- Functions: `pixelationPass`
-- Default: `PixelationPassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/RGBShiftNode.ts` - Directional RGB channel-shift TSL display node displacing red and blue
-
-**Internal Dependencies:**
-
-| File              | Imports                                                    | Type   |
-| ----------------- | ---------------------------------------------------------- | ------ |
-| `../../../tsl.js` | `cos, float, saturate, sin, vec3, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `rgbShift`
-- Default: `RGBShiftNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SharpenNode.ts` - Contrast-adaptive sharpening TSL display node boosting local RGB detail
-
-**Internal Dependencies:**
-
-| File              | Imports                                                | Type   |
-| ----------------- | ------------------------------------------------------ | ------ |
-| `../../../tsl.js` | `dFdx, dFdy, float, saturate, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `sharpen`
-- Default: `SharpenNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SobelOperatorNode.ts` - Sobel gradient edge-detection TSL display node outputting screen-space
-
-**Internal Dependencies:**
-
-| File              | Imports                                                | Type   |
-| ----------------- | ------------------------------------------------------ | ------ |
-| `../../../tsl.js` | `dot, dFdx, dFdy, saturate, sqrt, vec3, vec4, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `sobel`
-- Default: `SobelOperatorNode`
 
 ---
 
@@ -31373,12 +31126,12 @@ graph LR
 | `packages/math/src/vector3`                     | 5 files      | 24 files   |
 | `packages/motion/src/index`                     | 29 files     | 0 files    |
 | `packages/geometry/src/primitives-3d`           | 8 files      | 19 files   |
-| `packages/fourjs/src/compat/math`               | 0 files      | 25 files   |
-| `packages/fourjs/src/compat/object3d`           | 5 files      | 20 files   |
 | `packages/fourjs/src/compat/three`              | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
 | `packages/physics/src/index`                    | 25 files     | 0 files    |
 | `packages/fourjs/src/compat/geometry`           | 7 files      | 17 files   |
+| `packages/fourjs/src/compat/math`               | 0 files      | 24 files   |
+| `packages/physics/src/world`                    | 18 files     | 6 files    |
 
 ---
 
@@ -31496,7 +31249,7 @@ graph TD
         N62[LightProbeGenerator]
         N63[geometry-loader]
         N64[gltf-scene]
-        N65[...82 more]
+        N65[...66 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31898,17 +31651,17 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1553   |
+| Total TypeScript Files  | 1537   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 484221 |
-| Total Exports           | 9940   |
+| Total Lines of Code     | 483037 |
+| Total Exports           | 9923   |
 | Total Re-exports        | 5256   |
 | Total Classes           | 853    |
-| Total Interfaces        | 1844   |
-| Total Functions         | 2673   |
+| Total Interfaces        | 1842   |
+| Total Functions         | 2656   |
 | Total Type Guards       | 73     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1470   |
+| Type-only Imports       | 1466   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 

@@ -57,42 +57,6 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { ARButton } from "three/addons/webxr/ARButton.js";
 import { XRButton } from "three/addons/webxr/XRButton.js";
 import { createText } from "three/addons/webxr/Text2D.js";
-import { vec4 } from "three/tsl";
-import AfterImageNode, {
-  afterImage,
-} from "three/addons/tsl/display/AfterImageNode.js";
-import BilateralBlurNode, {
-  bilateralBlur,
-} from "three/addons/tsl/display/BilateralBlurNode.js";
-import BloomNode, { bloom } from "three/addons/tsl/display/BloomNode.js";
-import ChromaticAberrationNode, {
-  chromaticAberration,
-} from "three/addons/tsl/display/ChromaticAberrationNode.js";
-import DenoiseNode, { denoise } from "three/addons/tsl/display/DenoiseNode.js";
-import DepthOfFieldNode, {
-  dof,
-} from "three/addons/tsl/display/DepthOfFieldNode.js";
-import DotScreenNode, {
-  dotScreen,
-} from "three/addons/tsl/display/DotScreenNode.js";
-import FilmNode, { film } from "three/addons/tsl/display/FilmNode.js";
-import FXAANode, { fxaa } from "three/addons/tsl/display/FXAANode.js";
-import GaussianBlurNode, {
-  gaussianBlur,
-  premultipliedGaussianBlur,
-} from "three/addons/tsl/display/GaussianBlurNode.js";
-import Lut3DNode, { lut3D } from "three/addons/tsl/display/Lut3DNode.js";
-import OutlineNode, { outline } from "three/addons/tsl/display/OutlineNode.js";
-import PixelationPassNode, {
-  pixelationPass,
-} from "three/addons/tsl/display/PixelationPassNode.js";
-import RGBShiftNode, {
-  rgbShift,
-} from "three/addons/tsl/display/RGBShiftNode.js";
-import SharpenNode, { sharpen } from "three/addons/tsl/display/SharpenNode.js";
-import SobelOperatorNode, {
-  sobel,
-} from "three/addons/tsl/display/SobelOperatorNode.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -218,51 +182,5 @@ export function verifyWebxrSvgSplats() {
     ARButton,
     XRButton,
     label,
-  };
-}
-
-export function useTslDisplayPostNodes(
-  scene: Scene,
-  camera: PerspectiveCamera,
-) {
-  const c = vec4(0.5, 0.5, 0.5, 1);
-  return {
-    types: [
-      AfterImageNode.type,
-      BilateralBlurNode.type,
-      BloomNode.type,
-      ChromaticAberrationNode.type,
-      DenoiseNode.type,
-      DepthOfFieldNode.type,
-      DotScreenNode.type,
-      FilmNode.type,
-      FXAANode.type,
-      GaussianBlurNode.type,
-      Lut3DNode.type,
-      OutlineNode.type,
-      PixelationPassNode.type,
-      RGBShiftNode.type,
-      SharpenNode.type,
-      SobelOperatorNode.type,
-    ],
-    outputs: [
-      afterImage(c).setup(),
-      bilateralBlur(c).setup(),
-      bloom(c).setup(),
-      chromaticAberration(c).setup(),
-      denoise(c).setup(),
-      dof(c).setup(),
-      dotScreen(c).setup(),
-      film(c).setup(),
-      fxaa(c).setup(),
-      gaussianBlur(c).setup(),
-      premultipliedGaussianBlur(c).setup(),
-      lut3D(c).setup(),
-      outline(scene, camera).setup(),
-      pixelationPass(scene, camera).setup(),
-      rgbShift(c).setup(),
-      sharpen(c).setup(),
-      sobel(c).setup(),
-    ],
   };
 }

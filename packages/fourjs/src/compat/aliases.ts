@@ -64,38 +64,6 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/webxr/ARButton.js": prefix + "addons/webxr/ARButton.js",
     "three/addons/webxr/XRButton.js": prefix + "addons/webxr/XRButton.js",
     "three/addons/webxr/Text2D.js": prefix + "addons/webxr/Text2D.js",
-    "three/addons/tsl/display/AfterImageNode.js":
-      prefix + "addons/tsl/display/AfterImageNode.js",
-    "three/addons/tsl/display/BilateralBlurNode.js":
-      prefix + "addons/tsl/display/BilateralBlurNode.js",
-    "three/addons/tsl/display/BloomNode.js":
-      prefix + "addons/tsl/display/BloomNode.js",
-    "three/addons/tsl/display/ChromaticAberrationNode.js":
-      prefix + "addons/tsl/display/ChromaticAberrationNode.js",
-    "three/addons/tsl/display/DenoiseNode.js":
-      prefix + "addons/tsl/display/DenoiseNode.js",
-    "three/addons/tsl/display/DepthOfFieldNode.js":
-      prefix + "addons/tsl/display/DepthOfFieldNode.js",
-    "three/addons/tsl/display/DotScreenNode.js":
-      prefix + "addons/tsl/display/DotScreenNode.js",
-    "three/addons/tsl/display/FilmNode.js":
-      prefix + "addons/tsl/display/FilmNode.js",
-    "three/addons/tsl/display/FXAANode.js":
-      prefix + "addons/tsl/display/FXAANode.js",
-    "three/addons/tsl/display/GaussianBlurNode.js":
-      prefix + "addons/tsl/display/GaussianBlurNode.js",
-    "three/addons/tsl/display/Lut3DNode.js":
-      prefix + "addons/tsl/display/Lut3DNode.js",
-    "three/addons/tsl/display/OutlineNode.js":
-      prefix + "addons/tsl/display/OutlineNode.js",
-    "three/addons/tsl/display/PixelationPassNode.js":
-      prefix + "addons/tsl/display/PixelationPassNode.js",
-    "three/addons/tsl/display/RGBShiftNode.js":
-      prefix + "addons/tsl/display/RGBShiftNode.js",
-    "three/addons/tsl/display/SharpenNode.js":
-      prefix + "addons/tsl/display/SharpenNode.js",
-    "three/addons/tsl/display/SobelOperatorNode.js":
-      prefix + "addons/tsl/display/SobelOperatorNode.js",
   });
 }
 
