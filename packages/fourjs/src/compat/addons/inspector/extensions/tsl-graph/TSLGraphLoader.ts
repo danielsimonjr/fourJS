@@ -33,6 +33,18 @@ function validateGraph(graph: TSLGraphRecord): TSLGraphRecord {
   return structuredClone(graph);
 }
 
+function isMaterialList(
+  value:
+    | readonly MaterialLike[]
+    | {
+        traverse?(
+          cb: (obj: { material?: MaterialLike | MaterialLike[] }) => void,
+        ): void;
+      },
+): value is readonly MaterialLike[] {
+  return Array.isArray(value);
+}
+
 /** Static registry and parser for inspector TSL shader graphs and native ShaderGraph payloads. */
 export class TSLGraphLoader {
   static clearGraphs(): void {
@@ -168,7 +180,7 @@ export class TSLGraphLoader {
     code: string | null;
   }> {
     const list: MaterialLike[] = [];
-    if (Array.isArray(materialsOrScene)) {
+    if (isMaterialList(materialsOrScene)) {
       list.push(...materialsOrScene);
     } else if (
       materialsOrScene &&

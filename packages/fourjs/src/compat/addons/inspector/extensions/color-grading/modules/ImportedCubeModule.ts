@@ -26,9 +26,9 @@ export class ImportedCubeModule extends Module {
     const sampled = new Float32Array(3);
     sampleCubeLut(this.#parsed, rgb, sampled);
     return [
-      rgb[0] + (sampled[0]! - rgb[0]) * weight,
-      rgb[1] + (sampled[1]! - rgb[1]) * weight,
-      rgb[2] + (sampled[2]! - rgb[2]) * weight,
+      rgb[0] + (sampled[0] - rgb[0]) * weight,
+      rgb[1] + (sampled[1] - rgb[1]) * weight,
+      rgb[2] + (sampled[2] - rgb[2]) * weight,
     ];
   }
 

@@ -149,7 +149,7 @@ export function evaluateSpline(
   x: number,
 ): number {
   if (!points || points.length === 0) return clamp01(x);
-  if (points.length === 1) return clamp01(points[0]!.y);
+  if (points.length === 1) return clamp01(points[0].y);
   const transform = gradeCurveTransform(copyGradeCurves({ rgb: points }));
   const rgb: ColorRGB = [clamp01(x), 0, 0];
   transform(rgb);
@@ -167,7 +167,7 @@ function applyWheel(
     wheel.b + wheel.master,
   ];
   for (let i = 0; i < 3; i++) {
-    const w = weights[i]!;
+    const w = weights[i];
     if (w === 0) continue;
     if (kind === "lift") c[i] += w * (1 - clamp01(c[i]));
     else if (kind === "gamma") c[i] = c[i] > 0 ? c[i] ** (2 ** -w) : c[i];
@@ -285,7 +285,7 @@ export function sample3DLUT(
     [r, g, b],
     out,
   );
-  return [out[0]!, out[1]!, out[2]!];
+  return [out[0], out[1], out[2]];
 }
 
 /** Exports a packed RGB 3D LUT to Adobe `.cube` text via native `gradeCube`. */
