@@ -1,0 +1,46 @@
+{
+  "usage": "setNodeWorldMatrix(node, value)",
+  "definition": "Supplies a manual world matrix for a node and its descendant transforms.",
+  "details": [
+    "The function disables automatic world-matrix updates and copies the supplied matrix.",
+    "The function increments the world version so descendants can refresh their cached transforms.",
+    "Manual world updates and authored local position are separate."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set a world translation without changing the authored position.",
+      "input": "import { Node, getNodeWorldPosition, setNodeWorldMatrix } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nconst value = node.transform.localMatrix.clone().makeTranslation(4, 5, 6);\nsetNodeWorldMatrix(node, value);\nassert.equal(node.transform.matrixWorldAutoUpdate, false);\nassert.deepEqual(node.position.toArray(), [0, 0, 0]);\nconst out = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual(out.toArray(), [4, 5, 6]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[4,5,6]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A child resolves its transform using the parent’s supplied world matrix.",
+      "input": "import { Node, getNodeWorldPosition, setNodeWorldMatrix } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nnode.position.set(2, 3, 0);\nconst value = parent.transform.localMatrix.clone().makeTranslation(10, 0, 0);\nsetNodeWorldMatrix(parent, value);\nconst out = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual(out.toArray(), [12, 3, 0]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[12,3,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing the input matrix after the copy leaves the node’s world position unchanged.",
+      "input": "import { Node, getNodeWorldPosition, setNodeWorldMatrix } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nconst value = node.transform.localMatrix.clone().makeTranslation(2, 0, 0);\nsetNodeWorldMatrix(node, value);\nvalue.makeTranslation(9, 0, 0);\nconst out = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual(out.toArray(), [2, 0, 0]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[2,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A later change to local position does not move a node in manual world mode.",
+      "input": "import { Node, getNodeWorldPosition, setNodeWorldMatrix } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nconst value = node.transform.localMatrix.clone().makeTranslation(3, 0, 0);\nsetNodeWorldMatrix(node, value);\nnode.position.set(10, 0, 0);\nconst out = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual([node.position.x, out.x], [10, 3]);\nconsole.log(JSON.stringify([node.position.x, out.x]));",
+      "output": "[10,3]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getNodeWorldPosition",
+    "resolveWorldTransform",
+    "applyNodeMatrix4",
+    "localToWorld"
+  ]
+}

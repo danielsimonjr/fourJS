@@ -1,0 +1,41 @@
+{
+  "usage": "DEFAULT_SCREEN_NEAR",
+  "definition": "The near plane used by default for a ScreenCamera.",
+  "details": [
+    "The default near plane is `-1000`.",
+    "The default near and far planes span the screen camera’s own plane at Z = 0.",
+    "Pass `near` to override the default for a camera."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the exported default.",
+      "input": "import { DEFAULT_SCREEN_NEAR } from '@danielsimonjr/fourjs/scene';\nconst result = DEFAULT_SCREEN_NEAR;\nassert.equal(result, -1000);\nconsole.log(JSON.stringify(result));",
+      "output": "-1000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the value when the camera option is omitted.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_NEAR } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera().near;\nassert.equal(result, DEFAULT_SCREEN_NEAR);\nconsole.log(JSON.stringify(result));",
+      "output": "-1000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Choose the default explicitly in a camera option.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_NEAR } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera({ near: DEFAULT_SCREEN_NEAR }).near;\nassert.equal(result, -1000);\nconsole.log(JSON.stringify(result));",
+      "output": "-1000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Override the default on one camera.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_NEAR } from '@danielsimonjr/fourjs/scene';\nconst result = [new ScreenCamera({ near: -30 }).near, DEFAULT_SCREEN_NEAR];\nassert.deepEqual(result, [-30, -1000]);\nconsole.log(JSON.stringify(result));",
+      "output": "[-30,-1000]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["DEFAULT_SCREEN_FAR", "ScreenCamera", "ScreenCameraOptions"]
+}

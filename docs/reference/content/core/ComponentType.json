@@ -1,0 +1,50 @@
+{
+  "usage": "ComponentType<T>",
+  "definition": "`ComponentType<T>` is the constructor-and-key token type for a `Component` class, carrying `readonly typeName: string` and a constructor signature `new (...args: never[]) => T`.",
+  "otherImports": [
+    "import type { ComponentType } from '@danielsimonjr/fourjs/core';",
+    "import type { ComponentType } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`readonly typeName: string`: the lookup key used by `ComponentRegistry.get(type)`, `ComponentRegistry.has(type)`, and `ComponentHost.getComponent(type)`.",
+    "`new (...args: never[]): T`: accepts publicly constructible classes with any parameter list without inviting the registry to construct instances (abstract classes and classes with private or protected constructors are not assignable); the registry only reads `typeName`.",
+    "Because lookup keys strictly by `type.typeName` and `get` casts the stored value without an `instanceof` check, two distinct classes sharing the same `typeName` collide in a `ComponentRegistry` and `get(CompA)` can return a `CompB` instance typed as `CompA`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ComponentRegistry } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Look up a component with constructor parameters using its class as a `ComponentType` token.",
+      "input": "class Velocity {\n  static typeName = 'Velocity';\n  host = null;\n  constructor(vx, vy) { this.vx = vx; this.vy = vy; }\n}\nconst registry = new ComponentRegistry();\nregistry.add(new Velocity(3, -4));\nconst vel = registry.get(Velocity);\nassert.equal(registry.has(Velocity), true);\nassert.deepEqual([vel.vx, vel.vy], [3, -4]);\nconsole.log(vel.vx, vel.vy);",
+      "output": "3 -4",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Query a registry using multiple distinct `ComponentType` classes independently.",
+      "input": "class Transform {\n  static typeName = 'Transform';\n  host = null;\n  constructor(x) { this.x = x; }\n}\nclass Collider {\n  static typeName = 'Collider';\n  host = null;\n  constructor(r) { this.r = r; }\n}\nconst registry = new ComponentRegistry();\nregistry.add(new Transform(10));\nassert.equal(registry.has(Transform), true);\nassert.equal(registry.has(Collider), false);\nassert.equal(registry.get(Collider), undefined);\nconsole.log(registry.has(Transform), registry.has(Collider));",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "At runtime in JavaScript, `ComponentRegistry.get` and `has` read only `type.typeName` from the token (a plain `{ typeName }` object lacks a construct signature and would require a cast in TypeScript).",
+      "input": "class CameraTag {\n  static typeName = 'CameraTag';\n  host = null;\n  constructor(fov) { this.fov = fov; }\n}\nconst registry = new ComponentRegistry();\nregistry.add(new CameraTag(60));\nconst token = { typeName: 'CameraTag' };\nassert.equal(registry.has(token), true);\nassert.equal(registry.get(token).fov, 60);\nconsole.log(registry.get(token).fov);",
+      "output": "60",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Two separate classes with the same `static typeName` share the same slot in a registry, so adding the second replaces the first. In development builds (`DEV === true`) the replacement also emits one `devWarn`; production builds emit none.",
+      "input": "import { setDevConsoleFunction } from '@danielsimonjr/fourjs/core';\nclass CompA { static typeName = 'SharedKey'; host = null; id = 'A'; }\nclass CompB { static typeName = 'SharedKey'; host = null; id = 'B'; }\nconst warnings = [];\nsetDevConsoleFunction((lvl, msg) => warnings.push([lvl, msg]));\nconst registry = new ComponentRegistry();\ntry {\n  registry.add(new CompA());\n  registry.add(new CompB());\n} finally {\n  setDevConsoleFunction(null);\n}\nassert.equal(registry.size, 1);\nassert.equal(registry.get(CompA).id, 'B');\nassert.equal(warnings.length, 1);\nconsole.log(registry.size, registry.get(CompA).id, warnings.length);",
+      "output": "1 B 1",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Component",
+    "ComponentRegistry",
+    "ComponentHost",
+    "ComponentHostBinding"
+  ]
+}

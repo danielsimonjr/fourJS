@@ -1,0 +1,45 @@
+{
+  "usage": "Unsubscribe",
+  "definition": "`Unsubscribe` is the zero-argument cleanup function `() => void` returned by `EventEmitter.on` and `EventEmitter.once` to remove that specific listener registration.",
+  "otherImports": [
+    "import type { Unsubscribe } from '@danielsimonjr/fourjs/core';",
+    "import type { Unsubscribe } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Idempotent: calling the same `Unsubscribe` function more than once is a no-op.",
+    "Bound to the exact registration record created by its `on` or `once` call, so calling it removes only that registration even if the same callback function was registered multiple times.",
+    "Takes effect immediately, including when called during an active dispatch of the same event type (preventing that listener from running later in the same dispatch)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { EventEmitter } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Call the `Unsubscribe` function returned by `on` to stop receiving events.",
+      "input": "const emitter = new EventEmitter();\nconst log = [];\nconst unsub = emitter.on('msg', (x) => log.push(x));\nemitter.emit('msg', 1);\nunsub();\nemitter.emit('msg', 2);\nassert.deepEqual(log, [1]);\nconsole.log(log);",
+      "output": "[1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Calling an `Unsubscribe` function twice is safe and does not remove another registration of the same callback.",
+      "input": "const emitter = new EventEmitter();\nconst cb = () => {};\nconst unsub1 = emitter.on('ev', cb);\nemitter.on('ev', cb);\nunsub1();\nunsub1();\nassert.equal(emitter.listenerCount('ev'), 1);\nconsole.log(emitter.listenerCount('ev'));",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Unsubscribing a later listener during an active dispatch immediately prevents it from running in that dispatch.",
+      "input": "const emitter = new EventEmitter();\nconst called = [];\nlet unsubB = () => {};\nemitter.on('step', () => { called.push('a'); unsubB(); });\nunsubB = emitter.on('step', () => { called.push('b'); });\nemitter.emit('step', null);\nassert.deepEqual(called, ['a']);\nconsole.log(called);",
+      "output": "[\"a\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling the `Unsubscribe` handle returned by `once` after it has already fired is a harmless no-op.",
+      "input": "const emitter = new EventEmitter();\nlet calls = 0;\nconst unsub = emitter.once('done', () => { calls += 1; });\nemitter.emit('done', null);\nunsub();\nassert.equal(calls, 1);\nassert.equal(emitter.listenerCount('done'), 0);\nconsole.log(calls, emitter.listenerCount('done'));",
+      "output": "1 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["EventEmitter", "EventListener"]
+}

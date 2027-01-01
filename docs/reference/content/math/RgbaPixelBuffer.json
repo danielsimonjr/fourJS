@@ -1,0 +1,46 @@
+{
+  "usage": "Uint8Array | Uint8ClampedArray | Float32Array | Float64Array",
+  "definition": "`RgbaPixelBuffer` is the union of typed-array types representing packed straight-alpha RGBA pixel buffers accepted by `convertRgbaPixels`.",
+  "otherImports": [
+    "import type { RgbaPixelBuffer } from '@danielsimonjr/fourjs/math';",
+    "import type { RgbaPixelBuffer } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The union consists of `Uint8Array`, `Uint8ClampedArray`, `Float32Array`, and `Float64Array`, and exists only at compile time.",
+    "Byte buffers (`Uint8Array`, `Uint8ClampedArray`) store normalized `[0, 1]` channels quantized to integers `0..255` (clamped on write).",
+    "Floating-point buffers (`Float32Array`, `Float64Array`) store unclamped channel values directly (allowing HDR values above 1 and out-of-gamut negative values).",
+    "Pixels are packed as four consecutive elements `[R, G, B, A]` with straight (non-premultiplied) alpha, so valid buffer lengths are multiples of 4."
+  ],
+  "exampleImports": "import { ColorManagement, convertRgbaPixels } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a single-pixel `Uint8Array` sRGB buffer into a `Float32Array` linear buffer.",
+      "input": "const cm = new ColorManagement();\nconst src = new Uint8Array([255, 0, 128, 255]);\nconst dst = convertRgbaPixels(cm, src, 'srgb', 'linear', new Float32Array(4));\nassert.equal(dst[0], 1);\nassert.equal(dst[1], 0);\nassert.equal(dst[3], 1);\nassert.ok(Math.abs(dst[2] - 0.2159) < 1e-4);\nconsole.log(dst[0], dst[1], dst[2].toFixed(4), dst[3]);",
+      "output": "1 0 0.2159 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert between all four `RgbaPixelBuffer` concrete types.",
+      "input": "const cm = new ColorManagement();\nconst f64 = new Float64Array([1, 0.5, 0, 0.5]);\nconst u8c = convertRgbaPixels(cm, f64, 'linear', 'srgb', new Uint8ClampedArray(4));\nconst u8 = convertRgbaPixels(cm, u8c, 'srgb', 'srgb', new Uint8Array(4));\nconst f32 = convertRgbaPixels(cm, u8, 'srgb', 'linear', new Float32Array(4));\nassert.deepEqual(Array.from(u8), Array.from(u8c));\nassert.ok(Math.abs(f32[1] - 0.5) < 0.01);\nassert.deepEqual(Array.from(u8), [255, 188, 0, 128]);\nconsole.log(Array.from(u8));",
+      "output": "[255,188,0,128]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Float buffers preserve HDR values above 1, whereas byte buffers clamp outputs to `[0, 255]`.",
+      "input": "const cm = new ColorManagement();\nconst hdr = new Float32Array([2, -0.5, 0.5, 1]);\nconst asFloat = convertRgbaPixels(cm, hdr, 'linear', 'linear', new Float32Array(4));\nconst asByte = convertRgbaPixels(cm, hdr, 'linear', 'linear', new Uint8Array(4));\nassert.deepEqual(Array.from(asFloat), [2, -0.5, 0.5, 1]);\nassert.deepEqual(Array.from(asByte), [255, 0, 128, 255]);\nconsole.log(Array.from(asFloat), Array.from(asByte));",
+      "output": "[2,-0.5,0.5,1] [255,0,128,255]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a buffer whose length is not a multiple of 4 throws `RangeError`.",
+      "input": "const cm = new ColorManagement();\nlet err = '';\ntry {\n  convertRgbaPixels(cm, new Uint8Array(3), 'srgb', 'linear', new Uint8Array(3));\n} catch (e) {\n  err = e.name;\n}\nassert.equal(err, 'RangeError');\nconsole.log(err);",
+      "output": "RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["convertRgbaPixels", "ColorManagement"]
+}

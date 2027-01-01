@@ -1,0 +1,41 @@
+{
+  "usage": "new Cylindrical(radius, theta, y)",
+  "definition": "Stores a distance from the y axis, an azimuth in radians and a height.",
+  "details": [
+    "The constructor defaults to unit radius, zero azimuth and zero height.",
+    "`setFromCartesianCoords` computes radius from x and z and keeps the y coordinate as height.",
+    "Azimuth uses `atan2(x, z)`, measured from the positive z axis toward the positive x axis."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a position on the positive z side of the y axis.",
+      "input": "import { Cylindrical, Vector3 } from '@danielsimonjr/fourjs/math';\nconst value = new Cylindrical().setFromVector3(new Vector3(0, 7, 3));\nconst components = [value.radius, value.theta, value.y];\nassert.deepEqual(components, [3, 0, 7]);\nconsole.log(JSON.stringify(components));",
+      "output": "[3,0,7]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert a point on the positive x side and report the angle in turns.",
+      "input": "import { Cylindrical } from '@danielsimonjr/fourjs/math';\nconst data = new Cylindrical().setFromCartesianCoords(2, -3, 0);\nconst values = [data.radius, data.theta / (2 * Math.PI), data.y];\nassert.deepEqual(values, [2, 0.25, -3]);\nconsole.log(JSON.stringify(values));",
+      "output": "[2,0.25,-3]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check the radius against the length of the projection onto the xz plane.",
+      "input": "import { Cylindrical, Vector3 } from '@danielsimonjr/fourjs/math';\nconst point = new Vector3(3, 8, -4);\nconst data = new Cylindrical().setFromVector3(point);\nassert.equal(data.radius, 5);\nassert.equal(data.radius, Math.hypot(point.x, point.z));\nconsole.log(data.radius);",
+      "output": "5",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "At zero radius the coordinates carry no geometric azimuth.",
+      "input": "import { Cylindrical } from '@danielsimonjr/fourjs/math';\nconst data = new Cylindrical().setFromCartesianCoords(0, 4, 0);\nconst values = [data.radius, data.theta, data.y];\nassert.deepEqual(values, [0, 0, 4]);\nconsole.log(JSON.stringify(values));",
+      "output": "[0,0,4]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Spherical", "Vector3"]
+}

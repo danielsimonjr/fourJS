@@ -1,0 +1,53 @@
+{
+  "usage": "sampleVectorComponents(source, out)",
+  "definition": "`sampleVectorComponents(source, out)` fills each component of a `Vector2`, `Vector3`, or `Vector4` with independent draws from `source.nextFloat01()` and returns `out`.",
+  "otherImports": [
+    "import { sampleVectorComponents } from '@danielsimonjr/fourjs/math';",
+    "import { sampleVectorComponents } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Detects vector arity via `'w' in out` (4 draws for `Vector4`), else `'z' in out` (3 draws for `Vector3`), else 2 draws (`Vector2`).",
+    "Calls `out.set(...)` once with the drawn components in `(x, y[, z[, w]])` order, triggering any `onChanged` hook on `out` once, and returns `out`.",
+    "Allocates no objects when the caller reuses `out`."
+  ],
+  "exampleImports": "import { createMulberry32, Vector2, Vector3, Vector4 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Fill a `Vector3` with three samples from a custom source.",
+      "input": "const seq = [0.1, 0.2, 0.3];\nlet i = 0;\nconst out = new Vector3();\nconst ret = sampleVectorComponents({ nextFloat01: () => seq[i++] }, out);\nassert.equal(ret, out);\nassert.deepEqual(out.toArray(), [0.1, 0.2, 0.3]);\nconsole.log(out.toArray());",
+      "output": "[0.1,0.2,0.3]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Works with `Vector2`, `Vector3`, and `Vector4`, consuming 2, 3, and 4 draws respectively.",
+      "input": "let draws = 0;\nconst base = createMulberry32(11);\nconst src = { nextFloat01: () => (draws++, base.nextFloat01()) };\nsampleVectorComponents(src, new Vector2());\nconst d2 = draws;\nsampleVectorComponents(src, new Vector3());\nconst d3 = draws - d2;\nsampleVectorComponents(src, new Vector4());\nconst d4 = draws - d2 - d3;\nassert.deepEqual([d2, d3, d4], [2, 3, 4]);\nconsole.log(d2, d3, d4);",
+      "output": "2 3 4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Writing into a preallocated vector performs zero math allocations and fires `onChanged` once.",
+      "input": "import { resetConstructionCount, constructionCount } from '@danielsimonjr/fourjs/math';\nconst out = new Vector3();\nlet changes = 0;\nout.onChanged = () => { changes++; };\nconst rng = createMulberry32(3);\nresetConstructionCount();\nsampleVectorComponents(rng, out);\nconst allocs = constructionCount();\nassert.equal(allocs, 0);\nassert.equal(changes, 1);\nconsole.log(allocs, changes);",
+      "output": "0 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Component sampling is uniform over the unit cube `[0, 1)^n`, not the unit sphere; sampled vectors do not have unit length.",
+      "input": "const v = sampleVectorComponents({ nextFloat01: () => 0.5 }, new Vector3());\nconst len = v.length();\nassert.ok(Math.abs(len - Math.sqrt(0.75)) < 1e-12);\nconsole.log(len.toFixed(6));",
+      "output": "0.866025",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UniformRandomSource",
+    "createMulberry32",
+    "sampleUnitDirection",
+    "sampleRotation",
+    "Vector2",
+    "Vector3",
+    "Vector4"
+  ]
+}

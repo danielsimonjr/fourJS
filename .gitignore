@@ -24,3 +24,8 @@ tests/visual/*-snapshots/*-visual-darwin.png
 .env.*
 !.env.example
 *.pem
+
+# API reference from `bun run docs:reference`. Git tracks only docs/reference/content.
+/docs/reference/exports/
+/docs/reference/API.md
+/site/

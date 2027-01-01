@@ -1,0 +1,44 @@
+{
+  "usage": "layerName(index)",
+  "definition": "Return the name at a registered layer index, or `undefined` when the index has no name.",
+  "otherImports": [
+    "import { layerName } from '@danielsimonjr/fourjs/scene';",
+    "import { layerName } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The default name occupies index `0`. Additional names fill consecutive indices.",
+    "The lookup reads the registry array at the supplied index."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { defineLayer, layerIndex } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default name.",
+      "input": "const result = layerName(0);\nassert.deepEqual(result, \"default\");\nconsole.log(result);",
+      "output": "default",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the first added name.",
+      "input": "defineLayer('overlay');\nconst result = layerName(1);\nassert.deepEqual(result, \"overlay\");\nconsole.log(result);",
+      "output": "overlay",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use a registered name's index to retrieve it.",
+      "input": "defineLayer('overlay');\nconst index = layerIndex('overlay');\nassert.equal(index, 1);\nconst result = layerName(index);\nassert.equal(result, 'overlay');\nconsole.log(result);",
+      "output": "overlay",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unassigned index has no name.",
+      "input": "const result = layerName(31) === undefined;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["layerIndex", "layerNames", "defineLayer"]
+}

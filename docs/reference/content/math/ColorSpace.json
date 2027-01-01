@@ -1,0 +1,60 @@
+{
+  "usage": "\"srgb\" | \"linear\"",
+  "definition": "`ColorSpace` is the string union that states how the values of a resource, such as a texture or a render target, are encoded: `\"srgb\"` or `\"linear\"`.",
+  "otherImports": [
+    "import type { ColorSpace } from 'fourJS/math';",
+    "import type { ColorSpace } from '@fourjs/math';"
+  ],
+  "details": [
+    "`\"linear\"` states that the values are already in the linear-light working space. They are sampled or written as they are.",
+    "`\"srgb\"` states that the values are sRGB-encoded. A backend decodes them to linear on sample, and an output transform encodes into them on write.",
+    "The tag belongs to resources only: textures and render targets. Material, light and vertex colors are linear working-space values by definition and carry no tag.",
+    "The type exists only at compile time. No function in `color.ts` takes a `ColorSpace` argument: the direction of a conversion is in the function name (`srgbToLinear`, `linearToSrgb`).",
+    "`ColorManagement` uses open string names for its spaces, not this type. Its built-in names include `\"srgb\"` and `\"linear\"`, together with Display P3 and Rec. 2020 names that `ColorSpace` does not include."
+  ],
+  "exampleImports": "import { ColorManagement, srgbToLinear, linearToSrgb } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Select the decode step from the tag of a resource.",
+      "input": "const sample = (value, colorSpace) =>\n  colorSpace === 'srgb' ? srgbToLinear(value) : value;\nconsole.log(sample(0.5, 'srgb').toFixed(4));\nconsole.log(sample(0.5, 'linear').toFixed(4));\nassert.equal(sample(0.5, 'srgb').toFixed(4), '0.2140');\nassert.equal(sample(0.5, 'linear'), 0.5);",
+      "output": "0.2140\n0.5000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Select the encode step when a linear result is written to a tagged target.",
+      "input": "const write = (value, colorSpace) =>\n  colorSpace === 'srgb' ? linearToSrgb(value) : value;\nfor (const colorSpace of ['srgb', 'linear']) {\n  console.log(colorSpace, write(0.25, colorSpace).toFixed(4));\n}\nassert.equal(write(0.25, 'srgb').toFixed(4), '0.5371');\nassert.equal(write(0.25, 'linear'), 0.25);",
+      "output": "srgb 0.5371\nlinear 0.2500",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Both names are also registered spaces of `ColorManagement`, with the matching transfer function.",
+      "input": "const management = new ColorManagement();\nconsole.log(management.getTransfer('srgb'), management.getTransfer('linear'));\nassert.equal(management.getTransfer('srgb'), 'srgb');\nassert.equal(management.getTransfer('linear'), 'linear');",
+      "output": "srgb linear",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The tag does not convert anything. The same stored value means two different light intensities under the two tags.",
+      "input": "const stored = 0.5;\nconst asSrgb = srgbToLinear(stored);\nconst asLinear = stored;\nconsole.log((asLinear / asSrgb).toFixed(2));\nassert.equal((asLinear / asSrgb).toFixed(2), \"2.34\");",
+      "output": "2.34",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The names of `ColorManagement` spaces are not all `ColorSpace` values. A wide-gamut name is valid there but not in this union.",
+      "input": "const colorSpaces = ['srgb', 'linear'];\nconst management = new ColorManagement();\nconsole.log(management.getTransfer('display-p3'), colorSpaces.includes('display-p3'));\nassert.equal(management.getTransfer('display-p3'), 'srgb');\nassert.equal(colorSpaces.includes('display-p3'), false);",
+      "output": "srgb false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ColorManagement",
+    "ColorRGB",
+    "ColorRGBA",
+    "srgbToLinear",
+    "linearToSrgb"
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "usage": "new Halton2DSequence(count, baseX = 2, baseY = 3, width = 1, height = 1)",
+  "definition": "`Halton2DSequence` generates a cyclic 2D sequence of centered Halton low-discrepancy offsets divided by `width` and `height` in constant storage.",
+  "otherImports": [
+    "import { Halton2DSequence } from '@danielsimonjr/fourjs/math';",
+    "import { Halton2DSequence } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Constructing a sequence immediately advances to sample 1 (`index = 1`), so `x` and `y` hold the first sample before `next()` is called. Construction calls `noteConstruction()`.",
+    "For 1-based sample `index`, `x = (radicalInverse(index, baseX) - 0.5) / width` and `y = (radicalInverse(index, baseY) - 0.5) / height`, centering offsets in `(-0.5 / width, 0.5 / width)` and `(-0.5 / height, 0.5 / height)`.",
+    "`baseX` and `baseY` must be safe integers `>= 2` (default 2 and 3); `count` must be a positive safe integer; `width` and `height` must be positive finite numbers. Invalid arguments throw `RangeError`.",
+    "`next()` increments the 1-based sample index, wrapping from `count` back to 1, updates `x` and `y`, and returns `this`.",
+    "`setDimensions(width, height)` updates the divisors for subsequent `next()` or `regenerate()` calls without recalculating the current `x` and `y`.",
+    "`regenerate(count)` replaces the cycle length, resets to sample 1 immediately via `next()`, and returns `this`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the first three centered Halton(2, 3) offsets with unit dimensions.",
+      "input": "const seq = new Halton2DSequence(4);\nconst pts = [];\nfor (let i = 0; i < 3; i++) {\n  if (i > 0) seq.next();\n  pts.push([Number(seq.x.toFixed(6)), Number(seq.y.toFixed(6))]);\n}\nassert.deepEqual(pts, [[0, -0.166667], [-0.25, 0.166667], [0.25, -0.388889]]);\nconsole.log(pts);",
+      "output": "[[0,-0.166667],[-0.25,0.166667],[0.25,-0.388889]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Divide jitter offsets by pixel dimensions `(width, height)` and wrap after `count` samples.",
+      "input": "const seq = new Halton2DSequence(2, 2, 3, 10, 20);\nconst s1 = [seq.x, seq.y];\nseq.next();\nconst s2 = [seq.x, seq.y];\nseq.next();\nconst s3 = [seq.x, seq.y];\nassert.deepEqual(s1, s3);\nassert.equal(s1[0], 0);\nassert.ok(Math.abs(s2[0] - (-0.025)) < 1e-12);\nassert.ok(Math.abs(s2[1] - (1 / 120)) < 1e-12);\nconsole.log(s1[0], s2[0], s1[0] === s3[0]);",
+      "output": "0 -0.025 true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`regenerate(count)` resets the sequence immediately to sample 1.",
+      "input": "const seq = new Halton2DSequence(8);\nconst first = [seq.x, seq.y];\nseq.next().next().next();\nseq.regenerate(4);\nconst afterReset = [seq.x, seq.y];\nassert.deepEqual(afterReset, first);\nassert.equal(afterReset[0], 0);\nassert.ok(Math.abs(afterReset[1] - -1 / 6) < 1e-12);\nconsole.log(afterReset[0], Number(afterReset[1].toFixed(6)));",
+      "output": "0 -0.166667",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`setDimensions` does not change the current `x` and `y` until the next `next()` or `regenerate()` call, and a base that is not a safe integer `>= 2` makes the constructor throw `RangeError`.",
+      "input": "const seq = new Halton2DSequence(4, 2, 3, 1, 1);\nseq.next();\nconst before = seq.x;\nseq.setDimensions(2, 2);\nconst unchanged = seq.x;\nseq.next();\nconst scaled = seq.x;\nlet err = '';\ntry { new Halton2DSequence(4, 1, 3); } catch (e) { err = e.name; }\nassert.equal(before, -0.25);\nassert.equal(unchanged, -0.25);\nassert.equal(scaled, 0.125);\nassert.equal(err, 'RangeError');\nconsole.log(before, unchanged, scaled, err);",
+      "output": "-0.25 -0.25 0.125 RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["constructionCount", "createMulberry32"],
+  "members": {
+    "x": "Read-only getter returning the current horizontal offset `(radicalInverse(index, baseX) - 0.5) / width`.",
+    "y": "Read-only getter returning the current vertical offset `(radicalInverse(index, baseY) - 0.5) / height`.",
+    "regenerate": "Sets a new positive safe-integer cycle `count`, resets to sample 1 immediately, and returns `this`.",
+    "setDimensions": "Sets positive finite `width` and `height` divisors starting with the next sample, returning `this`.",
+    "next": "Advances to the next 1-based sample, wrapping from `count` back to 1, and returns `this`."
+  }
+}
