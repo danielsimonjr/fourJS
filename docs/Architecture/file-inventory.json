@@ -19044,7 +19044,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 324
+      "loc": 329
     },
     {
       "file": "packages/ui/src/canvas-view.ts",
@@ -19625,7 +19625,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 389
+      "loc": 415
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -19674,7 +19674,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 354
+      "loc": 377
     },
     {
       "file": "packages/ui/src/theme.ts",
@@ -19982,7 +19982,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 310
+      "loc": 371
     },
     {
       "file": "packages/ui/tests/panel.test.ts",

@@ -3282,7 +3282,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/accessibility.ts`                                      | @fourjs/ui             | src        | reachable   |   605 |
 | `packages/ui/src/browser.ts`                                            | @fourjs/ui             | src        | reachable   |   921 |
 | `packages/ui/src/button.ts`                                             | @fourjs/ui             | src        | reachable   |   186 |
-| `packages/ui/src/camera-rig.ts`                                         | @fourjs/ui             | src        | reachable   |   323 |
+| `packages/ui/src/camera-rig.ts`                                         | @fourjs/ui             | src        | reachable   |   328 |
 | `packages/ui/src/canvas-view.ts`                                        | @fourjs/ui             | src        | reachable   |   164 |
 | `packages/ui/src/capabilities.ts`                                       | @fourjs/ui             | src        | reachable   |    29 |
 | `packages/ui/src/chart.ts`                                              | @fourjs/ui             | src        | reachable   |    71 |
@@ -3365,14 +3365,14 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/index.ts`                                              | @fourjs/ui             | src        | build-entry |   217 |
 | `packages/ui/src/keyboard.ts`                                           | @fourjs/ui             | src        | reachable   |   292 |
 | `packages/ui/src/label.ts`                                              | @fourjs/ui             | src        | reachable   |   473 |
-| `packages/ui/src/material-swatch.ts`                                    | @fourjs/ui             | src        | reachable   |   388 |
+| `packages/ui/src/material-swatch.ts`                                    | @fourjs/ui             | src        | reachable   |   414 |
 | `packages/ui/src/numbers.ts`                                            | @fourjs/ui             | src        | reachable   |   100 |
 | `packages/ui/src/panel.ts`                                              | @fourjs/ui             | src        | reachable   |   422 |
 | `packages/ui/src/progress.ts`                                           | @fourjs/ui             | src        | reachable   |   188 |
 | `packages/ui/src/radio.ts`                                              | @fourjs/ui             | src        | reachable   |   246 |
 | `packages/ui/src/selection.ts`                                          | @fourjs/ui             | src        | reachable   |   259 |
 | `packages/ui/src/slider.ts`                                             | @fourjs/ui             | src        | reachable   |   387 |
-| `packages/ui/src/texture-preview.ts`                                    | @fourjs/ui             | src        | reachable   |   353 |
+| `packages/ui/src/texture-preview.ts`                                    | @fourjs/ui             | src        | reachable   |   376 |
 | `packages/ui/src/theme.ts`                                              | @fourjs/ui             | src        | reachable   |   174 |
 | `packages/ui/src/widget.ts`                                             | @fourjs/ui             | src        | reachable   |  1905 |
 | `packages/ui/tests/accessibility.test.ts`                               | @fourjs/ui             | tests      | test        |   615 |
@@ -3416,7 +3416,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/image.test.ts`                                       | @fourjs/ui             | tests      | test        |    82 |
 | `packages/ui/tests/keyboard.test.ts`                                    | @fourjs/ui             | tests      | test        |   444 |
 | `packages/ui/tests/label.test.ts`                                       | @fourjs/ui             | tests      | test        |   262 |
-| `packages/ui/tests/material-texture-camera-widgets.test.ts`             | @fourjs/ui             | tests      | test        |   309 |
+| `packages/ui/tests/material-texture-camera-widgets.test.ts`             | @fourjs/ui             | tests      | test        |   370 |
 | `packages/ui/tests/panel.test.ts`                                       | @fourjs/ui             | tests      | test        |   441 |
 | `packages/ui/tests/progress.test.ts`                                    | @fourjs/ui             | tests      | test        |   164 |
 | `packages/ui/tests/radio.test.ts`                                       | @fourjs/ui             | tests      | test        |   301 |
@@ -4523,7 +4523,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/reference/recorded-page.test.mjs`                                | (root)                 | tests      | test        |   130 |
 | `tools/reference/recorded.mjs`                                          | (root)                 | tools      | tool        |    97 |
 | `tools/reference/recorded.test.mjs`                                     | (root)                 | tests      | test        |    75 |
-| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2787 |
+| `tools/release-workflows.test.mjs`                                      | (root)                 | tests      | test        |  2825 |
 | `tools/render-guides.mjs`                                               | (root)                 | tools      | tool        |   442 |
 | `tools/render-guides.test.mjs`                                          | (root)                 | tests      | test        |   167 |
 | `tools/render-spec-pdf.mjs`                                             | (root)                 | tools      | tool        |    59 |
