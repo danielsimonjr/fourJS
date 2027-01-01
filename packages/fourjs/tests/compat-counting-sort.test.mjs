@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BufferAttribute } from "../src/compat/three.js";
 import { CountingSort } from "../src/compat/addons/gpgpu/CountingSort.js";
@@ -54,23 +55,39 @@ describe("three/addons/gpgpu/CountingSort", () => {
 
   it("throws for the members that need GPU compute", () => {
     const sort = new CountingSort(1);
-    expect(() => sort.orderRead).toThrow(/computeCPU/);
-    expect(() => sort.setBinNode(() => 0)).toThrow(/computeCPU/);
-    expect(() => sort.compute({})).toThrow(/computeCPU/);
-    expect(() => sort.enableWebGLBuffers()).toThrow(/computeCPU/);
+    const unavailable = /not supported in fourJS yet.*computeCPU/;
+    expect(() => sort.orderRead).toThrow(unavailable);
+    expect(() => sort.setBinNode(() => 0)).toThrow(unavailable);
+    expect(() => sort.compute({})).toThrow(unavailable);
+    expect(() => sort.enableWebGLBuffers()).toThrow(unavailable);
   });
 });
 
 describe("r187 add-ons that need renderer hooks", () => {
-  it("have no alias", () => {
-    const routes = Object.keys(threeAliases());
-    expect(routes).toContain("three/addons/gpgpu/CountingSort.js");
+  it("are absent from aliases and package exports", () => {
+    const aliases = threeAliases();
+    const manifest = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    expect(aliases["three/addons/gpgpu/CountingSort.js"]).toBeDefined();
     expect(
-      routes.filter((route) =>
-        /(ClusteredLighting|DynamicLighting|LightMapper|VXGI\w+|BitonicSort|DrawingPipeline)\.js$/.test(
-          route,
-        ),
-      ),
-    ).toEqual([]);
+      manifest.exports["./compat/addons/gpgpu/CountingSort.js"],
+    ).toBeDefined();
+    for (const route of [
+      "gpgpu/BitonicSort.js",
+      "lighting/ClusteredLighting.js",
+      "lighting/DynamicLighting.js",
+      "lighting/LightMapper.js",
+      "lighting/vxgi/VXGIConeTracer.js",
+      "lighting/vxgi/VXGIIrradiance.js",
+      "lighting/vxgi/VXGINode.js",
+      "lighting/vxgi/VXGISceneCollector.js",
+      "lighting/vxgi/VXGIVolume.js",
+      "pipelines/MeshletDrawingPipeline.js",
+      "pipelines/VisibilityBufferDrawingPipeline.js",
+    ]) {
+      expect(aliases[`three/addons/${route}`]).toBeUndefined();
+      expect(manifest.exports[`./compat/addons/${route}`]).toBeUndefined();
+    }
   });
 });

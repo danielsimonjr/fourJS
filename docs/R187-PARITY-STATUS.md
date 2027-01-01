@@ -215,6 +215,24 @@ records both features and the [vertical alignment and word spacing tests](https:
 
 **Specification and hardware evidence.** All 43 §120 MVP requirements ship. The audit links implementation and test evidence for each item. Chromium ran these WebGL2 and WebGPU pixel comparisons with SwiftShader. The §86 frame-rate and scale targets still need measurements on qualifying physical hardware. Headset sessions, physical multitouch, raw pointer permissions and direct WebGPU worker presentation have their own evidence limits. The verified worker WebGPU path presents via readback on the tested software adapter. [Browser adapter settings](../playwright.config.ts) · [Specification §86](SPECIFICATION.md#86-performance-targets) · [§120 verdict](AUDIT-120.md#verdict) · [§86 measurements](../benchmarks/README.md) · [Control hardware cases](guides/three-control-behaviors.md) · [Worker presentation](#offscreen-evidence) · [Platform capabilities](COMPATIBILITY.md)
 
+### Renderer lighting, compute, and drawing routes
+
+fourJS does not export these r187 add-on routes. They need renderer lighting hooks, GPU compute, or scene inputs.
+
+- `three/addons/gpgpu/BitonicSort.js`
+- `three/addons/lighting/ClusteredLighting.js`
+- `three/addons/lighting/DynamicLighting.js`
+- `three/addons/lighting/LightMapper.js`
+- `three/addons/lighting/vxgi/VXGIConeTracer.js`
+- `three/addons/lighting/vxgi/VXGIIrradiance.js`
+- `three/addons/lighting/vxgi/VXGINode.js`
+- `three/addons/lighting/vxgi/VXGISceneCollector.js`
+- `three/addons/lighting/vxgi/VXGIVolume.js`
+- `three/addons/pipelines/MeshletDrawingPipeline.js`
+- `three/addons/pipelines/VisibilityBufferDrawingPipeline.js`
+
+`three/addons/gpgpu/CountingSort.js` supports stable CPU sorting. Its `compute`, `setBinNode`, `orderRead`, and `enableWebGLBuffers` members throw.
+
 ### Physical device evidence
 
 On 2026-12-14 at [f2f768ef6](https://github.com/danielsimonjr/fourJS/commit/f2f768ef6), headless Chromium 159.0.8154.6 reported ANGLE Vulkan 1.3.0, SwiftShader Device (Subzero), SwiftShader driver and zero touch points. The Linux workspace exposed neither `/dev/dri` nor `/dev/input`. These observations describe this runner only. [#1414](https://github.com/danielsimonjr/fourJS/issues/1414) records the physical checks.

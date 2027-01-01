@@ -66,6 +66,12 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [ ] Add renderer support for the [removed r187 routes](docs/R187-PARITY-STATUS.md#renderer-lighting-compute-and-drawing-routes) with behavior tests.
+  - GPU compute: `BitonicSort.js` and GPU `CountingSort.js`.
+  - Renderer lighting: `ClusteredLighting.js`, `DynamicLighting.js`, and `LightMapper.js`.
+  - Voxel lighting: `VXGIConeTracer.js`, `VXGIIrradiance.js`, `VXGINode.js`, `VXGISceneCollector.js`, and `VXGIVolume.js`.
+  - Draw pipelines: `MeshletDrawingPipeline.js` and `VisibilityBufferDrawingPipeline.js`.
+
 - [x] Route map and transform controls, glTF import and export and shared loading through the [compatibility entry points](docs/guides/three-compatibility.md). Cover the renderer shadow switch and glTF round trips.
 
 - [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).

@@ -22,7 +22,7 @@ function requireCount(name: string, value: number, minimum: number): number {
 
 function unsupported(member: string): never {
   throw new Error(
-    `CountingSort.${member} needs TSL storage buffers and compute passes, which the compatibility layer does not provide. Use computeCPU() and orderAttribute.`,
+    `CountingSort.${member} is not supported in fourJS yet. Use computeCPU() and orderAttribute.`,
   );
 }
 
