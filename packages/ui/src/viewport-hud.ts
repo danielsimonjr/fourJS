@@ -216,8 +216,11 @@ export class ViewportHudWidget extends UIWidget {
       this.#listeners.add(options.onChange);
     }
 
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
     this.on("keydown", (event: SceneKeyEvent) => {
-      if (!this.interactive) return;
+      if (event.target !== this || !this.interactive) return;
       const k = event.key.toLowerCase();
       if (k === "q") this.setGizmoMode("select");
       else if (k === "w") this.setGizmoMode("translate");
@@ -395,10 +398,13 @@ export class ViewportHudWidget extends UIWidget {
     this.#emit("telemetry");
   }
 
-  /** Computes hit-testable HUD overlay regions inside the laid-out viewport box. */
+  /**
+   * Computes hit-testable HUD overlay regions, clipped to the laid-out viewport
+   * box. A region with no visible area is left out.
+   */
   getOverlayRegions(): readonly ViewportOverlayRegion[] {
-    const w = Math.max(200, this.measuredWidth);
-    const h = Math.max(120, this.measuredHeight);
+    const w = this.measuredWidth;
+    const h = this.measuredHeight;
     const pad = 12;
     const regions: ViewportOverlayRegion[] = [
       { id: "gizmo-bar", x: pad, y: pad, width: 168, height: 32 },
@@ -419,7 +425,13 @@ export class ViewportHudWidget extends UIWidget {
         height: 64,
       });
     }
-    return regions;
+    return regions
+      .map((region) => ({
+        ...region,
+        width: Math.min(region.width, w - region.x),
+        height: Math.min(region.height, h - region.y),
+      }))
+      .filter((region) => region.width > 0 && region.height > 0);
   }
 
   /** Captures an immutable snapshot of viewport HUD settings. */

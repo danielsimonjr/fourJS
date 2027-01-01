@@ -7,8 +7,8 @@
 
 import type { Unsubscribe } from "@fourjs/core";
 import type { SceneKeyEvent } from "@fourjs/input";
-import { Quaternion, type Vector2 } from "@fourjs/math";
-import type { Node } from "@fourjs/scene";
+import { Matrix4, Quaternion, Vector3, type Vector2 } from "@fourjs/math";
+import { resolveWorldTransform, type Node } from "@fourjs/scene";
 import { requireFinite } from "./numbers.js";
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
 
@@ -43,6 +43,10 @@ export interface TransformInspectorSnapshot {
   readonly rotationMode: TransformRotationMode;
   readonly space: TransformInspectorSpace;
   readonly uniformScale: boolean;
+  readonly positionSnap: number;
+  /** Rotation snap increment in radians, whatever the display unit. */
+  readonly rotationSnapRad: number;
+  readonly scaleSnap: number;
 }
 
 /** Event payload emitted when a transform value or inspector setting changes. */
@@ -62,6 +66,7 @@ export interface TransformInspectorOptions extends UIWidgetOptions {
   readonly space?: TransformInspectorSpace;
   readonly uniformScale?: boolean;
   readonly positionSnap?: number;
+  /** Rotation snap increment in the initial `rotationUnit`. */
   readonly rotationSnap?: number;
   readonly scaleSnap?: number;
   readonly onChange?: (event: TransformInspectorChangeEvent) => void;
@@ -72,6 +77,10 @@ const RAD_TO_DEG = 180 / Math.PI;
 
 function axisIndex(axis: TransformInspectorAxis): 0 | 1 | 2 {
   return axis === "x" ? 0 : axis === "y" ? 1 : 2;
+}
+
+function requireSnap(name: string, value: number): number {
+  return Math.max(0, requireFinite("TransformInspectorWidget", name, value));
 }
 
 function snapValue(value: number, step: number): number {
@@ -135,7 +144,7 @@ export class TransformInspectorWidget extends UIWidget {
   #space: TransformInspectorSpace;
   #uniformScale: boolean;
   #positionSnap: number;
-  #rotationSnap: number;
+  #rotationSnapRad: number;
   #scaleSnap: number;
   #focusedChannel: TransformChannel = "position";
   #focusedAxis: TransformInspectorAxis = "x";
@@ -156,30 +165,11 @@ export class TransformInspectorWidget extends UIWidget {
     this.#rotationMode = options.rotationMode ?? "euler";
     this.#space = options.space ?? "local";
     this.#uniformScale = options.uniformScale ?? false;
-    this.#positionSnap = Math.max(
-      0,
-      requireFinite(
-        "TransformInspectorWidget",
-        "positionSnap",
-        options.positionSnap ?? 0,
-      ),
-    );
-    this.#rotationSnap = Math.max(
-      0,
-      requireFinite(
-        "TransformInspectorWidget",
-        "rotationSnap",
-        options.rotationSnap ?? 0,
-      ),
-    );
-    this.#scaleSnap = Math.max(
-      0,
-      requireFinite(
-        "TransformInspectorWidget",
-        "scaleSnap",
-        options.scaleSnap ?? 0,
-      ),
-    );
+    this.#positionSnap = requireSnap("positionSnap", options.positionSnap ?? 0);
+    this.#rotationSnapRad =
+      requireSnap("rotationSnap", options.rotationSnap ?? 0) *
+      this.#radiansPerUnit();
+    this.#scaleSnap = requireSnap("scaleSnap", options.scaleSnap ?? 0);
 
     if (options.position) {
       this.#position = [
@@ -201,7 +191,7 @@ export class TransformInspectorWidget extends UIWidget {
       ];
     }
     if (options.rotationEuler) {
-      const factor = this.#rotationUnit === "degrees" ? DEG_TO_RAD : 1;
+      const factor = this.#radiansPerUnit();
       this.#eulerRad = [
         requireFinite(
           "TransformInspectorWidget",
@@ -236,8 +226,11 @@ export class TransformInspectorWidget extends UIWidget {
       this.#listeners.add(options.onChange);
     }
 
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
     this.on("keydown", (event: SceneKeyEvent) => {
-      if (!this.interactive) return;
+      if (event.target !== this || !this.interactive) return;
       if (event.key === "ArrowUp") {
         this.nudgeAxis(
           this.#focusedChannel,
@@ -291,7 +284,7 @@ export class TransformInspectorWidget extends UIWidget {
     return this.#rotationMode;
   }
 
-  /** Active coordinate space (`"local" | "world"`). */
+  /** Space in which {@link applyToNode} writes and {@link syncFromNode} reads. */
   get space(): TransformInspectorSpace {
     return this.#space;
   }
@@ -340,20 +333,17 @@ export class TransformInspectorWidget extends UIWidget {
 
   /** Sets Euler rotation in the active {@link rotationUnit} and synchronizes the quaternion. */
   setRotationEuler(x: number, y: number, z: number): void {
-    const ux = snapValue(
-      requireFinite("TransformInspectorWidget", "rx", x),
-      this.#rotationSnap,
-    );
-    const uy = snapValue(
-      requireFinite("TransformInspectorWidget", "ry", y),
-      this.#rotationSnap,
-    );
-    const uz = snapValue(
-      requireFinite("TransformInspectorWidget", "rz", z),
-      this.#rotationSnap,
-    );
-    const factor = this.#rotationUnit === "degrees" ? DEG_TO_RAD : 1;
-    this.#eulerRad = [ux * factor, uy * factor, uz * factor];
+    const factor = this.#radiansPerUnit();
+    const toRadians = (name: string, value: number): number =>
+      snapValue(
+        requireFinite("TransformInspectorWidget", name, value) * factor,
+        this.#rotationSnapRad,
+      );
+    this.#eulerRad = [
+      toRadians("rx", x),
+      toRadians("ry", y),
+      toRadians("rz", z),
+    ];
     this.#quat = eulerXYZToQuat(
       this.#eulerRad[0],
       this.#eulerRad[1],
@@ -448,7 +438,10 @@ export class TransformInspectorWidget extends UIWidget {
       this.setAxis("position", axis, this.#position[idx] + steps * step);
     } else if (channel === "rotation") {
       const defaultStep = this.#rotationUnit === "degrees" ? 5 : 0.1;
-      const step = this.#rotationSnap > 0 ? this.#rotationSnap : defaultStep;
+      const step =
+        this.#rotationSnapRad > 0
+          ? this.#rotationSnapRad / this.#radiansPerUnit()
+          : defaultStep;
       this.setAxis(
         "rotation",
         axis,
@@ -498,7 +491,11 @@ export class TransformInspectorWidget extends UIWidget {
     this.#emit("settings");
   }
 
-  /** Switches active editing coordinate space. */
+  /**
+   * Switches the coordinate space of {@link applyToNode} and
+   * {@link syncFromNode}. The inspected values stay as they are; call
+   * {@link syncFromNode} to read them in the new space.
+   */
   setSpace(space: TransformInspectorSpace): void {
     if (this.#space === space) return;
     this.#space = space;
@@ -512,26 +509,47 @@ export class TransformInspectorWidget extends UIWidget {
     this.#emit("settings");
   }
 
-  /** Writes the inspector's current TRS values onto a `@fourjs/scene` {@link Node}. */
+  /**
+   * Writes the inspected values to a `@fourjs/scene` {@link Node}, read in the
+   * active {@link space}. World values become the local transform below the
+   * parent; shear from a rotated, unevenly scaled parent is dropped. Throws a
+   * `RangeError` when a zero parent scale makes world values unreachable.
+   */
   applyToNode(node: Node): void {
-    node.transform.position.set(
-      this.#position[0],
-      this.#position[1],
-      this.#position[2],
-    );
-    node.transform.rotation.set(
-      this.#quat[0],
-      this.#quat[1],
-      this.#quat[2],
-      this.#quat[3],
-    );
-    node.transform.scale.set(this.#scale[0], this.#scale[1], this.#scale[2]);
+    const { position, rotation, scale } = node.transform;
+    const parent = this.#space === "world" ? node.parent : null;
+    if (parent === null) {
+      position.set(...this.#position);
+      rotation.set(...this.#quat);
+      scale.set(...this.#scale);
+    } else {
+      const parentWorld = resolveWorldTransform(parent, new Matrix4());
+      if (parentWorld.determinant() === 0) {
+        throw new RangeError(
+          "TransformInspectorWidget cannot apply world values below a parent with zero scale",
+        );
+      }
+      new Matrix4()
+        .compose(
+          new Vector3(...this.#position),
+          new Quaternion(...this.#quat),
+          new Vector3(...this.#scale),
+        )
+        .premultiply(parentWorld.invert())
+        .decompose(position, rotation, scale, true);
+    }
     node.transform.markDirty();
   }
 
-  /** Reads TRS values from a `@fourjs/scene` {@link Node} into the inspector. */
+  /** Reads the values of a `@fourjs/scene` {@link Node} in the active {@link space}. */
   syncFromNode(node: Node): void {
-    const { position, rotation, scale } = node.transform;
+    let { position, rotation, scale } = node.transform;
+    if (this.#space === "world" && node.parent !== null) {
+      position = new Vector3();
+      rotation = new Quaternion();
+      scale = new Vector3();
+      resolveWorldTransform(node).decompose(position, rotation, scale, true);
+    }
     this.#position = [position.x, position.y, position.z];
     this.#quat = [rotation.x, rotation.y, rotation.z, rotation.w];
     this.#eulerRad = quatToEulerXYZ(
@@ -559,11 +577,22 @@ export class TransformInspectorWidget extends UIWidget {
       rotationMode: this.#rotationMode,
       space: this.#space,
       uniformScale: this.#uniformScale,
+      positionSnap: this.#positionSnap,
+      rotationSnapRad: this.#rotationSnapRad,
+      scaleSnap: this.#scaleSnap,
     };
   }
 
   /** Restores full state from a previously captured snapshot. */
   loadSnapshot(snapshot: TransformInspectorSnapshot): void {
+    const positionSnap = requireSnap("positionSnap", snapshot.positionSnap);
+    const rotationSnapRad = requireSnap(
+      "rotationSnapRad",
+      snapshot.rotationSnapRad,
+    );
+    this.#scaleSnap = requireSnap("scaleSnap", snapshot.scaleSnap);
+    this.#positionSnap = positionSnap;
+    this.#rotationSnapRad = rotationSnapRad;
     this.#position = [
       snapshot.position[0],
       snapshot.position[1],
@@ -590,6 +619,10 @@ export class TransformInspectorWidget extends UIWidget {
 
   public override measureIntrinsic(out: Vector2): void {
     out.set(240, 128);
+  }
+
+  #radiansPerUnit(): number {
+    return this.#rotationUnit === "degrees" ? DEG_TO_RAD : 1;
   }
 
   #emit(channel: TransformChannel | "settings" | "all"): void {

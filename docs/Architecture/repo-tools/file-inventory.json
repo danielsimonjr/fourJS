@@ -23092,7 +23092,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 320
+      "loc": 350
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -23148,14 +23148,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 582
+      "loc": 639
     },
     {
       "file": "packages/ui/src/viewport-hud.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 477
+      "loc": 483
     },
     {
       "file": "packages/ui/src/widget.ts",
@@ -23505,7 +23505,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 371
+      "loc": 540
     },
     {
       "file": "packages/ui/tests/widget.test.ts",

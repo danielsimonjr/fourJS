@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "totalFiles": 3593,
   "byDisposition": {
     "reachable": 1426,
@@ -19618,7 +19618,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 321
+      "loc": 351
     },
     {
       "file": "packages/ui/src/numbers.ts",
@@ -19674,14 +19674,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 583
+      "loc": 640
     },
     {
       "file": "packages/ui/src/viewport-hud.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 478
+      "loc": 484
     },
     {
       "file": "packages/ui/src/widget.ts",
@@ -20031,7 +20031,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 372
+      "loc": 541
     },
     {
       "file": "packages/ui/tests/widget.test.ts",

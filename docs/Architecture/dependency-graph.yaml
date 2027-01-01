@@ -1,7 +1,7 @@
 metadata:
   name: fourjs-monorepo
   version: 0.0.0
-  lastUpdated: "2026-12-31"
+  lastUpdated: "2027-01-01"
   totalFiles: 1540
   totalModules: 33
   totalExports: 9958
@@ -64455,6 +64455,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./numbers.js
+          imports:
+            - requireFinite
         - file: ./widget.js
           imports:
             - UIWidget
@@ -64670,11 +64673,14 @@ modules:
         - package: "@fourjs/math"
           directory: packages/math
           imports:
+            - Matrix4
             - Quaternion
+            - Vector3
             - Vector2
         - package: "@fourjs/scene"
           directory: packages/scene
           imports:
+            - resolveWorldTransform
             - Node
       exports:
         - TransformInspectorWidget
@@ -72623,7 +72629,7 @@ dependencyGraph:
 statistics:
   totalTypeScriptFiles: 1540
   totalModules: 33
-  totalLinesOfCode: 484432
+  totalLinesOfCode: 484525
   totalExports: 9958
   totalClasses: 856
   totalInterfaces: 1858

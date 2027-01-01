@@ -7,6 +7,7 @@
 import type { Unsubscribe } from "@fourjs/core";
 import type { SceneKeyEvent } from "@fourjs/input";
 import type { Vector2 } from "@fourjs/math";
+import { requireFinite } from "./numbers.js";
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
 
 /** Named bit layer definition (indices `0..31`). */
@@ -84,6 +85,11 @@ export class LayerMatrixWidget extends UIWidget {
     const validated: LayerDefinition[] = [];
     for (const def of options.layers) {
       const idx = requireLayerIndex(def.index);
+      if (this.#layerByIndex.has(idx)) {
+        throw new RangeError(
+          `LayerMatrixWidget layer index ${idx} is configured twice`,
+        );
+      }
       const copy: LayerDefinition = {
         index: idx,
         name: def.name,
@@ -102,8 +108,12 @@ export class LayerMatrixWidget extends UIWidget {
       this.#listeners.add(options.onChange);
     }
 
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
     this.on("keydown", (event: SceneKeyEvent) => {
-      if (!this.interactive || this.#layers.length === 0) return;
+      if (event.target !== this || !this.interactive) return;
+      if (this.#layers.length === 0) return;
       const count = this.#layers.length;
       if (event.key === "ArrowUp") {
         this.#focusedRow = (this.#focusedRow - 1 + count) % count;
@@ -147,8 +157,17 @@ export class LayerMatrixWidget extends UIWidget {
   /** Moves keyboard grid focus to `(row, col)` clamped to valid layer indices. */
   setFocusedCell(row: number, col: number): void {
     const max = Math.max(0, this.#layers.length - 1);
-    this.#focusedRow = Math.max(0, Math.min(max, Math.floor(row)));
-    this.#focusedCol = Math.max(0, Math.min(max, Math.floor(col)));
+    const clamp = (name: string, value: number): number =>
+      Math.max(
+        0,
+        Math.min(
+          max,
+          Math.floor(requireFinite("LayerMatrixWidget", name, value)),
+        ),
+      );
+    const nextRow = clamp("row", row);
+    this.#focusedCol = clamp("col", col);
+    this.#focusedRow = nextRow;
   }
 
   /** Returns `true` if `layerIndex` is enabled in the single mask. */
@@ -246,13 +265,12 @@ export class LayerMatrixWidget extends UIWidget {
     this.setCollision(a, b, !this.canCollide(a, b));
   }
 
-  /** Replaces `layerIndex`'s collision mask and mirrors every configured bit symmetrically. */
+  /** Replaces `layerIndex`'s collision mask and mirrors all 32 bits symmetrically. */
   setCollisionMask(layerIndex: number, mask: number): void {
     const ia = requireLayerIndex(layerIndex);
     const nextMask = mask >>> 0;
     this.#collisionMasks[ia] = nextMask;
-    for (const layer of this.#layers) {
-      const ib = layer.index;
+    for (let ib = 0; ib < MAX_LAYERS; ib++) {
       if (ib === ia) continue;
       if ((nextMask & bitOf(ib)) !== 0) {
         this.#collisionMasks[ib] = (this.#collisionMasks[ib] | bitOf(ia)) >>> 0;
@@ -278,13 +296,25 @@ export class LayerMatrixWidget extends UIWidget {
     };
   }
 
-  /** Restores the single mask and collision matrix from a snapshot. */
+  /**
+   * Restores the single mask and collision matrix from a snapshot. Rows that
+   * the snapshot omits become empty. Throws a `RangeError`, and changes nothing,
+   * when the matrix is not symmetric.
+   */
   loadSnapshot(snapshot: LayerMatrixSnapshot): void {
-    this.#mask = snapshot.mask >>> 0;
-    const count = Math.min(MAX_LAYERS, snapshot.collisionMasks.length);
-    for (let i = 0; i < count; i++) {
-      this.#collisionMasks[i] = snapshot.collisionMasks[i] >>> 0;
+    const rows = new Uint32Array(MAX_LAYERS);
+    rows.set(snapshot.collisionMasks.slice(0, MAX_LAYERS));
+    for (let a = 0; a < MAX_LAYERS; a++) {
+      for (let b = 0; b < a; b++) {
+        if (((rows[a] >>> b) & 1) !== ((rows[b] >>> a) & 1)) {
+          throw new RangeError(
+            `LayerMatrixWidget snapshot is not symmetric for layers ${b} and ${a}`,
+          );
+        }
+      }
     }
+    this.#mask = snapshot.mask >>> 0;
+    this.#collisionMasks.set(rows);
     this.#emit("all");
   }
 

@@ -3,6 +3,7 @@ import { SceneKeyEvent } from "@fourjs/input";
 import { Group } from "@fourjs/scene";
 import {
   LayerMatrixWidget,
+  Panel,
   TransformInspectorWidget,
   ViewportHudWidget,
   getViewportPresetOrientation,
@@ -375,5 +376,165 @@ describe("ViewportHudWidget", () => {
     expect(seen.length).toBeGreaterThan(0);
 
     expect(events.length).toBeGreaterThan(5);
+  });
+});
+
+describe("TransformInspectorWidget spaces and snapping", () => {
+  it("keeps the rotation snap angle when the unit changes", () => {
+    const widget = new TransformInspectorWidget({
+      rotationUnit: "degrees",
+      rotationSnap: 15,
+    });
+    widget.setRotationUnit("radians");
+    widget.setRotationEuler(0, 0.4, 0);
+    expect(widget.inspectedRotationEuler[1]).toBeCloseTo((30 * Math.PI) / 180);
+    widget.nudgeAxis("rotation", "y", 1);
+    widget.setRotationUnit("degrees");
+    expect(widget.inspectedRotationEuler[1]).toBeCloseTo(45);
+  });
+
+  it("restores snapping from a snapshot and rejects invalid snaps", () => {
+    const source = new TransformInspectorWidget({
+      positionSnap: 0.5,
+      rotationSnap: 10,
+      scaleSnap: 0.25,
+    });
+    const target = new TransformInspectorWidget();
+    target.loadSnapshot(source.getSnapshot());
+    target.setPosition(0.6, 0, 0);
+    target.setRotationEuler(12, 0, 0);
+    target.setScale(1.3, 1, 1);
+    expect(target.inspectedPosition[0]).toBe(0.5);
+    expect(target.inspectedRotationEuler[0]).toBeCloseTo(10);
+    expect(target.inspectedScale[0]).toBe(1.25);
+
+    const before = target.getSnapshot();
+    for (const bad of ["positionSnap", "rotationSnapRad", "scaleSnap"]) {
+      expect(() =>
+        target.loadSnapshot({ ...source.getSnapshot(), [bad]: Number.NaN }),
+      ).toThrow(RangeError);
+    }
+    expect(target.getSnapshot()).toEqual(before);
+  });
+
+  it("reads and writes world values below a transformed parent", () => {
+    const parent = new Group();
+    parent.transform.position.set(10, 0, 0);
+    parent.transform.rotation.set(0, Math.SQRT1_2, 0, Math.SQRT1_2);
+    parent.transform.scale.set(2, 2, 2);
+    parent.transform.markDirty();
+    const node = new Group();
+    parent.add(node);
+
+    const widget = new TransformInspectorWidget({ space: "world" });
+    widget.setPosition(10, 4, -6);
+    widget.setRotationEuler(0, 90, 0);
+    widget.setScale(4, 4, 4);
+    widget.applyToNode(node);
+    const { position, rotation, scale } = node.transform;
+    expect(position.x).toBeCloseTo(3);
+    expect(position.y).toBeCloseTo(2);
+    expect(position.z).toBeCloseTo(0);
+    expect(Math.abs(rotation.w)).toBeCloseTo(1);
+    expect(scale.x).toBeCloseTo(2);
+
+    const reader = new TransformInspectorWidget({ space: "world" });
+    reader.syncFromNode(node);
+    [10, 4, -6].forEach((value, i) => {
+      expect(reader.inspectedPosition[i]).toBeCloseTo(value);
+    });
+    expect(reader.inspectedRotationEuler[1]).toBeCloseTo(90);
+    expect(reader.inspectedScale[2]).toBeCloseTo(4);
+    reader.setSpace("local");
+    reader.syncFromNode(node);
+    expect(reader.inspectedPosition[0]).toBeCloseTo(3);
+
+    widget.setScale(-4, 4, 4);
+    widget.applyToNode(node);
+    reader.setSpace("world");
+    reader.syncFromNode(node);
+    expect(reader.inspectedScale[0]).toBeCloseTo(-4);
+    expect(reader.inspectedScale[1]).toBeCloseTo(4);
+
+    parent.transform.scale.set(0, 1, 1);
+    parent.transform.markDirty();
+    expect(() => widget.applyToNode(node)).toThrow(/zero scale/);
+    expect(position.x).toBeCloseTo(3);
+  });
+});
+
+describe("LayerMatrixWidget symmetry", () => {
+  const layers = [
+    { index: 0, name: "A" },
+    { index: 5, name: "B" },
+  ];
+
+  it("rejects duplicate layer indices", () => {
+    expect(
+      () => new LayerMatrixWidget({ layers: [...layers, layers[1]] }),
+    ).toThrow(/configured twice/);
+  });
+
+  it("mirrors bits of layers that are not configured", () => {
+    const widget = new LayerMatrixWidget({ layers, defaultCollideAll: false });
+    widget.setCollisionMask(0, 0x8000_0004);
+    expect([widget.canCollide(2, 0), widget.canCollide(31, 0)]).toEqual([
+      true,
+      true,
+    ]);
+    widget.setCollisionMask(0, 0);
+    expect([widget.canCollide(2, 0), widget.canCollide(31, 0)]).toEqual([
+      false,
+      false,
+    ]);
+  });
+
+  it("loads only symmetric snapshots and clears omitted rows", () => {
+    const widget = new LayerMatrixWidget({ layers });
+    const before = widget.getSnapshot();
+    expect(() =>
+      widget.loadSnapshot({ mask: 1, collisionMasks: [0b10, 0] }),
+    ).toThrow(/not symmetric/);
+    expect(widget.getSnapshot()).toEqual(before);
+    widget.loadSnapshot({ mask: 1, collisionMasks: [0b10, 0b01] });
+    expect(widget.canCollide(0, 1)).toBe(true);
+    expect(widget.canCollide(5, 5)).toBe(false);
+    expect(() => widget.setFocusedCell(Number.NaN, 0)).toThrow(RangeError);
+  });
+});
+
+describe("ViewportHudWidget overlay regions", () => {
+  it("stay inside a small viewport", () => {
+    const hud = new ViewportHudWidget({ width: 100, height: 60 });
+    expect(hud.getOverlayRegions()).toEqual([]);
+    hud.layout();
+    const regions = hud.getOverlayRegions();
+    expect(regions.length).toBeGreaterThan(0);
+    for (const { x, y, width, height } of regions) {
+      expect(x + width).toBeLessThanOrEqual(100);
+      expect(y + height).toBeLessThanOrEqual(60);
+    }
+  });
+});
+
+describe("workbench widget events", () => {
+  it("ignores keys from a child and drops listeners on dispose", () => {
+    const child = new Panel();
+    const inspector = new TransformInspectorWidget();
+    const matrix = new LayerMatrixWidget({ layers: [{ index: 0, name: "A" }] });
+    const hud = new ViewportHudWidget();
+    let calls = 0;
+    for (const widget of [inspector, matrix, hud]) {
+      widget.subscribe(() => calls++);
+      for (const key of ["ArrowUp", " ", "g"]) {
+        widget.emit("keydown", makeKeyEvent(child, key));
+      }
+    }
+    expect(calls).toBe(0);
+    for (const widget of [inspector, matrix, hud]) widget.dispose();
+    inspector.setPosition(1, 0, 0);
+    matrix.toggleLayer(0);
+    hud.setShadingMode("clay");
+    expect(calls).toBe(0);
   });
 });

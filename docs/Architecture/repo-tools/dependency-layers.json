@@ -72134,6 +72134,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./numbers.js",
+            "imports": ["requireFinite"]
+          },
+          {
             "file": "./widget.js",
             "imports": ["UIWidget", "UIWidgetOptions"]
           }
@@ -72358,12 +72362,12 @@
           {
             "package": "@fourjs/math",
             "directory": "packages/math",
-            "imports": ["Quaternion", "Vector2"]
+            "imports": ["Matrix4", "Quaternion", "Vector3", "Vector2"]
           },
           {
             "package": "@fourjs/scene",
             "directory": "packages/scene",
-            "imports": ["Node"]
+            "imports": ["resolveWorldTransform", "Node"]
           }
         ],
         "exports": ["TransformInspectorWidget"],

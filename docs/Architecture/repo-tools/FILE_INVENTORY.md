@@ -3364,7 +3364,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/index.ts`                                              | @fourjs/ui             | src        | build-entry |   222 |
 | `packages/ui/src/keyboard.ts`                                           | @fourjs/ui             | src        | reachable   |   292 |
 | `packages/ui/src/label.ts`                                              | @fourjs/ui             | src        | reachable   |   473 |
-| `packages/ui/src/layer-matrix.ts`                                       | @fourjs/ui             | src        | reachable   |   320 |
+| `packages/ui/src/layer-matrix.ts`                                       | @fourjs/ui             | src        | reachable   |   350 |
 | `packages/ui/src/numbers.ts`                                            | @fourjs/ui             | src        | reachable   |   100 |
 | `packages/ui/src/panel.ts`                                              | @fourjs/ui             | src        | reachable   |   422 |
 | `packages/ui/src/progress.ts`                                           | @fourjs/ui             | src        | reachable   |   188 |
@@ -3372,8 +3372,8 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/selection.ts`                                          | @fourjs/ui             | src        | reachable   |   259 |
 | `packages/ui/src/slider.ts`                                             | @fourjs/ui             | src        | reachable   |   387 |
 | `packages/ui/src/theme.ts`                                              | @fourjs/ui             | src        | reachable   |   174 |
-| `packages/ui/src/transform-inspector.ts`                                | @fourjs/ui             | src        | reachable   |   582 |
-| `packages/ui/src/viewport-hud.ts`                                       | @fourjs/ui             | src        | reachable   |   477 |
+| `packages/ui/src/transform-inspector.ts`                                | @fourjs/ui             | src        | reachable   |   639 |
+| `packages/ui/src/viewport-hud.ts`                                       | @fourjs/ui             | src        | reachable   |   483 |
 | `packages/ui/src/widget.ts`                                             | @fourjs/ui             | src        | reachable   |  1905 |
 | `packages/ui/tests/accessibility.test.ts`                               | @fourjs/ui             | tests      | test        |   615 |
 | `packages/ui/tests/browser.test.ts`                                     | @fourjs/ui             | tests      | test        |   676 |
@@ -3423,7 +3423,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/selection.test.ts`                                   | @fourjs/ui             | tests      | test        |   211 |
 | `packages/ui/tests/slider.test.ts`                                      | @fourjs/ui             | tests      | test        |   356 |
 | `packages/ui/tests/smoke.test.ts`                                       | @fourjs/ui             | tests      | test        |    30 |
-| `packages/ui/tests/transform-layer-viewport-widgets.test.ts`            | @fourjs/ui             | tests      | test        |   371 |
+| `packages/ui/tests/transform-layer-viewport-widgets.test.ts`            | @fourjs/ui             | tests      | test        |   540 |
 | `packages/ui/tests/widget.test.ts`                                      | @fourjs/ui             | tests      | test        |   828 |
 | `packages/wasm-kernels/assembly/geometry-normals.ts`                    | @fourjs/wasm-kernels   | src        | orphan      |   198 |
 | `packages/wasm-kernels/assembly/geometry-skinning.ts`                   | @fourjs/wasm-kernels   | src        | orphan      |   177 |

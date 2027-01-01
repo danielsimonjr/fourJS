@@ -31020,9 +31020,10 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File          | Imports                     | Type   |
-| ------------- | --------------------------- | ------ |
-| `./widget.js` | `UIWidget, UIWidgetOptions` | Import |
+| File           | Imports                     | Type   |
+| -------------- | --------------------------- | ------ |
+| `./numbers.js` | `requireFinite`             | Import |
+| `./widget.js`  | `UIWidget, UIWidgetOptions` | Import |
 
 **Exports:**
 
@@ -31160,12 +31161,12 @@ The codebase is organized into the following modules:
 
 **Workspace Dependencies:**
 
-| Package         | Import                |
-| --------------- | --------------------- |
-| `@fourjs/core`  | `Unsubscribe`         |
-| `@fourjs/input` | `SceneKeyEvent`       |
-| `@fourjs/math`  | `Quaternion, Vector2` |
-| `@fourjs/scene` | `Node`                |
+| Package         | Import                                  |
+| --------------- | --------------------------------------- |
+| `@fourjs/core`  | `Unsubscribe`                           |
+| `@fourjs/input` | `SceneKeyEvent`                         |
+| `@fourjs/math`  | `Matrix4, Quaternion, Vector3, Vector2` |
+| `@fourjs/scene` | `resolveWorldTransform, Node`           |
 
 **Internal Dependencies:**
 
@@ -33891,7 +33892,7 @@ graph TD
 | --------------------------- | ------- |
 | Total Source Files          | 4469    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1162133 |
+| Total Lines of Code         | 1162395 |
 | Total Exports               | 14788   |
 | Total Re-exports            | 5366    |
 | Total Classes               | 879     |
@@ -33899,7 +33900,7 @@ graph TD
 | Total Functions             | 3767    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2239    |
+| Type-only Imports           | 2237    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

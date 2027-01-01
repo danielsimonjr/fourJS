@@ -51400,17 +51400,18 @@
           {
             "file": "packages/input/src/index.ts",
             "imports": ["SceneKeyEvent"],
-            "typeOnly": true
+            "typeOnly": false
           },
           {
             "file": "packages/scene/src/index.ts",
-            "imports": ["Node"],
+            "imports": ["Group"],
             "typeOnly": false
           },
           {
             "file": "packages/ui/src/index.ts",
             "imports": [
               "LayerMatrixWidget",
+              "Panel",
               "TransformInspectorWidget",
               "ViewportHudWidget",
               "getViewportPresetOrientation",
@@ -152859,6 +152860,11 @@
             "typeOnly": true
           },
           {
+            "file": "packages/ui/src/numbers.ts",
+            "imports": ["requireFinite"],
+            "typeOnly": false
+          },
+          {
             "file": "packages/ui/src/widget.ts",
             "imports": ["UIWidget", "UIWidgetOptions"],
             "typeOnly": false
@@ -153040,13 +153046,13 @@
           },
           {
             "file": "packages/math/src/index.ts",
-            "imports": ["Quaternion", "Vector2"],
+            "imports": ["Matrix4", "Quaternion", "Vector3", "Vector2"],
             "typeOnly": false
           },
           {
             "file": "packages/scene/src/index.ts",
-            "imports": ["Node"],
-            "typeOnly": true
+            "imports": ["resolveWorldTransform", "Node"],
+            "typeOnly": false
           },
           {
             "file": "packages/ui/src/numbers.ts",
@@ -154820,7 +154826,7 @@
     "totalTypeScriptFiles": 4469,
     "totalSourceFiles": 4469,
     "totalModules": 6,
-    "totalLinesOfCode": 1162133,
+    "totalLinesOfCode": 1162395,
     "totalExports": 14788,
     "entryRoots": 108,
     "reachableFiles": 1538,
@@ -154829,7 +154835,7 @@
     "testOnlyFiles": 4,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 23,
-    "totalTypeOnlyImports": 2239,
+    "totalTypeOnlyImports": 2237,
     "noImporterFileCount": 12,
     "unusedExportsCount": 193,
     "circularDepsTruncated": false,
