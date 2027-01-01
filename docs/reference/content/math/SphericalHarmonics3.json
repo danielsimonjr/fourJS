@@ -1,0 +1,65 @@
+{
+  "usage": "new SphericalHarmonics3()",
+  "definition": "`SphericalHarmonics3` represents a three-band (9-coefficient) real spherical harmonics RGB radiance field and evaluates directional radiance or hemispherical diffuse irradiance.",
+  "otherImports": [
+    "import { SphericalHarmonics3 } from '@danielsimonjr/fourjs/math';",
+    "import { SphericalHarmonics3 } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "`coefficients` is a read-only array of 9 mutable `Vector3` instances ordered by increasing degree and order: `L00`, `L1,-1`, `L1,0`, `L1,1`, `L2,-2`, `L2,-1`, `L2,0`, `L2,1`, `L2,2`, initialized to `(0, 0, 0)`.",
+    "`SphericalHarmonics3.getBasisAt(direction, out)` writes the 9 real basis values using fixed six-digit constants (`0.282095`, `0.488603`, `1.092548`, `0.315392`, `0.546274`) without normalizing `direction`; pass a unit vector.",
+    "`getAt(direction, out)` evaluates incident radiance along a unit direction. `getIrradianceAt(normal, out)` convolves the bands with Lambertian cosine lobe factors `pi` (band 0), `2 * pi / 3` (band 1), and `pi / 4` (band 2). Both accumulate locally before writing `out`, so `out` may alias a coefficient vector.",
+    "`set(coefficients)` requires exactly 9 vectors and copies their components without retaining references; any other length throws `RangeError(\"Three SH bands require nine coefficients.\")`.",
+    "`fromArray(values, offset = 0)` reads 27 consecutive numbers and throws `RangeError` if `offset` is not a nonnegative safe integer or `values.length - offset < 27`. `toArray(out, offset = 0)` writes 27 numbers and throws `RangeError` if `offset` is invalid or if a typed-array `out` has fewer than 27 elements from `offset` (plain JavaScript arrays may grow).",
+    "`zero`, `add`, `addScaledSH`, `scale`, `lerp`, `copy`, and `set` mutate the receiver and return `this`; `clone` creates an independent instance and `equals` tests exact component equality."
+  ],
+  "exampleImports": "import { Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate ambient radiance and diffuse irradiance from a constant band-0 (`L00`) field.",
+      "input": "const sh = new SphericalHarmonics3();\nsh.coefficients[0].set(1, 0.5, 0.25);\nconst rad = sh.getAt(new Vector3(0, 1, 0), new Vector3());\nconst irr = sh.getIrradianceAt(new Vector3(0, 1, 0), new Vector3());\nassert.ok(Math.abs(rad.x - 0.282095) < 1e-6);\nassert.ok(Math.abs(irr.x - 0.282095 * Math.PI) < 1e-6);\nassert.ok(Math.abs(irr.y - 0.5 * irr.x) < 1e-12);\nconsole.log(rad.x.toFixed(6), irr.x.toFixed(6));",
+      "output": "0.282095 0.886228",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Pack and unpack 27 components with `toArray` and `fromArray`, and combine two fields with `addScaledSH`.",
+      "input": "const a = new SphericalHarmonics3();\na.coefficients[0].set(1, 2, 3);\na.coefficients[1].set(0.5, 0, -0.5);\nconst packed = a.toArray(new Float32Array(27));\nconst b = new SphericalHarmonics3().fromArray(packed);\nassert.equal(b.equals(a), true);\nb.addScaledSH(a, 2);\nassert.deepEqual(b.coefficients[0].toArray(), [3, 6, 9]);\nconsole.log(packed.length, b.coefficients[0].toArray());",
+      "output": "27 [3,6,9]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a pure band-0 field, `getIrradianceAt(n)` equals `Math.PI * getAt(n)` for every unit direction `n`.",
+      "input": "const sh = new SphericalHarmonics3();\nsh.coefficients[0].set(2, 1, 0.5);\nconst dir = new Vector3(1, 2, 2).normalize();\nconst rad = sh.getAt(dir, new Vector3());\nconst irr = sh.getIrradianceAt(dir, new Vector3());\nconst ratio = irr.x / rad.x;\nassert.ok(Math.abs(ratio - Math.PI) < 1e-12);\nconsole.log(ratio.toFixed(6));",
+      "output": "3.141593",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-unit direction to `getBasisAt` gives wrong basis values (band 1 scales linearly, and squared terms in band 2 scale quadratically) because `getBasisAt` does not normalize its input, and `set` throws `RangeError` if given fewer than 9 vectors.",
+      "input": "const basis = new Float64Array(9);\nSphericalHarmonics3.getBasisAt(new Vector3(0, 0, 2), basis);\nlet err = '';\ntry { new SphericalHarmonics3().set([new Vector3()]); } catch (e) { err = e.name; }\nassert.ok(Math.abs(basis[2] - 0.488603 * 2) < 1e-6);\nassert.equal(err, 'RangeError');\nconsole.log(basis[2].toFixed(6), err);",
+      "output": "0.977206 RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Vector3"],
+  "members": {
+    "coefficients": "Read-only array of 9 mutable `Vector3` linear RGB coefficients (`L00` through `L22`).",
+    "getBasisAt": "Static method writing the 9 real spherical harmonic basis values at unit `direction` into `out`.",
+    "getAt": "Evaluates incident linear RGB radiance along unit `direction` into `out` and returns `out`.",
+    "getIrradianceAt": "Evaluates hemispherical diffuse irradiance for unit `normal` into `out` and returns `out`.",
+    "set": "Copies 9 coefficient vectors into `coefficients`, throwing `RangeError` if `coefficients.length !== 9`.",
+    "zero": "Sets all 9 coefficient vectors to `(0, 0, 0)` and returns `this`.",
+    "add": "Adds another `SphericalHarmonics3` field with weight 1 and returns `this`.",
+    "addScaledSH": "Adds `weight * other` into every coefficient vector and returns `this`.",
+    "scale": "Multiplies every coefficient vector by `factor` and returns `this`.",
+    "lerp": "Linearly interpolates every coefficient vector toward `other` by `t` and returns `this`.",
+    "copy": "Copies all 9 coefficients from `other` into `this` and returns `this`.",
+    "clone": "Creates a new independent `SphericalHarmonics3` with copied coefficients.",
+    "equals": "Returns `true` when all 9 coefficient vectors match `other` exactly.",
+    "fromArray": "Reads 27 consecutive numbers starting at `offset` into the 9 coefficients and returns `this`.",
+    "toArray": "Writes 27 consecutive numbers starting at `offset` into `out` and returns `out`."
+  }
+}

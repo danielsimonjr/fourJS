@@ -1,0 +1,46 @@
+{
+  "usage": "getNodeWorldPosition(node, out)",
+  "definition": "Writes the world position of the node’s local origin into a destination vector.",
+  "details": [
+    "The function resolves the current ancestor chain before reading the world matrix.",
+    "The result uses the translation of the resolved matrix. A pivot can make that translation differ from the authored position.",
+    "The function returns the supplied destination vector."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the origin of a node under a translated parent.",
+      "input": "import { Node, getNodeWorldPosition } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nparent.position.set(10, 0, 0);\nnode.position.set(2, 3, 4);\nconst out = node.position.clone();\nassert.equal(getNodeWorldPosition(node, out), out);\nassert.deepEqual(out.toArray(), [12, 3, 4]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[12,3,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the origin again after changing an ancestor.",
+      "input": "import { Node, getNodeWorldPosition } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nnode.position.set(2, 0, 0);\nconst out = node.position.clone();\nconst first = getNodeWorldPosition(node, out).x;\nparent.position.set(6, 0, 0);\nconst second = getNodeWorldPosition(node, out).x;\nassert.deepEqual([first, second], [2, 8]);\nconsole.log(JSON.stringify([first, second]));",
+      "output": "[2,8]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the result with converting the local origin to world coordinates.",
+      "input": "import { Node, getNodeWorldPosition, localToWorld } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.position.set(4, 5, 6);\nconst out = getNodeWorldPosition(node, node.position.clone());\nconst origin = localToWorld(node, node.position.clone().set(0, 0, 0));\nassert.deepEqual(out.toArray(), [4, 5, 6]);\nassert.deepEqual(out.toArray(), origin.toArray());\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[4,5,6]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "With a pivot and scale, authored position and world origin can differ.",
+      "input": "import { Node, getNodeWorldPosition } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.position.set(3, 0, 0);\nnode.transform.pivot.set(1, 0, 0);\nnode.scale.set(2, 1, 1);\nconst origin = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual([node.position.x, origin.x], [3, 2]);\nconsole.log(JSON.stringify([node.position.x, origin.x]));",
+      "output": "[3,2]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getNodeWorldQuaternion",
+    "getNodeWorldScale",
+    "resolveWorldTransform",
+    "localToWorld"
+  ]
+}

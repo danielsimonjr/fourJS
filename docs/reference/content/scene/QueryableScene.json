@@ -1,0 +1,45 @@
+{
+  "usage": "new QueryableScene(options?)",
+  "definition": "Create a scene that selects nodes by type name, tags and local visibility with a string query.",
+  "otherImports": [
+    "import { QueryableScene } from '@danielsimonjr/fourjs/scene';",
+    "import { QueryableScene } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "`query` returns the first matching node or `null`. `queryAll` returns an array of all matches. Both searches include the root.",
+    "The built-in type names are `Node` and `Scene`. Add an application type to `queryTypes` to match instances of that type.",
+    "Visibility compares each node's own `visible` property. No layer test is applied."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Select a tagged group using a registered type name.",
+      "input": "const scene = new QueryableScene();\nscene.queryTypes.set('Group', Group);\nconst group = new Group();\ngroup.tags.add('highlight');\nscene.add(group);\nconst result = scene.query('Group.highlight') === group;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Query a visible child beneath a hidden parent.",
+      "input": "const scene = new QueryableScene();\nconst hidden = new Group();\nconst child = new Group();\nhidden.visible = false;\nchild.tags.add('highlight');\nhidden.add(child);\nscene.add(hidden);\nconst result = scene.query('.highlight[visible=true]') === child;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Both queries include the scene root.",
+      "input": "const scene = new QueryableScene();\nconst result = [scene.query('Scene') === scene, scene.queryAll('Scene').length];\nassert.deepEqual(result, [true,1]);\nconsole.log(result);",
+      "output": "[true,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a selector with spaces between its tokens.",
+      "input": "const scene = new QueryableScene();\nassert.throws(() => scene.query('Node .highlight'), RangeError);\nconsole.log('Selector rejected');",
+      "output": "Selector rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Scene", "SceneIndex", "findNodeByProperty"]
+}

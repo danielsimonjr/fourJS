@@ -1,0 +1,47 @@
+{
+  "usage": "devWarnOnce(key, message, ...details)",
+  "definition": "`devWarnOnce(key, message, ...details)` emits a development warning for a key that is absent from the remembered set. It returns `true` after emitting.",
+  "otherImports": [
+    "import { devWarnOnce } from '@danielsimonjr/fourjs/core';",
+    "import { devWarnOnce } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The function returns `false` when `DEV` is `false` or the key is already remembered.",
+    "Deduplication uses `key`. The warning message and its detail arguments can differ across calls with the same key.",
+    "When a new key arrives and the set already contains 4096 keys, the function removes the oldest inserted key before adding the new one. A duplicate call leaves insertion order unchanged.",
+    "The function adds the key before calling the warning handler. If the handler throws, the exception propagates and the key stays remembered.",
+    "Use `resetDevWarnings()` to clear the remembered keys."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resetDevWarnings, getDevConsoleFunction, setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Suppress a second warning that uses the same key.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  resetDevWarnings();\n  const first = devWarnOnce('mesh:floor', 'check floor');\n  const second = devWarnOnce('mesh:floor', 'different message');\n  assert.equal(first, true);\n  assert.equal(second, false);\n  assert.deepEqual(received, [['warn', '[fourJS] check floor']]);\n  console.log(first, second);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Send the same message for two separate keys.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  resetDevWarnings();\n  const first = devWarnOnce('floor', 'check mesh', 'floor');\n  const second = devWarnOnce('roof', 'check mesh', 'roof');\n  assert.equal(first, true);\n  assert.equal(second, true);\n  assert.deepEqual(received.map(([, , label]) => label), ['floor', 'roof']);\n  console.log(first, second);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Emit for the same key again after a reset.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  resetDevWarnings();\n  const first = devWarnOnce('mesh', 'check mesh');\n  resetDevWarnings();\n  const second = devWarnOnce('mesh', 'check mesh');\n  assert.equal(first, true);\n  assert.equal(second, true);\n  assert.equal(received.length, 2);\n  console.log(received.length);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Fill the set and emit a new warning to evict the oldest key.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  resetDevWarnings();\n  for (let i = 0; i < 4096; i += 1) devWarnOnce(`mesh:${i}`, 'check mesh');\n  assert.equal(received.length, 4096);\n  assert.equal(devWarnOnce('mesh:0', 'duplicate'), false);\n  assert.equal(devWarnOnce('mesh:4096', 'new key'), true);\n  const emittedAgain = devWarnOnce('mesh:0', 'evicted key');\n  assert.equal(emittedAgain, true);\n  assert.equal(received.length, 4098);\n  console.log(received.length, emittedAgain);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "4098 true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["devWarn", "resetDevWarnings", "DEV", "setDevConsoleFunction"]
+}

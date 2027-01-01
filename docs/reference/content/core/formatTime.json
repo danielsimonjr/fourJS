@@ -1,0 +1,45 @@
+{
+  "usage": "formatTime(seconds, units, fractionDigits?)",
+  "definition": "`formatTime(seconds, units, fractionDigits?)` converts an engine time to the selected display unit and returns a labelled string.",
+  "otherImports": [
+    "import { formatTime } from '@danielsimonjr/fourjs/core';",
+    "import { formatTime } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The function converts the value with `timeToDisplay` and reads the symbol with `unitSymbol`.",
+    "With `fractionDigits`, the converted number is passed to `toFixed`. Without it, the function uses `String`.",
+    "A space separates the number and the time symbol."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Format an engine time with the selected display unit.",
+      "input": "const units = resolveUnitSystem({ time: 'millisecond' });\nconst result = formatTime(0.25, units);\nassert.deepEqual(result, \"250 ms\");\nconsole.log(result);",
+      "output": "250 ms",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep one fractional digit in the label.",
+      "input": "const units = resolveUnitSystem({ time: 'millisecond' });\nconst result = formatTime(0.25, units, 1);\nassert.deepEqual(result, \"250.0 ms\");\nconsole.log(result);",
+      "output": "250.0 ms",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The SI defaults label an engine duration in seconds.",
+      "input": "const result = formatTime(0.25, SI_UNITS);\nassert.deepEqual(result, '0.25 s');\nconsole.log(result);",
+      "output": "0.25 s",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An out-of-range fractional digit count causes a RangeError.",
+      "input": "assert.throws(() => formatTime(0.25, SI_UNITS, 101), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["timeToDisplay", "unitSymbol", "resolveUnitSystem"]
+}
