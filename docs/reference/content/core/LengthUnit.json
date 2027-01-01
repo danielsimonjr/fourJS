@@ -1,0 +1,50 @@
+{
+  "usage": "\"meter\" | \"centimeter\" | \"millimeter\" | \"custom\"",
+  "definition": "`LengthUnit` selects the unit for displayed lengths and authored length values.",
+  "otherImports": [
+    "import type { LengthUnit } from 'fourJS/core';",
+    "import type { LengthUnit } from '@fourjs/core';"
+  ],
+  "details": [
+    "The selector occupies `UnitSystem.length`.",
+    "The `custom` option uses the world length unit for display. It has an empty display symbol.",
+    "`resolveUnitSystem` rejects selectors outside the union."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, unitSymbol, lengthToDisplay } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the symbol for the `centimeter` selector.",
+      "input": "const result = unitSymbol(resolveUnitSystem({ length: 'centimeter' }), 'length');\nassert.deepEqual(result, \"cm\");\nconsole.log(result);",
+      "output": "cm",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Select `custom` to use the world length unit for display.",
+      "input": "const result = lengthToDisplay(2.5, resolveUnitSystem({ length: 'custom', scale: { lengthToMeters: 0.01 } }));\nassert.deepEqual(result, 2.5);\nconsole.log(result);",
+      "output": "2.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Resolve display and world units independently.",
+      "input": "const result = lengthToDisplay(2, resolveUnitSystem({ length: 'millimeter', scale: { lengthToMeters: 0.01 } }));\nassert.deepEqual(result, 20);\nconsole.log(result);",
+      "output": "20",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject an unsupported selector.",
+      "input": "assert.throws(() => resolveUnitSystem({ length: 'unsupported' }), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UnitSystem",
+    "resolveUnitSystem",
+    "unitSymbol",
+    "lengthToDisplay"
+  ]
+}

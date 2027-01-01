@@ -1,0 +1,49 @@
+{
+  "usage": "formatLength(worldUnits, units, fractionDigits?)",
+  "definition": "`formatLength(worldUnits, units, fractionDigits?)` converts an engine length to the selected display unit and returns a labelled string.",
+  "otherImports": [
+    "import { formatLength } from 'fourJS/core';",
+    "import { formatLength } from '@fourjs/core';"
+  ],
+  "details": [
+    "The function converts the value with `lengthToDisplay` and reads the symbol with `unitSymbol`.",
+    "With `fractionDigits`, the converted number is passed to `toFixed`. Without it, the function uses `String`.",
+    "A space separates the number and a named unit symbol. A custom unit omits the symbol and space."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Format an engine length with the selected display unit.",
+      "input": "const units = resolveUnitSystem({ length: 'centimeter' });\nconst result = formatLength(1.25, units);\nassert.deepEqual(result, \"125 cm\");\nconsole.log(result);",
+      "output": "125 cm",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep one fractional digit in the label.",
+      "input": "const units = resolveUnitSystem({ length: 'centimeter' });\nconst result = formatLength(1.25, units, 1);\nassert.deepEqual(result, \"125.0 cm\");\nconsole.log(result);",
+      "output": "125.0 cm",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A custom length produces a numeric label without a unit symbol.",
+      "input": "const result = formatLength(1.25, resolveUnitSystem({ length: 'custom' }));\nassert.deepEqual(result, '1.25');\nconsole.log(result);",
+      "output": "1.25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An out-of-range fractional digit count causes a RangeError.",
+      "input": "assert.throws(() => formatLength(1.25, SI_UNITS, 101), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "lengthToDisplay",
+    "unitSymbol",
+    "resolveUnitSystem"
+  ]
+}

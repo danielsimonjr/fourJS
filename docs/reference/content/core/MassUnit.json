@@ -1,0 +1,50 @@
+{
+  "usage": "\"kilogram\" | \"gram\" | \"custom\"",
+  "definition": "`MassUnit` selects the unit for displayed masses and authored mass values.",
+  "otherImports": [
+    "import type { MassUnit } from 'fourJS/core';",
+    "import type { MassUnit } from '@fourjs/core';"
+  ],
+  "details": [
+    "The selector occupies `UnitSystem.mass`.",
+    "The `custom` option uses the world mass unit for display. It has an empty display symbol.",
+    "`resolveUnitSystem` rejects selectors outside the union."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, unitSymbol, massToDisplay } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the symbol for the `gram` selector.",
+      "input": "const result = unitSymbol(resolveUnitSystem({ mass: 'gram' }), 'mass');\nassert.deepEqual(result, \"g\");\nconsole.log(result);",
+      "output": "g",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Select `custom` to use the world mass unit for display.",
+      "input": "const result = massToDisplay(2.5, resolveUnitSystem({ mass: 'custom', scale: { massToKilograms: 2 } }));\nassert.deepEqual(result, 2.5);\nconsole.log(result);",
+      "output": "2.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Convert a world mass to grams using its world scale.",
+      "input": "const result = massToDisplay(3, resolveUnitSystem({ mass: 'gram', scale: { massToKilograms: 2 } }));\nassert.deepEqual(result, 6000);\nconsole.log(result);",
+      "output": "6000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject an unsupported selector.",
+      "input": "assert.throws(() => resolveUnitSystem({ mass: 'unsupported' }), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UnitSystem",
+    "resolveUnitSystem",
+    "unitSymbol",
+    "massToDisplay"
+  ]
+}

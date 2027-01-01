@@ -1,0 +1,49 @@
+{
+  "usage": "formatAngle(radians, units, fractionDigits?)",
+  "definition": "`formatAngle(radians, units, fractionDigits?)` converts an engine angle to the selected display unit and returns a labelled string.",
+  "otherImports": [
+    "import { formatAngle } from 'fourJS/core';",
+    "import { formatAngle } from '@fourjs/core';"
+  ],
+  "details": [
+    "The function converts the value with `angleToDisplay` and reads the symbol with `unitSymbol`.",
+    "With `fractionDigits`, the converted number is passed to `toFixed`. Without it, the function uses `String`.",
+    "The degree sign follows the number directly. A radian symbol has a leading space."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Format an engine angle with the selected display unit.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = formatAngle(Math.PI / 2, units);\nassert.deepEqual(result, \"90°\");\nconsole.log(result);",
+      "output": "90°",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep one fractional digit in the label.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = formatAngle(Math.PI / 2, units, 1);\nassert.deepEqual(result, \"90.0°\");\nconsole.log(result);",
+      "output": "90.0°",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A radian label uses a space before its symbol.",
+      "input": "const result = formatAngle(0.25, SI_UNITS);\nassert.deepEqual(result, '0.25 rad');\nconsole.log(result);",
+      "output": "0.25 rad",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An out-of-range fractional digit count causes a RangeError.",
+      "input": "assert.throws(() => formatAngle(Math.PI / 2, SI_UNITS, 101), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "angleToDisplay",
+    "unitSymbol",
+    "resolveUnitSystem"
+  ]
+}

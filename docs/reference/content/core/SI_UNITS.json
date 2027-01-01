@@ -1,0 +1,49 @@
+{
+  "usage": "SI_UNITS",
+  "definition": "`SI_UNITS` is the shared unit system with metre, kilogram, second, and radian selectors and both scale factors set to one.",
+  "otherImports": [
+    "import { SI_UNITS } from 'fourJS/core';",
+    "import { SI_UNITS } from '@fourjs/core';"
+  ],
+  "details": [
+    "The object and its nested `scale` are frozen.",
+    "`resolveUnitSystem()` returns this exact object. With an input object, the resolver builds a new record and takes omitted fields from `SI_UNITS`.",
+    "With these settings, time and angle conversions take their identity branches. Length and mass conversions take their matching-scale branches."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, lengthToDisplay } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default selectors.",
+      "input": "const result = [SI_UNITS.length, SI_UNITS.mass, SI_UNITS.time, SI_UNITS.angle];\nassert.deepEqual(result, ['meter', 'kilogram', 'second', 'radian']);\nconsole.log(result);",
+      "output": "[\"meter\",\"kilogram\",\"second\",\"radian\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read both SI scale factors and test a length conversion.",
+      "input": "const result = [SI_UNITS.scale.lengthToMeters, SI_UNITS.scale.massToKilograms, lengthToDisplay(2.5, SI_UNITS)];\nassert.deepEqual(result, [1, 1, 2.5]);\nconsole.log(result);",
+      "output": "[1,1,2.5]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that resolving without input returns the shared object.",
+      "input": "const result = resolveUnitSystem() === SI_UNITS;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A module cannot assign a new value to the frozen nested scale.",
+      "input": "assert.throws(() => (SI_UNITS.scale.lengthToMeters = 2), TypeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UnitSystem",
+    "UnitScale",
+    "resolveUnitSystem"
+  ]
+}

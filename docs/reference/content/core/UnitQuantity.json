@@ -1,0 +1,49 @@
+{
+  "usage": "\"length\" | \"mass\" | \"time\" | \"angle\"",
+  "definition": "`UnitQuantity` selects which physical quantity to read from a unit system.",
+  "otherImports": [
+    "import type { UnitQuantity } from 'fourJS/core';",
+    "import type { UnitQuantity } from '@fourjs/core';"
+  ],
+  "details": [
+    "The four values match the selector keys on `UnitSystem`.",
+    "`unitSymbol(units, quantity)` reads the selector at that key and looks up its symbol."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { unitSymbol, SI_UNITS, resolveUnitSystem } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read one symbol from the default unit system.",
+      "input": "const result = unitSymbol(SI_UNITS, 'time');\nassert.deepEqual(result, 's');\nconsole.log(result);",
+      "output": "s",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the four symbols from the same record.",
+      "input": "const result = ['length', 'mass', 'time', 'angle'].map(quantity => unitSymbol(SI_UNITS, quantity));\nassert.deepEqual(result, ['m', 'kg', 's', 'rad']);\nconsole.log(result);",
+      "output": "[\"m\",\"kg\",\"s\",\"rad\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Read the symbol after overriding an angle selector.",
+      "input": "const result = unitSymbol(resolveUnitSystem({ angle: 'degree' }), 'angle');\nassert.deepEqual(result, '°');\nconsole.log(result);",
+      "output": "°",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Supply an application label when the custom unit symbol is empty.",
+      "input": "const symbol = unitSymbol(resolveUnitSystem({ mass: 'custom' }), 'mass');\nassert.equal(symbol, '');\nconst label = symbol || 'crate';\nassert.equal(label, 'crate');\nconsole.log(label);",
+      "output": "crate",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UnitSystem",
+    "unitSymbol",
+    "SI_UNITS",
+    "resolveUnitSystem"
+  ]
+}

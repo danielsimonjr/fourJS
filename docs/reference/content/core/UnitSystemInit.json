@@ -1,0 +1,50 @@
+{
+  "usage": "{ length?, mass?, time?, angle?, scale? }",
+  "definition": "`UnitSystemInit` supplies optional fields to `resolveUnitSystem`.",
+  "otherImports": [
+    "import type { UnitSystemInit } from 'fourJS/core';",
+    "import type { UnitSystemInit } from '@fourjs/core';"
+  ],
+  "details": [
+    "Each display selector is optional. The `scale` record and its individual factors are also optional.",
+    "The resolver fills omitted fields from `SI_UNITS` and freezes the completed record.",
+    "The resolver validates supplied selectors and requires finite, positive scale factors."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Override a display selector and let the resolver fill the other fields.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = [units.length, units.angle];\nassert.deepEqual(result, ['meter', 'degree']);\nconsole.log(result);",
+      "output": "[\"meter\",\"degree\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set one scale factor and keep the other default.",
+      "input": "const result = resolveUnitSystem({ scale: { massToKilograms: 2 } }).scale;\nassert.deepEqual(result, { lengthToMeters: 1, massToKilograms: 2 });\nconsole.log(result);",
+      "output": "{\"lengthToMeters\":1,\"massToKilograms\":2}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An empty input object resolves to the same values as the SI defaults.",
+      "input": "const result = resolveUnitSystem({});\nassert.deepEqual(result, SI_UNITS);\nconsole.log(result);",
+      "output": "{\"length\":\"meter\",\"mass\":\"kilogram\",\"time\":\"second\",\"angle\":\"radian\",\"scale\":{\"lengthToMeters\":1,\"massToKilograms\":1}}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a nonfinite scale factor.",
+      "input": "assert.throws(() => resolveUnitSystem({ scale: { lengthToMeters: Infinity } }), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UnitSystem",
+    "UnitScale",
+    "SI_UNITS",
+    "resolveUnitSystem"
+  ]
+}

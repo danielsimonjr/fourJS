@@ -1,0 +1,50 @@
+{
+  "usage": "parseAngle(text)",
+  "definition": "`parseAngle(text)` reads an angle labelled with `°` or `rad` and returns radians.",
+  "otherImports": [
+    "import { parseAngle } from 'fourJS/core';",
+    "import { parseAngle } from '@fourjs/core';"
+  ],
+  "details": [
+    "A signed decimal can include an exponent. The decimal separator is a point.",
+    "The input can have surrounding whitespace. A space or tab can separate the number and unit.",
+    "The parser multiplies degrees by `Math.PI / 180` and returns parsed radians directly. The result preserves full turns.",
+    "Malformed input, a missing or unknown unit, and nonfinite parsed numbers throw `RangeError`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a half turn labelled in degrees.",
+      "input": "const result = parseAngle('180°');\nassert.deepEqual(result, Math.PI);\nconsole.log(result);",
+      "output": "3.141592653589793",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a signed number with a decimal point, exponent, and surrounding whitespace.",
+      "input": "const result = parseAngle('  -.25e1 rad  ');\nassert.deepEqual(result, -2.5);\nconsole.log(result);",
+      "output": "-2.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An angle greater than a full turn keeps its value in radians.",
+      "input": "const result = parseAngle('8 rad');\nassert.deepEqual(result, 8);\nconsole.log(result);",
+      "output": "8",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject an unlabelled value, an unknown label, and a number that overflows.",
+      "input": "for (const text of ['90', '90 deg', '1e999 rad']) {\n  assert.throws(() => parseAngle(text), RangeError);\n}\nconsole.log('Inputs rejected');",
+      "output": "Inputs rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "angleFromDisplay",
+    "angleToDisplay",
+    "formatAngle"
+  ]
+}
