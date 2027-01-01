@@ -145,22 +145,22 @@ describe("@fourjs/ui/editor INI / .env language service", () => {
     expect(folds.length).toBeGreaterThanOrEqual(1);
 
     const hover = await registry.provideHover(model, new Position(2, 3), token);
-    expect(hover).not.toBeNull();
-    expect(hover?.contents[0]?.value).toContain("shadows");
+    expect(hover.length).toBeGreaterThan(0);
+    expect(hover[0]?.contents[0]?.value).toContain("shadows");
 
     const sectionHover = await registry.provideHover(
       model,
       new Position(1, 3),
       token,
     );
-    expect(sectionHover?.contents[0]?.value).toContain("[render]");
+    expect(sectionHover[0]?.contents[0]?.value).toContain("[render]");
 
     const emptyHover = await registry.provideHover(
       model,
       new Position(2, 12),
       token,
     );
-    expect(emptyHover).toBeNull();
+    expect(emptyHover).toEqual([]);
 
     const globalModel = new TextModel("GLOBAL = 1\n", "ini");
     const globalHover = await registry.provideHover(
@@ -168,7 +168,7 @@ describe("@fourjs/ui/editor INI / .env language service", () => {
       new Position(1, 2),
       token,
     );
-    expect(globalHover?.contents[0]?.value).toContain("GLOBAL");
+    expect(globalHover[0]?.contents[0]?.value).toContain("GLOBAL");
     const noEdits = await registry.provideDocumentFormattingEdits(
       new TextModel("GLOBAL = 1", "ini"),
       { tabSize: 2, insertSpaces: true },
