@@ -37,6 +37,14 @@ jobs:
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
       - name: Set up Node.js
         id: node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -53,8 +61,28 @@ jobs:
           TOOL_PREFIX: ${{ runner.temp }}/architecture-docs
         shell: bash
         run: |
-          npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.2.3
-          "$TOOL_PREFIX/bin/repo-tools" check . --docs=docs/Architecture
+          npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@2.18.2
+          export REPO_TOOLS_CLI="$TOOL_PREFIX/bin/repo-tools"
+          bun run docs:check
+
+      - name: Save the generated architecture reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: architecture-reports
+          path: |
+            docs/Architecture/DEPENDENCY_GRAPH.md
+            docs/Architecture/FILE_INVENTORY.md
+            docs/Architecture/dependency-graph.json
+            docs/Architecture/dependency-graph.yaml
+            docs/Architecture/dependency-summary.compact.json
+            docs/Architecture/duplicate-symbols.json
+            docs/Architecture/duplicate-symbols.md
+            docs/Architecture/file-inventory.json
+            docs/Architecture/package-export-surfaces.json
+            docs/Architecture/unused-analysis.md
+            docs/Architecture/repo-tools/
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Check the code doc comments
         id: code

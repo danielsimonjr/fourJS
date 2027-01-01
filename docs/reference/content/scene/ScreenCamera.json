@@ -1,0 +1,51 @@
+{
+  "usage": "new ScreenCamera(options?)",
+  "definition": "Creates an orthographic camera whose projection follows a surface’s pixel dimensions.",
+  "details": [
+    "The constructor builds the projection using the negative-one-to-one depth range.",
+    "The stored surface dimensions use logical pixels. Physical units multiply the dimensions by the resolution.",
+    "Call `updateProjectionMatrix` to apply a size change to the projection."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Project the origin with the top-left convention.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, origin: \"top-left\" });\nassert.deepEqual([camera.near, camera.far], [-1000, 1000]);\nconst result = camera.position.clone().set(0, 0, 0).applyMatrix4(camera.projectionMatrix).toArray().slice(0, 2);\nassert.deepEqual(result, [-1,1]);\nconsole.log(JSON.stringify(result));",
+      "output": "[-1,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use the same surface size with both unit modes.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst size = { width: 8, height: 4, resolution: 2 };\nconst logical = new ScreenCamera({ ...size, units: 'logical' });\nconst physical = new ScreenCamera({ ...size, units: 'physical' });\nconst result = [logical.pixelWidth, logical.pixelHeight, physical.pixelWidth, physical.pixelHeight];\nassert.deepEqual(result, [8, 4, 16, 8]);\nconsole.log(JSON.stringify(result));",
+      "output": "[8,4,16,8]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Update the projection after recording a resize.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4 });\nassert.equal(camera.setSurfaceSize(16, 8), camera);\nconst before = camera.projectionMatrix.elements[0];\ncamera.updateProjectionMatrix();\nconst result = [before, camera.projectionMatrix.elements[0]];\nassert.deepEqual(result, [0.25, 0.125]);\nconsole.log(JSON.stringify(result));",
+      "output": "[0.25,0.125]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Keep the previous size if the new resolution is invalid.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, resolution: 2 });\nassert.throws(() => camera.setSurfaceSize(16, 8, 0), /resolution must be/);\nconst result = [camera.width, camera.height, camera.resolution];\nassert.deepEqual(result, [8, 4, 2]);\nconsole.log(JSON.stringify(result));",
+      "output": "[8,4,2]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Camera",
+    "ScreenCameraOptions",
+    "SurfaceSizedCamera",
+    "ScreenOrigin",
+    "ScreenUnits"
+  ],
+  "members": {
+    "near": "Signed clipping distance along the negative Z view axis. The default is `-1000`.",
+    "far": "Clipping distance along the negative Z view axis. The default is `1000`."
+  }
+}

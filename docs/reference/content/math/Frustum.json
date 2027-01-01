@@ -1,0 +1,42 @@
+{
+  "usage": "new Frustum()",
+  "definition": "Stores six inward-facing planes for visibility tests on points, spheres and axis-aligned boxes.",
+  "details": [
+    "`setFromViewProjection` extracts and normalizes planes from the product of the projection and view matrices.",
+    "Clip depth defaults to negative one through one. Pass the convention used by the supplied matrix.",
+    "`containsPoint` uses the sphere test with zero radius.",
+    "The sphere test can keep objects near corners even if the sphere and frustum do not overlap."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test two points against the default clip volume of an identity matrix.",
+      "input": "import { Frustum, Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nconst frustum = new Frustum().setFromViewProjection(new Matrix4());\nconst visibility = [frustum.containsPoint(new Vector3()), frustum.containsPoint(new Vector3(2, 0, 0))];\nassert.deepEqual(visibility, [true, false]);\nconsole.log(JSON.stringify(visibility));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use the zero-to-one clip depth convention to classify points on either side of the near plane.",
+      "input": "import { Frustum, Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nconst frustum = new Frustum().setFromViewProjection(new Matrix4(), \"zero-to-one\");\nconst visibility = [-0.5, 0.5].map((z) => frustum.containsPoint(new Vector3(0, 0, z)));\nassert.deepEqual(visibility, [false, true]);\nconsole.log(JSON.stringify(visibility));",
+      "output": "[false,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare boundary point containment with the equivalent zero-radius sphere check.",
+      "input": "import { Frustum, Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nconst frustum = new Frustum().setFromViewProjection(new Matrix4());\nconst point = new Vector3(1, 0, 0);\nconst contained = frustum.containsPoint(point);\nassert.equal(contained, true);\nassert.equal(contained, frustum.intersectsSphere(point, 0));\nconsole.log(contained);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A corner case can pass every plane test even when the sphere misses the volume.",
+      "input": "import { Frustum, Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nconst frustum = new Frustum().setFromViewProjection(new Matrix4());\nconst center = new Vector3(1.75, 1.75, 0);\nconst radius = 1;\nassert.ok(center.distanceTo(new Vector3(1, 1, 0)) > radius);\nconst visible = frustum.intersectsSphere(center, radius);\nassert.equal(visible, true);\nconsole.log(visible);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["DepthRange", "Matrix4", "Plane", "Sphere"]
+}

@@ -1,0 +1,51 @@
+{
+  "usage": "{ semiMajorAxis: number; firstEccentricitySquared: number }",
+  "definition": "`ReferenceEllipsoid` is the interface specifying the equatorial radius `semiMajorAxis` and squared eccentricity `firstEccentricitySquared` of a rotational reference ellipsoid.",
+  "otherImports": [
+    "import type { ReferenceEllipsoid } from '@danielsimonjr/fourjs/math';",
+    "import type { ReferenceEllipsoid } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The interface exists only at compile time with two required properties: `semiMajorAxis` (must be positive and finite) and `firstEccentricitySquared` (must lie in `[0, 1)`).",
+    "Setting `firstEccentricitySquared` to `0` defines an exact sphere of radius `semiMajorAxis`.",
+    "`Wgs84Ellipsoid` satisfies `ReferenceEllipsoid`.",
+    "`latLonAltFromEcef` and `new LocalTangentFrame` validate the ellipsoid and throw `RangeError(\"Expected a positive finite axis and squared eccentricity in [0, 1).\")` if the parameters are out of range."
+  ],
+  "exampleImports": "import { ecefFromLatLonAlt, latLonAltFromEcef, Wgs84Ellipsoid } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Use a custom spherical `ReferenceEllipsoid` with radius 1000 and zero eccentricity.",
+      "input": "const sphere = { semiMajorAxis: 1000, firstEccentricitySquared: 0 };\nconst ecef = ecefFromLatLonAlt({ lat: Math.PI / 2, lon: 0, alt: 50 }, sphere, { x: 0, y: 0, z: 0 });\nassert.ok(Math.abs(ecef.x) < 1e-12 && Math.abs(ecef.y) < 1e-12 && Math.abs(ecef.z - 1050) < 1e-12);\nconsole.log(ecef.z);",
+      "output": "1050",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compare polar radius between `Wgs84Ellipsoid` and a sphere with the same semi-major axis.",
+      "input": "const sphere = { semiMajorAxis: Wgs84Ellipsoid.semiMajorAxis, firstEccentricitySquared: 0 };\nconst wgsPole = ecefFromLatLonAlt({ lat: Math.PI / 2, lon: 0, alt: 0 }, Wgs84Ellipsoid, { x: 0, y: 0, z: 0 });\nconst sphPole = ecefFromLatLonAlt({ lat: Math.PI / 2, lon: 0, alt: 0 }, sphere, { x: 0, y: 0, z: 0 });\nconst flatteningMeters = sphPole.z - wgsPole.z;\nassert.ok(Math.abs(flatteningMeters - 21384.685755) < 1e-3);\nconsole.log(flatteningMeters.toFixed(3));",
+      "output": "21384.686",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a sphere (`firstEccentricitySquared === 0`), the central exclusion radius `(a * e2) / sqrt(1 - e2)` is 0, so every finite, nonzero ECEF point is accepted by `latLonAltFromEcef`.",
+      "input": "const sphere = { semiMajorAxis: 10, firstEccentricitySquared: 0 };\nconst out = latLonAltFromEcef({ x: 0, y: 0, z: 1 }, sphere, { lat: 0, lon: 0, alt: 0 });\nassert.ok(Math.abs(out.lat - Math.PI / 2) < 1e-12);\nassert.equal(out.alt, -9);\nconsole.log(out.lat.toFixed(6), out.alt);",
+      "output": "1.570796 -9",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `firstEccentricitySquared >= 1` or `semiMajorAxis <= 0` to `latLonAltFromEcef` throws `RangeError`.",
+      "input": "let err = '';\ntry {\n  latLonAltFromEcef({ x: 10, y: 0, z: 0 }, { semiMajorAxis: 10, firstEccentricitySquared: 1 }, { lat: 0, lon: 0, alt: 0 });\n} catch (e) {\n  err = e.name;\n}\nassert.equal(err, 'RangeError');\nconsole.log(err);",
+      "output": "RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Wgs84Ellipsoid",
+    "ecefFromLatLonAlt",
+    "latLonAltFromEcef",
+    "LocalTangentFrame"
+  ]
+}

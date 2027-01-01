@@ -8,9 +8,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — API reference
+
+- The website has a new API reference at `/reference/`, in the style of the MathTS reference. It has a page for each of the 4,709 exports of the packages, with the import line, the complete types and the public members. `repo-tools api` builds it from the source on each deploy. The TypeDoc pages stay at `/api/`.
+- Add hand-written pages with verified examples for 277 exports of `@fourjs/core`, `@fourjs/math` and `@fourjs/scene`.
+
 ### 2027-01-01 — Browser probe startup
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
+
+### 2027-01-01 — Rhino test coverage
+
+- Run the Rhino legacy damaged-field checks separately for each archive.
 
 ### 2027-01-01 — Changeset package names
 

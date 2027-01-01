@@ -1,0 +1,41 @@
+{
+  "usage": "SurfaceSizedCamera",
+  "definition": "Describes a camera that accepts a surface size and an optional device pixel ratio.",
+  "details": [
+    "`setSurfaceSize(width, height, resolution?)` receives width and height in logical pixels.",
+    "The protocol leaves the return value unspecified. `ScreenCamera` implements the operation and returns itself.",
+    "Record the size before updating the projection with the renderer’s depth range."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Pass surface dimensions through the resize method.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera();\ncamera.setSurfaceSize(24, 12, 2);\nconst result = [camera.width, camera.height, camera.resolution];\nassert.deepEqual(result, [24, 12, 2]);\nconsole.log(JSON.stringify(result));",
+      "output": "[24,12,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep the current ScreenCamera resolution when the resize omits it.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ resolution: 2 });\ncamera.setSurfaceSize(16, 8);\nconst result = [camera.width, camera.height, camera.resolution];\nassert.deepEqual(result, [16, 8, 2]);\nconsole.log(JSON.stringify(result));",
+      "output": "[16,8,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Update the projection after recording a resize.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4 });\nassert.equal(camera.setSurfaceSize(16, 8), camera);\nconst before = camera.projectionMatrix.elements[0];\ncamera.updateProjectionMatrix();\nconst result = [before, camera.projectionMatrix.elements[0]];\nassert.deepEqual(result, [0.25, 0.125]);\nconsole.log(JSON.stringify(result));",
+      "output": "[0.25,0.125]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Keep the previous size if the new resolution is invalid.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, resolution: 2 });\nassert.throws(() => camera.setSurfaceSize(16, 8, 0), /resolution must be/);\nconst result = [camera.width, camera.height, camera.resolution];\nassert.deepEqual(result, [8, 4, 2]);\nconsole.log(JSON.stringify(result));",
+      "output": "[8,4,2]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScreenCamera", "ScreenCameraOptions"]
+}

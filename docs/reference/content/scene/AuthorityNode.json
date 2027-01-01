@@ -1,0 +1,45 @@
+{
+  "usage": "AuthorityNode",
+  "definition": "Supplies the identity and transform authority fields read by the scene warning helpers.",
+  "otherImports": [
+    "import type { AuthorityNode } from '@danielsimonjr/fourjs/scene';",
+    "import type { AuthorityNode } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The interface has three read-only fields. They are `id`, `name`, and `transformAuthority`.",
+    "The application-write warning uses the `id` as the label when `name` is empty.",
+    "A scene `Node` satisfies the interface structurally."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, DEFAULT_TRANSFORM_AUTHORITY, warnApplicationTransformWrite } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the fields from a scene node.",
+      "input": "const node = new Node();\nconst fields = [typeof node.id, node.name, node.transformAuthority];\nassert.deepEqual(fields, ['string', '', DEFAULT_TRANSFORM_AUTHORITY]);\nconsole.log(JSON.stringify(fields));",
+      "executed": true,
+      "output": "[\"string\",\"\",\"manual\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Read the fields from a plain object.",
+      "input": "const node = { id: 'actor', name: 'Actor', transformAuthority: DEFAULT_TRANSFORM_AUTHORITY };\nconst fields = Object.keys(node);\nassert.deepEqual(fields, ['id', 'name', 'transformAuthority']);\nconsole.log(JSON.stringify(fields));",
+      "executed": true,
+      "output": "[\"id\",\"name\",\"transformAuthority\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Read the authority after a system takes ownership.",
+      "input": "const node = new Node();\nnode.transformAuthority = 'physics';\nassert.equal(node.transformAuthority, 'physics');\nconsole.log(node.transformAuthority);",
+      "executed": true,
+      "output": "physics"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Pass an unnamed manual node to the warning helper.",
+      "input": "const node = { id: 'actor', name: '', transformAuthority: DEFAULT_TRANSFORM_AUTHORITY };\nconst warned = warnApplicationTransformWrite(node);\nassert.equal(warned, false);\nconsole.log(warned);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": ["Node", "TransformAuthority", "warnApplicationTransformWrite"]
+}

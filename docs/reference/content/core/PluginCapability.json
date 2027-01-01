@@ -1,0 +1,50 @@
+{
+  "usage": "PluginCapability<T>",
+  "definition": "`PluginCapability<T>` is a named key that associates a host capability with the type `T` of its value.",
+  "otherImports": [
+    "import type { PluginCapability } from '@danielsimonjr/fourjs/core';",
+    "import type { PluginCapability } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`name` is the lookup key. A second token with the same name can look up the same value.",
+    "`revocable` controls access and removal. Reading a present capability through a non-revocable token pins the installing plugin. Only revocable tokens can be used during uninstall.",
+    "The optional `capabilityType` field carries `T` for TypeScript. `defineCapability` creates an object with `name` and `revocable` only."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PluginHost, defineCapability, installPlugins, bindCapability } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Declare a capability token and read its public fields.",
+      "input": "const settings = defineCapability('app:settings');\nassert.equal(settings.name, 'app:settings');\nassert.equal(settings.revocable, false);\nconsole.log(settings.name, settings.revocable);",
+      "output": "app:settings false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a separately created token with the same name to read a binding.",
+      "input": "const provided = defineCapability('app:settings');\nconst requested = defineCapability('app:settings');\nconst value = { theme: 'light' };\nassert.notEqual(provided, requested);\nawait installPlugins([{\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const settings = context.require(requested);\n    assert.equal(settings, value);\n    console.log(settings.theme);\n  },\n}], [bindCapability(provided, value)]);",
+      "output": "light",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A token from the factory carries no runtime value for `capabilityType`.",
+      "input": "const settings = defineCapability('app:settings', { revocable: true });\nassert.equal(settings.revocable, true);\nconst hasTypeField = Object.hasOwn(settings, 'capabilityType');\nassert.equal(hasTypeField, false);\nconsole.log(hasTypeField);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Acquiring a non-revocable capability blocks uninstall even if a plugin leaves the value untouched.",
+      "input": "const settings = defineCapability('app:settings');\nconst host = new PluginHost().provide(settings, 'light').add({\n  name: 'grid', version: '1.0.0',\n  install(context) { context.require(settings); },\n});\nawait host.install();\nassert.throws(() => host.uninstall('grid'), error => {\n  assert.equal(error.code, 'INVALID_APPLICATION_STATE');\n  assert.equal(error.context.capability, settings.name);\n  return true;\n});\nconsole.log(host.context.plugins[0].name);",
+      "output": "grid",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "defineCapability",
+    "DefineCapabilityOptions",
+    "PluginCapabilityBinding",
+    "PluginContext"
+  ]
+}

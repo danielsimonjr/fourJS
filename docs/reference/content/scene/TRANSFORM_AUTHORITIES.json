@@ -1,0 +1,44 @@
+{
+  "usage": "TRANSFORM_AUTHORITIES",
+  "definition": "Lists every transform authority in declaration order.",
+  "otherImports": [
+    "import { TRANSFORM_AUTHORITIES } from '@danielsimonjr/fourjs/scene';",
+    "import { TRANSFORM_AUTHORITIES } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The tuple follows the order of the `TransformAuthority` union.",
+    "The TypeScript declaration preserves the literal type of each entry."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { DEFAULT_TRANSFORM_AUTHORITY, Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the supported values in order.",
+      "input": "assert.deepEqual(TRANSFORM_AUTHORITIES, [\"manual\", \"animation\", \"kinematic\", \"physics\", \"blended\", \"constraint\", \"network\"]);\nconsole.log(JSON.stringify(TRANSFORM_AUTHORITIES));",
+      "executed": true,
+      "output": "[\"manual\",\"animation\",\"kinematic\",\"physics\",\"blended\",\"constraint\",\"network\"]"
+    },
+    {
+      "section": "Scope",
+      "description": "Count the distinct values.",
+      "input": "const count = new Set(TRANSFORM_AUTHORITIES).size;\nassert.equal(count, 7);\nconsole.log(count);",
+      "executed": true,
+      "output": "7"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the first entry with the default authority.",
+      "input": "assert.equal(TRANSFORM_AUTHORITIES[0], DEFAULT_TRANSFORM_AUTHORITY);\nassert.equal(new Node().transformAuthority, TRANSFORM_AUTHORITIES[0]);\nconsole.log(TRANSFORM_AUTHORITIES[0]);",
+      "executed": true,
+      "output": "manual"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a string outside the supported values.",
+      "input": "const candidate = String('script');\nconst supported = TRANSFORM_AUTHORITIES.some((authority) => authority === candidate);\nassert.equal(supported, false);\nconsole.log(supported);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": ["TransformAuthority", "DEFAULT_TRANSFORM_AUTHORITY", "Node"]
+}
