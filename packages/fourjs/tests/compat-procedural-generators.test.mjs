@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
 import { Matrix4, Vector3 } from "../src/compat/math.js";
 import { BoxGeometry } from "../src/compat/geometry.js";
+import { MeshBasicMaterial } from "../src/compat/basic.js";
 import { MeshStandardMaterial } from "../src/compat/standard.js";
 import { float, vec4 } from "../src/compat/tsl.js";
 import {
@@ -45,6 +46,7 @@ import {
   createForestMaterial,
 } from "../src/compat/addons/generators/ForestGenerator.js";
 import {
+  BufferGeometry as NativeGeometry,
   generateTerrain,
   treeGeometry,
   forestCanopyGeometry,
@@ -120,6 +122,106 @@ describe("three/addons/generators/* compatibility layer", () => {
     base.dispose();
     geom.dispose();
     mat.dispose();
+  });
+
+  it("keeps the base material when it colors an instance and reuses the copy", () => {
+    const geom = new BoxGeometry(1, 1, 1);
+    const mat = new MeshStandardMaterial({
+      color: 0x112233,
+      roughness: 0.32,
+      metalness: 0.55,
+      transparent: true,
+    });
+    const batch = createInstances(
+      geom,
+      mat,
+      [new Matrix4(), new Matrix4()],
+      [0xff0000],
+    );
+    const tint = batch.children[0].material;
+    expect(tint).not.toBe(mat);
+    expect(tint.roughness).toBeCloseTo(0.32, 6);
+    expect(tint.metalness).toBeCloseTo(0.55, 6);
+    expect(tint.transparent).toBe(true);
+    expect(tint.color.getHex()).toBe(0xff0000);
+    expect(batch.children[1].material).toBe(mat);
+    expect(mat.color.getHex()).toBe(0x112233);
+
+    batch.setColorAt(0, 0x00ff00);
+    expect(batch.children[0].material).toBe(tint);
+    expect(tint.color.getHex()).toBe(0x00ff00);
+
+    const dispose = vi.spyOn(tint, "dispose");
+    batch.count = 0;
+    expect(dispose).toHaveBeenCalledTimes(1);
+    batch.dispose();
+
+    const basic = new MeshBasicMaterial({ color: 0xffffff });
+    const unlit = createInstances(geom, basic, [new Matrix4()], [0x0000ff]);
+    expect(unlit.children[0].material).toBeInstanceOf(MeshBasicMaterial);
+    unlit.dispose();
+  });
+
+  it("accepts the live matrix list of a batch as the update input", () => {
+    const batch = createInstances(
+      new BoxGeometry(1, 1, 1),
+      new MeshStandardMaterial(),
+      [new Matrix4().makeTranslation(1, 0, 0), new Matrix4()],
+    );
+    const children = batch.children;
+    updateInstances(batch, batch.matrices);
+    expect(batch.count).toBe(2);
+    expect(batch.children).toEqual(children);
+    expect(batch.children[0].position.x).toBe(1);
+  });
+
+  it("accepts terrain material options and releases a queried terrain", () => {
+    const terrain = new TerrainGenerator({
+      segments: 8,
+      talusPasses: 1,
+      material: { roughness: 0.4 },
+    });
+    expect(Number.isFinite(terrain.sampleHeight(0, 0))).toBe(true);
+    const mesh = terrain.build();
+    expect(mesh.material.roughness).toBeCloseTo(0.4, 6);
+
+    const queried = new TerrainGenerator({ segments: 8, talusPasses: 1 });
+    const dispose = vi.spyOn(NativeGeometry.prototype, "dispose");
+    queried.sampleSlope(0, 0);
+    queried.dispose();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    dispose.mockRestore();
+    terrain.dispose();
+  });
+
+  it("hides distant trees and bounds the default tree count", () => {
+    const terrain = new TerrainGenerator({ segments: 16, talusPasses: 1 });
+    const forest = new ForestGenerator(terrain, {
+      count: 4000,
+      from: 10,
+      to: 60,
+    });
+    const trees = forest.build().children;
+    expect(trees.length).toBeGreaterThan(20);
+    const camera = trees[0].position.clone();
+    forest.setCameraPosition(camera);
+    const visible = () => trees.filter((tree) => tree.visible);
+    const near = visible().length;
+    expect(near).toBeGreaterThan(0);
+    expect(near).toBeLessThan(trees.length);
+    for (const tree of trees) {
+      const distance = tree.position.distanceTo(camera);
+      if (distance <= 10) expect(tree.visible).toBe(true);
+      if (distance > 60) expect(tree.visible).toBe(false);
+    }
+    forest.setCameraPosition(1e4, 0, 0);
+    expect(visible()).toHaveLength(0);
+    forest.dispose();
+
+    const unset = new ForestGenerator(terrain);
+    expect(unset.build().count).toBeLessThanOrEqual(5000);
+    unset.dispose();
+    terrain.dispose();
   });
 
   it("builds all street furniture generators with native partId attributes", () => {

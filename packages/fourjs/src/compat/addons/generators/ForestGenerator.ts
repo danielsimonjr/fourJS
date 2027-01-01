@@ -7,6 +7,7 @@ import {
 } from "@fourjs/geometry";
 import { BufferGeometry } from "../../geometry.js";
 import { Matrix4, Vector3 } from "../../math.js";
+import type { Object3D } from "../../object3d.js";
 import {
   MeshStandardMaterial,
   type MeshStandardMaterialParameters,
@@ -18,11 +19,23 @@ import {
 
 /** Options accepted by {@link ForestGenerator}. */
 export type ForestGeneratorOptions = ForestPlacementOptions & {
+  /**
+   * Number of trees to place. The default is 5,000, not the
+   * 500,000 of r187, because each tree is a separate scene node here.
+   */
+  count?: number;
+  /** Distance from the camera within which every tree is visible. Default 300. */
+  from?: number;
+  /** Distance from the camera past which no tree is visible. Default 620. */
+  to?: number;
   canopyRadius?: number;
   canopyHeight?: number;
   canopyDetail?: number;
   canopyDistortion?: number;
 };
+
+/** Number of trees to place when `count` is not set. */
+const DEFAULT_COUNT = 5000;
 
 /** Creates a foliage surface material for {@link ForestGenerator}. */
 export function createForestMaterial(
@@ -48,6 +61,7 @@ export class ForestGenerator {
   #geometry: BufferGeometry | null = null;
   #material: MeshStandardMaterial | null = null;
   #mesh: InstancedMeshBatch | null = null;
+  #trees: readonly Object3D[] = [];
 
   constructor(
     terrain: ForestTerrain | null = null,
@@ -57,7 +71,11 @@ export class ForestGenerator {
     this.parameters = { ...options };
   }
 
-  /** Updates the camera focus position used for distance-aware forest culling. */
+  /**
+   * Sets the camera position and updates which trees are visible. Every tree
+   * nearer than `from` is visible, no tree past `to` is, and the trees between
+   * them thin out with distance. Call this method when the camera moves.
+   */
   setCameraPosition(
     xOrPosition: number | { x: number; y: number; z: number },
     y = 0,
@@ -68,7 +86,24 @@ export class ForestGenerator {
     } else {
       this.cameraPosition.set(xOrPosition.x, xOrPosition.y, xOrPosition.z);
     }
+    this.#cull();
     return this;
+  }
+
+  /** Applies the r187 distance rule to the visibility of each tree. */
+  #cull(): void {
+    if (!this.placement) return;
+    const { cull } = this.placement;
+    const { from = 300, to = 620 } = this.parameters;
+    const { x, y, z } = this.cameraPosition;
+    this.#trees.forEach((tree, i) => {
+      const distance = Math.hypot(
+        cull[i * 4] - x,
+        cull[i * 4 + 1] - y,
+        cull[i * 4 + 2] - z,
+      );
+      tree.visible = cull[i * 4 + 3] >= (distance - from) / (to - from);
+    });
   }
 
   /** Places and builds canopy instances across the terrain surface. */
@@ -81,7 +116,10 @@ export class ForestGenerator {
     }
     this.dispose();
     this.#terrain = terrain;
-    const placement = placeForest(terrain, this.parameters);
+    const placement = placeForest(terrain, {
+      ...this.parameters,
+      count: this.parameters.count ?? DEFAULT_COUNT,
+    });
     this.placement = placement;
     const geometry = new BufferGeometry(
       forestCanopyGeometry({
@@ -104,6 +142,8 @@ export class ForestGenerator {
     const batch = createInstances(geometry, resolvedMaterial, matrices);
     batch.name = "Forest";
     this.#mesh = batch;
+    this.#trees = batch.children;
+    this.#cull();
     return batch;
   }
 
@@ -111,6 +151,7 @@ export class ForestGenerator {
   dispose(): void {
     this.#mesh?.dispose();
     this.#mesh = null;
+    this.#trees = [];
     this.#geometry?.dispose();
     this.#geometry = null;
     this.#material?.dispose();

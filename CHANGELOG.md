@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Procedural city, terrain, tree and forest compatibility generators
 
 - Add all 16 `three/addons/generators/*` compatibility routes (`CityGenerator`, `ForestGenerator`, `TerrainGenerator`, `TreeGenerator`, and all 12 `generators/city/*` modules) backed by native `@fourjs/geometry` and `fourJS` procedural builders.
+- `ForestGenerator` places 5,000 trees by default, not 500,000, because each tree is a separate scene node. `setCameraPosition()` hides distant trees with the r187 `from` and `to` distances.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

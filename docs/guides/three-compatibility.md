@@ -82,6 +82,8 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/webxr/XRButton.js`                         | `./compat/addons/webxr/XRButton.js`                         |
 | `three/addons/webxr/Text2D.js`                           | `./compat/addons/webxr/Text2D.js`                           |
 
+`ForestGenerator` places 5,000 trees by default, not 500,000, because each tree is a separate scene node. `setCameraPosition()` hides distant trees with the r187 `from` and `to` distances.
+
 On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 52 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene

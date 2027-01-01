@@ -1,4 +1,4 @@
-import { Color, type ColorRepresentation } from "../../../basic.js";
+import { MeshBasicMaterial, type ColorRepresentation } from "../../../basic.js";
 import type { BufferGeometry } from "../../../geometry.js";
 import { Matrix4, Quaternion, Vector3 } from "../../../math.js";
 import { Mesh, type MeshSurface } from "../../../mesh.js";
@@ -13,14 +13,38 @@ export interface InstancedMeshBatch extends Group {
   readonly matrices: Matrix4[];
   setMatrixAt(index: number, matrix: Matrix4): void;
   getMatrixAt(index: number, target: Matrix4): Matrix4;
+  /**
+   * Colors one instance. The instance gets its own copy of the batch material,
+   * which later calls reuse.
+   */
   setColorAt(index: number, color: ColorRepresentation): void;
   dispose(): void;
 }
 
-function applyMatrix(
-  mesh: Mesh<BufferGeometry, MeshSurface>,
-  matrix: Matrix4,
-): void {
+type InstanceMesh = Mesh<BufferGeometry, MeshSurface>;
+type TintMaterial = MeshBasicMaterial | MeshStandardMaterial;
+
+/** One entry per instance. `tints` holds the material an instance owns, if any. */
+interface BatchState {
+  readonly meshes: InstanceMesh[];
+  readonly tints: (TintMaterial | undefined)[];
+}
+
+const states = new WeakMap<InstancedMeshBatch, BatchState>();
+
+/** Removes the instances from `count` up and releases their own materials. */
+function truncate(batch: InstancedMeshBatch, count: number): void {
+  const { meshes, tints } = states.get(batch)!;
+  for (let i = meshes.length - 1; i >= count; i--) {
+    batch.remove(meshes[i]);
+    tints[i]?.dispose();
+  }
+  meshes.length = Math.min(meshes.length, count);
+  tints.length = meshes.length;
+  batch.matrices.length = meshes.length;
+}
+
+function applyMatrix(mesh: InstanceMesh, matrix: Matrix4): void {
   const pos = new Vector3();
   const quat = new Quaternion();
   const scl = new Vector3();
@@ -38,7 +62,8 @@ function attachBatchApi(
 ): InstancedMeshBatch {
   const batch = group as InstancedMeshBatch;
   const matrices: Matrix4[] = [];
-  const ownedMaterials: MeshStandardMaterial[] = [];
+  const state: BatchState = { meshes: [], tints: [] };
+  states.set(batch, state);
 
   batch.geometry = geometry;
   batch.material = material;
@@ -50,12 +75,7 @@ function attachBatchApi(
   Object.defineProperty(batch, "count", {
     get: () => matrices.length,
     set: (next: number) => {
-      const clamped = Math.max(0, Math.min(next, matrices.length));
-      while (batch.children.length > clamped) {
-        const removed = batch.children[batch.children.length - 1];
-        if (removed) batch.remove(removed);
-      }
-      matrices.length = clamped;
+      truncate(batch, Math.max(0, Math.min(next, matrices.length)));
     },
     enumerable: true,
     configurable: true,
@@ -64,9 +84,7 @@ function attachBatchApi(
   batch.setMatrixAt = (index: number, matrix: Matrix4): void => {
     if (index < 0 || index >= matrices.length) return;
     matrices[index] = matrix.clone();
-    const child = batch.children[index];
-    if (child instanceof Mesh)
-      applyMatrix(child as Mesh<BufferGeometry, MeshSurface>, matrix);
+    applyMatrix(state.meshes[index], matrix);
   };
 
   batch.getMatrixAt = (index: number, target: Matrix4): Matrix4 => {
@@ -77,20 +95,24 @@ function attachBatchApi(
   };
 
   batch.setColorAt = (index: number, color: ColorRepresentation): void => {
-    const child = batch.children[index];
-    if (!(child instanceof Mesh)) return;
-    const tinted = new MeshStandardMaterial({ color: new Color(color) });
-    ownedMaterials.push(tinted);
-    child.material = tinted;
-    child.syncResources();
+    const mesh = state.meshes[index];
+    if (!mesh) return;
+    let tint = state.tints[index];
+    if (!tint) {
+      const base = batch.material;
+      tint =
+        base instanceof MeshStandardMaterial ||
+        base instanceof MeshBasicMaterial
+          ? base.clone()
+          : new MeshStandardMaterial();
+      state.tints[index] = tint;
+      mesh.material = tint;
+      mesh.syncResources();
+    }
+    tint.color.set(color);
   };
 
-  batch.dispose = (): void => {
-    for (const child of [...batch.children]) batch.remove(child);
-    for (const m of ownedMaterials) m.dispose();
-    ownedMaterials.length = 0;
-    matrices.length = 0;
-  };
+  batch.dispose = (): void => truncate(batch, 0);
 
   return batch;
 }
@@ -104,24 +126,17 @@ export function updateInstances(
   matrices: readonly Matrix4[],
   colors?: readonly ColorRepresentation[],
 ): InstancedMeshBatch {
-  const existing = target.children.length;
-  for (let i = existing - 1; i >= matrices.length; i--) {
-    const child = target.children[i];
-    if (child) target.remove(child);
-  }
-  target.matrices.length = 0;
-  for (let i = 0; i < matrices.length; i++) {
-    const m = matrices[i] ?? new Matrix4();
-    target.matrices.push(m.clone());
-    const existingChild = target.children[i];
-    let child: Mesh<BufferGeometry, MeshSurface>;
-    if (existingChild instanceof Mesh) {
-      child = existingChild as Mesh<BufferGeometry, MeshSurface>;
-    } else {
-      child = new Mesh(target.geometry, target.material);
-      target.add(child);
+  // `matrices` can be the live list of `target`.
+  const next = matrices.map((matrix) => matrix.clone());
+  truncate(target, next.length);
+  const { meshes } = states.get(target)!;
+  for (let i = 0; i < next.length; i++) {
+    target.matrices[i] = next[i];
+    if (!meshes[i]) {
+      meshes[i] = new Mesh(target.geometry, target.material);
+      target.add(meshes[i]);
     }
-    applyMatrix(child, m);
+    applyMatrix(meshes[i], next[i]);
     const tint = colors?.[i];
     if (tint !== undefined) target.setColorAt(i, tint);
   }

@@ -49,7 +49,7 @@ export class TerrainGenerator {
 
   #ensureTerrain(): GeneratedTerrain {
     if (!this.#terrain) {
-      this.#terrain = generateTerrain(this.#options);
+      this.#terrain = generateTerrain(this.parameters);
     }
     return this.#terrain;
   }
@@ -77,7 +77,7 @@ export class TerrainGenerator {
   /** Builds or rebuilds the terrain mesh. */
   build(): Mesh<BufferGeometry, MeshStandardMaterial> {
     this.dispose();
-    const terrain = generateTerrain(this.#options);
+    const terrain = generateTerrain(this.parameters);
     this.#terrain = terrain;
     const geometry = new BufferGeometry(terrain.geometry);
     const material = new MeshStandardMaterial({
@@ -105,7 +105,9 @@ export class TerrainGenerator {
 
   /** Releases generated terrain geometry and material resources. */
   dispose(): void {
-    this.#geometry?.dispose();
+    // A height query bakes a native geometry that no BufferGeometry owns yet.
+    if (this.#geometry) this.#geometry.dispose();
+    else this.#terrain?.geometry.dispose();
     this.#geometry = null;
     this.#material?.dispose();
     this.#material = null;
