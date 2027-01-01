@@ -83,6 +83,31 @@ describe("@fourjs/ui/editor INI / .env language service", () => {
     );
   });
 
+  it("attaches keys below a malformed header to no section", () => {
+    for (const header of ["[broken", "[]"]) {
+      const result = analyzeIniText(
+        [
+          "root=0",
+          "[good]",
+          "a=1",
+          header,
+          "a=2",
+          "root=3",
+          "[next]",
+          "b=4",
+        ].join("\n"),
+      );
+      expect(result.entries.map((e) => [e.key, e.section])).toEqual([
+        ["root", null],
+        ["a", "good"],
+        ["a", null],
+        ["root", null],
+        ["b", "next"],
+      ]);
+      expect(result.diagnostics, header).toHaveLength(1);
+    }
+  });
+
   it("formats INI text cleanly while preserving comments and quoted strings", () => {
     const raw = [
       "; header comment   ",
@@ -433,6 +458,16 @@ describe("@fourjs/ui/editor macro and snippet safety", () => {
     const registry = new EditorMacroRegistry();
     const payload = JSON.stringify([{ name: "ok", steps: [] }, { name: "" }]);
     expect(() => registry.fromJson(payload)).toThrow(/Malformed/);
+    expect(registry.list()).toEqual([]);
+  });
+
+  it("rejects an import with a description that is not text", () => {
+    const registry = new EditorMacroRegistry();
+    const json = JSON.stringify([
+      { name: "ok", steps: [] },
+      { name: "bad", description: 5, steps: [] },
+    ]);
+    expect(() => registry.fromJson(json)).toThrow(/Malformed macro/);
     expect(registry.list()).toEqual([]);
   });
 

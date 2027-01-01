@@ -308,14 +308,18 @@ export class EditorMacroRegistry {
       if (
         typeof record.name !== "string" ||
         record.name.trim().length === 0 ||
+        (record.description !== undefined &&
+          typeof record.description !== "string") ||
         !Array.isArray(record.steps) ||
         !record.steps.every(isValidStep)
       ) {
         throw new Error("Malformed macro definition in JSON payload.");
       }
-      const description =
-        typeof record.description === "string" ? record.description : undefined;
-      macros.push({ name: record.name, description, steps: record.steps });
+      macros.push({
+        name: record.name,
+        description: record.description,
+        steps: record.steps,
+      });
     }
     for (const macro of macros) this.register(macro);
     return macros.length;

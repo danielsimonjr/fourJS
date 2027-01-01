@@ -3314,7 +3314,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/language/brackets.ts`                           | @fourjs/ui             | src        | reachable   |   504 |
 | `packages/ui/src/editor/language/folding-indent.ts`                     | @fourjs/ui             | src        | reachable   |   427 |
 | `packages/ui/src/editor/language/folding.ts`                            | @fourjs/ui             | src        | reachable   |   982 |
-| `packages/ui/src/editor/language/ini-language-service.ts`               | @fourjs/ui             | src        | reachable   |   710 |
+| `packages/ui/src/editor/language/ini-language-service.ts`               | @fourjs/ui             | src        | reachable   |   738 |
 | `packages/ui/src/editor/language/language-config.ts`                    | @fourjs/ui             | src        | reachable   |   719 |
 | `packages/ui/src/editor/language/language-registry-store.ts`            | @fourjs/ui             | src        | reachable   |   572 |
 | `packages/ui/src/editor/language/language-registry.ts`                  | @fourjs/ui             | src        | reachable   |  1079 |
@@ -3358,8 +3358,8 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/widgets/intellisense-controllers.ts`            | @fourjs/ui             | src        | reachable   |  1054 |
 | `packages/ui/src/editor/widgets/navigation-controllers.ts`              | @fourjs/ui             | src        | reachable   |   911 |
 | `packages/ui/src/editor/widgets/widget-managers.ts`                     | @fourjs/ui             | src        | reachable   |   747 |
-| `packages/ui/src/editor/workspace/editor-macros.ts`                     | @fourjs/ui             | src        | reachable   |   408 |
-| `packages/ui/src/editor/workspace/snippet-library.ts`                   | @fourjs/ui             | src        | reachable   |   295 |
+| `packages/ui/src/editor/workspace/editor-macros.ts`                     | @fourjs/ui             | src        | reachable   |   413 |
+| `packages/ui/src/editor/workspace/snippet-library.ts`                   | @fourjs/ui             | src        | reachable   |   301 |
 | `packages/ui/src/feedback.ts`                                           | @fourjs/ui             | src        | reachable   |   340 |
 | `packages/ui/src/floating-window.ts`                                    | @fourjs/ui             | src        | reachable   |   467 |
 | `packages/ui/src/gauge.ts`                                              | @fourjs/ui             | src        | reachable   |    67 |
@@ -3398,7 +3398,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/editor-interactive-widgets.test.ts`                  | @fourjs/ui             | tests      | test        |  1512 |
 | `packages/ui/tests/editor-keybindings.test.ts`                          | @fourjs/ui             | tests      | test        |   968 |
 | `packages/ui/tests/editor-languages.test.ts`                            | @fourjs/ui             | tests      | test        |  1955 |
-| `packages/ui/tests/editor-macros-snippets-ini.test.ts`                  | @fourjs/ui             | tests      | test        |   502 |
+| `packages/ui/tests/editor-macros-snippets-ini.test.ts`                  | @fourjs/ui             | tests      | test        |   630 |
 | `packages/ui/tests/editor-markdown-python-service.test.ts`              | @fourjs/ui             | tests      | test        |   399 |
 | `packages/ui/tests/editor-markers.test.ts`                              | @fourjs/ui             | tests      | test        |  1174 |
 | `packages/ui/tests/editor-minimap.test.ts`                              | @fourjs/ui             | tests      | test        |  1100 |

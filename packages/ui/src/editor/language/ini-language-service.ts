@@ -224,6 +224,8 @@ export function analyzeIniText(text: string): IniAnalysisResult {
   seenKeysPerSection.set("", new Map());
 
   let currentSection: MutableSection | null = null;
+  // Scope for duplicate-key checks: "" before the first header.
+  let sectionKey = "";
   let commentBlockStart: number | null = null;
   let commentBlockEnd = 0;
 
@@ -258,6 +260,10 @@ export function analyzeIniText(text: string): IniAnalysisResult {
     flushComments();
 
     if (trimmed.startsWith("[")) {
+      // Keys below a malformed header belong to no section. The bracket keeps
+      // their scope apart from every real section name.
+      currentSection = null;
+      sectionKey = `]${lineNumber}`;
       const closeIdx = raw.indexOf("]", raw.indexOf("[") + 1);
       if (closeIdx === -1) {
         diagnostics.push({
@@ -283,6 +289,7 @@ export function analyzeIniText(text: string): IniAnalysisResult {
         continue;
       }
       const normalized = sectionName.toLowerCase();
+      sectionKey = normalized;
       const firstLine = seenSections.get(normalized);
       if (firstLine !== undefined) {
         diagnostics.push({
@@ -351,7 +358,6 @@ export function analyzeIniText(text: string): IniAnalysisResult {
       });
     }
 
-    const sectionKey = currentSection ? currentSection.name.toLowerCase() : "";
     let sectionKeyMap = seenKeysPerSection.get(sectionKey);
     if (!sectionKeyMap) {
       sectionKeyMap = new Map();

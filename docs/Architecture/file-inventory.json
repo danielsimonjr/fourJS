@@ -19268,7 +19268,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 711
+      "loc": 739
     },
     {
       "file": "packages/ui/src/editor/language/language-config.ts",
@@ -19576,14 +19576,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 409
+      "loc": 414
     },
     {
       "file": "packages/ui/src/editor/workspace/snippet-library.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 296
+      "loc": 302
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -19856,7 +19856,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 503
+      "loc": 631
     },
     {
       "file": "packages/ui/tests/editor-markdown-python-service.test.ts",
