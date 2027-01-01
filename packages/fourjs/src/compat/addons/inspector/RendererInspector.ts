@@ -18,9 +18,9 @@ export class RendererInspector {
   readonly frames: TimelineFrame[] = [];
   readonly timestamps = new Map<string, number>();
   private activeCalls: TimelineCall[] = [];
-  private activePasses: InspectedPassEntry[] = [];
+  private readonly activePasses: InspectedPassEntry[] = [];
+  private primaryPass: InspectedPassEntry | null = null;
   private currentFrameId = 0;
-  private depth = 0;
   renderer: unknown = null;
 
   /** Returns `true` when renderer inspection hooks can record frames. */
@@ -37,29 +37,28 @@ export class RendererInspector {
   begin(): void {
     this.currentFrameId += 1;
     this.activeCalls = [];
-    this.activePasses = [];
-    this.depth = 0;
+    this.activePasses.length = 0;
+    this.primaryPass = null;
   }
 
   /** Marks the start of a render pass. */
   beginRender(name = "render"): void {
     this.activeCalls.push({
       method: `beginRender:${name}`,
-      depth: this.depth,
+      depth: this.activePasses.length,
       drawCalls: 0,
       triangles: 0,
       instances: 0,
     });
-    this.activePasses.push({ kind: "render", name, durationMs: 0 });
-    this.depth += 1;
+    this.beginPass("render", name);
   }
 
   /** Marks the completion of a render pass. */
   finishRender(name = "render"): void {
-    this.depth = Math.max(0, this.depth - 1);
+    this.activePasses.pop();
     this.activeCalls.push({
       method: `finishRender:${name}`,
-      depth: this.depth,
+      depth: this.activePasses.length,
       drawCalls: null,
       triangles: null,
       instances: null,
@@ -70,25 +69,30 @@ export class RendererInspector {
   beginCompute(name = "compute"): void {
     this.activeCalls.push({
       method: `beginCompute:${name}`,
-      depth: this.depth,
+      depth: this.activePasses.length,
       drawCalls: 0,
       triangles: 0,
       instances: 0,
     });
-    this.activePasses.push({ kind: "compute", name, durationMs: 0 });
-    this.depth += 1;
+    this.beginPass("compute", name);
   }
 
   /** Marks the completion of a compute dispatch pass. */
   finishCompute(name = "compute"): void {
-    this.depth = Math.max(0, this.depth - 1);
+    this.activePasses.pop();
     this.activeCalls.push({
       method: `finishCompute:${name}`,
-      depth: this.depth,
+      depth: this.activePasses.length,
       drawCalls: null,
       triangles: null,
       instances: null,
     });
+  }
+
+  private beginPass(kind: InspectedPassEntry["kind"], name: string): void {
+    const entry = { kind, name, durationMs: 0 };
+    this.primaryPass ??= entry;
+    this.activePasses.push(entry);
   }
 
   /** Completes the active frame and appends it to {@link RendererInspector.frames}. */
@@ -120,12 +124,12 @@ export class RendererInspector {
 
   /** Returns the enclosing parent pass when nested, or `null` at top level. */
   getParent(): InspectedPassEntry | null {
-    return this.depth > 1 ? (this.activePasses[this.depth - 2] ?? null) : null;
+    return this.activePasses.at(-2) ?? null;
   }
 
   /** Returns the primary (first) pass of the active frame, or `null`. */
   getPrimaryPass(): InspectedPassEntry | null {
-    return this.activePasses[0] ?? null;
+    return this.primaryPass;
   }
 
   /** Resolves frame elapsed timing in milliseconds. */
@@ -148,7 +152,8 @@ export class RendererInspector {
     this.frames.length = 0;
     this.timestamps.clear();
     this.activeCalls = [];
-    this.activePasses = [];
+    this.activePasses.length = 0;
+    this.primaryPass = null;
     this.renderer = null;
   }
 }

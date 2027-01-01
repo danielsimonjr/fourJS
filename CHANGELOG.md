@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Inspector core, UI, and built-in tab add-ons
 
 - Add 19 native-backed `three/addons/inspector/*` compatibility routes (`Extension`, `Inspector`, `RendererInspector`, `Storage`, `tabs/{Console,Memory,Parameters,Performance,Settings,Timeline,Viewer}`, `ui/{Graph,Item,List,Profiler,Style,Tab,Values,utils}`) wired to live fourJS resource counters and `groupTimelineCalls`.
+- Keep inspector settings readable after browser storage failures. Report the active parent for nested renderer passes.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 

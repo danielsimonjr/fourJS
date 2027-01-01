@@ -3,7 +3,7 @@ interface StorageLike {
   setItem(key: string, value: string): void;
 }
 
-const memoryStore = new Map<string, string>();
+const memoryStore = new Map<string, { value: string; persisted: boolean }>();
 
 function browserStorage(): StorageLike | null {
   try {
@@ -28,8 +28,16 @@ function browserStorage(): StorageLike | null {
  * in-memory fallback for non-browser or restricted environments.
  */
 export function getItem<T = unknown>(key: string, defaultValue?: T): T | null {
-  const storage = browserStorage();
-  const raw = storage ? storage.getItem(key) : (memoryStore.get(key) ?? null);
+  const cached = memoryStore.get(key);
+  let raw = cached?.value ?? null;
+  if (!cached || cached.persisted) {
+    const storage = browserStorage();
+    try {
+      if (storage) raw = storage.getItem(key);
+    } catch {
+      // The browser can reject a read after returning the storage object.
+    }
+  }
   if (raw === null) return defaultValue !== undefined ? defaultValue : null;
   try {
     return JSON.parse(raw) as T;
@@ -43,11 +51,15 @@ export function getItem<T = unknown>(key: string, defaultValue?: T): T | null {
  * in-memory fallback when storage is unavailable.
  */
 export function setItem(key: string, value: unknown): void {
-  const encoded = JSON.stringify(value);
-  memoryStore.set(key, encoded);
+  const cached = { value: JSON.stringify(value), persisted: false };
+  memoryStore.set(key, cached);
   try {
-    browserStorage()?.setItem(key, encoded);
+    const storage = browserStorage();
+    if (storage) {
+      storage.setItem(key, cached.value);
+      cached.persisted = true;
+    }
   } catch {
-    /* ignore storage quota or private-mode errors */
+    // Keep the current setting in memory when the browser rejects a write.
   }
 }

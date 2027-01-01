@@ -41,6 +41,50 @@ import { Timeline } from "../src/compat/addons/inspector/tabs/Timeline.js";
 import { Viewer } from "../src/compat/addons/inspector/tabs/Viewer.js";
 
 describe("compat inspector core, ui/*, and tabs/* (19 routes)", () => {
+  it("keeps settings readable when the browser rejects storage operations", () => {
+    const storage = new Map([["blocked-write", JSON.stringify("persisted")]]);
+    const get = vi.fn((key) => storage.get(key) ?? null);
+    const set = vi.fn((key, value) => storage.set(key, value));
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("localStorage", { getItem: get, setItem: set });
+    try {
+      set.mockImplementationOnce(() => {
+        throw new Error("Quota exceeded");
+      });
+      setItem("blocked-write", "current");
+      expect(getItem("blocked-write")).toBe("current");
+
+      setItem("blocked-write", "recovered");
+      expect(JSON.parse(storage.get("blocked-write"))).toBe("recovered");
+      get.mockImplementationOnce(() => {
+        throw new Error("Access denied");
+      });
+      expect(getItem("blocked-write")).toBe("recovered");
+      storage.delete("blocked-write");
+      expect(getItem("blocked-write", "default")).toBe("default");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps nested render and compute parents separate from finished siblings", () => {
+    const inspector = new RendererInspector();
+    inspector.begin();
+    inspector.beginRender("first");
+    inspector.finishRender("first");
+    inspector.beginRender("second");
+    inspector.beginCompute("nested");
+    expect(inspector.getParent()?.name).toBe("second");
+    inspector.finishCompute("nested");
+    expect(inspector.getParent()).toBeNull();
+    inspector.finishRender("second");
+    expect(inspector.getPrimaryPass()?.name).toBe("first");
+
+    inspector.begin();
+    expect(inspector.getPrimaryPass()).toBeNull();
+    expect(inspector.getParent()).toBeNull();
+  });
+
   it("exercises Storage, ui/utils, Style, Item, List, Graph, and Values", () => {
     setItem("test-key", { a: 1 });
     expect(getItem("test-key")).toEqual({ a: 1 });
