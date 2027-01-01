@@ -1,0 +1,41 @@
+{
+  "usage": "DEFAULT_SCREEN_ORIGIN",
+  "definition": "The top-left origin used by default for a ScreenCamera.",
+  "details": [
+    "The constant has the value `\"top-left\"`.",
+    "Pass `origin` to select a different origin for a camera.",
+    "The top-left mode increases screen Y down the surface."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the exported default.",
+      "input": "import { DEFAULT_SCREEN_ORIGIN } from '@danielsimonjr/fourjs/scene';\nconst result = DEFAULT_SCREEN_ORIGIN;\nassert.equal(result, \"top-left\");\nconsole.log(JSON.stringify(result));",
+      "output": "\"top-left\"",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the value when the camera option is omitted.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_ORIGIN } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera().origin;\nassert.equal(result, DEFAULT_SCREEN_ORIGIN);\nconsole.log(JSON.stringify(result));",
+      "output": "\"top-left\"",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Choose the default explicitly in a camera option.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_ORIGIN } from '@danielsimonjr/fourjs/scene';\nconst result = new ScreenCamera({ origin: DEFAULT_SCREEN_ORIGIN }).origin;\nassert.equal(result, \"top-left\");\nconsole.log(JSON.stringify(result));",
+      "output": "\"top-left\"",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Override the default on one camera.",
+      "input": "import { ScreenCamera, DEFAULT_SCREEN_ORIGIN } from '@danielsimonjr/fourjs/scene';\nconst result = [new ScreenCamera({ origin: \"centered\" }).origin, DEFAULT_SCREEN_ORIGIN];\nassert.deepEqual(result, [\"centered\", \"top-left\"]);\nconsole.log(JSON.stringify(result));",
+      "output": "[\"centered\",\"top-left\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScreenCamera", "ScreenOrigin", "SCREEN_ORIGINS"]
+}
