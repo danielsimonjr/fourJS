@@ -1,0 +1,44 @@
+{
+  "usage": "ALL_LAYERS",
+  "definition": "The mask with all 32 layer bits set.",
+  "otherImports": [
+    "import { ALL_LAYERS } from '@danielsimonjr/fourjs/scene';",
+    "import { ALL_LAYERS } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The constant is the unsigned integer `0xffffffff`.",
+    "A zero mask has no common bit with `ALL_LAYERS`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { DEFAULT_LAYER_MASK, NO_LAYERS, layersMatch, isLayerMask } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the unsigned value.",
+      "input": "const result = ALL_LAYERS;\nassert.deepEqual(result, 4294967295);\nconsole.log(result);",
+      "output": "4294967295",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check whether the default layer intersects the mask.",
+      "input": "const result = layersMatch(ALL_LAYERS, DEFAULT_LAYER_MASK);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The unsigned constant passes mask validation.",
+      "input": "const result = isLayerMask(ALL_LAYERS);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Even the all-bits mask cannot match the zero mask.",
+      "input": "const result = layersMatch(ALL_LAYERS, NO_LAYERS);\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["NO_LAYERS", "LayerMask", "layersMatch"]
+}

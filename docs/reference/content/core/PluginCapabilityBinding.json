@@ -1,0 +1,50 @@
+{
+  "usage": "{ capability, value }",
+  "definition": "`PluginCapabilityBinding` pairs a capability token with the value a host provides for that token.",
+  "otherImports": [
+    "import type { PluginCapabilityBinding } from '@danielsimonjr/fourjs/core';",
+    "import type { PluginCapabilityBinding } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The interface declares readonly `capability: PluginCapability<unknown>` and `value: unknown` fields. Use `bindCapability` to express the relationship between the token and the value type.",
+    "Pass bindings to `new PluginHost(capabilities)` or `installPlugins(plugins, bindings)`. The runtime stores each value under the token's `name`.",
+    "Repeated names keep their first position in `context.capabilities`. The last binding supplies the value."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PluginHost, defineCapability, bindCapability, installPlugins } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Supply a capability binding to a standalone host.",
+      "input": "const theme = defineCapability('app:theme');\nconst binding = bindCapability(theme, 'light');\nconst host = new PluginHost([binding]);\nhost.add({\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const value = context.require(theme);\n    assert.equal(value, 'light');\n    console.log(value);\n  },\n});\nawait host.install();",
+      "output": "light",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read capability names in binding order.",
+      "input": "const theme = defineCapability('app:theme');\nconst units = defineCapability('app:units');\nconst context = await installPlugins([], [bindCapability(theme, 'light'), bindCapability(units, 'metric')]);\nassert.deepEqual(context.capabilities, ['app:theme', 'app:units']);\nconsole.log(context.capabilities);",
+      "output": "[\"app:theme\",\"app:units\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`provide` appends a binding to the host's existing bindings.",
+      "input": "const theme = defineCapability('app:theme');\nconst units = defineCapability('app:units');\nconst host = new PluginHost([bindCapability(theme, 'light')]).provide(units, 'metric');\nawait host.install();\nassert.deepEqual(host.context.capabilities, ['app:theme', 'app:units']);\nconsole.log(host.context.capabilities);",
+      "output": "[\"app:theme\",\"app:units\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Replacing a binding by name changes the value and preserves the position.",
+      "input": "const theme = defineCapability('app:theme');\nconst units = defineCapability('app:units');\nawait installPlugins([{\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const value = context.require(theme);\n    assert.equal(value, 'dark');\n    assert.deepEqual(context.capabilities, ['app:theme', 'app:units']);\n    console.log(value, context.capabilities);\n  },\n}], [bindCapability(theme, 'light'), bindCapability(units, 'metric'), bindCapability(theme, 'dark')]);",
+      "output": "dark [\"app:theme\",\"app:units\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "PluginCapability",
+    "bindCapability",
+    "PluginHost",
+    "installPlugins"
+  ]
+}

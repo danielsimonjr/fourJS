@@ -1,0 +1,47 @@
+{
+  "usage": "expandDrawIndices(mode, vertexCount, source?)",
+  "definition": "`expandDrawIndices(mode, vertexCount, source?)` expands a connected primitive topology (`line-strip`, `line-loop`, `triangle-strip`, or `triangle-fan`) into an independent line-list or triangle-list `Uint16Array` or `Uint32Array` index buffer without duplicating vertex attributes.",
+  "otherImports": [
+    "import { expandDrawIndices } from '@danielsimonjr/fourjs/core';",
+    "import { expandDrawIndices } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Validates `vertexCount` as a safe integer in `[0, 2**32]` and `mode` as a valid `ConnectedTopology`; throws `RangeError` on invalid `vertexCount`, invalid `mode`, invalid `source.length`, or any `source[i]` that is not a safe integer in `[0, vertexCount - 1]`.",
+    "Returns `Uint16Array` when `vertexCount <= 65536` (max valid index `65535`) and `Uint32Array` when `vertexCount > 65536`, regardless of `source.length`.",
+    "When `source` is omitted, uses sequential vertex indices `0, 1, ..., vertexCount - 1`. When `source` is provided, uses `count = source.length` and expands `source[0..count-1]`.",
+    "Returns an empty typed array (`length === 0`) when `count < 2` for line modes or `count < 3` for triangle modes.",
+    "For `\"triangle-strip\"`, alternates winding on odd triangles (`i & 1 !== 0`) by emitting `(v_{i+1}, v_i, v_{i+2})` instead of `(v_i, v_{i+1}, v_{i+2})` so triangle orientation stays consistent. For `\"line-loop\"` with `count === 2`, emits both `(v0, v1)` and the closing segment `(v1, v0)`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Expand an unindexed 4-vertex triangle strip and an indexed line loop.",
+      "input": "const strip = expandDrawIndices('triangle-strip', 4);\nconst loop = expandDrawIndices('line-loop', 10, [2, 5, 8]);\nassert.equal(strip instanceof Uint16Array, true);\nassert.deepEqual(Array.from(strip), [0, 1, 2, 2, 1, 3]);\nassert.deepEqual(Array.from(loop), [2, 5, 5, 8, 8, 2]);\nconsole.log(strip, loop);",
+      "output": "[0,1,2,2,1,3] [2,5,5,8,8,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Index buffer width switches from `Uint16Array` at `vertexCount = 65536` to `Uint32Array` at `vertexCount = 65537`.",
+      "input": "const u16 = expandDrawIndices('line-strip', 65536, [0, 65535]);\nconst u32 = expandDrawIndices('line-strip', 65537, [0, 65536]);\nassert.equal(u16 instanceof Uint16Array, true);\nassert.equal(u32 instanceof Uint32Array, true);\nassert.deepEqual(Array.from(u16), [0, 65535]);\nassert.deepEqual(Array.from(u32), [0, 65536]);\nconsole.log(u16.constructor.name, u32.constructor.name, u32[1]);",
+      "output": "Uint16Array Uint32Array 65536",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Degenerate draw index counts (`source.length`, or `vertexCount` without `source`; `< 2` for lines, `< 3` for triangles) return an empty typed array whose width is selected by `vertexCount`. A two-index line loop is not degenerate and emits both segments.",
+      "input": "const emptyLine = expandDrawIndices('line-strip', 1);\nconst emptyTri = expandDrawIndices('triangle-fan', 70000, [0, 1]);\nconst twoLoop = expandDrawIndices('line-loop', 2);\nassert.equal(emptyLine.length, 0);\nassert.equal(emptyLine instanceof Uint16Array, true);\nassert.equal(emptyTri.length, 0);\nassert.equal(emptyTri instanceof Uint32Array, true);\nassert.deepEqual(Array.from(twoLoop), [0, 1, 1, 0]);\nconsole.log(emptyLine.length, emptyTri.constructor.name, Array.from(twoLoop));",
+      "output": "0 Uint32Array [0,1,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Out-of-range or non-integer source indices throw `RangeError(\"Draw index outside vertex stream.\")`.",
+      "input": "const errors = [];\nconst messages = [];\nfor (const bad of [[0, 4], [0, -1], [0, 1.5]]) {\n  try {\n    expandDrawIndices('line-strip', 4, bad);\n  } catch (e) {\n    errors.push(e.name);\n    messages.push(e.message);\n  }\n}\nassert.deepEqual(errors, ['RangeError', 'RangeError', 'RangeError']);\nassert.deepEqual(messages, Array(3).fill('Draw index outside vertex stream.'));\nconsole.log(errors);",
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ConnectedTopology"]
+}

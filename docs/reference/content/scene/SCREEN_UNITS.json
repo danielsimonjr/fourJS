@@ -1,0 +1,40 @@
+{
+  "usage": "SCREEN_UNITS",
+  "definition": "Lists the supported ScreenCamera pixel unit values.",
+  "details": [
+    "The values are logical and physical, in that order.",
+    "Use the values for validation or to populate a control that selects the pixel units."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the exported choices in order.",
+      "input": "import { SCREEN_UNITS } from '@danielsimonjr/fourjs/scene';\nconst result = SCREEN_UNITS;\nassert.deepEqual(result, [\"logical\",\"physical\"]);\nconsole.log(JSON.stringify(result));",
+      "output": "[\"logical\",\"physical\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Construct a camera for each choice.",
+      "input": "import { SCREEN_UNITS, ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst result = SCREEN_UNITS.map(value => new ScreenCamera({ units: value }).units);\nassert.deepEqual(result, [\"logical\",\"physical\"]);\nconsole.log(JSON.stringify(result));",
+      "output": "[\"logical\",\"physical\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that the default is among the choices.",
+      "input": "import { SCREEN_UNITS, DEFAULT_SCREEN_UNITS } from '@danielsimonjr/fourjs/scene';\nconst result = SCREEN_UNITS.includes(DEFAULT_SCREEN_UNITS);\nassert.equal(result, true);\nconsole.log(JSON.stringify(result));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Validate a candidate value before constructing a camera.",
+      "input": "import { SCREEN_UNITS } from '@danielsimonjr/fourjs/scene';\nconst candidate = String('other');\nconst result = SCREEN_UNITS.some(value => value === candidate);\nassert.equal(result, false);\nconsole.log(JSON.stringify(result));",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScreenUnits", "DEFAULT_SCREEN_UNITS", "ScreenCamera"]
+}

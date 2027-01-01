@@ -1,0 +1,48 @@
+{
+  "usage": "{ eyeSeparation?, convergence?, aspect?, leftLayers?, rightLayers? }",
+  "definition": "Set the eye spacing, convergence distance, aspect multiplier and per-eye layer masks for a stereo rig.",
+  "otherImports": [
+    "import type { StereoCameraOptions } from '@danielsimonjr/fourjs/scene';",
+    "import type { StereoCameraOptions } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "`eyeSeparation` defaults to `0.064`. `aspect` defaults to `0.5`.",
+    "Without a convergence override, the rig uses the source camera's focus. A missing eye mask uses the source camera's mask."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PerspectiveCamera, StereoCamera } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default rig settings.",
+      "input": "const rig = new StereoCamera();\nconst result = [rig.eyeSeparation, rig.aspect];\nassert.deepEqual(result, [0.064,0.5]);\nconsole.log(result);",
+      "output": "[0.064,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Assign a separate layer mask to each eye.",
+      "input": "const rig = new StereoCamera({ leftLayers: 2, rightLayers: 4 });\nrig.update(new PerspectiveCamera());\nconst result = [rig.left.layers, rig.right.layers];\nassert.deepEqual(result, [2,4]);\nconsole.log(result);",
+      "output": "[2,4]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Parallel frusta have equal horizontal projection offsets.",
+      "input": "const rig = new StereoCamera({ convergence: Infinity });\nrig.update(new PerspectiveCamera());\nconst result = rig.left.projectionMatrix.elements[8] === rig.right.projectionMatrix.elements[8];\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a zero aspect multiplier when updating.",
+      "input": "const rig = new StereoCamera({ aspect: 0 });\nassert.throws(() => rig.update(new PerspectiveCamera()), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "StereoCamera",
+    "PerspectiveCameraOptions",
+    "createStereoViewports"
+  ]
+}

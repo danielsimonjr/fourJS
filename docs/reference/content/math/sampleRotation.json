@@ -1,0 +1,53 @@
+{
+  "usage": "sampleRotation(source, out = new Quaternion())",
+  "definition": "`sampleRotation(source, out?)` samples a uniformly distributed 3D unit rotation quaternion in `(x, y, z, w)` order using Shoemake's three-draw construction and writes it into `out`.",
+  "otherImports": [
+    "import { sampleRotation } from '@danielsimonjr/fourjs/math';",
+    "import { sampleRotation } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Consumes exactly 3 draws `(u1, u2, u3)` from `source.nextFloat01()`: `a = 2 * Math.PI * u1` (radians), `b = 2 * Math.PI * u2` (radians), `r = Math.sqrt(1 - u3)`, and `s = Math.sqrt(u3)`.",
+    "Writes fourJS `(x, y, z, w)` components `(r * Math.sin(a), r * Math.cos(a), s * Math.sin(b), s * Math.cos(b))` via `out.set(...)` and returns `out`.",
+    "Because `(r * sin(a))^2 + (r * cos(a))^2 + (s * sin(b))^2 + (s * cos(b))^2 = (1 - u3) + u3 = 1`, every draw with `u3 in [0, 1]` produces a unit quaternion representing a right-handed 3D rotation.",
+    "If `out` is omitted, a new `Quaternion` is allocated. Pass a reusable `out` to avoid allocations.",
+    "Uniformity holds over the unit 3-sphere `S^3` (so both `q` and `-q` occur with equal probability, giving the Haar measure on `SO(3)`)."
+  ],
+  "exampleImports": "import { createMulberry32, Quaternion, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample a deterministic unit quaternion from a seeded Mulberry32 stream.",
+      "input": "const q = sampleRotation(createMulberry32(42));\nassert.ok(Math.abs(q.length() - 1) < 1e-12);\nassert.deepEqual(q.toArray().map((c) => c.toFixed(4)), ['-0.2279', '-0.3092', '0.2947', '-0.8750']);\nconsole.log(q.length().toFixed(6), q.toArray().map((c) => c.toFixed(4)));",
+      "output": "1.000000 [\"-0.2279\",\"-0.3092\",\"0.2947\",\"-0.8750\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check boundary draws: `(0, 0, 1)` gives the identity quaternion `(0, 0, 0, 1)` and `(0, 0, 0)` gives `(0, 1, 0, 0)` (a 180-degree rotation about `+Y`).",
+      "input": "const fromTriple = (u1, u2, u3) => {\n  const t = [u1, u2, u3];\n  let i = 0;\n  return sampleRotation({ nextFloat01: () => t[i++] }, new Quaternion());\n};\nconst id = fromTriple(0, 0, 1);\nconst halfY = fromTriple(0, 0, 0);\nassert.deepEqual(id.toArray(), [0, 0, 0, 1]);\nassert.deepEqual(halfY.toArray(), [0, 1, 0, 0]);\nconst rotated = new Vector3(1, 0, 0).applyQuaternion(halfY);\nassert.ok(rotated.distanceTo(new Vector3(-1, 0, 0)) < 1e-12);\nconsole.log(id.toArray(), halfY.toArray());",
+      "output": "[0,0,0,1] [0,1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Sampled quaternions preserve vector lengths and allocate zero objects when `out` is reused.",
+      "input": "import { resetConstructionCount, constructionCount } from '@danielsimonjr/fourjs/math';\nconst rng = createMulberry32(123);\nconst q = new Quaternion();\nconst v = new Vector3(3, 4, 0);\nresetConstructionCount();\nlet maxErr = 0;\nfor (let i = 0; i < 50; i++) {\n  sampleRotation(rng, q);\n  v.set(3, 4, 0).applyQuaternion(q);\n  maxErr = Math.max(maxErr, Math.abs(v.length() - 5), Math.abs(q.length() - 1));\n}\nconst allocs = constructionCount();\nassert.equal(allocs, 0);\nassert.ok(maxErr < 1e-12);\nconsole.log(allocs, maxErr < 1e-12);",
+      "output": "0 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "If the third draw is outside `[0, 1]`, `Math.sqrt(1 - u)` or `Math.sqrt(u)` evaluates to `NaN`, producing `NaN` quaternion components.",
+      "input": "const t = [0, 0, 1.5];\nlet i = 0;\nconst q = sampleRotation({ nextFloat01: () => t[i++] });\nassert.equal(Number.isNaN(q.x), true);\nassert.equal(Number.isNaN(q.y), true);\nassert.ok(Number.isFinite(q.w));\nconsole.log(Number.isNaN(q.x), Number.isNaN(q.y), Number.isFinite(q.w));",
+      "output": "true true true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UniformRandomSource",
+    "createMulberry32",
+    "sampleUnitDirection",
+    "sampleVectorComponents",
+    "Quaternion"
+  ]
+}

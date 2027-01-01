@@ -1,0 +1,41 @@
+{
+  "usage": "srgbToLinearRGBA(source, out)",
+  "definition": "Converts sRGB RGBA components to linear-light and returns the output tuple.",
+  "details": [
+    "The function copies alpha directly. Only the RGB components use the transfer curve.",
+    "The caller supplies the output tuple. The input and output may be the same tuple.",
+    "The scalar transfer allows negative and above-range RGB values."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Write the converted color to the supplied tuple.",
+      "input": "import { srgbToLinearRGBA } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0, 0];\nassert.equal(srgbToLinearRGBA([0.5, 0, 1, 0.25], out), out);\nassert.ok(Math.abs(out[0] - 0.21404114048223255) < 1e-12);\nassert.equal(out[1], 0);\nassert.ok(Math.abs(out[2] - 1) < 1e-12);\nassert.equal(out[3], 0.25);\nconsole.log(JSON.stringify(out.map((value) => Number(value.toFixed(6)))));",
+      "output": "[0.214041,0,1,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reuse the source tuple as the destination.",
+      "input": "import { srgbToLinearRGBA } from '@danielsimonjr/fourjs/math';\nconst color = [0, 0.5, 0, 0.25];\nassert.equal(srgbToLinearRGBA(color, color), color);\nconst rounded = color.map((value) => Number(value.toFixed(6)));\nassert.deepEqual(rounded, [0, 0.214041, 0, 0.25]);\nconsole.log(JSON.stringify(rounded));",
+      "output": "[0,0.214041,0,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trip the tuple with its inverse conversion.",
+      "input": "import { srgbToLinearRGBA, linearToSrgbRGBA } from '@danielsimonjr/fourjs/math';\nconst color = [0.125, 0.25, 0.5, 0.25];\nconst converted = srgbToLinearRGBA(color, [0, 0, 0, 0]);\nconst restored = linearToSrgbRGBA(converted, [0, 0, 0, 0]);\ncolor.forEach((component, index) => assert.ok(Math.abs(restored[index] - component) < 1e-12));\nconsole.log(JSON.stringify(restored.map((value) => Number(value.toFixed(6)))));",
+      "output": "[0.125,0.25,0.5,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Alpha retains its supplied value independently of the RGB transfer.",
+      "input": "import { srgbToLinearRGBA } from '@danielsimonjr/fourjs/math';\nconst out = srgbToLinearRGBA([0.5, 0.5, 0.5, 0.5], [0, 0, 0, 0]);\nassert.ok(Math.abs(out[0] - 0.21404114048223255) < 1e-12);\nassert.equal(out[3], 0.5);\nconsole.log(JSON.stringify([Number(out[0].toFixed(6)), out[3]]));",
+      "output": "[0.214041,0.5]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["srgbToLinear", "linearToSrgbRGBA", "srgbToLinearRGB"]
+}

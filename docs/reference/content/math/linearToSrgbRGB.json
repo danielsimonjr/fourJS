@@ -1,0 +1,41 @@
+{
+  "usage": "linearToSrgbRGB(source, out)",
+  "definition": "Converts linear-light RGB components to sRGB and returns the output tuple.",
+  "details": [
+    "The function applies the scalar transfer to each of the three components.",
+    "The caller supplies the output tuple. The input and output may be the same tuple.",
+    "The scalar transfer allows negative and above-range RGB values."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Write the converted color to the supplied tuple.",
+      "input": "import { linearToSrgbRGB } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0];\nassert.equal(linearToSrgbRGB([0.5, 0, 1], out), out);\nassert.ok(Math.abs(out[0] - 0.7353569830524495) < 1e-12);\nassert.equal(out[1], 0);\nassert.ok(Math.abs(out[2] - 1) < 1e-12);\nconsole.log(JSON.stringify(out.map((value) => Number(value.toFixed(6)))));",
+      "output": "[0.735357,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reuse the source tuple as the destination.",
+      "input": "import { linearToSrgbRGB } from '@danielsimonjr/fourjs/math';\nconst color = [0, 0.5, 0];\nassert.equal(linearToSrgbRGB(color, color), color);\nconst rounded = color.map((value) => Number(value.toFixed(6)));\nassert.deepEqual(rounded, [0, 0.735357, 0]);\nconsole.log(JSON.stringify(rounded));",
+      "output": "[0,0.735357,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trip the tuple with its inverse conversion.",
+      "input": "import { linearToSrgbRGB, srgbToLinearRGB } from '@danielsimonjr/fourjs/math';\nconst color = [0.125, 0.25, 0.5];\nconst converted = linearToSrgbRGB(color, [0, 0, 0]);\nconst restored = srgbToLinearRGB(converted, [0, 0, 0]);\ncolor.forEach((component, index) => assert.ok(Math.abs(restored[index] - component) < 1e-12));\nconsole.log(JSON.stringify(restored.map((value) => Number(value.toFixed(6)))));",
+      "output": "[0.125,0.25,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The conversion leaves extended RGB values outside the nominal range.",
+      "input": "import { linearToSrgbRGB } from '@danielsimonjr/fourjs/math';\nconst out = linearToSrgbRGB([-0.5, 0, 2], [0, 0, 0]);\nassert.ok(Math.abs(out[0] + 0.7353569830524495) < 1e-12);\nassert.equal(out[1], 0);\nassert.ok(out[2] > 1);\nconsole.log(JSON.stringify([Number(out[0].toFixed(6)), out[1], out[2] > 1]));",
+      "output": "[-0.735357,0,true]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["linearToSrgb", "srgbToLinearRGB", "linearToSrgbRGBA"]
+}
