@@ -1,10 +1,10 @@
 metadata:
   name: fourjs-monorepo
   version: 0.0.0
-  lastUpdated: "2026-12-31"
+  lastUpdated: "2027-01-01"
   totalFiles: 1540
   totalModules: 33
-  totalExports: 9968
+  totalExports: 9970
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -66082,6 +66082,7 @@ modules:
           reExport: true
         - file: ./workspace/diff-review.js
           imports:
+            - DiffPatchConflictError
             - DiffReviewSession
             - createUnifiedDiffFromText
             - formatUnifiedDiff
@@ -66582,6 +66583,7 @@ modules:
         - OutlineChangeReason
         - OutlineSortMode
         - OutlineTreeItem
+        - DiffPatchConflictError
         - DiffReviewSession
         - createUnifiedDiffFromText
         - formatUnifiedDiff
@@ -67081,6 +67083,7 @@ modules:
         - OutlineChangeReason
         - OutlineSortMode
         - OutlineTreeItem
+        - DiffPatchConflictError
         - DiffReviewSession
         - createUnifiedDiffFromText
         - formatUnifiedDiff
@@ -70274,8 +70277,10 @@ modules:
         - parseUnifiedDiff
         - formatUnifiedDiff
         - createUnifiedDiffFromText
+        - DiffPatchConflictError
         - DiffReviewSession
       classes:
+        - DiffPatchConflictError
         - DiffReviewSession
       interfaces:
         - ParsedDiffLine
@@ -72669,15 +72674,15 @@ dependencyGraph:
 statistics:
   totalTypeScriptFiles: 1540
   totalModules: 33
-  totalLinesOfCode: 485615
-  totalExports: 9968
-  totalClasses: 855
+  totalLinesOfCode: 485671
+  totalExports: 9970
+  totalClasses: 856
   totalInterfaces: 1858
   totalFunctions: 2663
   totalTypeGuards: 73
   totalEnums: 25
   totalConstants: 1182
-  totalReExports: 5290
+  totalReExports: 5291
   totalTypeOnlyImports: 1474
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17

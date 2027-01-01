@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "totalFiles": 3593,
   "byDisposition": {
     "reachable": 1426,
@@ -19149,7 +19149,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 730
+      "loc": 731
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -19359,7 +19359,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1284
+      "loc": 1266
     },
     {
       "file": "packages/ui/src/editor/model/decorations.ts",
@@ -19576,14 +19576,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 843
+      "loc": 919
     },
     {
       "file": "packages/ui/src/editor/workspace/editor-outline.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 432
+      "loc": 429
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -19891,7 +19891,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 738
+      "loc": 916
     },
     {
       "file": "packages/ui/tests/editor-piece-tree.test.ts",

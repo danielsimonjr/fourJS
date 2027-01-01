@@ -22623,7 +22623,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 729
+      "loc": 730
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22833,7 +22833,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 1283
+      "loc": 1265
     },
     {
       "file": "packages/ui/src/editor/model/decorations.ts",
@@ -23050,14 +23050,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 842
+      "loc": 918
     },
     {
       "file": "packages/ui/src/editor/workspace/editor-outline.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 431
+      "loc": 428
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -23365,7 +23365,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 737
+      "loc": 915
     },
     {
       "file": "packages/ui/tests/editor-piece-tree.test.ts",

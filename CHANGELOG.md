@@ -11,7 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Document outline, diff review session, and built-in XML/SVG/MaterialX/Collada language service in `@fourjs/ui/editor`
 
 - Add `EditorOutlineModel` (hierarchical symbol tree, position/name/kind sorting, ancestor-preserving fuzzy & kind filtering, collapse state, and active-cursor breadcrumb tracking) to `@fourjs/ui/editor`.
-- Add `parseUnifiedDiff`, `formatUnifiedDiff`, `createUnifiedDiffFromText`, and `DiffReviewSession` (multi-file unified diff round-tripping, selective per-hunk accept/reject patch application, pending hunk navigation, and inline review comment threads) to `@fourjs/ui/editor`.
+- Add `parseUnifiedDiff`, `formatUnifiedDiff`, `createUnifiedDiffFromText`, and `DiffReviewSession` (multi-file unified diff round-tripping, selective per-hunk accept/reject patch application, pending hunk navigation, and inline review comment threads) to `@fourjs/ui/editor`. Patches follow the standard rules for a missing final newline, line endings stay as they are, and an accepted hunk that does not match the text throws `DiffPatchConflictError`.
 - Add built-in pure-TS XML / SVG / MaterialX / Collada language registration and language service (`XML_MONARCH_LANGUAGE`, `XML_LANGUAGE_CONFIGURATION`, `registerXmlLanguage`, `analyzeXmlText`, `formatXmlText`, `registerXmlLanguageFeatures`) with live well-formedness & namespace diagnostics, outline symbols, folding, formatting, matching-tag highlights, synchronized open/close tag rename, hover docs, and completions.
 
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader

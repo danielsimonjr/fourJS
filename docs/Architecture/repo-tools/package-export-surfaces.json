@@ -5158,6 +5158,7 @@
       "DiffFileStatus",
       "DiffInlineDeletedZoneData",
       "DiffLineKind",
+      "DiffPatchConflictError",
       "DiffReviewChangeEvent",
       "DiffReviewChangeReason",
       "DiffReviewComment",

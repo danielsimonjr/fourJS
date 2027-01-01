@@ -110,8 +110,24 @@ export interface DiffThreadFilter {
   readonly resolved?: boolean;
 }
 
-function stripDiffPrefix(rawPath: string): string {
-  const trimmed = rawPath.trim();
+/** Thrown when an accepted hunk does not match the text it is applied to. */
+export class DiffPatchConflictError extends Error {
+  /** Identifier of the hunk that does not apply. */
+  readonly hunkId: string;
+  /** One-based line of the original text where the mismatch starts. */
+  readonly lineNumber: number;
+
+  constructor(hunkId: string, lineNumber: number) {
+    super(`Hunk "${hunkId}" does not match the text at line ${lineNumber}.`);
+    this.name = "DiffPatchConflictError";
+    this.hunkId = hunkId;
+    this.lineNumber = lineNumber;
+  }
+}
+
+/** Reads the path of a `---` or `+++` header, without its tab-separated timestamp. */
+function parseHeaderPath(header: string): string {
+  const trimmed = header.slice(4).split("\t", 1)[0].trim();
   if (trimmed === "/dev/null") return "/dev/null";
   if (trimmed.startsWith("a/") || trimmed.startsWith("b/")) {
     return trimmed.slice(2);
@@ -126,9 +142,31 @@ function inferStatus(oldPath: string, newPath: string): DiffFileStatus {
   return "modified";
 }
 
-function splitTextLines(text: string): string[] {
-  if (text.length === 0) return [];
-  return text.split(/\r?\n/);
+interface TextLine {
+  readonly text: string;
+  /** Line terminator; empty only for a last line without one. */
+  readonly eol: "" | "\n" | "\r\n";
+}
+
+function splitTextLines(text: string): TextLine[] {
+  return (text.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((line) => {
+    const eol = line.endsWith("\r\n")
+      ? "\r\n"
+      : line.endsWith("\n")
+        ? "\n"
+        : "";
+    return { text: line.slice(0, line.length - eol.length), eol };
+  });
+}
+
+/** Key for line comparison: a missing final newline makes the last line different. */
+function lineKey(line: TextLine): string {
+  return line.eol ? line.text : `${line.text}\0`;
+}
+
+/** Marks a diff line that comes from a last line without a terminator. */
+function newlineFlag(line: TextLine): { noTrailingNewline?: true } {
+  return line.eol ? {} : { noTrailingNewline: true };
 }
 
 /**
@@ -154,6 +192,9 @@ export function parseUnifiedDiff(patchText: string): ParsedDiffFile[] {
     header: string;
     oldLine: number;
     newLine: number;
+    /** Lines of each side that the header still announces. */
+    oldLeft: number;
+    newLeft: number;
     lines: ParsedDiffLine[];
   } | null = null;
 
@@ -201,22 +242,60 @@ export function parseUnifiedDiff(patchText: string): ParsedDiffFile[] {
   for (let i = 0; i < rawLines.length; i++) {
     const line = rawLines[i];
 
+    // The header counts decide what belongs to a hunk: a deleted "-- x" line
+    // reads "--- x", and some tools strip the blank of an empty context line.
+    if (currentHunk && (currentHunk.oldLeft > 0 || currentHunk.newLeft > 0)) {
+      const marker = line === "" && i < rawLines.length - 1 ? " " : line[0];
+      const text = line.slice(1);
+      if (marker === "+") {
+        currentHunk.lines.push({
+          kind: "add",
+          text,
+          oldLineNumber: null,
+          newLineNumber: currentHunk.newLine++,
+        });
+        currentHunk.newLeft--;
+        additions++;
+        continue;
+      }
+      if (marker === "-") {
+        currentHunk.lines.push({
+          kind: "delete",
+          text,
+          oldLineNumber: currentHunk.oldLine++,
+          newLineNumber: null,
+        });
+        currentHunk.oldLeft--;
+        deletions++;
+        continue;
+      }
+      if (marker === " ") {
+        currentHunk.lines.push({
+          kind: "context",
+          text,
+          oldLineNumber: currentHunk.oldLine++,
+          newLineNumber: currentHunk.newLine++,
+        });
+        currentHunk.oldLeft--;
+        currentHunk.newLeft--;
+        continue;
+      }
+    }
+
     if (line.startsWith("diff --git ")) {
       finishFile();
       continue;
     }
 
     if (line.startsWith("--- ")) {
-      if (activeFile && hunks.length > 0) {
-        finishFile();
-      }
-      oldPath = stripDiffPrefix(line.slice(4));
+      finishFile();
+      oldPath = parseHeaderPath(line);
       activeFile = true;
       continue;
     }
 
     if (line.startsWith("+++ ") && activeFile) {
-      newPath = stripDiffPrefix(line.slice(4));
+      newPath = parseHeaderPath(line);
       continue;
     }
 
@@ -237,40 +316,14 @@ export function parseUnifiedDiff(patchText: string): ParsedDiffFile[] {
         header: hunkMatch[5].trim(),
         oldLine: oldStart,
         newLine: newStart,
+        oldLeft: oldCount,
+        newLeft: newCount,
         lines: [],
       };
       continue;
     }
 
-    if (!currentHunk) continue;
-
-    if (line.startsWith("+")) {
-      currentHunk.lines.push({
-        kind: "add",
-        text: line.slice(1),
-        oldLineNumber: null,
-        newLineNumber: currentHunk.newLine++,
-      });
-      additions++;
-    } else if (line.startsWith("-")) {
-      currentHunk.lines.push({
-        kind: "delete",
-        text: line.slice(1),
-        oldLineNumber: currentHunk.oldLine++,
-        newLineNumber: null,
-      });
-      deletions++;
-    } else if (line.startsWith(" ")) {
-      currentHunk.lines.push({
-        kind: "context",
-        text: line.slice(1),
-        oldLineNumber: currentHunk.oldLine++,
-        newLineNumber: currentHunk.newLine++,
-      });
-    } else if (
-      line.startsWith("\\ No newline at end of file") &&
-      currentHunk.lines.length > 0
-    ) {
+    if (line.startsWith("\\ ") && currentHunk && currentHunk.lines.length > 0) {
       const last = currentHunk.lines[currentHunk.lines.length - 1];
       currentHunk.lines[currentHunk.lines.length - 1] = {
         ...last,
@@ -285,7 +338,7 @@ export function parseUnifiedDiff(patchText: string): ParsedDiffFile[] {
 
 /**
  * Serializes structured {@link ParsedDiffFile} records back to standard unified
- * diff text.
+ * diff text. Every line, the last one included, ends with a newline.
  */
 export function formatUnifiedDiff(files: readonly ParsedDiffFile[]): string {
   const out: string[] = [];
@@ -311,7 +364,7 @@ export function formatUnifiedDiff(files: readonly ParsedDiffFile[]): string {
       }
     }
   }
-  return out.join("\n");
+  return out.map((line) => `${line}\n`).join("");
 }
 
 /**
@@ -328,7 +381,7 @@ export function createUnifiedDiffFromText(
   const contextLines = Math.max(0, Math.floor(options.contextLines ?? 3));
   const origLines = splitTextLines(originalText);
   const modLines = splitTextLines(modifiedText);
-  const diff = computeLineDiff(origLines, modLines, {
+  const diff = computeLineDiff(origLines.map(lineKey), modLines.map(lineKey), {
     ignoreTrimWhitespace: false,
     computeCharChanges: false,
   });
@@ -419,9 +472,10 @@ export function createUnifiedDiffFromText(
       while (oCursor < ch.origStart && mCursor < ch.modStart) {
         lines.push({
           kind: "context",
-          text: origLines[oCursor - 1],
+          text: origLines[oCursor - 1].text,
           oldLineNumber: oCursor,
           newLineNumber: mCursor,
+          ...newlineFlag(origLines[oCursor - 1]),
         });
         oCursor++;
         mCursor++;
@@ -429,9 +483,10 @@ export function createUnifiedDiffFromText(
       while (oCursor <= ch.origEnd) {
         lines.push({
           kind: "delete",
-          text: origLines[oCursor - 1],
+          text: origLines[oCursor - 1].text,
           oldLineNumber: oCursor,
           newLineNumber: null,
+          ...newlineFlag(origLines[oCursor - 1]),
         });
         totalDeletions++;
         oCursor++;
@@ -439,9 +494,10 @@ export function createUnifiedDiffFromText(
       while (mCursor <= ch.modEnd) {
         lines.push({
           kind: "add",
-          text: modLines[mCursor - 1],
+          text: modLines[mCursor - 1].text,
           oldLineNumber: null,
           newLineNumber: mCursor,
+          ...newlineFlag(modLines[mCursor - 1]),
         });
         totalAdditions++;
         mCursor++;
@@ -451,9 +507,10 @@ export function createUnifiedDiffFromText(
     while (oCursor <= win.origEnd && mCursor <= win.modEnd) {
       lines.push({
         kind: "context",
-        text: origLines[oCursor - 1],
+        text: origLines[oCursor - 1].text,
         oldLineNumber: oCursor,
         newLineNumber: mCursor,
+        ...newlineFlag(origLines[oCursor - 1]),
       });
       oCursor++;
       mCursor++;
@@ -461,8 +518,9 @@ export function createUnifiedDiffFromText(
 
     const oldCount = lines.filter((l) => l.kind !== "add").length;
     const newCount = lines.filter((l) => l.kind !== "delete").length;
-    const oldStart = oldCount === 0 ? 0 : win.origStart;
-    const newStart = newCount === 0 ? 0 : win.modStart;
+    // An empty side names the line before the change, as in standard diffs.
+    const oldStart = oldCount === 0 ? win.origStart - 1 : win.origStart;
+    const newStart = newCount === 0 ? win.modStart - 1 : win.modStart;
 
     hunks.push({
       id: `${filePath}#${wIdx}`,
@@ -600,15 +658,13 @@ export class DiffReviewSession implements EditorDisposable {
 
   /**
    * Returns the previous pending hunk before `beforeHunkId` (wrapping around),
-   * or `null` if no hunks remain pending.
+   * or `null` if no hunks remain pending. An unknown ID starts at the last hunk.
    */
   previousPendingHunk(beforeHunkId?: string): ParsedDiffHunk | null {
     const count = this.#orderedHunks.length;
     if (count === 0) return null;
-    const idx = beforeHunkId
-      ? this.#orderedHunks.findIndex((h) => h.id === beforeHunkId)
-      : 0;
-    const startIdx = (idx - 1 + count) % count;
+    const idx = this.#orderedHunks.findIndex((h) => h.id === beforeHunkId);
+    const startIdx = (Math.max(idx, 0) - 1 + count) % count;
     for (let step = 0; step < count; step++) {
       const hunk = this.#orderedHunks[(startIdx - step + count) % count];
       if (this.#hunkStatus.get(hunk.id) === "pending") {
@@ -620,7 +676,11 @@ export class DiffReviewSession implements EditorDisposable {
 
   /**
    * Applies ONLY the `"accepted"` hunks for `filePath` onto `originalText`,
-   * leaving pending and rejected hunks untouched.
+   * leaving pending and rejected hunks untouched. Unchanged lines keep their
+   * line endings; added lines use the ending of the first line.
+   *
+   * @throws {@link DiffPatchConflictError} when an accepted hunk does not match
+   * `originalText`.
    */
   applyAcceptedHunks(filePath: string, originalText: string): string {
     const file = this.#files.find((f) => f.path === filePath);
@@ -631,33 +691,42 @@ export class DiffReviewSession implements EditorDisposable {
     if (accepted.length === 0) return originalText;
 
     const origLines = splitTextLines(originalText);
-    const out: string[] = [];
-    let cursor = 1; // 1-based next original line to emit
+    const eol = origLines[0]?.eol || "\n";
+    const out: TextLine[] = [];
+    let cursor = 0; // zero-based next original line to emit
 
     for (const hunk of accepted) {
-      const hunkStart =
-        hunk.oldCount === 0 ? Math.max(1, hunk.oldStart + 1) : hunk.oldStart;
-      while (cursor < hunkStart && cursor <= origLines.length) {
-        out.push(origLines[cursor - 1]);
-        cursor++;
+      const start = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart - 1;
+      if (start < cursor || start > origLines.length) {
+        throw new DiffPatchConflictError(hunk.id, start + 1);
       }
+      out.push(...origLines.slice(cursor, start));
+      cursor = start;
       for (const line of hunk.lines) {
-        if (line.kind === "context") {
-          out.push(line.text);
-          cursor++;
-        } else if (line.kind === "delete") {
-          cursor++;
-        } else {
-          out.push(line.text);
+        if (line.kind === "add") {
+          out.push({
+            text: line.text,
+            eol: line.noTrailingNewline ? "" : eol,
+          });
+          continue;
         }
+        const current = origLines.at(cursor);
+        if (current?.text !== line.text) {
+          throw new DiffPatchConflictError(hunk.id, cursor + 1);
+        }
+        if (line.kind === "context") out.push(current);
+        cursor++;
       }
     }
 
-    while (cursor <= origLines.length) {
-      out.push(origLines[cursor - 1]);
-      cursor++;
-    }
-    return out.join("\n");
+    out.push(...origLines.slice(cursor));
+    // Only the last line can lack a terminator.
+    return out
+      .map(
+        (line, i) =>
+          line.text + (i < out.length - 1 ? line.eol || eol : line.eol),
+      )
+      .join("");
   }
 
   /** Opens a new inline review comment thread on a file/line/side. */

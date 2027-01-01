@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "surfaces": {
     "packages/animation": [
       "ActionLoop",
@@ -5000,6 +5000,7 @@
       "DiffFileStatus",
       "DiffInlineDeletedZoneData",
       "DiffLineKind",
+      "DiffPatchConflictError",
       "DiffReviewChangeEvent",
       "DiffReviewChangeReason",
       "DiffReviewComment",

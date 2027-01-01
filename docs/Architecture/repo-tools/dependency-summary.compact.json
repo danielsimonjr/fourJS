@@ -3,12 +3,12 @@
     "n": "fourjs-monorepo",
     "v": "0.0.0",
     "f": 4469,
-    "e": 14794,
-    "re": 5369
+    "e": 14796,
+    "re": 5370
   },
   "s": {
-    "loc": 1163682,
-    "cls": 878,
+    "loc": 1163916,
+    "cls": 879,
     "int": 2031,
     "fn": 3773,
     "tg": 78,
@@ -1892,6 +1892,7 @@
         "ContentWidgetManager",
         "OverlayWidgetManager",
         "ViewZoneManager",
+        "DiffPatchConflictError",
         "DiffReviewSession",
         "EditorOutlineModel"
       ],

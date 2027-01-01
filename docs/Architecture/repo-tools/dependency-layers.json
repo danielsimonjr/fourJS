@@ -74026,6 +74026,7 @@
           {
             "file": "./workspace/diff-review.js",
             "imports": [
+              "DiffPatchConflictError",
               "DiffReviewSession",
               "createUnifiedDiffFromText",
               "formatUnifiedDiff",
@@ -74597,6 +74598,7 @@
           "OutlineChangeReason",
           "OutlineSortMode",
           "OutlineTreeItem",
+          "DiffPatchConflictError",
           "DiffReviewSession",
           "createUnifiedDiffFromText",
           "formatUnifiedDiff",
@@ -75097,6 +75099,7 @@
           "OutlineChangeReason",
           "OutlineSortMode",
           "OutlineTreeItem",
+          "DiffPatchConflictError",
           "DiffReviewSession",
           "createUnifiedDiffFromText",
           "formatUnifiedDiff",
@@ -78682,12 +78685,13 @@
         ],
         "workspaceDependencies": [],
         "exports": [
+          "DiffPatchConflictError",
           "parseUnifiedDiff",
           "formatUnifiedDiff",
           "createUnifiedDiffFromText",
           "DiffReviewSession"
         ],
-        "classes": ["DiffReviewSession"],
+        "classes": ["DiffPatchConflictError", "DiffReviewSession"],
         "interfaces": [
           "ParsedDiffLine",
           "ParsedDiffHunk",

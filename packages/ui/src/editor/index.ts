@@ -634,6 +634,7 @@ export {
 } from "./workspace/editor-outline.js";
 
 export {
+  DiffPatchConflictError,
   DiffReviewSession,
   createUnifiedDiffFromText,
   formatUnifiedDiff,

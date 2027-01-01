@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CancellationTokenSource,
+  DiffPatchConflictError,
   DiffReviewSession,
   EditorOutlineModel,
   LanguageRegistry,
@@ -549,8 +550,9 @@ describe("Unified diff parser, formatter, and DiffReviewSession", () => {
       { contextLines: 1 },
     );
     expect(file.hunks.length).toBe(2);
-    expect(file.additions).toBe(3);
-    expect(file.deletions).toBe(2);
+    // "line 10" gains a newline, so it is deleted and added again.
+    expect(file.additions).toBe(4);
+    expect(file.deletions).toBe(3);
 
     const patchText = formatUnifiedDiff([file]);
     expect(patchText).toContain("--- a/src/app.ts");
@@ -560,8 +562,9 @@ describe("Unified diff parser, formatter, and DiffReviewSession", () => {
     const reparsed = parseUnifiedDiff(patchText);
     expect(reparsed.length).toBe(1);
     expect(reparsed[0].hunks.length).toBe(2);
-    expect(reparsed[0].additions).toBe(3);
-    expect(reparsed[0].deletions).toBe(2);
+    expect(reparsed[0].additions).toBe(4);
+    expect(reparsed[0].deletions).toBe(3);
+    expect(reparsed).toEqual([file]);
 
     // Identical files produce zero hunks
     const empty = createUnifiedDiffFromText("a.ts", "a.ts", "same\n", "same\n");
@@ -766,5 +769,147 @@ describe("Unified diff parser, formatter, and DiffReviewSession", () => {
     session.resetAll();
     fromPatch.dispose();
     emptySession.dispose();
+  });
+
+  it("writes and applies trailing newline changes as standard patches", () => {
+    const patch = (from: string, to: string): string =>
+      formatUnifiedDiff([createUnifiedDiffFromText("f", "f", from, to)]);
+    expect(patch("a\n", "a")).toBe(
+      "--- a/f\n+++ b/f\n@@ -1,1 +1,1 @@\n-a\n+a\n\\ No newline at end of file\n",
+    );
+    expect(patch("", "a\n")).toBe("--- a/f\n+++ b/f\n@@ -0,0 +1,1 @@\n+a\n");
+
+    const texts = ["", "a", "a\n", "\n", "a\nb", "a\nb\n", "a\n\n", "b\na\n"];
+    for (const from of texts) {
+      for (const to of texts) {
+        for (const contextLines of [0, 1, 3]) {
+          const file = createUnifiedDiffFromText("f", "f", from, to, {
+            contextLines,
+          });
+          const session = DiffReviewSession.fromUnifiedDiff(
+            formatUnifiedDiff([file]),
+          );
+          session.acceptAll();
+          expect(
+            session.applyAcceptedHunks("f", from),
+            JSON.stringify({ from, to, contextLines }),
+          ).toBe(to);
+          session.dispose();
+        }
+      }
+    }
+  });
+
+  it("places hunks without context after the right line", () => {
+    const from = "1\n2\n3\n4\n5\n";
+    const to = "1\n2\nnew\n3\n5\n";
+    const file = createUnifiedDiffFromText("f", "f", from, to, {
+      contextLines: 0,
+    });
+    expect(
+      file.hunks.map((h) => [h.oldStart, h.oldCount, h.newStart, h.newCount]),
+    ).toEqual([
+      [2, 0, 3, 1],
+      [4, 1, 4, 0],
+    ]);
+    const session = new DiffReviewSession([file]);
+    session.acceptHunk("f#0");
+    expect(session.applyAcceptedHunks("f", from)).toBe("1\n2\nnew\n3\n4\n5\n");
+    session.dispose();
+  });
+
+  it("keeps CRLF line endings", () => {
+    const from = "a\r\nb\r\nc\r\n";
+    const file = createUnifiedDiffFromText("f", "f", from, "a\nB\nc\n");
+    expect([file.additions, file.deletions]).toEqual([1, 1]);
+    const session = new DiffReviewSession([file]);
+    session.acceptAll();
+    expect(session.applyAcceptedHunks("f", from)).toBe("a\r\nB\r\nc\r\n");
+    session.dispose();
+  });
+
+  it("parses timestamps, header-like content and stripped blank context", () => {
+    const [file, second] = parseUnifiedDiff(
+      [
+        "--- a/query.sql\t2026-01-01 00:00:00.000 +0000",
+        "+++ b/query.sql\t2026-01-02 00:00:00.000 +0000",
+        "@@ -1,3 +1,3 @@",
+        "--- old comment",
+        "+++ new",
+        "",
+        " select 1;",
+        "--- a/other.sql",
+        "+++ b/other.sql",
+        "@@ -1 +1 @@",
+        "-x",
+        "+y",
+        "",
+      ].join("\n"),
+    );
+    expect([file.path, file.status, file.hunks[0].id]).toEqual([
+      "query.sql",
+      "modified",
+      "query.sql#0",
+    ]);
+    expect(file.hunks[0].lines.map((l) => [l.kind, l.text])).toEqual([
+      ["delete", "-- old comment"],
+      ["add", "++ new"],
+      ["context", ""],
+      ["context", "select 1;"],
+    ]);
+    expect([second.path, second.additions, second.deletions]).toEqual([
+      "other.sql",
+      1,
+      1,
+    ]);
+  });
+
+  it("rejects accepted hunks that no longer match", () => {
+    const from = "a\nb\nc\nd\n";
+    const session = new DiffReviewSession([
+      createUnifiedDiffFromText("f", "f", from, "a\nB\nc\nd\n", {
+        contextLines: 1,
+      }),
+    ]);
+    // A hunk that is not accepted is not checked.
+    expect(session.applyAcceptedHunks("f", "other\n")).toBe("other\n");
+    session.acceptAll();
+    for (const [text, line] of [
+      ["a\nchanged\nc\nd\n", 2],
+      ["new\na\nb\nc\nd\n", 1],
+      ["a\nb\n", 3],
+    ] as const) {
+      expect(() => session.applyAcceptedHunks("f", text)).toThrow(
+        expect.objectContaining({
+          name: "DiffPatchConflictError",
+          hunkId: "f#0",
+          lineNumber: line,
+        }),
+      );
+    }
+
+    const insertion = DiffReviewSession.fromUnifiedDiff(
+      "--- a/f\n+++ b/f\n@@ -9,0 +10,1 @@\n+x\n",
+    );
+    insertion.acceptAll();
+    expect(() => insertion.applyAcceptedHunks("f", from)).toThrow(
+      DiffPatchConflictError,
+    );
+    session.dispose();
+    insertion.dispose();
+  });
+
+  it("wraps backwards from the last hunk for an unknown anchor", () => {
+    const lines = Array.from({ length: 9 }, (_, i) => `${i}\n`);
+    const changed = lines.map((l, i) => (i % 4 === 0 ? `x${l}` : l));
+    const session = new DiffReviewSession([
+      createUnifiedDiffFromText("f", "f", lines.join(""), changed.join(""), {
+        contextLines: 0,
+      }),
+    ]);
+    expect(session.previousPendingHunk("missing")?.hunkIndex).toBe(2);
+    expect(session.previousPendingHunk()?.hunkIndex).toBe(2);
+    expect(session.previousPendingHunk("f#2")?.hunkIndex).toBe(1);
+    session.dispose();
   });
 });

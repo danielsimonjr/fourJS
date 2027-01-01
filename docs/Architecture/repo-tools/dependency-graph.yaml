@@ -4,7 +4,7 @@ metadata:
   language: typescript
   totalFiles: 4469
   totalModules: 6
-  totalExports: 14794
+  totalExports: 14796
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -43000,6 +43000,7 @@ modules:
         - file: packages/ui/src/editor/index.ts
           imports:
             - CancellationTokenSource
+            - DiffPatchConflictError
             - DiffReviewSession
             - EditorOutlineModel
             - LanguageRegistry
@@ -126196,6 +126197,7 @@ modules:
           typeOnly: false
         - file: packages/ui/src/editor/workspace/diff-review.ts
           imports:
+            - DiffPatchConflictError
             - DiffReviewSession
             - createUnifiedDiffFromText
             - formatUnifiedDiff
@@ -126753,6 +126755,7 @@ modules:
         - OutlineChangeReason
         - OutlineSortMode
         - OutlineTreeItem
+        - DiffPatchConflictError
         - DiffReviewSession
         - createUnifiedDiffFromText
         - formatUnifiedDiff
@@ -129499,6 +129502,7 @@ modules:
         - DiffReviewChangeEvent
         - CreateUnifiedDiffOptions
         - DiffThreadFilter
+        - DiffPatchConflictError
         - parseUnifiedDiff
         - formatUnifiedDiff
         - createUnifiedDiffFromText
@@ -131763,8 +131767,8 @@ statistics:
   totalTypeScriptFiles: 4469
   totalSourceFiles: 4469
   totalModules: 6
-  totalLinesOfCode: 1163682
-  totalExports: 14794
+  totalLinesOfCode: 1163916
+  totalExports: 14796
   entryRoots: 108
   reachableFiles: 1538
   dormantFiles: 16
@@ -131780,13 +131784,13 @@ statistics:
   typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
-  totalClasses: 878
+  totalClasses: 879
   totalInterfaces: 2031
   totalFunctions: 3773
   totalTypeGuards: 78
   totalEnums: 25
   totalConstants: 2091
-  totalReExports: 5369
+  totalReExports: 5370
 reachability:
   roots:
     - packages/animation/src/index.ts

@@ -3297,7 +3297,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/code-editor.ts`                                 | @fourjs/ui             | src        | reachable   |  1987 |
 | `packages/ui/src/editor/diff-editor-helpers.ts`                         | @fourjs/ui             | src        | reachable   |   645 |
 | `packages/ui/src/editor/diff-editor.ts`                                 | @fourjs/ui             | src        | reachable   |   980 |
-| `packages/ui/src/editor/index.ts`                                       | @fourjs/ui             | src        | build-entry |   729 |
+| `packages/ui/src/editor/index.ts`                                       | @fourjs/ui             | src        | build-entry |   730 |
 | `packages/ui/src/editor/interaction/accessibility.ts`                   | @fourjs/ui             | src        | reachable   |   695 |
 | `packages/ui/src/editor/interaction/clipboard-ime.ts`                   | @fourjs/ui             | src        | reachable   |  1040 |
 | `packages/ui/src/editor/interaction/context-keys.ts`                    | @fourjs/ui             | src        | reachable   |   411 |
@@ -3327,7 +3327,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/language/snippets.ts`                           | @fourjs/ui             | src        | reachable   |   905 |
 | `packages/ui/src/editor/language/themes.ts`                             | @fourjs/ui             | src        | reachable   |   905 |
 | `packages/ui/src/editor/language/tokenization-controller.ts`            | @fourjs/ui             | src        | reachable   |   366 |
-| `packages/ui/src/editor/language/xml-language-service.ts`               | @fourjs/ui             | src        | reachable   |  1283 |
+| `packages/ui/src/editor/language/xml-language-service.ts`               | @fourjs/ui             | src        | reachable   |  1265 |
 | `packages/ui/src/editor/model/decorations.ts`                           | @fourjs/ui             | src        | reachable   |   708 |
 | `packages/ui/src/editor/model/diff-algorithm.ts`                        | @fourjs/ui             | src        | reachable   |   996 |
 | `packages/ui/src/editor/model/markers.ts`                               | @fourjs/ui             | src        | reachable   |   700 |
@@ -3358,8 +3358,8 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/widgets/intellisense-controllers.ts`            | @fourjs/ui             | src        | reachable   |  1054 |
 | `packages/ui/src/editor/widgets/navigation-controllers.ts`              | @fourjs/ui             | src        | reachable   |   911 |
 | `packages/ui/src/editor/widgets/widget-managers.ts`                     | @fourjs/ui             | src        | reachable   |   747 |
-| `packages/ui/src/editor/workspace/diff-review.ts`                       | @fourjs/ui             | src        | reachable   |   842 |
-| `packages/ui/src/editor/workspace/editor-outline.ts`                    | @fourjs/ui             | src        | reachable   |   431 |
+| `packages/ui/src/editor/workspace/diff-review.ts`                       | @fourjs/ui             | src        | reachable   |   918 |
+| `packages/ui/src/editor/workspace/editor-outline.ts`                    | @fourjs/ui             | src        | reachable   |   428 |
 | `packages/ui/src/feedback.ts`                                           | @fourjs/ui             | src        | reachable   |   340 |
 | `packages/ui/src/floating-window.ts`                                    | @fourjs/ui             | src        | reachable   |   467 |
 | `packages/ui/src/gauge.ts`                                              | @fourjs/ui             | src        | reachable   |    67 |
@@ -3403,7 +3403,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/editor-minimap.test.ts`                              | @fourjs/ui             | tests      | test        |  1100 |
 | `packages/ui/tests/editor-monarch.test.ts`                              | @fourjs/ui             | tests      | test        |  1235 |
 | `packages/ui/tests/editor-options.test.ts`                              | @fourjs/ui             | tests      | test        |   690 |
-| `packages/ui/tests/editor-outline-diff-xml.test.ts`                     | @fourjs/ui             | tests      | test        |   737 |
+| `packages/ui/tests/editor-outline-diff-xml.test.ts`                     | @fourjs/ui             | tests      | test        |   915 |
 | `packages/ui/tests/editor-piece-tree.test.ts`                           | @fourjs/ui             | tests      | test        |   912 |
 | `packages/ui/tests/editor-text-model.test.ts`                           | @fourjs/ui             | tests      | test        |  1644 |
 | `packages/ui/tests/editor-themes.test.ts`                               | @fourjs/ui             | tests      | test        |   648 |
