@@ -1,0 +1,50 @@
+{
+  "usage": "bindCapability(capability, value)",
+  "definition": "`bindCapability(capability, value)` returns a binding that pairs a capability token with the value its host will provide.",
+  "otherImports": [
+    "import { bindCapability } from '@danielsimonjr/fourjs/core';",
+    "import { bindCapability } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The token and value are returned directly in the binding. The generic signature associates the token's value type with `value` at compile time.",
+    "Pass the binding to `PluginHost` or `installPlugins`. `PluginHost.provide(capability, value)` also calls `bindCapability`.",
+    "The runtime uses the token name as its key. A later binding with the same name replaces the value."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { defineCapability, installPlugins, PluginHost } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect a binding and check that it holds the supplied references.",
+      "input": "const token = defineCapability('app:settings');\nconst settings = { theme: 'light' };\nconst binding = bindCapability(token, settings);\nassert.equal(binding.capability, token);\nassert.equal(binding.value, settings);\nconsole.log(binding.value.theme);",
+      "output": "light",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a bound value from an install callback.",
+      "input": "const token = defineCapability('app:theme');\nawait installPlugins([{\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const theme = context.require(token);\n    assert.equal(theme, 'light');\n    console.log(theme);\n  },\n}], [bindCapability(token, 'light')]);",
+      "output": "light",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare binding construction with `PluginHost.provide`.",
+      "input": "const token = defineCapability('app:theme');\nconst explicit = new PluginHost([bindCapability(token, 'light')]);\nconst chained = new PluginHost().provide(token, 'light');\nawait explicit.install();\nawait chained.install();\nassert.deepEqual(explicit.context.capabilities, ['app:theme']);\nassert.deepEqual(chained.context.capabilities, explicit.context.capabilities);\nconsole.log(chained.context.capabilities);",
+      "output": "[\"app:theme\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Binding `undefined` lists the capability name, but `require` still refuses its value.",
+      "input": "const token = defineCapability('app:option', { revocable: true });\nawait installPlugins([{\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    assert.deepEqual(context.capabilities, ['app:option']);\n    assert.equal(context.get(token), undefined);\n    assert.throws(() => context.require(token), { code: 'INVALID_APPLICATION_STATE' });\n    console.log(context.capabilities);\n  },\n}], [bindCapability(token, undefined)]);",
+      "output": "[\"app:option\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "PluginCapabilityBinding",
+    "defineCapability",
+    "PluginContext",
+    "PluginHost"
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "usage": "constructionCount()",
+  "definition": "`constructionCount()` returns the number of instrumented math objects constructed since the last call to `resetConstructionCount()`.",
+  "otherImports": [
+    "import { constructionCount } from '@danielsimonjr/fourjs/math';",
+    "import { constructionCount } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The counter tracks module-level allocation instrumentation across instrumented math constructors such as `Vector3`, `Quaternion`, `Halton2DSequence`, and `LocalTangentFrame`.",
+    "The count increases by 1 on each instrumented construction and wraps from `Number.MAX_SAFE_INTEGER` back to 0 so long-running sessions do not lose integer precision.",
+    "Because the counter is module-level mutable state, any helper or library call that constructs instrumented math objects increments the same shared count.",
+    "Use `resetConstructionCount()` before a hot loop and assert `constructionCount() === 0` after the loop to verify zero-allocation steady-state code."
+  ],
+  "exampleImports": "import { resetConstructionCount, Vector3, Quaternion } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Count math object constructions after resetting the counter.",
+      "input": "resetConstructionCount();\nconst a = new Vector3(1, 2, 3);\nconst b = new Quaternion();\nconst count = constructionCount();\nassert.equal(count, 2);\nassert.equal(a.x, 1);\nassert.equal(b.w, 1);\nconsole.log(count, a.x, b.w);",
+      "output": "2 1 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Verify that mutating an existing vector in place performs zero allocations.",
+      "input": "const v = new Vector3(1, 0, 0);\nconst step = new Vector3(0, 2, 0);\nresetConstructionCount();\nfor (let i = 0; i < 10; i++) v.add(step);\nconst count = constructionCount();\nassert.equal(count, 0);\nassert.deepEqual(v.toArray(), [1, 20, 0]);\nconsole.log(count, v.toArray());",
+      "output": "0 [1,20,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The difference between two `constructionCount()` readings equals the number of instrumented objects created between them, including `clone()`.",
+      "input": "const base = new Vector3(3, 4, 0);\nconst before = constructionCount();\nconst copy = base.clone();\nconst delta = constructionCount() - before;\nassert.equal(delta, 1);\nassert.deepEqual(copy.toArray(), [3, 4, 0]);\nconsole.log(delta);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Not every class in `@danielsimonjr/fourjs/math` reports to the counter; for example, `SimplexNoise` does not increment `constructionCount()`.",
+      "input": "import { SimplexNoise } from '@danielsimonjr/fourjs/math';\nresetConstructionCount();\nconst noise = new SimplexNoise();\nconst count = constructionCount();\nassert.equal(count, 0);\nassert.equal(typeof noise.sample2(0.1, 0.2), 'number');\nconsole.log(count);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "resetConstructionCount",
+    "Vector3",
+    "Quaternion",
+    "Halton2DSequence",
+    "LocalTangentFrame"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "usage": "await installPlugins(plugins, bindings?)",
+  "definition": "`installPlugins(plugins, bindings?)` installs a set of plugin values with optional host capability bindings and resolves to the sealed `PluginContext`.",
+  "otherImports": [
+    "import { installPlugins } from '@danielsimonjr/fourjs/core';",
+    "import { installPlugins } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Before running any callback, the runtime checks names, versions, engine compatibility, and dependencies. An empty or duplicate name, malformed version or range, incompatible version, missing dependency, or cycle rejects the call with a `FourError` whose code is `INVALID_APPLICATION_STATE`.",
+    "At each step of planning, the runtime selects the first plugin in input order whose dependencies are already in the plan. Each install callback finishes before the next one runs.",
+    "After successful installation, the returned context lists plugins and capability names. Capability lookups through `get` and `require` throw after the context is sealed.",
+    "A callback exception or rejected promise rejects the call. The runtime seals the context and leaves earlier successful installs in the list."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { bindCapability, defineCapability } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Install a plugin with a bound capability.",
+      "input": "const theme = defineCapability('app:theme');\nconst grid = {\n  name: 'grid', version: '1.0.0',\n  install(context) { assert.equal(context.require(theme), 'light'); },\n};\nconst context = await installPlugins([grid], [bindCapability(theme, 'light')]);\nassert.deepEqual(context.plugins, [grid]);\nconsole.log(context.plugins[0].name);",
+      "output": "grid",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Install dependencies before dependents and preserve input order among the eligible plugins.",
+      "input": "const base = { name: 'base', version: '1.0.0', install() {} };\nconst grid = { name: 'grid', version: '1.0.0', dependencies: [{ name: 'base', range: '*' }], install() {} };\nconst labels = { name: 'labels', version: '1.0.0', install() {} };\nconst context = await installPlugins([grid, base, labels]);\nconst names = context.plugins.map(plugin => plugin.name);\nassert.deepEqual(names, ['base', 'grid', 'labels']);\nconsole.log(names);",
+      "output": "[\"base\",\"grid\",\"labels\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Read capability names from the sealed result.",
+      "input": "const theme = defineCapability('app:theme');\nconst context = await installPlugins([], [bindCapability(theme, 'light')]);\nassert.deepEqual(context.capabilities, ['app:theme']);\nassert.throws(() => context.require(theme), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log(context.capabilities);",
+      "output": "[\"app:theme\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A callback failure leaves the earlier successful installs in the context that callbacks received.",
+      "input": "const failure = new Error('setup failed');\nconst base = { name: 'base', version: '1.0.0', install() {} };\nlet captured;\nconst grid = {\n  name: 'grid', version: '1.0.0',\n  async install(context) { captured = context; throw failure; },\n};\nawait assert.rejects(installPlugins([base, grid]), error => error === failure);\nconst names = captured.plugins.map(plugin => plugin.name);\nassert.deepEqual(names, ['base']);\nconsole.log(names);",
+      "output": "[\"base\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "PluginHost",
+    "FourPlugin",
+    "PluginContext",
+    "PluginCapabilityBinding"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "usage": "UntrustedJsonLimits",
+  "definition": "`UntrustedJsonLimits` specifies optional text-length and nesting-depth bounds passed to `parseUntrustedJson`.",
+  "otherImports": [
+    "import type { UntrustedJsonLimits } from '@danielsimonjr/fourjs/core';",
+    "import type { UntrustedJsonLimits } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`maximumTextLength?: number`: maximum document length in UTF-16 code units; defaults to `DEFAULT_MAXIMUM_TEXT_LENGTH` (`33_554_432`).",
+    "`maximumDepth?: number`: maximum nesting depth counting the parsed root as level 1; defaults to `DEFAULT_MAXIMUM_DEPTH` (`1024`).",
+    "Passing `Number.POSITIVE_INFINITY` for either field disables that guard. Passing `0`, a negative number, or `NaN` causes `parseUntrustedJson` to throw `FourError` with code `\"INVALID_APPLICATION_STATE\"`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseUntrustedJson } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Pass custom text-length and nesting-depth limits to `parseUntrustedJson`.",
+      "input": "const limits = { maximumTextLength: 64, maximumDepth: 4 };\nconst data = parseUntrustedJson('{\"a\":[1,2]}', 'Packet', limits);\nassert.deepEqual(data, { a: [1, 2] });\nconsole.log(data);",
+      "output": "{\"a\":[1,2]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Omit either limit field to inherit its default, or pass `Number.POSITIVE_INFINITY` to disable that bound.",
+      "input": "const a = parseUntrustedJson('[1,2,3]', 'List', { maximumDepth: 2 });\nconst b = parseUntrustedJson('[[[1]]]', 'Trusted', { maximumDepth: Number.POSITIVE_INFINITY });\nassert.deepEqual(a, [1, 2, 3]);\nassert.deepEqual(b, [[[1]]]);\nconsole.log(a, b);",
+      "output": "[1,2,3] [[[1]]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When a limit is exceeded, `FourError.context` reports `limitName`, `limit`, and `observed`.",
+      "input": "let ctx;\ntry {\n  parseUntrustedJson('{\"a\":{\"b\":1}}', 'Scene', { maximumDepth: 2 });\n} catch (e) {\n  ctx = e.context;\n}\nassert.deepEqual(ctx, { document: 'Scene', limitName: 'maximumDepth', limit: 2, observed: 3 });\nconsole.log(ctx);",
+      "output": "{\"document\":\"Scene\",\"limitName\":\"maximumDepth\",\"limit\":2,\"observed\":3}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Setting a limit to `0`, a negative number, or `NaN` throws `FourError` (`INVALID_APPLICATION_STATE`) rather than clamping.",
+      "input": "const codes = [];\nfor (const bad of [0, -5, NaN]) {\n  try {\n    parseUntrustedJson('{}', 'Doc', { maximumDepth: bad });\n  } catch (e) {\n    codes.push(e.code);\n  }\n}\nassert.deepEqual(codes, ['INVALID_APPLICATION_STATE', 'INVALID_APPLICATION_STATE', 'INVALID_APPLICATION_STATE']);\nconsole.log(codes);",
+      "output": "[\"INVALID_APPLICATION_STATE\",\"INVALID_APPLICATION_STATE\",\"INVALID_APPLICATION_STATE\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "parseUntrustedJson",
+    "DEFAULT_MAXIMUM_TEXT_LENGTH",
+    "DEFAULT_MAXIMUM_DEPTH",
+    "FourError"
+  ]
+}

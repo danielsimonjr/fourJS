@@ -5187,7 +5187,7 @@ async function main(): Promise<void> {
   // Write outputs
   writeFileSync(
     join(OUTPUT_DIR, "dependency-graph.json"),
-    JSON.stringify(json, null, 2),
+    JSON.stringify(json, null, 2) + "\n",
   );
   console.log("Written: docs/Architecture/dependency-graph.json");
 
@@ -5249,7 +5249,7 @@ async function main(): Promise<void> {
       { generated: new Date().toISOString().split("T")[0], surfaces },
       null,
       2,
-    ),
+    ) + "\n",
   );
   console.log("Written: docs/Architecture/package-export-surfaces.json");
 
@@ -5278,7 +5278,7 @@ async function main(): Promise<void> {
   };
   writeFileSync(
     join(OUTPUT_DIR, "duplicate-symbols.json"),
-    JSON.stringify(duplicateReport, null, 2),
+    JSON.stringify(duplicateReport, null, 2) + "\n",
   );
   writeFileSync(
     join(OUTPUT_DIR, "duplicate-symbols.md"),
@@ -5319,7 +5319,7 @@ async function main(): Promise<void> {
 
     writeFileSync(
       join(OUTPUT_DIR, "test-coverage.json"),
-      JSON.stringify(testCoverageJson, null, 2),
+      JSON.stringify(testCoverageJson, null, 2) + "\n",
     );
     console.log("Written: docs/Architecture/test-coverage.json");
   }
@@ -5527,7 +5527,7 @@ async function main(): Promise<void> {
     );
     writeFileSync(
       join(OUTPUT_DIR, "file-inventory.json"),
-      JSON.stringify(inventory, null, 2),
+      JSON.stringify(inventory, null, 2) + "\n",
     );
     writeFileSync(
       join(OUTPUT_DIR, "FILE_INVENTORY.md"),
@@ -5550,7 +5550,7 @@ async function main(): Promise<void> {
   if (wasmPairing) {
     writeFileSync(
       join(OUTPUT_DIR, "wasm-pairing.json"),
-      JSON.stringify(wasmPairing, null, 2),
+      JSON.stringify(wasmPairing, null, 2) + "\n",
     );
     writeFileSync(
       join(OUTPUT_DIR, "wasm-pairing.md"),
@@ -5569,7 +5569,7 @@ async function main(): Promise<void> {
   if (parallelPairing) {
     writeFileSync(
       join(OUTPUT_DIR, "parallel-pairing.json"),
-      JSON.stringify(parallelPairing, null, 2),
+      JSON.stringify(parallelPairing, null, 2) + "\n",
     );
     writeFileSync(
       join(OUTPUT_DIR, "parallel-pairing.md"),
@@ -5589,7 +5589,7 @@ async function main(): Promise<void> {
   if (webgpuPairing) {
     writeFileSync(
       join(OUTPUT_DIR, "webgpu-pairing.json"),
-      JSON.stringify(webgpuPairing, null, 2),
+      JSON.stringify(webgpuPairing, null, 2) + "\n",
     );
     writeFileSync(
       join(OUTPUT_DIR, "webgpu-pairing.md"),

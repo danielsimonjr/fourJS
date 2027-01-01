@@ -1,0 +1,42 @@
+{
+  "usage": "worldToLocal(node, point, out = point)",
+  "definition": "Converts a world-space point to coordinates relative to a node.",
+  "details": [
+    "The function resolves and inverts the current world matrix.",
+    "A singular world matrix throws before writing to the destination.",
+    "Omitting the destination writes the converted coordinates into the source vector.",
+    "The function returns the destination vector."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Remove a node’s translation from a world point.",
+      "input": "import { Node, worldToLocal } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.position.set(5, 6, 7);\nconst point = node.position.clone().set(9, 8, 7);\nassert.equal(worldToLocal(node, point), point);\nassert.deepEqual(point.toArray(), [4, 2, 0]);\nconsole.log(JSON.stringify(point.toArray()));",
+      "output": "[4,2,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write an inverse conversion into a separate destination.",
+      "input": "import { Node, worldToLocal } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nparent.position.set(5, 0, 0);\nnode.scale.set(2, 4, 1);\nconst point = node.position.clone().set(7, 8, 3);\nconst out = node.position.clone();\nassert.equal(worldToLocal(node, point, out), out);\nassert.deepEqual(point.toArray(), [7, 8, 3]);\nassert.deepEqual(out.toArray(), [1, 2, 3]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[1,2,3]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The world origin of a node converts to its local origin.",
+      "input": "import { Node, getNodeWorldPosition, worldToLocal } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nparent.position.set(3, 4, 0);\nnode.position.set(1, 2, 0);\nconst worldOrigin = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual(worldOrigin.toArray(), [4, 6, 0]);\nconst local = worldToLocal(node, worldOrigin);\nassert.deepEqual(local.toArray(), [0, 0, 0]);\nconsole.log(JSON.stringify(local.toArray()));",
+      "output": "[0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collapsed axis prevents inversion and leaves the destination untouched.",
+      "input": "import { Node, worldToLocal } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.scale.set(0, 1, 1);\nconst point = node.position.clone();\nconst out = node.position.clone().set(7, 8, 9);\nassert.throws(() => worldToLocal(node, point, out), /singular world transform/);\nassert.deepEqual(out.toArray(), [7, 8, 9]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[7,8,9]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["localToWorld", "resolveWorldTransform", "setNodeWorldMatrix"]
+}

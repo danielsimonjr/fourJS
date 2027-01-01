@@ -1,0 +1,53 @@
+{
+  "usage": "trackDisposable(resource, label, creationSite?)",
+  "definition": "`trackDisposable(resource, label, creationSite?)` registers an object with the development leak registry and `FinalizationRegistry` so garbage collection without `disposeTracked(resource)` can be reported by `auditFinalizedLeaks()`, returning a positive numeric id (or `0` in production).",
+  "otherImports": [
+    "import { trackDisposable } from '@danielsimonjr/fourjs/core';",
+    "import { trackDisposable } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Returns `0` immediately without registering when `DEV` is `false`.",
+    "If `resource` is already tracked and not yet disposed, returns its existing id without creating a duplicate record or overwriting its `label` or `creationSite`.",
+    "When `creationSite` is supplied and non-empty, stores it verbatim; otherwise captures `new Error(\"trackDisposable\").stack`, strips blank lines and lines starting with `\"Error\"`, and joins the trimmed frames with `\" ← \"` (falling back to `\"unknown\"`).",
+    "Assigns sequential positive integer ids starting at `1`, stores the record in both a `WeakMap` (by object) and a `Map` (by id), and registers `(resource, id, resource)` with a lazy `FinalizationRegistry` when `FinalizationRegistry` is defined.",
+    "The returned id can be passed to `reportFinalized(id)` in deterministic tests instead of waiting for garbage collection. After `resetLeakRegistry()`, calling `trackDisposable` on a previously tracked, undisposed object returns its old id without recreating the `byId` entry or registering it again; dispose it first to track it afresh."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { auditFinalizedLeaks, disposeTracked, reportFinalized, resetDevWarnings, resetLeakRegistry, setDevConsoleFunction, trackedDisposableId } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Register a disposable object with an explicit creation site and inspect its assigned id.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst res = { name: 'mesh-1' };\nconst id = trackDisposable(res, 'mesh-1', 'loadScene (app.js:12)');\nassert.equal(id, 1);\nassert.equal(trackedDisposableId(res), 1);\ndisposeTracked(res);\nassert.equal(trackedDisposableId(res), 0);\nconsole.log(id, trackedDisposableId(res));",
+      "output": "1 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Simulate finalization without disposal and verify `auditFinalizedLeaks()` emits a warning containing the label and creation site.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst warnings = [];\nsetDevConsoleFunction((lvl, msg) => warnings.push([lvl, msg]));\ntry {\n  const tex = {};\n  const id = trackDisposable(tex, 'level-atlas', 'loadLevel (demo.ts:40)');\n  reportFinalized(id);\n  const count = auditFinalizedLeaks();\n  assert.equal(count, 1);\n  assert.equal(warnings.length, 1);\n  assert.equal(warnings[0][0], 'warn');\n  assert.ok(warnings[0][1].includes('\"level-atlas\"'));\n  assert.ok(warnings[0][1].includes('loadLevel (demo.ts:40)'));\n  console.log(count, warnings[0][0]);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 warn",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Re-tracking an already-tracked undisposed object returns the same id; disposing and re-tracking assigns a new id.",
+      "input": "resetLeakRegistry();\nconst obj = {};\nconst first = trackDisposable(obj, 'buf', 'site-a');\nconst again = trackDisposable(obj, 'ignored', 'site-b');\nassert.equal(first, 1);\nassert.equal(again, first);\ndisposeTracked(obj);\nconst afterDispose = trackDisposable(obj, 'buf-2', 'site-c');\nassert.equal(afterDispose, first + 1);\ndisposeTracked(obj);\nconsole.log(first, again, afterDispose);",
+      "output": "1 1 2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `\"\"` as `creationSite` is treated like omitting it: the site is derived from a captured stack, or falls back to `\"unknown\"` if no frames are available.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst warnings = [];\nsetDevConsoleFunction((_lvl, msg) => warnings.push(msg));\ntry {\n  const obj = {};\n  const id = trackDisposable(obj, 'unnamed-site', '');\n  reportFinalized(id);\n  const emitted = auditFinalizedLeaks();\n  assert.equal(emitted, 1);\n  assert.ok(warnings[0].includes('Creation site: ') && !warnings[0].endsWith('Creation site: '));\n  console.log(emitted, warnings[0].includes('Creation site: '));\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "disposeTracked",
+    "trackedDisposableId",
+    "reportFinalized",
+    "auditFinalizedLeaks",
+    "resetLeakRegistry"
+  ]
+}

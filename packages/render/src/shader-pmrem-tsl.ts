@@ -125,10 +125,9 @@ export interface PmremFromSceneOptions {
   target?: Texture;
 }
 
-/** One level of a cube face pyramid: six `edge × edge` RGBA tiles, GL face order. */
+/** One level of a cube face pyramid: six RGBA faces, GL face order. Sampler levels carry a one-texel border, so their rows are edge + 2 wide. */
 interface FaceLevel {
   readonly edge: number;
-  readonly maxIndex: number;
   readonly data: Float32Array;
 }
 
@@ -140,19 +139,20 @@ interface FacePyramid {
 
 /**
  * A reusable cube sampler. The filter evaluates millions of samples per
- * capture, so this keeps the face basis, the face-local coordinates and the
- * four corner indices in reusable scratch space and never allocates inside a
- * sample.
+ * capture, so a sample never allocates.
+ *
+ * Each level is stored with a one-texel border. A bilinear corner that falls
+ * off its face is re-projected onto the neighbouring face once, when the
+ * pyramid is built, and written into that border, so a sample reads its four
+ * corners straight from the padded level and never branches on a face edge.
+ * The border holds the texels the corner re-projection selects, so every
+ * sample is the value the unpadded sampler produced.
  */
 class CubeSampler {
   readonly levels: readonly FaceLevel[];
 
   /** The second corner read of a trilinear sample, reused so a sample allocates nothing. */
   readonly #second = new Float64Array(4);
-  /** `[face, col, row]` of the four bilinear corners. */
-  readonly #corners = new Int32Array(12);
-  /** Whether each corner lies outside its face and must be re-projected. */
-  readonly #outside = new Uint8Array(4);
 
   constructor(pyramid: FacePyramid) {
     this.levels = pyramid.levels;
@@ -178,8 +178,10 @@ class CubeSampler {
     const b = this.levels[low + 1];
     const second = this.#second;
     this.#read(b, x, y, z, 0, second);
-    for (let c = 0; c < 4; c++)
-      out[c] = out[c] * (1 - blend) + second[c] * blend;
+    out[0] = out[0] * (1 - blend) + second[0] * blend;
+    out[1] = out[1] * (1 - blend) + second[1] * blend;
+    out[2] = out[2] * (1 - blend) + second[2] * blend;
+    out[3] = out[3] * (1 - blend) + second[3] * blend;
   }
 
   /** Accumulates `weight × sample(level)` into `out`. */
@@ -193,7 +195,10 @@ class CubeSampler {
     scratch: Float64Array,
   ): void {
     this.sample(lod, x, y, z, scratch);
-    for (let c = 0; c < 4; c++) out[c] = out[c] + scratch[c] * weight;
+    out[0] = out[0] + scratch[0] * weight;
+    out[1] = out[1] + scratch[1] * weight;
+    out[2] = out[2] + scratch[2] * weight;
+    out[3] = out[3] + scratch[3] * weight;
   }
 
   /** The single level-0 fetch a mirrored (roughness 0) texel needs. */
@@ -201,7 +206,7 @@ class CubeSampler {
     this.#read(this.levels[0], x, y, z, 0, out);
   }
 
-  /** Resolves the four bilinear corners of `level` for a direction. */
+  /** Reads the four bilinear corners of a padded `level` for a direction. */
   #read(
     level: FaceLevel,
     x: number,
@@ -255,49 +260,38 @@ class CubeSampler {
       y0 = Math.floor(py);
     const fx = px - x0,
       fy = py - y0;
-    const corners = this.#corners,
-      outside = this.#outside;
-    let corner = 0;
-    for (let dy = 0; dy <= 1; dy++)
-      for (let dx = 0; dx <= 1; dx++, corner++) {
-        const col = x0 + dx,
-          row = y0 + dy;
-        corners[corner * 3] = face;
-        corners[corner * 3 + 1] = col;
-        corners[corner * 3 + 2] = row;
-        outside[corner] =
-          col < 0 || row < 0 || col >= edge || row >= edge ? 1 : 0;
-        if (outside[corner])
-          remapCorner(level.edge, face, col, row, corners, corner);
-      }
     const data = level.data,
-      maxIndex = level.maxIndex;
+      stride = edge + 2;
+    const row0 = (face * stride + y0 + 1) * stride + x0 + 1,
+      row1 = row0 + stride;
+    const i00 = row0 * 4,
+      i10 = (row0 + 1) * 4,
+      i01 = row1 * 4,
+      i11 = (row1 + 1) * 4;
     const w00 = (1 - fx) * (1 - fy),
       w10 = fx * (1 - fy),
       w01 = (1 - fx) * fy,
       w11 = fx * fy;
-    const i00 = Math.min(
-      maxIndex,
-      ((corners[0] * edge + corners[2]) * edge + corners[1]) * 4,
-    );
-    const i10 = Math.min(
-      maxIndex,
-      ((corners[3] * edge + corners[5]) * edge + corners[4]) * 4,
-    );
-    const i01 = Math.min(
-      maxIndex,
-      ((corners[6] * edge + corners[8]) * edge + corners[7]) * 4,
-    );
-    const i11 = Math.min(
-      maxIndex,
-      ((corners[9] * edge + corners[11]) * edge + corners[10]) * 4,
-    );
-    for (let c = 0; c < 4; c++)
-      out[c] =
-        data[i00 + c] * w00 +
-        data[i10 + c] * w10 +
-        data[i01 + c] * w01 +
-        data[i11 + c] * w11;
+    out[0] =
+      data[i00 + 0] * w00 +
+      data[i10 + 0] * w10 +
+      data[i01 + 0] * w01 +
+      data[i11 + 0] * w11;
+    out[1] =
+      data[i00 + 1] * w00 +
+      data[i10 + 1] * w10 +
+      data[i01 + 1] * w01 +
+      data[i11 + 1] * w11;
+    out[2] =
+      data[i00 + 2] * w00 +
+      data[i10 + 2] * w10 +
+      data[i01 + 2] * w01 +
+      data[i11 + 2] * w11;
+    out[3] =
+      data[i00 + 3] * w00 +
+      data[i10 + 3] * w10 +
+      data[i01 + 3] * w01 +
+      data[i11 + 3] * w11;
   }
 }
 
@@ -367,6 +361,33 @@ function remapCorner(
   );
 }
 
+/** Copies an unpadded `6 × edge × edge` level into a level with a one-texel border. */
+function padLevel(edge: number, faces: Float32Array): FaceLevel {
+  const stride = edge + 2;
+  const data = new Float32Array(6 * stride * stride * 4);
+  const corners = new Int32Array(3);
+  for (let face = 0; face < 6; face++)
+    for (let row = -1; row <= edge; row++)
+      for (let col = -1; col <= edge; col++) {
+        let sourceFace = face,
+          sourceCol = col,
+          sourceRow = row;
+        if (col < 0 || row < 0 || col >= edge || row >= edge) {
+          corners[0] = face;
+          corners[1] = col;
+          corners[2] = row;
+          remapCorner(edge, face, col, row, corners, 0);
+          sourceFace = corners[0];
+          sourceCol = corners[1];
+          sourceRow = corners[2];
+        }
+        const from = ((sourceFace * edge + sourceRow) * edge + sourceCol) * 4;
+        const to = ((face * stride + row + 1) * stride + col + 1) * 4;
+        for (let c = 0; c < 4; c++) data[to + c] = faces[from + c];
+      }
+  return { edge, data };
+}
+
 /** The 2×2 box reduction a generated cube mip level applies. */
 function reduceLevel(level: FaceLevel): FaceLevel {
   const edge = Math.max(1, level.edge >> 1);
@@ -392,16 +413,16 @@ function reduceLevel(level: FaceLevel): FaceLevel {
               level.data[d + channel]) /
             4;
       }
-  return { edge, maxIndex: data.length - 4, data };
+  return { edge, data };
 }
 
 function pyramidOf(faces: Float32Array, edge: number): FacePyramid {
-  const base: FaceLevel = { edge, maxIndex: faces.length - 4, data: faces };
-  const levels: FaceLevel[] = [base];
+  const base: FaceLevel = { edge, data: faces };
+  const levels: FaceLevel[] = [padLevel(edge, faces)];
   let current = base;
   while (current.edge > 1) {
     current = reduceLevel(current);
-    levels.push(current);
+    levels.push(padLevel(current.edge, current.data));
   }
   return { base, levels };
 }
@@ -572,8 +593,11 @@ function blurFaces(
   edge: number,
   sigma: number,
 ): Float32Array {
-  const base: FaceLevel = { edge, maxIndex: faces.length - 4, data: faces };
-  const sampler = new CubeSampler({ base, levels: [base] });
+  const base: FaceLevel = { edge, data: faces };
+  const sampler = new CubeSampler({
+    base,
+    levels: [padLevel(edge, faces)],
+  });
   const out = new Float32Array(faces.length);
   const scratch = new Float64Array(4),
     sum = new Float64Array(4);

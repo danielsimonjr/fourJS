@@ -1,0 +1,42 @@
+{
+  "usage": "translateNodeOnAxis(node, axis, distance)",
+  "definition": "Changes a node’s authored position along an axis expressed in its local frame.",
+  "details": [
+    "The function rotates the supplied axis by the node’s current rotation.",
+    "The authored scale does not affect the displacement.",
+    "Supply a unit axis when distance must equal the displacement magnitude. The function does not normalize the input axis.",
+    "The function updates the node's live position and returns the node."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Translate a new node along its x axis.",
+      "input": "import { Node, translateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nconst axis = node.position.clone().set(1, 0, 0);\nassert.equal(translateNodeOnAxis(node, axis, 3), node);\nassert.deepEqual(node.position.toArray(), [3, 0, 0]);\nconsole.log(JSON.stringify(node.position.toArray()));",
+      "output": "[3,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The axis follows the node’s current rotation.",
+      "input": "import { Node, translateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 2);\nconst axis = node.position.clone().set(1, 0, 0);\ntranslateNodeOnAxis(node, axis, 3);\nconst p = node.position;\nassert.ok(Math.abs(p.x) < 1e-12 && Math.abs(p.y - 3) < 1e-12);\nassert.equal(p.z, 0);\nconsole.log(JSON.stringify(p.toArray().map((value) => Math.round(value) || 0)));",
+      "output": "[0,3,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Changing a node’s scale does not change its authored displacement.",
+      "input": "import { Node, translateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node(), scaled = new Node();\nscaled.scale.set(8, 2, 3);\nconst axis = node.position.clone().set(1, 0, 0);\ntranslateNodeOnAxis(node, axis, 2);\ntranslateNodeOnAxis(scaled, axis, 2);\nconst values = [node.position.x, scaled.position.x];\nassert.deepEqual(values, [2, 2]);\nconsole.log(JSON.stringify(values));",
+      "output": "[2,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A nonunit axis also scales the distance.",
+      "input": "import { Node, translateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nconst axis = node.position.clone().set(2, 0, 0);\ntranslateNodeOnAxis(node, axis, 3);\nassert.deepEqual(node.position.toArray(), [6, 0, 0]);\nconsole.log(JSON.stringify(node.position.toArray()));",
+      "output": "[6,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["rotateNodeOnAxis", "applyNodeMatrix4", "getNodeWorldPosition"]
+}

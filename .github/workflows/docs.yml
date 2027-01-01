@@ -1,7 +1,7 @@
 name: Docs
 
-# Publishes the §93 documentation site to GitHub Pages: the TypeDoc API
-# reference, the built example applications (the public interactive demos),
+# Publishes the §93 documentation site to GitHub Pages: the API reference
+# (repo-tools api), the TypeDoc API pages, the built example applications (the public interactive demos),
 # and HTML renderings of docs/guides/*.md (Pages serves files; it does not
 # render Markdown, so tools/render-guides.mjs converts them at assemble time).
 #
@@ -74,6 +74,13 @@ jobs:
 
       - name: Build API docs
         run: bun run docs
+
+      # The reference needs only the source and the compiler of the workspace. The pages are
+      # not tracked. docs/reference/content holds the hand-written parts.
+      - name: Build the API reference
+        run: |
+          npm install --global --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/repo-tools" @danielsimonjr/repo-tools@2.18.2
+          "$RUNNER_TEMP/repo-tools/bin/repo-tools" api . --html=_site/reference --source-ref="$GITHUB_SHA"
 
       - name: Configure Pages
         id: pages

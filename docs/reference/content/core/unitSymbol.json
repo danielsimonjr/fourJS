@@ -1,0 +1,45 @@
+{
+  "usage": "unitSymbol(units, quantity)",
+  "definition": "`unitSymbol(units, quantity)` returns the display symbol for a selected physical quantity.",
+  "otherImports": [
+    "import { unitSymbol } from '@danielsimonjr/fourjs/core';",
+    "import { unitSymbol } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`quantity` selects the `length`, `mass`, `time`, or `angle` field.",
+    "The named selectors map to `m`, `cm`, `mm`, `kg`, `g`, `s`, `ms`, `rad`, and `°`.",
+    "A `custom` length or mass has an empty symbol. The application can supply a label."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { SI_UNITS, resolveUnitSystem } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default length symbol.",
+      "input": "const result = unitSymbol(SI_UNITS, 'length');\nassert.deepEqual(result, 'm');\nconsole.log(result);",
+      "output": "m",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the selected mass and angle symbols.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram', angle: 'degree' });\nconst result = [unitSymbol(units, 'mass'), unitSymbol(units, 'angle')];\nassert.deepEqual(result, ['g', '°']);\nconsole.log(result);",
+      "output": "[\"g\",\"°\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Read symbols from several selectors in one record.",
+      "input": "const result = ['length', 'mass', 'time', 'angle'].map(quantity => unitSymbol(SI_UNITS, quantity));\nassert.deepEqual(result, ['m', 'kg', 's', 'rad']);\nconsole.log(result);",
+      "output": "[\"m\",\"kg\",\"s\",\"rad\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Use an application label when the custom symbol is empty.",
+      "input": "const units = resolveUnitSystem({ length: 'custom' });\nconst result = unitSymbol(units, 'length') || 'tile';\nassert.deepEqual(result, 'tile');\nconsole.log(result);",
+      "output": "tile",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["UnitQuantity", "UnitSystem", "formatLength", "formatAngle"]
+}

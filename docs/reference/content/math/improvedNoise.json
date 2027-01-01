@@ -1,0 +1,47 @@
+{
+  "usage": "improvedNoise(x, y, z)",
+  "definition": "`improvedNoise(x, y, z)` evaluates Ken Perlin's deterministic 3D improved gradient noise at coordinates `(x, y, z)`.",
+  "otherImports": [
+    "import { improvedNoise } from '@danielsimonjr/fourjs/math';",
+    "import { improvedNoise } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Uses Ken Perlin's fixed 256-entry reference permutation table, so the same `(x, y, z)` always returns the same number.",
+    "Periodic with period 256 along each axis because lattice indices are masked with `& 255`.",
+    "Interpolates the eight corner gradient dot products using `MathUtils.smootherstep` along each axis.",
+    "Returns 0 at every integer lattice point `(ix, iy, iz)` because the local offset is `(0, 0, 0)` and the fade weights isolate the origin corner.",
+    "Pure and allocation-free."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample deterministic 3D improved noise at a fractional coordinate.",
+      "input": "const a = improvedNoise(0.5, 0.25, 0.75);\nconst b = improvedNoise(0.5, 0.25, 0.75);\nassert.equal(a, b);\nassert.ok(Math.abs(a - -0.409879) < 1e-6);\nconsole.log(a.toFixed(6));",
+      "output": "-0.409879",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Works for negative and large coordinates and is periodic with period 256 on every axis.",
+      "input": "const p0 = improvedNoise(-1.3, 2.7, 0.4);\nconst p256 = improvedNoise(-1.3 + 256, 2.7 + 256, 0.4 - 256);\nassert.ok(Math.abs(p0 - p256) < 1e-12);\nconsole.log(Math.abs(p0 - p256).toFixed(12));",
+      "output": "0.000000000000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every integer lattice coordinate evaluates to exactly 0.",
+      "input": "const vals = [[0, 0, 0], [1, 2, 3], [-4, 7, -9]].map(([x, y, z]) => improvedNoise(x, y, z));\nassert.deepEqual(vals, [0, 0, 0]);\nconsole.log(vals);",
+      "output": "[0,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Sampling only at integer coordinates yields an all-zero field; scale inputs by a non-integer frequency or add a fractional offset.",
+      "input": "const atInt = improvedNoise(5, 5, 5);\nconst shifted = improvedNoise(5.37, 5.19, 5.73);\nassert.equal(atInt, 0);\nassert.ok(Math.abs(shifted - 0.014956) < 1e-6);\nconsole.log(atInt, shifted.toFixed(6));",
+      "output": "0 0.014956",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["SimplexNoise", "MathUtils"]
+}

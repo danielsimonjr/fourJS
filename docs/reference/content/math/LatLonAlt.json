@@ -1,0 +1,51 @@
+{
+  "usage": "{ lat: number; lon: number; alt: number }",
+  "definition": "`LatLonAlt` extends `LatLon` with `alt`, the ellipsoidal height measured along the geodetic normal in the same units as the ellipsoid's `semiMajorAxis`.",
+  "otherImports": [
+    "import type { LatLonAlt } from '@danielsimonjr/fourjs/math';",
+    "import type { LatLonAlt } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The interface exists only at compile time and defines `lat` (radians), `lon` (east-positive radians), and `alt` (height above the reference ellipsoid in ellipsoid units, meters for `Wgs84Ellipsoid`).",
+    "`ecefFromLatLonAlt` reads a `Readonly<LatLonAlt>`, and `latLonAltFromEcef` writes into a `LatLonAlt` destination.",
+    "`latLonFromDegrees(latitude, longitude, out)` accepts a `LatLonAlt` object and updates `lat` and `lon` without modifying `alt`."
+  ],
+  "exampleImports": "import { ecefFromLatLonAlt, latLonAltFromEcef, latLonFromDegrees, Wgs84Ellipsoid } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Round-trip a `LatLonAlt` position through ECEF on WGS 84.",
+      "input": "const input = latLonFromDegrees(30, -97, { lat: 0, lon: 0, alt: 250 });\nconst ecef = ecefFromLatLonAlt(input, Wgs84Ellipsoid, { x: 0, y: 0, z: 0 });\nconst back = latLonAltFromEcef(ecef, Wgs84Ellipsoid, { lat: 0, lon: 0, alt: 0 });\nassert.ok(Math.abs(back.lat - input.lat) < 1e-12);\nassert.ok(Math.abs(back.lon - input.lon) < 1e-12);\nassert.ok(Math.abs(back.alt - 250) < 1e-6);\nconsole.log(back.alt.toFixed(3));",
+      "output": "250.000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Negative `alt` places a point below the reference ellipsoid surface.",
+      "input": "const below = { lat: 0, lon: 0, alt: -1000 };\nconst ecef = ecefFromLatLonAlt(below, Wgs84Ellipsoid, { x: 0, y: 0, z: 0 });\nassert.equal(ecef.x, Wgs84Ellipsoid.semiMajorAxis - 1000);\nconsole.log(ecef.x);",
+      "output": "6377137",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`latLonFromDegrees` preserves the `alt` field when converting degrees into a `LatLonAlt`.",
+      "input": "const pos = { lat: 0, lon: 0, alt: 420 };\nlatLonFromDegrees(0, 180, pos);\nassert.equal(pos.alt, 420);\nassert.ok(Math.abs(pos.lon - Math.PI) < 1e-12);\nconsole.log(pos.alt, pos.lon.toFixed(6));",
+      "output": "420 3.141593",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`alt` is ellipsoidal height in the ellipsoid's axis units (meters for `Wgs84Ellipsoid`), not mean-sea-level geoid height and not kilometers.",
+      "input": "const pos = { lat: 0, lon: 0, alt: 100 };\nconst p = ecefFromLatLonAlt(pos, Wgs84Ellipsoid, { x: 0, y: 0, z: 0 });\nconst delta = p.x - Wgs84Ellipsoid.semiMajorAxis;\nassert.equal(delta, 100);\nconsole.log(delta);",
+      "output": "100",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LatLon",
+    "Wgs84Ellipsoid",
+    "ecefFromLatLonAlt",
+    "latLonAltFromEcef",
+    "LocalTangentFrame"
+  ]
+}
