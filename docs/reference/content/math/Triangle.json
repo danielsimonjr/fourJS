@@ -1,0 +1,47 @@
+{
+  "usage": "new Triangle(a, b, c)",
+  "definition": "Represents a triangle from three ordered vertices.",
+  "details": [
+    "The constructor stores the supplied vertex vectors.",
+    "`getArea` returns an unsigned area and `getNormal` follows vertex order.",
+    "`getBarycoord` computes weights in vertex order for the projected point.",
+    "`containsPoint` tests the projection onto the triangle plane, including edges."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the area of a right triangle.",
+      "input": "import { Triangle, Vector3 } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 3, 0));\nconst area = triangle.getArea();\nassert.equal(area, 6);\nconsole.log(area);",
+      "output": "6",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Project a point above the plane to find its barycentric coordinates.",
+      "input": "import { Triangle, Vector3 } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(2, 0, 0), new Vector3(0, 2, 0));\nconst weights = new Vector3();\nassert.equal(triangle.getBarycoord(new Vector3(0.5, 0.5, 3), weights), weights);\nassert.deepEqual(weights.toArray(), [0.5, 0.25, 0.25]);\nconsole.log(JSON.stringify(weights.toArray()));",
+      "output": "[0.5,0.25,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reversing the winding reverses the normal and preserves area.",
+      "input": "import { Triangle, Vector3 } from '@danielsimonjr/fourjs/math';\nconst a = new Vector3(), b = new Vector3(2, 0, 0), c = new Vector3(0, 2, 0);\nconst forward = new Triangle(a, b, c), reversed = new Triangle(a, c, b);\nconst values = [forward.getNormal(new Vector3()).z, reversed.getNormal(new Vector3()).z, forward.getArea(), reversed.getArea()];\nassert.deepEqual(values, [1, -1, 2, 2]);\nconsole.log(JSON.stringify(values));",
+      "output": "[1,-1,2,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Collinear vertices have zero area and no barycentric coordinates.",
+      "input": "import { Triangle, Vector3 } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst area = triangle.getArea();\nassert.equal(area, 0);\nassert.equal(triangle.getBarycoord(new Vector3(), new Vector3()), null);\nconsole.log(area);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Vector3",
+    "Plane",
+    "boxIntersectsTriangle",
+    "rayTriangleParameter"
+  ]
+}

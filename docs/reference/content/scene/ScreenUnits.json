@@ -1,0 +1,41 @@
+{
+  "usage": "ScreenUnits",
+  "definition": "Selects logical pixels or device pixels as the world unit for a ScreenCamera.",
+  "details": [
+    "The accepted values are `\"logical\"` and `\"physical\"`.",
+    "The camera stores its width and height in logical pixels in both modes.",
+    "The physical mode multiplies the visible width and height by the resolution."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Use the same surface size with both unit modes.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst size = { width: 8, height: 4, resolution: 2 };\nconst logical = new ScreenCamera({ ...size, units: 'logical' });\nconst physical = new ScreenCamera({ ...size, units: 'physical' });\nconst result = [logical.pixelWidth, logical.pixelHeight, physical.pixelWidth, physical.pixelHeight];\nassert.deepEqual(result, [8, 4, 16, 8]);\nconsole.log(JSON.stringify(result));",
+      "output": "[8,4,16,8]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a fractional ratio with physical units.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, resolution: 1.5, units: 'physical' });\nconst result = [camera.width, camera.height, camera.pixelWidth, camera.pixelHeight];\nassert.deepEqual(result, [8, 4, 12, 6]);\nconsole.log(JSON.stringify(result));",
+      "output": "[8,4,12,6]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Read the mode used by default.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera();\nconst result = camera.units;\nassert.equal(result, 'logical');\nconsole.log(JSON.stringify(result));",
+      "output": "\"logical\"",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Apply a unit change to the projection explicitly.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, resolution: 2 });\ncamera.units = 'physical';\nconst before = camera.projectionMatrix.elements[0];\ncamera.updateProjectionMatrix();\nconst result = [before, camera.projectionMatrix.elements[0]];\nassert.deepEqual(result, [0.25, 0.125]);\nconsole.log(JSON.stringify(result));",
+      "output": "[0.25,0.125]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["SCREEN_UNITS", "DEFAULT_SCREEN_UNITS", "ScreenCamera"]
+}

@@ -1,0 +1,44 @@
+{
+  "usage": "applyLayers(root, layers)",
+  "definition": "Overwrite the layer mask of the root and each of its descendants with the supplied mask.",
+  "otherImports": [
+    "import { applyLayers } from '@danielsimonjr/fourjs/scene';",
+    "import { applyLayers } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The function validates the mask before writing to the root.",
+    "The walk visits the root first, then visits each child subtree in array order."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { layerMask } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Assign a mask to a root with no children.",
+      "input": "const root = { layers: 1, children: [] };\napplyLayers(root, 2);\nconst result = root.layers;\nassert.deepEqual(result, 2);\nconsole.log(result);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Apply one mask through a three-level tree.",
+      "input": "const leaf = { layers: 4, children: [] };\nconst child = { layers: 1, children: [leaf] };\nconst root = { layers: 8, children: [child] };\napplyLayers(root, 2);\nconst result = [root.layers, child.layers, leaf.layers];\nassert.deepEqual(result, [2,2,2]);\nconsole.log(result);",
+      "output": "[2,2,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Build a mask from a layer name before applying it.",
+      "input": "const root = { layers: 1, children: [] };\napplyLayers(root, layerMask('overlay'));\nconst result = root.layers;\nassert.deepEqual(result, 2);\nconsole.log(result);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An invalid mask raises an error before the write.",
+      "input": "const root = { layers: 1, children: [] };\nassert.throws(() => applyLayers(root, 1.5), { code: 'INVALID_SCENE_GRAPH' });\nassert.equal(root.layers, 1);\nconsole.log(root.layers);",
+      "output": "1",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["LayeredNode", "layerMask", "assertLayerMask"]
+}

@@ -1,0 +1,53 @@
+{
+  "usage": "new SplitSimulation<Input>(create, length, allowShared?)",
+  "definition": "`SplitSimulation<Input>` drives a single stateful simulation worker one step at a time, passing a `Float64Array` state buffer across the worker boundary and returning an independent snapshot copy after each step.",
+  "otherImports": [
+    "import { SplitSimulation } from '@danielsimonjr/fourjs/core';",
+    "import { SplitSimulation } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Validates `length` as a positive safe integer (`Number.isSafeInteger(length) && length >= 1`), throwing `RangeError` otherwise. The worker is created lazily on the first `step()` call via an internal `WorkerPool` with `limit = 1`.",
+    "Allocates a `SharedArrayBuffer`-backed `Float64Array(length)` when `allowShared` is `true` (default), `globalThis.crossOriginIsolated !== false`, and `SharedArrayBuffer` is available; otherwise allocates a transferable `ArrayBuffer`-backed `Float64Array(length)`. `shared` reports whether the active state buffer is not an `ArrayBuffer`.",
+    "`step(input)` sends a `SimulationStep<Input>` (`{ input, state }`), transferring `[state.buffer]` only when `state.buffer instanceof ArrayBuffer`. Each step must be awaited before the next; overlapping calls reject with `Error(\"Await the previous simulation step\")`, and calls after disposal reject with `Error(\"Simulation disposed\")`.",
+    "Validates the worker reply: it must be a `Float64Array` of the exact `length` with the same buffer kind (`ArrayBuffer` vs `SharedArrayBuffer`) as `shared`. Otherwise `step()` throws `TypeError(\"Invalid simulation worker reply\")`. Replies are not correlated to steps by id, so the worker must post exactly one `message` per successful step; an extra message arriving while a later step is pending can resolve that step with the wrong reply if its type, length, and buffer kind match.",
+    "On success, updates internal state to the returned array and resolves to `result.slice()`, giving the host an isolated `ArrayBuffer`-backed snapshot that remains safe across later steps. Any failure after a step has started (worker creation, `postMessage`, worker error, or invalid reply) calls `dispose()` before rethrowing so a failed step terminates the stream instead of silently resetting worker state. The pre-step `\"Simulation disposed\"` and `\"Await the previous simulation step\"` rejections do not call `dispose()` or disturb an in-flight step. An `error` or `messageerror` event emitted while no step is pending does not dispose the simulation; `WorkerPool` discards that worker and the next `step()` creates a fresh one.",
+    "`dispose()` marks the simulation disposed and disposes its internal `WorkerPool`, terminating the worker and rejecting any in-flight step with `Error(\"Worker pool disposed.\")`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Step a split simulation with transferable storage (`allowShared = false`) and inspect the returned snapshot.",
+      "input": "function makeWorker() {\n  const listeners = { message: [] };\n  return {\n    addEventListener(type, fn) { if (listeners[type]) listeners[type].push(fn); },\n    postMessage({ input, state }) {\n      state[0] += input.dt * state[1];\n      for (const fn of listeners.message) fn({ data: state });\n    },\n    terminate() {}\n  };\n}\nconst sim = new SplitSimulation(makeWorker, 2, false);\nassert.equal(sim.shared, false);\nconst s1 = await sim.step({ dt: 0.5 });\nassert.equal(s1.length, 2);\nassert.equal(s1.buffer instanceof ArrayBuffer, true);\nassert.deepEqual(Array.from(s1), [0, 0]);\nsim.dispose();\nconsole.log(sim.shared, Array.from(s1));",
+      "output": "false [0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Retain earlier snapshots across multiple steps while the worker mutates the persistent state buffer.",
+      "input": "function makeAccumulatorWorker() {\n  const listeners = { message: [] };\n  let initialized = false;\n  return {\n    addEventListener(type, fn) { if (listeners[type]) listeners[type].push(fn); },\n    postMessage({ input, state }) {\n      if (!initialized) { state[0] = 10; state[1] = 2; initialized = true; }\n      state[0] += input * state[1];\n      queueMicrotask(() => {\n        for (const fn of listeners.message) fn({ data: state });\n      });\n    },\n    terminate() {}\n  };\n}\nconst sim = new SplitSimulation(makeAccumulatorWorker, 2, false);\nconst snap1 = await sim.step(1);\nconst snap2 = await sim.step(3);\nassert.deepEqual(Array.from(snap1), [12, 2]);\nassert.deepEqual(Array.from(snap2), [18, 2]);\nassert.notEqual(snap1, snap2);\nsim.dispose();\nconsole.log(Array.from(snap1), Array.from(snap2));",
+      "output": "[12,2] [18,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With `allowShared = true` (default) when `SharedArrayBuffer` is available and `globalThis.crossOriginIsolated !== false`, `shared` is `true` while `step()` still returns an `ArrayBuffer`-backed snapshot slice.",
+      "input": "const transfers = [];\nfunction makeWorker() {\n  const listeners = { message: [] };\n  return {\n    addEventListener(type, fn) { if (listeners[type]) listeners[type].push(fn); },\n    postMessage({ input, state }, transfer) {\n      transfers.push(transfer.length);\n      state[0] = input;\n      for (const fn of listeners.message) fn({ data: state });\n    },\n    terminate() {}\n  };\n}\nconst sim = new SplitSimulation(makeWorker, 1, true);\nconst snap = await sim.step(42);\nassert.equal(sim.shared, true);\nassert.equal(snap.buffer instanceof ArrayBuffer, true);\nassert.equal(snap[0], 42);\nassert.equal(transfers[0], 0);\nsim.dispose();\nconsole.log(sim.shared, snap[0], transfers[0]);",
+      "output": "true 42 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An invalid worker reply throws `TypeError` and disposes the simulation, causing subsequent `step()` calls to fail.",
+      "input": "let terminated = 0;\nfunction makeBadWorker() {\n  const listeners = { message: [] };\n  return {\n    addEventListener(type, fn) { if (listeners[type]) listeners[type].push(fn); },\n    postMessage() {\n      for (const fn of listeners.message) fn({ data: new Float64Array(99) });\n    },\n    terminate() { terminated += 1; }\n  };\n}\nconst sim = new SplitSimulation(makeBadWorker, 2, false);\nlet firstErr = '';\nlet secondErr = '';\ntry { await sim.step(1); } catch (e) { firstErr = e.name + ': ' + e.message; }\ntry { await sim.step(2); } catch (e) { secondErr = e.message; }\nassert.equal(firstErr, 'TypeError: Invalid simulation worker reply');\nassert.equal(secondErr, 'Simulation disposed');\nassert.equal(terminated, 1);\nconsole.log(firstErr, '|', secondErr, '|', terminated);",
+      "output": "TypeError: Invalid simulation worker reply | Simulation disposed | 1",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["SimulationStep", "WorkerPool", "PoolWorker"],
+  "members": {
+    "shared": "Read-only boolean indicating whether the state `Float64Array` uses shared (`SharedArrayBuffer`) storage rather than a transferable `ArrayBuffer`.",
+    "step": "Advances the simulation by one step with `input`, validates the returned `Float64Array`, and resolves to a detached `slice()` snapshot.",
+    "dispose": "Marks the simulation disposed, terminates the underlying worker, and rejects any pending step."
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "usage": "getNodeWorldScale(node, out)",
+  "definition": "Writes the basis lengths from a node’s resolved world matrix and assigns a reflection’s negative sign to x.",
+  "details": [
+    "The function uses a signed decomposition of the current world matrix.",
+    "The lengths come from the world basis, so parent transforms can affect them.",
+    "The function writes to the supplied destination vector and returns it."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the scale of an unparented node.",
+      "input": "import { Node, getNodeWorldScale } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.scale.set(2, 3, 4);\nconst out = node.position.clone();\nassert.equal(getNodeWorldScale(node, out), out);\nassert.deepEqual(out.toArray(), [2, 3, 4]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[2,3,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the combination of parent and child scales when their axes align.",
+      "input": "import { Node, getNodeWorldScale } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nparent.scale.set(2, 3, 4);\nnode.scale.set(3, 2, 0.5);\nconst out = getNodeWorldScale(node, node.position.clone());\nassert.deepEqual(out.toArray(), [6, 6, 2]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[6,6,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare a world basis length with the corresponding signed scale magnitude.",
+      "input": "import { Node, getNodeWorldScale, resolveWorldTransform } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.scale.set(2, 3, 4);\nconst out = getNodeWorldScale(node, node.position.clone());\nconst matrix = resolveWorldTransform(node);\nconst length = Math.hypot(...Array.from(matrix.elements.slice(4, 7)));\nassert.equal(length, 3);\nassert.equal(Math.abs(out.y), length);\nconsole.log(length);",
+      "output": "3",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A reflection authored on y appears as a negative x in the reported world scale.",
+      "input": "import { Node, getNodeWorldScale } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.scale.set(2, -3, 4);\nconst out = getNodeWorldScale(node, node.position.clone());\nassert.deepEqual(out.toArray(), [-2, 3, 4]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[-2,3,4]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getNodeWorldPosition",
+    "getNodeWorldQuaternion",
+    "resolveWorldTransform"
+  ]
+}

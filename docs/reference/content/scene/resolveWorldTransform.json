@@ -1,0 +1,44 @@
+{
+  "usage": "resolveWorldTransform(node, out?)",
+  "definition": "Resolve one node's world matrix and return the matrix or a copy in the supplied output.",
+  "otherImports": [
+    "import { resolveWorldTransform } from '@danielsimonjr/fourjs/scene';",
+    "import { resolveWorldTransform } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The resolver checks ancestors before the node. The node's descendants are outside this call.",
+    "With no output argument, the result is the node's live `worldMatrix`. Pass an output matrix to keep a copy."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group, resolveWorldTransforms } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Resolve the combined parent and child translation.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nroot.position.set(3, 0, 0);\nchild.position.set(2, 0, 0);\nconst result = resolveWorldTransform(child).elements[12];\nassert.deepEqual(result, 5);\nconsole.log(result);",
+      "output": "5",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The result without an output argument is the stored matrix.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nconst result = resolveWorldTransform(child) === child.transform.worldMatrix;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A single-node query and a subtree pass share resolved transforms.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nresolveWorldTransform(child);\nconst result = resolveWorldTransforms(root).recomputed;\nassert.deepEqual(result, 0);\nconsole.log(result);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The node's live matrix changes on the next resolution.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nchild.position.set(2, 0, 0);\nconst live = resolveWorldTransform(child);\nchild.position.set(7, 0, 0);\nresolveWorldTransform(child);\nconst result = live.elements[12];\nassert.deepEqual(result, 7);\nconsole.log(result);",
+      "output": "7",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["resolveWorldTransforms", "Transform", "WorldTransformStats"]
+}

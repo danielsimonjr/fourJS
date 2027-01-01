@@ -1,0 +1,44 @@
+{
+  "usage": "FourErrorCode",
+  "definition": "`FourErrorCode` is the string literal union of machine-readable error codes carried by `FourError.code`.",
+  "otherImports": [
+    "import type { FourErrorCode } from '@danielsimonjr/fourjs/core';",
+    "import type { FourErrorCode } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Contains 13 engine error codes: `\"RENDERER_INITIALIZATION_FAILED\"`, `\"UNSUPPORTED_GPU_FEATURE\"`, `\"ASSET_LOAD_FAILED\"`, `\"SHADER_COMPILATION_FAILED\"`, `\"CONTEXT_LOST\"`, `\"DEVICE_LOST\"`, `\"INVALID_SCENE_GRAPH\"`, `\"INVALID_APPLICATION_STATE\"`, `\"INVALID_RENDER_GRAPH\"`, `\"PHYSICS_SOLVER_FAILED\"`, `\"SERIALIZATION_VERSION_MISMATCH\"`, `\"UNTRUSTED_INPUT_REJECTED\"`, and `\"NOT_IMPLEMENTED\"`.",
+    "Defined as one union in `packages/core/src/errors.ts` (the engine's current vocabulary, extended there as needed) so typos are caught at compile time while callers can branch on `error.code` without parsing error messages."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { FourError } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Construct a `FourError` with a `FourErrorCode` and dispatch on `error.code`.",
+      "input": "const err = new FourError('ASSET_LOAD_FAILED', 'Texture missing');\nassert.equal(err.code, 'ASSET_LOAD_FAILED');\nconsole.log(err.code);",
+      "output": "ASSET_LOAD_FAILED",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Each code, such as `INVALID_RENDER_GRAPH` or `UNTRUSTED_INPUT_REJECTED`, is preserved on the constructed error.",
+      "input": "const codes = ['INVALID_RENDER_GRAPH', 'UNTRUSTED_INPUT_REJECTED', 'NOT_IMPLEMENTED'];\nconst labels = codes.map((code) => {\n  const err = new FourError(code, 'detail');\n  return err.code;\n});\nassert.deepEqual(labels, codes);\nconsole.log(labels);",
+      "output": "[\"INVALID_RENDER_GRAPH\",\"UNTRUSTED_INPUT_REJECTED\",\"NOT_IMPLEMENTED\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Verify `FourError` stores the exact `FourErrorCode` string on its `code` property.",
+      "input": "const err = new FourError('DEVICE_LOST', 'GPU reset');\nassert.equal(typeof err.code, 'string');\nassert.equal(err.code, 'DEVICE_LOST');\nconsole.log(err.code, err.name);",
+      "output": "DEVICE_LOST FourError",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`FourErrorCode` is a compile-time TypeScript union; at runtime `new FourError(...)` stores whatever string is passed without runtime enum validation.",
+      "input": "const err = new FourError('CUSTOM_CODE', 'untyped caller');\nassert.equal(err.code, 'CUSTOM_CODE');\nconsole.log(err.code);",
+      "output": "CUSTOM_CODE",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["FourError", "FourErrorOptions", "isFourError"]
+}

@@ -1,0 +1,41 @@
+{
+  "usage": "rotateNodeOnAxis(node, axis, radians, frame = \"local\")",
+  "definition": "Updates a node’s authored orientation using an axis expressed in the node’s frame or its parent’s frame.",
+  "details": [
+    "The angle is in radians and the rotation defaults to the local frame.",
+    "The local frame postmultiplies the node’s current rotation. The parent frame premultiplies it.",
+    "The function updates the node’s live rotation and returns the node."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Rotate a new node by a quarter turn around z.",
+      "input": "import { Node, rotateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nconst axis = node.position.clone().set(0, 0, 1);\nassert.equal(rotateNodeOnAxis(node, axis, Math.PI / 2), node);\nconst vector = node.position.clone().set(1, 0, 0).applyQuaternion(node.rotation);\nassert.ok(Math.abs(vector.x) < 1e-12 && Math.abs(vector.y - 1) < 1e-12);\nassert.equal(vector.z, 0);\nconsole.log(JSON.stringify(vector.toArray().map((value) => Math.round(value) || 0)));",
+      "output": "[0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a parent-frame axis on a node that already has a rotation.",
+      "input": "import { Node, rotateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 2);\nconst axis = node.position.clone().set(1, 0, 0);\nrotateNodeOnAxis(node, axis, Math.PI / 2, \"parent\");\nconst vector = node.position.clone().set(0, 1, 0).applyQuaternion(node.rotation);\nassert.ok(Math.abs(vector.x + 1) < 1e-12 && Math.abs(vector.y) < 1e-12 && Math.abs(vector.z) < 1e-12);\nconsole.log(JSON.stringify(vector.toArray().map((value) => Math.round(value) || 0)));",
+      "output": "[-1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The default frame gives the same rotation as an explicit local frame.",
+      "input": "import { Node, rotateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node(), other = new Node();\nnode.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 2);\nother.rotation.copy(node.rotation);\nconst axis = node.position.clone().set(1, 0, 0);\nrotateNodeOnAxis(node, axis, Math.PI / 2);\nrotateNodeOnAxis(other, axis, Math.PI / 2, \"local\");\nconst same = node.rotation.equals(other.rotation);\nassert.equal(same, true);\nconsole.log(same);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The same axis in two frames can give different orientations.",
+      "input": "import { Node, rotateNodeOnAxis } from '@danielsimonjr/fourjs/scene';\nconst node = new Node(), other = new Node();\nnode.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 2);\nother.rotation.copy(node.rotation);\nconst axis = node.position.clone().set(1, 0, 0);\nrotateNodeOnAxis(node, axis, Math.PI / 2);\nrotateNodeOnAxis(other, axis, Math.PI / 2, \"parent\");\nconst direction = node.position.clone().set(0, 1, 0);\nconst local = direction.clone().applyQuaternion(node.rotation);\nconst parent = direction.clone().applyQuaternion(other.rotation);\nassert.ok(Math.abs(local.z - 1) < 1e-12);\nassert.ok(Math.abs(parent.x + 1) < 1e-12);\nconsole.log(JSON.stringify([Math.round(local.z), Math.round(parent.x)]));",
+      "output": "[1,-1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["translateNodeOnAxis", "getNodeWorldQuaternion", "Node"]
+}

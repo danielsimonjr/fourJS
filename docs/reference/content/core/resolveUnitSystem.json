@@ -1,0 +1,52 @@
+{
+  "usage": "resolveUnitSystem(init?)",
+  "definition": "`resolveUnitSystem(init?)` fills and validates a unit system and returns its frozen record.",
+  "otherImports": [
+    "import { resolveUnitSystem } from '@danielsimonjr/fourjs/core';",
+    "import { resolveUnitSystem } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "With no input, the function returns the shared `SI_UNITS` object.",
+    "An input object can set any selector and either scale factor. Omitted fields take their `SI_UNITS` values.",
+    "Unsupported selectors and scale factors that are nonfinite or at most zero throw `FourError` with code `INVALID_APPLICATION_STATE`.",
+    "The result and its nested `scale` are frozen."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set a display angle and keep the default length selector.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = [units.angle, units.length];\nassert.deepEqual(result, ['degree', 'meter']);\nconsole.log(result);",
+      "output": "[\"degree\",\"meter\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set only the length scale and inspect both resolved scales.",
+      "input": "const units = resolveUnitSystem({ scale: { lengthToMeters: 0.01 } });\nconst result = units.scale;\nassert.deepEqual(result, { lengthToMeters: 0.01, massToKilograms: 1 });\nconsole.log(result);",
+      "output": "{\"lengthToMeters\":0.01,\"massToKilograms\":1}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the shared default with a newly resolved frozen record.",
+      "input": "const other = resolveUnitSystem({});\nconst result = [resolveUnitSystem() === SI_UNITS, other === SI_UNITS, Object.isFrozen(other), Object.isFrozen(other.scale)];\nassert.deepEqual(result, [true, false, true, true]);\nconsole.log(result);",
+      "output": "[true,false,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a negative world mass scale.",
+      "input": "assert.throws(() => resolveUnitSystem({ scale: { massToKilograms: -1 } }), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UnitSystem",
+    "UnitSystemInit",
+    "UnitScale",
+    "SI_UNITS",
+    "FourError"
+  ]
+}

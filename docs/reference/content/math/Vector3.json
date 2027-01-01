@@ -1,0 +1,42 @@
+{
+  "usage": "new Vector3(x, y, z)",
+  "definition": "Stores three mutable numeric components for points and vectors.",
+  "details": [
+    "The constructor assigns each component and defaults omitted components to zero.",
+    "`add` writes the component-wise sum into the receiver and returns it.",
+    "`dot` returns a scalar and leaves the components unchanged.",
+    "When the squared length is positive, finite, and in the normal floating-point range, `normalize` scales the vector to approximately unit length. A zero vector stays zero."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add a displacement to a point.",
+      "input": "import { Vector3 } from '@danielsimonjr/fourjs/math';\nconst point = new Vector3(1, 2, 3);\nassert.equal(point.add(new Vector3(4, -2, 1)), point);\nconst coordinates = point.toArray();\nassert.deepEqual(coordinates, [5, 0, 4]);\nconsole.log(JSON.stringify(coordinates));",
+      "output": "[5,0,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Apply an affine translation to a point.",
+      "input": "import { Matrix4, Vector3 } from '@danielsimonjr/fourjs/math';\nconst transform = new Matrix4().makeTranslation(10, 0, -2);\nconst point = new Vector3(1, 2, 3).applyMatrix4(transform).toArray();\nassert.deepEqual(point, [11, 2, 1]);\nconsole.log(JSON.stringify(point));",
+      "output": "[11,2,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare squared length with the dot product of the vector with itself.",
+      "input": "import { Vector3 } from '@danielsimonjr/fourjs/math';\nconst vector = new Vector3(2, 3, 6);\nconst squaredLength = vector.lengthSq();\nassert.equal(squaredLength, 49);\nassert.equal(squaredLength, vector.dot(vector));\nassert.equal(vector.length(), 7);\nconsole.log(squaredLength);",
+      "output": "49",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Normalizing zero leaves the length at zero.",
+      "input": "import { Vector3 } from '@danielsimonjr/fourjs/math';\nconst vector = new Vector3().normalize();\nassert.deepEqual(vector.toArray(), [0, 0, 0]);\nassert.equal(vector.length(), 0);\nconsole.log(vector.length());",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Vector2", "Vector4", "Matrix4", "Quaternion"]
+}

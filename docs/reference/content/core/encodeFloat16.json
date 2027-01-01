@@ -1,0 +1,47 @@
+{
+  "usage": "encodeFloat16(value)",
+  "definition": "`encodeFloat16(value)` encodes a JavaScript number as an IEEE 754 binary16 (half-precision float) stored in an unsigned 16-bit integer, using round-to-nearest-even and finite overflow saturation.",
+  "otherImports": [
+    "import { encodeFloat16 } from '@danielsimonjr/fourjs/core';",
+    "import { encodeFloat16 } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "First rounds `value` to binary32 via a module-level `Float32Array(1)`, then converts the 32-bit pattern to binary16.",
+    "Finite values whose magnitude exceeds the binary16 maximum (`65504`, including finite doubles that overflow binary32 to `±Infinity`) saturate to `0x7bff` (`+65504`) or `0xfbff` (`-65504`) rather than encoding as infinity.",
+    "True `Infinity` and `-Infinity` encode to `0x7c00` and `0xfc00`. `NaN` encodes to quiet NaN (`sign | 0x7e00`).",
+    "Subnormals (`binary32` exponent in `[102, 112]`) use round-to-nearest-even; smaller magnitudes (`exponent < 102`) flush to signed zero (`0x0000` or `0x8000`).",
+    "Rounding happens twice (binary64 to binary32, then binary32 to binary16), so a result can differ from rounding the double directly: `1 + 2^-11 + 2^-40` encodes as `0x3c00`, not `0x3c01`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { decodeFloat16 } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode `1.0`, `-2.0`, and `0.5` to their 16-bit IEEE 754 bit patterns.",
+      "input": "const one = encodeFloat16(1.0);\nconst negTwo = encodeFloat16(-2.0);\nconst half = encodeFloat16(0.5);\nassert.equal(one, 0x3c00);\nassert.equal(negTwo, 0xc000);\nassert.equal(half, 0x3800);\nconsole.log(one.toString(16), negTwo.toString(16), half.toString(16));",
+      "output": "3c00 c000 3800",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Encode signed zeros, subnormals, infinities, and `NaN`.",
+      "input": "const negZero = encodeFloat16(-0);\nconst minSub = encodeFloat16(2 ** -24);\nconst posInf = encodeFloat16(Infinity);\nconst nanBits = encodeFloat16(NaN);\nassert.equal(negZero, 0x8000);\nassert.equal(minSub, 0x0001);\nassert.equal(posInf, 0x7c00);\nassert.equal((nanBits & 0x7fff), 0x7e00);\nconsole.log(negZero.toString(16), minSub.toString(16), posInf.toString(16), (nanBits & 0x7fff).toString(16));",
+      "output": "8000 1 7c00 7e00",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Values exactly representable in binary16, including signed zero, round-trip unchanged through `decodeFloat16(encodeFloat16(x))`.",
+      "input": "const samples = [0, -0, 0.25, 1.5, -10.5, 65504];\nconst roundTripped = samples.map((x) => decodeFloat16(encodeFloat16(x)));\nfor (let i = 0; i < samples.length; i++) {\n  assert.equal(Object.is(roundTripped[i], samples[i]), true);\n}\nconsole.log(roundTripped, Object.is(roundTripped[1], -0));",
+      "output": "[0,0,0.25,1.5,-10.5,65504] true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Finite overflow saturates to `±65504` (`0x7bff`/`0xfbff`) instead of `±Infinity`, and `1e40` (which overflows float32) also saturates because `Number.isFinite(value)` is checked.",
+      "input": "const satSmall = encodeFloat16(100000);\nconst satHuge = encodeFloat16(1e40);\nconst satNeg = encodeFloat16(-1e40);\nassert.equal(satSmall, 0x7bff);\nassert.equal(satHuge, 0x7bff);\nassert.equal(satNeg, 0xfbff);\nassert.equal(decodeFloat16(satHuge), 65504);\nassert.equal(decodeFloat16(satNeg), -65504);\nconsole.log(satSmall.toString(16), satHuge.toString(16), decodeFloat16(satNeg));",
+      "output": "7bff 7bff -65504",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["decodeFloat16"]
+}

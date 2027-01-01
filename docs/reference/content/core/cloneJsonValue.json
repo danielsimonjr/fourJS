@@ -1,0 +1,47 @@
+{
+  "usage": "cloneJsonValue(value, path = \"value\")",
+  "definition": "`cloneJsonValue(value, path?)` validates that `value` is lossless JSON and returns a deep-frozen copy of it.",
+  "otherImports": [
+    "import { cloneJsonValue } from '@danielsimonjr/fourjs/core';",
+    "import { cloneJsonValue } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Normalizes `-0` to `0` at every nesting level and freezes every cloned array and plain object (`Object.prototype` or `null` prototype).",
+    "Uses `path` (default `\"value\"`) as the root prefix in dotted/bracketed error messages (for example `metadata.items[0]`).",
+    "Throws `TypeError` for non-finite numbers (`NaN`, `Infinity`, `-Infinity`), non-JSON primitives (`undefined`, `function`, `symbol`, `bigint`), own properties with value `undefined`, non-plain objects (`Date`, `Map`, class instances), circular references, and own `\"__proto__\"` keys.",
+    "Enforces a fixed nesting ceiling of `1024` levels (counting the root object as level 1; note `null` leaves bypass the depth check). Deeper non-null values throw `FourError` with code `\"UNTRUSTED_INPUT_REJECTED\"` (not `TypeError`) and `context: { limitName: \"maximumDepth\", limit: 1024, path }`.",
+    "Symbol-keyed and non-enumerable properties, and non-index properties on arrays, are left out of the copy without an error. A hole in an array is rejected as `undefined`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { isFourError } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Deep-clone and freeze an object so mutations on the source do not affect the snapshot.",
+      "input": "const src = { position: [-0, 2, 3], meta: { id: 7 } };\nconst snap = cloneJsonValue(src);\nsrc.position[1] = 99;\nsrc.meta.id = 8;\nassert.equal(Object.is(snap.position[0], 0), true);\nassert.equal(snap.position[1], 2);\nassert.equal(snap.meta.id, 7);\nassert.equal(Object.isFrozen(snap) && Object.isFrozen(snap.position), true);\nconsole.log(snap);",
+      "output": "{\"position\":[0,2,3],\"meta\":{\"id\":7}}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Accepts null-prototype objects and reports the custom `path` in `TypeError` messages for invalid nested values.",
+      "input": "const nullProto = Object.assign(Object.create(null), { ok: 1 });\nconst copied = cloneJsonValue(nullProto);\nassert.equal(copied.ok, 1);\nlet msg = '';\ntry {\n  cloneJsonValue({ a: [new Date()] }, 'meta');\n} catch (e) {\n  msg = e.message;\n}\nassert.equal(msg.startsWith('meta.a[0] is [object Date]'), true);\nconsole.log(copied.ok, msg.startsWith('meta.a[0]'));",
+      "output": "1 true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Rejects circular structures and own `\"__proto__\"` keys with `TypeError`.",
+      "input": "const cyclic = {};\ncyclic.self = cyclic;\nconst withProto = JSON.parse('{\"__proto__\":{\"admin\":true}}');\nconst names = [];\nfor (const bad of [cyclic, withProto]) {\n  try {\n    cloneJsonValue(bad);\n  } catch (e) {\n    names.push(e.name);\n  }\n}\nassert.deepEqual(names, ['TypeError', 'TypeError']);\nconsole.log(names);",
+      "output": "[\"TypeError\",\"TypeError\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Exceeding the fixed 1024-level nesting ceiling throws `FourError` (`UNTRUSTED_INPUT_REJECTED`), which is not an instance of `TypeError`.",
+      "input": "let deep = 1;\nfor (let i = 0; i < 1025; i++) deep = [deep];\nlet caught;\ntry {\n  cloneJsonValue(deep, 'doc');\n} catch (e) {\n  caught = e;\n}\nassert.equal(isFourError(caught), true);\nassert.equal(caught instanceof TypeError, false);\nassert.equal(caught.code, 'UNTRUSTED_INPUT_REJECTED');\nassert.equal(caught.context.limit, 1024);\nconsole.log(caught.code, caught instanceof TypeError, caught.context.limit);",
+      "output": "UNTRUSTED_INPUT_REJECTED false 1024",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["JsonValue", "parseUntrustedJson", "FourError", "isFourError"]
+}
