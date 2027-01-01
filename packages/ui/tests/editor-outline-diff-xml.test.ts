@@ -278,7 +278,6 @@ describe("XML / SVG / MaterialX / Collada language service", () => {
       token,
     );
     expect(renameEdit?.edits.length).toBe(2);
-    expect(renameEdit?.rejectReason).toBeUndefined();
 
     // Invalid XML tag name rejected during rename
     const badRename = await renameProviders[0].provideRenameEdits(
@@ -287,7 +286,7 @@ describe("XML / SVG / MaterialX / Collada language service", () => {
       "123 bad",
       token,
     );
-    expect(badRename?.rejectReason).toMatch(/Invalid XML/);
+    expect(badRename).toBeNull();
 
     // Hover docs for MaterialX / SVG / Collada tags, unknown tag, and miss
     const hoverProviders = registry.getHoverProviders("xml");

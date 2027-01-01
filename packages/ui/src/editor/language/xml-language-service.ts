@@ -1112,10 +1112,7 @@ export function registerXmlLanguageFeatures(
         const hit = findTagAtPosition(elements, position);
         if (!hit) return null;
         if (!/^[A-Za-z_:][A-Za-z0-9_.:-]*$/.test(newName)) {
-          return {
-            edits: [],
-            rejectReason: `Invalid XML element name "${newName}"`,
-          };
+          return null;
         }
         const edits = [
           {
