@@ -2,8 +2,8 @@
   "usage": "walkAncestors(node)",
   "definition": "Iterate the immediate parent and each higher ancestor in order up to the root.",
   "otherImports": [
-    "import { walkAncestors } from 'fourJS/scene';",
-    "import { walkAncestors } from '@fourjs/scene';"
+    "import { walkAncestors } from '@danielsimonjr/fourjs/scene';",
+    "import { walkAncestors } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The iterator starts at `node.parent`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "walkSubtree",
-    "findNodeByProperty",
-    "Node"
-  ]
+  "seeAlso": ["walkSubtree", "findNodeByProperty", "Node"]
 }

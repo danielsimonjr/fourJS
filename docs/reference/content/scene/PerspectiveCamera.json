@@ -2,8 +2,8 @@
   "usage": "new PerspectiveCamera(options?)",
   "definition": "Create a camera with perspective projection, configurable lens parameters and an optional image tile.",
   "otherImports": [
-    "import { PerspectiveCamera } from 'fourJS/scene';",
-    "import { PerspectiveCamera } from '@fourjs/scene';"
+    "import { PerspectiveCamera } from '@danielsimonjr/fourjs/scene';",
+    "import { PerspectiveCamera } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The vertical field of view is in radians. Its default is `Math.PI / 3`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "PerspectiveCameraOptions",
-    "CameraViewOffset",
-    "StereoCamera"
-  ]
+  "seeAlso": ["PerspectiveCameraOptions", "CameraViewOffset", "StereoCamera"]
 }

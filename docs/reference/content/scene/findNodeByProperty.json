@@ -2,8 +2,8 @@
   "usage": "findNodeByProperty(root, property, value)",
   "definition": "Return the first node whose property strictly equals the supplied value, or `undefined` if no node matches.",
   "otherImports": [
-    "import { findNodeByProperty } from 'fourJS/scene';",
-    "import { findNodeByProperty } from '@fourjs/scene';"
+    "import { findNodeByProperty } from '@danielsimonjr/fourjs/scene';",
+    "import { findNodeByProperty } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The search visits the root and its descendants in depth-first insertion order.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "findNodesByProperty",
-    "walkSubtree",
-    "Node"
-  ]
+  "seeAlso": ["findNodesByProperty", "walkSubtree", "Node"]
 }

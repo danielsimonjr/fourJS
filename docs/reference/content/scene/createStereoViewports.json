@@ -2,8 +2,8 @@
   "usage": "createStereoViewports(rig, prefix?)",
   "definition": "Create side-by-side normalized viewports for the left and right eyes of a stereo camera rig.",
   "otherImports": [
-    "import { createStereoViewports } from 'fourJS/scene';",
-    "import { createStereoViewports } from '@fourjs/scene';"
+    "import { createStereoViewports } from '@danielsimonjr/fourjs/scene';",
+    "import { createStereoViewports } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The left rectangle starts at `x = 0`. The right starts at `x = 0.5`. Both have width `0.5`, bottom edge `0`, and height `1`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Viewport",
-    "StereoCamera",
-    "createFullscreenViewport"
-  ]
+  "seeAlso": ["Viewport", "StereoCamera", "createFullscreenViewport"]
 }

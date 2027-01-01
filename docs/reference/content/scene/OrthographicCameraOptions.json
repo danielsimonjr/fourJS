@@ -2,8 +2,8 @@
   "usage": "{ zoom?, left?, right?, bottom?, top?, near?, far? }",
   "definition": "Set the initial view volume and centered magnification of an orthographic camera.",
   "otherImports": [
-    "import type { OrthographicCameraOptions } from 'fourJS/scene';",
-    "import type { OrthographicCameraOptions } from '@fourjs/scene';"
+    "import type { OrthographicCameraOptions } from '@danielsimonjr/fourjs/scene';",
+    "import type { OrthographicCameraOptions } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The camera accepts the four side bounds in camera space and takes positive Y as up.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "OrthographicCamera",
-    "ObliqueCameraOptions",
-    "getCameraViewSize"
-  ]
+  "seeAlso": ["OrthographicCamera", "ObliqueCameraOptions", "getCameraViewSize"]
 }

@@ -2,8 +2,8 @@
   "usage": "assertLayerMask(mask, field)",
   "definition": "Check a mask and throw `FourError` with code `INVALID_SCENE_GRAPH` if it is outside the accepted integer ranges.",
   "otherImports": [
-    "import { assertLayerMask } from 'fourJS/scene';",
-    "import { assertLayerMask } from '@fourjs/scene';"
+    "import { assertLayerMask } from '@danielsimonjr/fourjs/scene';",
+    "import { assertLayerMask } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "For a valid mask the function returns `undefined`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "isLayerMask",
-    "LayerMask",
-    "applyLayers"
-  ]
+  "seeAlso": ["isLayerMask", "LayerMask", "applyLayers"]
 }

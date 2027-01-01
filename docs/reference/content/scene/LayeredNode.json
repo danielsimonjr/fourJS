@@ -2,8 +2,8 @@
   "usage": "{ layers, children }",
   "definition": "The structural interface for a node whose layer mask can be changed as part of a tree.",
   "otherImports": [
-    "import type { LayeredNode } from 'fourJS/scene';",
-    "import type { LayeredNode } from '@fourjs/scene';"
+    "import type { LayeredNode } from '@danielsimonjr/fourjs/scene';",
+    "import type { LayeredNode } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The `layers` field accepts a layer mask. The `children` field is a read-only array of objects with the same interface.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "applyLayers",
-    "LayerMask",
-    "Node"
-  ]
+  "seeAlso": ["applyLayers", "LayerMask", "Node"]
 }

@@ -2,8 +2,8 @@
   "usage": "layerNames()",
   "definition": "Return a snapshot of the registered layer names in ascending index order.",
   "otherImports": [
-    "import { layerNames } from 'fourJS/scene';",
-    "import { layerNames } from '@fourjs/scene';"
+    "import { layerNames } from '@danielsimonjr/fourjs/scene';",
+    "import { layerNames } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The array starts with `\"default\"`. New names follow in the order in which the registry assigned them.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "layerMaskNames",
-    "layerName",
-    "defineLayer"
-  ]
+  "seeAlso": ["layerMaskNames", "layerName", "defineLayer"]
 }

@@ -2,8 +2,8 @@
   "usage": "new Scene(options?)",
   "definition": "Create the root of a scene and use its lookup methods to find nodes by identity, name, tag, type or component.",
   "otherImports": [
-    "import { Scene } from 'fourJS/scene';",
-    "import { Scene } from '@fourjs/scene';"
+    "import { Scene } from '@danielsimonjr/fourjs/scene';",
+    "import { Scene } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "A lookup tests the scene itself, then visits children depth-first in insertion order. It returns `null` when no node matches.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "QueryableScene",
-    "SceneIndex",
-    "SceneMaterial"
-  ]
+  "seeAlso": ["QueryableScene", "SceneIndex", "SceneMaterial"]
 }

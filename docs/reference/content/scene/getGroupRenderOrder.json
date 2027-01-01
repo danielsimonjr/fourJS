@@ -2,8 +2,8 @@
   "usage": "getGroupRenderOrder(node)",
   "definition": "Return the first defined group drawing order from the input node toward the root, or `0` if no node in the chain supplies one.",
   "otherImports": [
-    "import { getGroupRenderOrder } from 'fourJS/scene';",
-    "import { getGroupRenderOrder } from '@fourjs/scene';"
+    "import { getGroupRenderOrder } from '@danielsimonjr/fourjs/scene';",
+    "import { getGroupRenderOrder } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The lookup starts at the input node and follows the parent chain.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Group",
-    "BundleGroup",
-    "walkAncestors"
-  ]
+  "seeAlso": ["Group", "BundleGroup", "walkAncestors"]
 }

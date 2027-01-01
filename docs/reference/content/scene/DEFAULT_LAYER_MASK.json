@@ -2,8 +2,8 @@
   "usage": "DEFAULT_LAYER_MASK",
   "definition": "The mask with only the default layer bit set.",
   "otherImports": [
-    "import { DEFAULT_LAYER_MASK } from 'fourJS/scene';",
-    "import { DEFAULT_LAYER_MASK } from '@fourjs/scene';"
+    "import { DEFAULT_LAYER_MASK } from '@danielsimonjr/fourjs/scene';",
+    "import { DEFAULT_LAYER_MASK } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The mask equals `1`, the bit at index `DEFAULT_LAYER`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "DEFAULT_LAYER",
-    "DEFAULT_LAYER_NAME",
-    "layerMask"
-  ]
+  "seeAlso": ["DEFAULT_LAYER", "DEFAULT_LAYER_NAME", "layerMask"]
 }

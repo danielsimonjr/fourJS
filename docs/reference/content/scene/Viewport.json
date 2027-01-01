@@ -2,8 +2,8 @@
   "usage": "{ id, camera, x, y, width, height, normalized?, cameraIndex?, cullingFrustum?, clearColor?, clearDepth?, layerMask? }",
   "definition": "Describe the camera and rectangular target region for a view.",
   "otherImports": [
-    "import type { Viewport } from 'fourJS/scene';",
-    "import type { Viewport } from '@fourjs/scene';"
+    "import type { Viewport } from '@danielsimonjr/fourjs/scene';",
+    "import type { Viewport } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "Give each view an ID that is unique within the render call.",

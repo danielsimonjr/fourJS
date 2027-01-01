@@ -2,8 +2,8 @@
   "usage": "DEFAULT_LAYER_NAME",
   "definition": "The name reserved for the default layer.",
   "otherImports": [
-    "import { DEFAULT_LAYER_NAME } from 'fourJS/scene';",
-    "import { DEFAULT_LAYER_NAME } from '@fourjs/scene';"
+    "import { DEFAULT_LAYER_NAME } from '@danielsimonjr/fourjs/scene';",
+    "import { DEFAULT_LAYER_NAME } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The initial registry assigns `\"default\"` to index `0`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "DEFAULT_LAYER",
-    "DEFAULT_LAYER_MASK",
-    "defineLayer"
-  ]
+  "seeAlso": ["DEFAULT_LAYER", "DEFAULT_LAYER_MASK", "defineLayer"]
 }

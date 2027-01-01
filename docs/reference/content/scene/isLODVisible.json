@@ -2,8 +2,8 @@
   "usage": "isLODVisible(node, camera)",
   "definition": "Check whether each enclosing LOD group selects the registered level that contains the node for the supplied camera.",
   "otherImports": [
-    "import { isLODVisible } from 'fourJS/scene';",
-    "import { isLODVisible } from '@fourjs/scene';"
+    "import { isLODVisible } from '@danielsimonjr/fourjs/scene';",
+    "import { isLODVisible } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The function measures world-space distances from each relevant group's origin to the camera origin, and passes those distances to `selectForView`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LOD",
-    "LODLevel",
-    "isLODGroup"
-  ]
+  "seeAlso": ["LOD", "LODLevel", "isLODGroup"]
 }

@@ -2,8 +2,8 @@
   "usage": "{ node, distance, hysteresis }",
   "definition": "Describe a node registered as an LOD level with its entry distance and hysteresis fraction.",
   "otherImports": [
-    "import type { LODLevel } from 'fourJS/scene';",
-    "import type { LODLevel } from '@fourjs/scene';"
+    "import type { LODLevel } from '@danielsimonjr/fourjs/scene';",
+    "import type { LODLevel } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The `distance` is the level's threshold before hysteresis adjusts it.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LOD",
-    "Node",
-    "isLODVisible"
-  ]
+  "seeAlso": ["LOD", "Node", "isLODVisible"]
 }

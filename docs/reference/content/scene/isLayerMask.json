@@ -2,8 +2,8 @@
   "usage": "isLayerMask(value)",
   "definition": "Return whether a number is an integer in the signed or unsigned 32-bit range.",
   "otherImports": [
-    "import { isLayerMask } from 'fourJS/scene';",
-    "import { isLayerMask } from '@fourjs/scene';"
+    "import { isLayerMask } from '@danielsimonjr/fourjs/scene';",
+    "import { isLayerMask } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The function accepts integers from `-2147483648` to `4294967295`, inclusive.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LayerMask",
-    "assertLayerMask",
-    "ALL_LAYERS"
-  ]
+  "seeAlso": ["LayerMask", "assertLayerMask", "ALL_LAYERS"]
 }

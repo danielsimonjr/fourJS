@@ -2,8 +2,8 @@
   "usage": "new SceneIndex(root)",
   "definition": "Build a lookup snapshot of the supplied node and its descendants.",
   "otherImports": [
-    "import { SceneIndex } from 'fourJS/scene';",
-    "import { SceneIndex } from '@fourjs/scene';"
+    "import { SceneIndex } from '@danielsimonjr/fourjs/scene';",
+    "import { SceneIndex } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The index stores the first matching node for each key in traversal order.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Scene",
-    "QueryableScene",
-    "Node"
-  ]
+  "seeAlso": ["Scene", "QueryableScene", "Node"]
 }

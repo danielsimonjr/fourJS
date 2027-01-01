@@ -2,8 +2,8 @@
   "usage": "layerName(index)",
   "definition": "Return the name at a registered layer index, or `undefined` when the index has no name.",
   "otherImports": [
-    "import { layerName } from 'fourJS/scene';",
-    "import { layerName } from '@fourjs/scene';"
+    "import { layerName } from '@danielsimonjr/fourjs/scene';",
+    "import { layerName } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The default name occupies index `0`. Additional names fill consecutive indices.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "layerIndex",
-    "layerNames",
-    "defineLayer"
-  ]
+  "seeAlso": ["layerIndex", "layerNames", "defineLayer"]
 }

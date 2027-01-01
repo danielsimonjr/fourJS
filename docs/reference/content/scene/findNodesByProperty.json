@@ -2,8 +2,8 @@
   "usage": "findNodesByProperty(root, property, value, out?)",
   "definition": "Append each node whose property strictly equals the value to an output array and return that array.",
   "otherImports": [
-    "import { findNodesByProperty } from 'fourJS/scene';",
-    "import { findNodesByProperty } from '@fourjs/scene';"
+    "import { findNodesByProperty } from '@danielsimonjr/fourjs/scene';",
+    "import { findNodesByProperty } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The search includes the root and visits nodes in depth-first insertion order.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "findNodeByProperty",
-    "walkSubtree",
-    "Node"
-  ]
+  "seeAlso": ["findNodeByProperty", "walkSubtree", "Node"]
 }

@@ -2,8 +2,8 @@
   "usage": "new QueryableScene(options?)",
   "definition": "Create a scene that selects nodes by type name, tags and local visibility with a string query.",
   "otherImports": [
-    "import { QueryableScene } from 'fourJS/scene';",
-    "import { QueryableScene } from '@fourjs/scene';"
+    "import { QueryableScene } from '@danielsimonjr/fourjs/scene';",
+    "import { QueryableScene } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "`query` returns the first matching node or `null`. `queryAll` returns an array of all matches. Both searches include the root.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Scene",
-    "SceneIndex",
-    "findNodeByProperty"
-  ]
+  "seeAlso": ["Scene", "SceneIndex", "findNodeByProperty"]
 }

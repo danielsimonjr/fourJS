@@ -2,8 +2,8 @@
   "usage": "layersMatch(a, b)",
   "definition": "Return whether the two layer masks share any set bit.",
   "otherImports": [
-    "import { layersMatch } from 'fourJS/scene';",
-    "import { layersMatch } from '@fourjs/scene';"
+    "import { layersMatch } from '@danielsimonjr/fourjs/scene';",
+    "import { layersMatch } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The function compares the bitwise AND of the masks with zero.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "layerMask",
-    "NO_LAYERS",
-    "assertLayerMask"
-  ]
+  "seeAlso": ["layerMask", "NO_LAYERS", "assertLayerMask"]
 }

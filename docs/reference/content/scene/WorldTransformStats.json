@@ -2,8 +2,8 @@
   "usage": "{ visited, recomputed }",
   "definition": "Count the nodes checked and world matrices rewritten during one subtree resolution pass.",
   "otherImports": [
-    "import type { WorldTransformStats } from 'fourJS/scene';",
-    "import type { WorldTransformStats } from '@fourjs/scene';"
+    "import type { WorldTransformStats } from '@danielsimonjr/fourjs/scene';",
+    "import type { WorldTransformStats } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "`visited` includes the entry node's ancestors and the subtree nodes. `recomputed` includes the nodes whose world matrix was updated.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "resolveWorldTransforms",
-    "resolveWorldTransform",
-    "Transform"
-  ]
+  "seeAlso": ["resolveWorldTransforms", "resolveWorldTransform", "Transform"]
 }

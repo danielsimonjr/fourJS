@@ -2,8 +2,8 @@
   "usage": "new BundleGroup(options?)",
   "definition": "Create a group with a revision key that a supporting renderer can use to reuse recorded draw commands.",
   "otherImports": [
-    "import { BundleGroup } from 'fourJS/scene';",
-    "import { BundleGroup } from '@fourjs/scene';"
+    "import { BundleGroup } from '@danielsimonjr/fourjs/scene';",
+    "import { BundleGroup } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "`static` starts as `true`. Setting it to `false` clears `renderBundleKey`. Re-enabling it allocates a new key.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Group",
-    "Node",
-    "getGroupRenderOrder"
-  ]
+  "seeAlso": ["Group", "Node", "getGroupRenderOrder"]
 }

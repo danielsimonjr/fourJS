@@ -2,8 +2,8 @@
   "usage": "{ kind, id, allowOverride }",
   "definition": "Describe the common surface reference that scene nodes use for material overrides.",
   "otherImports": [
-    "import type { SceneMaterial } from 'fourJS/scene';",
-    "import type { SceneMaterial } from '@fourjs/scene';"
+    "import type { SceneMaterial } from '@danielsimonjr/fourjs/scene';",
+    "import type { SceneMaterial } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "A scene material reference has string `kind` and `id` fields and a Boolean `allowOverride` flag.",
@@ -40,7 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Scene"
-  ]
+  "seeAlso": ["Scene"]
 }

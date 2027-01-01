@@ -2,8 +2,8 @@
   "usage": "{ enabled, fullWidth, fullHeight, offsetX, offsetY, width, height }",
   "definition": "Describe an image tile in pixels, measured from the top-left of the complete image.",
   "otherImports": [
-    "import type { CameraViewOffset } from 'fourJS/scene';",
-    "import type { CameraViewOffset } from '@fourjs/scene';"
+    "import type { CameraViewOffset } from '@danielsimonjr/fourjs/scene';",
+    "import type { CameraViewOffset } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "`enabled` controls whether the tile crops the camera projection.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "PerspectiveCamera",
-    "OrthographicCamera",
-    "getCameraViewSize"
-  ]
+  "seeAlso": ["PerspectiveCamera", "OrthographicCamera", "getCameraViewSize"]
 }

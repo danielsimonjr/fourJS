@@ -2,8 +2,8 @@
   "usage": "new LOD(options?)",
   "definition": "Create a group that selects a registered child subtree according to a camera's distance and zoom.",
   "otherImports": [
-    "import { LOD } from 'fourJS/scene';",
-    "import { LOD } from '@fourjs/scene';"
+    "import { LOD } from '@danielsimonjr/fourjs/scene';",
+    "import { LOD } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "Registered levels are sorted by increasing distance. The nearest level covers values below its own threshold.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LODLevel",
-    "isLODGroup",
-    "isLODVisible"
-  ]
+  "seeAlso": ["LODLevel", "isLODGroup", "isLODVisible"]
 }

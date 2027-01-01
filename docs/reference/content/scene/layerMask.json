@@ -2,8 +2,8 @@
   "usage": "layerMask(...layerNamesToSet)",
   "definition": "Return the unsigned mask with a bit set for each supplied layer name. The function registers new names in the order supplied.",
   "otherImports": [
-    "import { layerMask } from 'fourJS/scene';",
-    "import { layerMask } from '@fourjs/scene';"
+    "import { layerMask } from '@danielsimonjr/fourjs/scene';",
+    "import { layerMask } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The mask is zero when no names are supplied.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "layerMaskNames",
-    "defineLayer",
-    "layersMatch"
-  ]
+  "seeAlso": ["layerMaskNames", "defineLayer", "layersMatch"]
 }

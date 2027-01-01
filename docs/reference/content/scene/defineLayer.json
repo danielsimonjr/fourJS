@@ -2,8 +2,8 @@
   "usage": "defineLayer(name)",
   "definition": "Assign the next free layer index to a new name, or return the index already assigned to the name.",
   "otherImports": [
-    "import { defineLayer } from 'fourJS/scene';",
-    "import { defineLayer } from '@fourjs/scene';"
+    "import { defineLayer } from '@danielsimonjr/fourjs/scene';",
+    "import { defineLayer } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The registry starts with `\"default\"` at index `0`. New names take indices in registration order.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "layerName",
-    "layerIndex",
-    "layerMask"
-  ]
+  "seeAlso": ["layerName", "layerIndex", "layerMask"]
 }

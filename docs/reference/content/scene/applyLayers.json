@@ -2,8 +2,8 @@
   "usage": "applyLayers(root, layers)",
   "definition": "Overwrite the layer mask of the root and each of its descendants with the supplied mask.",
   "otherImports": [
-    "import { applyLayers } from 'fourJS/scene';",
-    "import { applyLayers } from '@fourjs/scene';"
+    "import { applyLayers } from '@danielsimonjr/fourjs/scene';",
+    "import { applyLayers } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The function validates the mask before writing to the root.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LayeredNode",
-    "layerMask",
-    "assertLayerMask"
-  ]
+  "seeAlso": ["LayeredNode", "layerMask", "assertLayerMask"]
 }

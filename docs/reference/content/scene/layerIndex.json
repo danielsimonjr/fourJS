@@ -2,8 +2,8 @@
   "usage": "layerIndex(name)",
   "definition": "Return the registered index of a layer name or `undefined` if the name has no registration.",
   "otherImports": [
-    "import { layerIndex } from 'fourJS/scene';",
-    "import { layerIndex } from '@fourjs/scene';"
+    "import { layerIndex } from '@danielsimonjr/fourjs/scene';",
+    "import { layerIndex } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "A lookup reads the registry without adding entries.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "defineLayer",
-    "layerName",
-    "DEFAULT_LAYER"
-  ]
+  "seeAlso": ["defineLayer", "layerName", "DEFAULT_LAYER"]
 }

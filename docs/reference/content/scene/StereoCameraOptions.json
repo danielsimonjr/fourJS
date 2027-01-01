@@ -2,8 +2,8 @@
   "usage": "{ eyeSeparation?, convergence?, aspect?, leftLayers?, rightLayers? }",
   "definition": "Set the eye spacing, convergence distance, aspect multiplier and per-eye layer masks for a stereo rig.",
   "otherImports": [
-    "import type { StereoCameraOptions } from 'fourJS/scene';",
-    "import type { StereoCameraOptions } from '@fourjs/scene';"
+    "import type { StereoCameraOptions } from '@danielsimonjr/fourjs/scene';",
+    "import type { StereoCameraOptions } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "`eyeSeparation` defaults to `0.064`. `aspect` defaults to `0.5`.",

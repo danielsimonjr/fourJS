@@ -2,8 +2,8 @@
   "usage": "new OrthographicCamera(options?)",
   "definition": "Create a camera that projects a box-shaped camera-space volume without perspective.",
   "otherImports": [
-    "import { OrthographicCamera } from 'fourJS/scene';",
-    "import { OrthographicCamera } from '@fourjs/scene';"
+    "import { OrthographicCamera } from '@danielsimonjr/fourjs/scene';",
+    "import { OrthographicCamera } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The default horizontal and vertical bounds are `-1` and `1`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "OrthographicCameraOptions",
-    "ObliqueCamera",
-    "getCameraViewSize"
-  ]
+  "seeAlso": ["OrthographicCameraOptions", "ObliqueCamera", "getCameraViewSize"]
 }

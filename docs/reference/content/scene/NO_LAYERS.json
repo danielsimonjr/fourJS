@@ -2,8 +2,8 @@
   "usage": "NO_LAYERS",
   "definition": "The zero layer mask. It has no set bits.",
   "otherImports": [
-    "import { NO_LAYERS } from 'fourJS/scene';",
-    "import { NO_LAYERS } from '@fourjs/scene';"
+    "import { NO_LAYERS } from '@danielsimonjr/fourjs/scene';",
+    "import { NO_LAYERS } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The constant is a valid `LayerMask`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ALL_LAYERS",
-    "LayerMask",
-    "layerMask"
-  ]
+  "seeAlso": ["ALL_LAYERS", "LayerMask", "layerMask"]
 }

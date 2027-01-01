@@ -2,8 +2,8 @@
   "usage": "isLODGroup(node)",
   "definition": "Return whether the node's runtime `isLOD` marker is exactly `true`.",
   "otherImports": [
-    "import { isLODGroup } from 'fourJS/scene';",
-    "import { isLODGroup } from '@fourjs/scene';"
+    "import { isLODGroup } from '@danielsimonjr/fourjs/scene';",
+    "import { isLODGroup } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "An `LOD` instance sets the marker to `true`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LOD",
-    "Group",
-    "isLODVisible"
-  ]
+  "seeAlso": ["LOD", "Group", "isLODVisible"]
 }

@@ -2,8 +2,8 @@
   "usage": "resolveWorldTransforms(root, out?)",
   "definition": "Resolve the world matrices for a subtree and return counts of the nodes checked and matrices rewritten.",
   "otherImports": [
-    "import { resolveWorldTransforms } from 'fourJS/scene';",
-    "import { resolveWorldTransforms } from '@fourjs/scene';"
+    "import { resolveWorldTransforms } from '@danielsimonjr/fourjs/scene';",
+    "import { resolveWorldTransforms } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "If `root` has a parent, the function resolves its ancestors first and includes them in the counters.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "resolveWorldTransform",
-    "WorldTransformStats",
-    "Transform"
-  ]
+  "seeAlso": ["resolveWorldTransform", "WorldTransformStats", "Transform"]
 }

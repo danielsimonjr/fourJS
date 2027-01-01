@@ -2,8 +2,8 @@
   "usage": "PACKAGE_NAME",
   "definition": "The identifier of the scene package for the current build.",
   "otherImports": [
-    "import { PACKAGE_NAME } from 'fourJS/scene';",
-    "import { PACKAGE_NAME } from '@fourjs/scene';"
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs/scene';",
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "In the workspace build, the identifier is `\"@fourjs/scene\"`.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Scene",
-    "Node",
-    "Transform"
-  ]
+  "seeAlso": ["Scene", "Node", "Transform"]
 }

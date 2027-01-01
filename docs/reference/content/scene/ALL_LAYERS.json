@@ -2,8 +2,8 @@
   "usage": "ALL_LAYERS",
   "definition": "The mask with all 32 layer bits set.",
   "otherImports": [
-    "import { ALL_LAYERS } from 'fourJS/scene';",
-    "import { ALL_LAYERS } from '@fourjs/scene';"
+    "import { ALL_LAYERS } from '@danielsimonjr/fourjs/scene';",
+    "import { ALL_LAYERS } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The constant is the unsigned integer `0xffffffff`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "NO_LAYERS",
-    "LayerMask",
-    "layersMatch"
-  ]
+  "seeAlso": ["NO_LAYERS", "LayerMask", "layersMatch"]
 }

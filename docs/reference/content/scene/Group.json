@@ -2,8 +2,8 @@
   "usage": "new Group(options?)",
   "definition": "Create a scene node that groups descendants under a shared transform and supplies an optional drawing order.",
   "otherImports": [
-    "import { Group } from 'fourJS/scene';",
-    "import { Group } from '@fourjs/scene';"
+    "import { Group } from '@danielsimonjr/fourjs/scene';",
+    "import { Group } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "`groupRenderOrder` defaults to `0`. Set it to `undefined` to let order lookup continue at the parent.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Node",
-    "BundleGroup",
-    "getGroupRenderOrder"
-  ]
+  "seeAlso": ["Node", "BundleGroup", "getGroupRenderOrder"]
 }

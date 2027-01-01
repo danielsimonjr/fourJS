@@ -2,8 +2,8 @@
   "usage": "resolveWorldTransform(node, out?)",
   "definition": "Resolve one node's world matrix and return the matrix or a copy in the supplied output.",
   "otherImports": [
-    "import { resolveWorldTransform } from 'fourJS/scene';",
-    "import { resolveWorldTransform } from '@fourjs/scene';"
+    "import { resolveWorldTransform } from '@danielsimonjr/fourjs/scene';",
+    "import { resolveWorldTransform } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The resolver checks ancestors before the node. The node's descendants are outside this call.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "resolveWorldTransforms",
-    "Transform",
-    "WorldTransformStats"
-  ]
+  "seeAlso": ["resolveWorldTransforms", "Transform", "WorldTransformStats"]
 }

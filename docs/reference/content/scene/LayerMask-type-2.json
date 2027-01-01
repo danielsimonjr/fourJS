@@ -2,8 +2,8 @@
   "usage": "number",
   "definition": "A number that represents a 32-bit set of scene layers.",
   "otherImports": [
-    "import type { LayerMask } from 'fourJS/scene';",
-    "import type { LayerMask } from '@fourjs/scene';"
+    "import type { LayerMask } from '@danielsimonjr/fourjs/scene';",
+    "import type { LayerMask } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "Each registered layer occupies one bit.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "layerMask",
-    "layersMatch",
-    "isLayerMask"
-  ]
+  "seeAlso": ["layerMask", "layersMatch", "isLayerMask"]
 }

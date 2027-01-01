@@ -2,8 +2,8 @@
   "usage": "resetLayers()",
   "definition": "Clear custom layer registrations and restore the default layer at index `0`.",
   "otherImports": [
-    "import { resetLayers } from 'fourJS/scene';",
-    "import { resetLayers } from '@fourjs/scene';"
+    "import { resetLayers } from '@danielsimonjr/fourjs/scene';",
+    "import { resetLayers } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The function replaces the name array and index map used by lookups.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "defineLayer",
-    "layerNames",
-    "layerMaskNames"
-  ]
+  "seeAlso": ["defineLayer", "layerNames", "layerMaskNames"]
 }

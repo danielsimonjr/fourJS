@@ -2,8 +2,8 @@
   "usage": "new StereoCamera(options?)",
   "definition": "Maintain two persistent eye cameras derived from an authored perspective camera.",
   "otherImports": [
-    "import { StereoCamera } from 'fourJS/scene';",
-    "import { StereoCamera } from '@fourjs/scene';"
+    "import { StereoCamera } from '@danielsimonjr/fourjs/scene';",
+    "import { StereoCamera } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "Call `update` after changing the source camera. The rig projects its left and right cameras from the source pose, lens and clipping planes.",

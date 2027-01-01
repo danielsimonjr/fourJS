@@ -2,8 +2,8 @@
   "usage": "appendNodeChild(parent, child)",
   "definition": "Add the child at the end of the parent's children and return the parent.",
   "otherImports": [
-    "import { appendNodeChild } from 'fourJS/scene';",
-    "import { appendNodeChild } from '@fourjs/scene';"
+    "import { appendNodeChild } from '@danielsimonjr/fourjs/scene';",
+    "import { appendNodeChild } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "If the child already belongs to the parent, the function detaches it before it adds it again.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "clearNodeChildren",
-    "Group",
-    "Node"
-  ]
+  "seeAlso": ["clearNodeChildren", "Group", "Node"]
 }

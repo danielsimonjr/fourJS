@@ -2,8 +2,8 @@
   "usage": "createFullscreenViewport(camera, id?)",
   "definition": "Create a normalized viewport that covers the full target surface and refers to the supplied camera.",
   "otherImports": [
-    "import { createFullscreenViewport } from 'fourJS/scene';",
-    "import { createFullscreenViewport } from '@fourjs/scene';"
+    "import { createFullscreenViewport } from '@danielsimonjr/fourjs/scene';",
+    "import { createFullscreenViewport } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The rectangle starts at `(0, 0)` and has width and height `1`. Surface resizes do not require changes to these bounds.",
@@ -41,9 +41,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "Viewport",
-    "createStereoViewports",
-    "PerspectiveCamera"
-  ]
+  "seeAlso": ["Viewport", "createStereoViewports", "PerspectiveCamera"]
 }

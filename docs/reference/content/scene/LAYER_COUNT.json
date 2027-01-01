@@ -2,8 +2,8 @@
   "usage": "LAYER_COUNT",
   "definition": "The maximum number of distinct layers in the registry.",
   "otherImports": [
-    "import { LAYER_COUNT } from 'fourJS/scene';",
-    "import { LAYER_COUNT } from '@fourjs/scene';"
+    "import { LAYER_COUNT } from '@danielsimonjr/fourjs/scene';",
+    "import { LAYER_COUNT } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "Each layer uses one bit of a 32-bit mask. The default layer uses the first bit.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "LayerMask",
-    "defineLayer",
-    "ALL_LAYERS"
-  ]
+  "seeAlso": ["LayerMask", "defineLayer", "ALL_LAYERS"]
 }

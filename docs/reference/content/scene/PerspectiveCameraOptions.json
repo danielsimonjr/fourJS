@@ -2,8 +2,8 @@
   "usage": "{ focus?, zoom?, filmGauge?, filmOffset?, fieldOfView?, aspect?, autoAspect?, near?, far? }",
   "definition": "Configure the initial lens, clipping planes and surface aspect behavior of a perspective camera.",
   "otherImports": [
-    "import type { PerspectiveCameraOptions } from 'fourJS/scene';",
-    "import type { PerspectiveCameraOptions } from '@fourjs/scene';"
+    "import type { PerspectiveCameraOptions } from '@danielsimonjr/fourjs/scene';",
+    "import type { PerspectiveCameraOptions } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The vertical `fieldOfView` uses radians. `aspect` gives the image width divided by height.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "PerspectiveCamera",
-    "StereoCameraOptions",
-    "CameraViewOffset"
-  ]
+  "seeAlso": ["PerspectiveCamera", "StereoCameraOptions", "CameraViewOffset"]
 }

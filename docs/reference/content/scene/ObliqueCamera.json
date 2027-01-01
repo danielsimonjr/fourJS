@@ -2,8 +2,8 @@
   "usage": "new ObliqueCamera(options?)",
   "definition": "Create a parallel projection camera with a horizontal and vertical shear along view depth.",
   "otherImports": [
-    "import { ObliqueCamera } from 'fourJS/scene';",
-    "import { ObliqueCamera } from '@fourjs/scene';"
+    "import { ObliqueCamera } from '@danielsimonjr/fourjs/scene';",
+    "import { ObliqueCamera } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "Both shear values default to `0.5`.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "ObliqueCameraOptions",
-    "OrthographicCamera",
-    "copyCamera"
-  ]
+  "seeAlso": ["ObliqueCameraOptions", "OrthographicCamera", "copyCamera"]
 }

@@ -2,8 +2,8 @@
   "usage": "walkSubtree(root, visibleOnly?)",
   "definition": "Iterate the root and its descendants in depth-first insertion order.",
   "otherImports": [
-    "import { walkSubtree } from 'fourJS/scene';",
-    "import { walkSubtree } from '@fourjs/scene';"
+    "import { walkSubtree } from '@danielsimonjr/fourjs/scene';",
+    "import { walkSubtree } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The default includes hidden nodes. With `visibleOnly` set to `true`, a hidden node and its descendants are skipped.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "walkAncestors",
-    "findNodesByProperty",
-    "Node"
-  ]
+  "seeAlso": ["walkAncestors", "findNodesByProperty", "Node"]
 }

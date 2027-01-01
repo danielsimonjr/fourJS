@@ -2,8 +2,8 @@
   "usage": "clearNodeChildren(parent)",
   "definition": "Detach the children present when the call begins and return the parent.",
   "otherImports": [
-    "import { clearNodeChildren } from 'fourJS/scene';",
-    "import { clearNodeChildren } from '@fourjs/scene';"
+    "import { clearNodeChildren } from '@danielsimonjr/fourjs/scene';",
+    "import { clearNodeChildren } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "The function snapshots the child list and handles those entries in insertion order.",
@@ -40,9 +40,5 @@
       "executed": true
     }
   ],
-  "seeAlso": [
-    "appendNodeChild",
-    "Node",
-    "Group"
-  ]
+  "seeAlso": ["appendNodeChild", "Node", "Group"]
 }

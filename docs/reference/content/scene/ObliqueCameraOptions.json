@@ -2,8 +2,8 @@
   "usage": "{ shearX?, shearY?, ...orthographicOptions }",
   "definition": "Configure the oblique lens shear and inherited orthographic view volume.",
   "otherImports": [
-    "import type { ObliqueCameraOptions } from 'fourJS/scene';",
-    "import type { ObliqueCameraOptions } from '@fourjs/scene';"
+    "import type { ObliqueCameraOptions } from '@danielsimonjr/fourjs/scene';",
+    "import type { ObliqueCameraOptions } from '@danielsimonjr/fourjs-scene';"
   ],
   "details": [
     "`shearX` and `shearY` are independent displacements per unit of positive camera view distance.",
