@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add 12 native-backed Three.js r187 add-on compatibility routes: `interaction/InteractionManager.js`, `lighting/LightProbeGrid.js`, `lighting/LightProbeGridWebGL.js`, `lighting/LightProbeGridUtils.js`, `helpers/LightProbeGridHelper.js`, `helpers/LightProbeGridHelperWebGL.js`, `lights/RectAreaLightUniformsLib.js`, `lights/RectAreaLightTexturesLib.js`, `lights/SunLight.js`, `lights/SunLightShadow.js`, `physics/RapierPhysics.js`, and `helpers/RapierHelper.js`.
 - `RectAreaLightUniformsLib.init()` and `RectAreaLightTexturesLib.init()` succeed but create nothing, because fourJS area lights need no LTC table. Each `RectAreaLightTexturesLib.LTC_*` texture throws an error when it is read.
+- `RapierPhysics.dispose()` removes the body and the collider that it added to each mesh, so a new controller can use the mesh. It keeps a component that the application put there.
 - `RapierPhysics` uses the exact triangles of a plain `BufferGeometry`. It also supports box, sphere, icosahedron, cylinder, capsule and cone geometries. For any other geometry type it logs an error and adds no body. `step()` also dispatches the collision events of the world. `addMesh()` throws for a mesh below a transformed parent and for a mesh of another physics world.
 
 ### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`

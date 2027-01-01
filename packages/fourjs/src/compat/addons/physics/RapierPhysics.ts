@@ -73,7 +73,10 @@ export interface RapierPhysicsController {
   ): void;
   /** Advances the Rapier world by `delta` seconds (default 1/60) and dispatches its events. */
   step(delta?: number): void;
-  /** Stops any internal timer and disposes the native physics world. */
+  /**
+   * Stops any internal timer and disposes the native physics world. Removes the components that
+   * this controller added, so another world can use the meshes.
+   */
   dispose(): void;
 }
 
@@ -186,6 +189,8 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
   const bodies = new Set<Node>();
   const meshes = new Set<PhysicsMesh>();
   const previousAuthority = new Map<Node, Node["transformAuthority"]>();
+  /** The components that this controller added, so that dispose removes only these. */
+  const installed = new Map<Node, readonly [RigidBody, Collider]>();
   let disposed = false;
 
   function registerBody(
@@ -241,6 +246,7 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
     });
     node.addComponent(body);
     node.addComponent(collider);
+    installed.set(node, [body, collider]);
     world.addBody(node);
     bodies.add(node);
     meshes.add(mesh);
@@ -346,6 +352,13 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
     for (const [node, prev] of previousAuthority) {
       node.transformAuthority = prev;
     }
+    for (const [node, [body, collider]] of installed) {
+      // The application can replace a component. Its own component stays.
+      if (node.getComponent(RigidBody) === body) node.removeComponent(body);
+      if (node.getComponent(Collider) === collider)
+        node.removeComponent(collider);
+    }
+    installed.clear();
     previousAuthority.clear();
     bodies.clear();
     meshes.clear();

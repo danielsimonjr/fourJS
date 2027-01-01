@@ -307,6 +307,36 @@ describe("compat lighting, physics, and interaction add-ons", () => {
     other.dispose();
   });
 
+  it("releases its components on dispose, so another world can use the mesh", async () => {
+    const first = await RapierPhysics();
+    const ball = new Mesh(new SphereGeometry(0.5), new MeshBasicMaterial());
+    const replaced = new Mesh(
+      new BoxGeometry(1, 1, 1),
+      new MeshBasicMaterial(),
+    );
+    ball.position.y = 5;
+    first.addMesh(ball, 1);
+    first.addMesh(replaced);
+    // The application puts its own collider in place of the one of the controller.
+    const ownCollider = new Collider({ shape: { type: "sphere", radius: 2 } });
+    replaced.native.removeComponent(replaced.native.getComponent(Collider));
+    replaced.native.addComponent(ownCollider);
+
+    first.dispose();
+    first.dispose();
+    expect(ball.native.getComponent(RigidBody)).toBeUndefined();
+    expect(ball.native.getComponent(Collider)).toBeUndefined();
+    expect(replaced.native.getComponent(RigidBody)).toBeUndefined();
+    expect(replaced.native.getComponent(Collider)).toBe(ownCollider);
+
+    const second = await RapierPhysics();
+    second.addMesh(ball, 1);
+    for (let i = 0; i < 10; i++) second.step(1 / 60);
+    expect(ball.position.y).toBeLessThan(5);
+    expect(() => second.addMesh(replaced)).toThrow(/does not own/);
+    second.dispose();
+  });
+
   it("clears velocity on a teleport and rejects instance indices", async () => {
     const physics = await RapierPhysics();
     const ball = new Mesh(new SphereGeometry(0.5), new MeshBasicMaterial());
