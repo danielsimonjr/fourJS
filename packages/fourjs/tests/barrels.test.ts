@@ -124,11 +124,19 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
     const previous = scope.onmessage;
     try {
       scope.onmessage = null;
-      vi.resetModules();
-      await import(
-        /* @vite-ignore */ manifest.name +
-          "/compat/addons/offscreen/offscreen.js"
-      );
+      if (useNativeImports) {
+        // No earlier test imports this module, so Node runs it here. A module
+        // reset would load the whole graph again through Vitest's transform.
+        const entry =
+          manifest.exports["./compat/addons/offscreen/offscreen.js"];
+        await importBarrel(new URL("../" + entry.import, import.meta.url).href);
+      } else {
+        vi.resetModules();
+        await import(
+          /* @vite-ignore */ manifest.name +
+            "/compat/addons/offscreen/offscreen.js"
+        );
+      }
       expect(typeof scope.onmessage).toBe("function");
     } finally {
       if (had) scope.onmessage = previous;
