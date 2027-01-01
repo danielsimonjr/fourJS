@@ -1,0 +1,48 @@
+{
+  "usage": "{ shearX?, shearY?, ...orthographicOptions }",
+  "definition": "Configure the oblique lens shear and inherited orthographic view volume.",
+  "otherImports": [
+    "import type { ObliqueCameraOptions } from 'fourJS/scene';",
+    "import type { ObliqueCameraOptions } from '@fourjs/scene';"
+  ],
+  "details": [
+    "`shearX` and `shearY` are independent displacements per unit of positive camera view distance.",
+    "Omit a shear to use `0.5` on that axis."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ObliqueCamera, OrthographicCamera } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set horizontal shear independently of the vertical default.",
+      "input": "const camera = new ObliqueCamera({ shearX: -0.25 });\nconst result = [camera.shearX, camera.shearY];\nassert.deepEqual(result, [-0.25,0.5]);\nconsole.log(result);",
+      "output": "[-0.25,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set inherited horizontal volume bounds.",
+      "input": "const camera = new ObliqueCamera({ left: -4, right: 4 });\nconst result = [camera.left, camera.right];\nassert.deepEqual(result, [-4,4]);\nconsole.log(result);",
+      "output": "[-4,4]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A zero-shear camera matches the orthographic lens numerically.",
+      "input": "const oblique = new ObliqueCamera({ shearX: 0, shearY: 0 });\nconst orthographic = new OrthographicCamera();\nconst result = oblique.projectionMatrix.elements.every((value, index) => value === orthographic.projectionMatrix.elements[index]);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject non-finite vertical shear.",
+      "input": "assert.throws(() => new ObliqueCamera({ shearY: NaN }), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ObliqueCamera",
+    "OrthographicCameraOptions",
+    "OrthographicCamera"
+  ]
+}

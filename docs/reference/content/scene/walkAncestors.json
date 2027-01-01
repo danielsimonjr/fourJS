@@ -1,0 +1,48 @@
+{
+  "usage": "walkAncestors(node)",
+  "definition": "Iterate the immediate parent and each higher ancestor in order up to the root.",
+  "otherImports": [
+    "import { walkAncestors } from 'fourJS/scene';",
+    "import { walkAncestors } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The iterator starts at `node.parent`.",
+    "It follows the parent of each yielded node until it reaches a node with no parent."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, walkSubtree } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a child's parent.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nconst result = walkAncestors(child).next().value === root;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the order from the leaf upward.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nchild.name = 'middle';\nroot.name = 'root';\nconst result = [...walkAncestors(leaf)].map(node => node.name);\nassert.deepEqual(result, [\"middle\",\"root\"]);\nconsole.log(result);",
+      "output": "[\"middle\",\"root\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Count the leaf's ancestors within the three-node subtree.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nconst result = [[...walkAncestors(leaf)].length, [...walkSubtree(root)].length];\nassert.deepEqual(result, [2,3]);\nconsole.log(result);",
+      "output": "[2,3]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A root node has no ancestors.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst result = [...walkAncestors(root)].length;\nassert.deepEqual(result, 0);\nconsole.log(result);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "walkSubtree",
+    "findNodeByProperty",
+    "Node"
+  ]
+}

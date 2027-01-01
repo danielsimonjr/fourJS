@@ -1,0 +1,48 @@
+{
+  "usage": "isLODGroup(node)",
+  "definition": "Return whether the node's runtime `isLOD` marker is exactly `true`.",
+  "otherImports": [
+    "import { isLODGroup } from 'fourJS/scene';",
+    "import { isLODGroup } from '@fourjs/scene';"
+  ],
+  "details": [
+    "An `LOD` instance sets the marker to `true`.",
+    "Null and undefined inputs return `false`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { LOD, Group, Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Recognize an LOD group.",
+      "input": "const result = isLODGroup(new LOD());\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Distinguish an ordinary group from an LOD group.",
+      "input": "const result = [isLODGroup(new Group()), isLODGroup(new LOD())];\nassert.deepEqual(result, [false,true]);\nconsole.log(result);",
+      "output": "[false,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The check reads the marker on the node.",
+      "input": "class MarkedNode extends Node { isLOD = true; }\nconst node = new MarkedNode();\nconst result = isLODGroup(node);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Handle missing nodes.",
+      "input": "const result = [isLODGroup(null), isLODGroup(undefined)];\nassert.deepEqual(result, [false,false]);\nconsole.log(result);",
+      "output": "[false,false]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LOD",
+    "Group",
+    "isLODVisible"
+  ]
+}

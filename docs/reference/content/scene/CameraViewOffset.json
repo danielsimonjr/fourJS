@@ -1,0 +1,48 @@
+{
+  "usage": "{ enabled, fullWidth, fullHeight, offsetX, offsetY, width, height }",
+  "definition": "Describe an image tile in pixels, measured from the top-left of the complete image.",
+  "otherImports": [
+    "import type { CameraViewOffset } from 'fourJS/scene';",
+    "import type { CameraViewOffset } from '@fourjs/scene';"
+  ],
+  "details": [
+    "`enabled` controls whether the tile crops the camera projection.",
+    "`setViewOffset` updates the tile and rebuilds the projection. `clearViewOffset` disables the tile and retains its coordinates."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PerspectiveCamera, OrthographicCamera, getCameraViewSize } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the configured tile.",
+      "input": "const camera = new PerspectiveCamera();\ncamera.setViewOffset(800, 600, 400, 0, 400, 600);\nconst result = camera.view;\nassert.deepEqual(result, {\"enabled\":true,\"fullWidth\":800,\"fullHeight\":600,\"offsetX\":400,\"offsetY\":0,\"width\":400,\"height\":600});\nconsole.log(result);",
+      "output": "{\"enabled\":true,\"fullWidth\":800,\"fullHeight\":600,\"offsetX\":400,\"offsetY\":0,\"width\":400,\"height\":600}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the narrowed orthographic span for a half-width tile.",
+      "input": "const camera = new OrthographicCamera();\ncamera.setViewOffset(800, 600, 0, 0, 400, 600);\nconst size = getCameraViewSize(camera, 3);\nconst result = [size.x, size.y];\nassert.deepEqual(result, [1,2]);\nconsole.log(result);",
+      "output": "[1,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Clear the crop and retain the previous pixel dimensions.",
+      "input": "const camera = new PerspectiveCamera();\ncamera.setViewOffset(800, 600, 0, 0, 400, 600);\nconst previous = camera.view;\ncamera.clearViewOffset();\nconst result = [camera.view === previous, previous?.enabled, previous?.width];\nassert.deepEqual(result, [true,false,400]);\nconsole.log(result);",
+      "output": "[true,false,400]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a tile with zero width.",
+      "input": "const camera = new PerspectiveCamera();\nassert.throws(() => camera.setViewOffset(800, 600, 0, 0, 0, 600), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "PerspectiveCamera",
+    "OrthographicCamera",
+    "getCameraViewSize"
+  ]
+}

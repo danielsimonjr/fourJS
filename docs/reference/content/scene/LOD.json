@@ -1,0 +1,49 @@
+{
+  "usage": "new LOD(options?)",
+  "definition": "Create a group that selects a registered child subtree according to a camera's distance and zoom.",
+  "otherImports": [
+    "import { LOD } from 'fourJS/scene';",
+    "import { LOD } from '@fourjs/scene';"
+  ],
+  "details": [
+    "Registered levels are sorted by increasing distance. The nearest level covers values below its own threshold.",
+    "`selectForView` tracks the previous selection per camera. `autoUpdate = false` holds that camera's prior level when one is still available.",
+    "`addLevel` rejects duplicate thresholds between distinct levels and invalid distance or hysteresis values."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Select levels on each side of a distance threshold.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst near = new Item();\nconst far = new Item();\nlod.addLevel(near, 0).addLevel(far, 10);\nconst result = [lod.levelAtDistance(9) === near, lod.levelAtDistance(10) === far];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read levels in increasing threshold order.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nlod.addLevel(new Item(), 10).addLevel(new Item(), 2);\nconst result = lod.levels.map(level => level.distance);\nassert.deepEqual(result, [2,10]);\nconsole.log(result);",
+      "output": "[2,10]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Freeze the most recently selected level for a camera.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst near = new Item();\nconst far = new Item();\nlod.addLevel(near, 0).addLevel(far, 10);\nconst camera = new Item();\nlod.selectForView(camera, 12);\nlod.autoUpdate = false;\nconst result = lod.selectForView(camera, 2) === far;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject two distinct children at the same distance.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst near = new Item();\nconst far = new Item();\nlod.addLevel(near, 0).addLevel(far, 10);\nassert.throws(() => lod.addLevel(new Item(), 10), { code: 'INVALID_SCENE_GRAPH' });\nconsole.log('Distance rejected');",
+      "output": "Distance rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LODLevel",
+    "isLODGroup",
+    "isLODVisible"
+  ]
+}

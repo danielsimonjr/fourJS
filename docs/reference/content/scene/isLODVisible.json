@@ -1,0 +1,48 @@
+{
+  "usage": "isLODVisible(node, camera)",
+  "definition": "Check whether each enclosing LOD group selects the registered level that contains the node for the supplied camera.",
+  "otherImports": [
+    "import { isLODVisible } from 'fourJS/scene';",
+    "import { isLODVisible } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The function measures world-space distances from each relevant group's origin to the camera origin, and passes those distances to `selectForView`.",
+    "Ordinary children are skipped as LOD gates. A mismatched enclosing level makes the function return `false`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { LOD, Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A node with no enclosing LOD level passes the check.",
+      "input": "class Item extends Node {}\nconst result = isLODVisible(new Item(), new Item());\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check two levels from a camera inside the far threshold.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst near = new Item();\nconst far = new Item();\nlod.addLevel(near, 0).addLevel(far, 10);\nconst camera = new Item();\ncamera.transform.position.x = 5;\nconst result = [isLODVisible(near, camera), isLODVisible(far, camera)];\nassert.deepEqual(result, [true,false]);\nconsole.log(result);",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An ordinary child is outside the group's level selection.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst near = new Item();\nconst far = new Item();\nlod.addLevel(near, 0).addLevel(far, 10);\nconst ordinary = new Item();\nlod.add(ordinary);\nconst result = isLODVisible(ordinary, new Item());\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A descendant of a level that is not selected also fails the check.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst near = new Item();\nconst far = new Item();\nlod.addLevel(near, 0).addLevel(far, 10);\nconst camera = new Item();\nconst nested = new Item();\nfar.add(nested);\nconst result = isLODVisible(nested, camera);\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LOD",
+    "LODLevel",
+    "isLODGroup"
+  ]
+}

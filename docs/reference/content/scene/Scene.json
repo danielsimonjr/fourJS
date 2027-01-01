@@ -1,0 +1,49 @@
+{
+  "usage": "new Scene(options?)",
+  "definition": "Create the root of a scene and use its lookup methods to find nodes by identity, name, tag, type or component.",
+  "otherImports": [
+    "import { Scene } from 'fourJS/scene';",
+    "import { Scene } from '@fourjs/scene';"
+  ],
+  "details": [
+    "A lookup tests the scene itself, then visits children depth-first in insertion order. It returns `null` when no node matches.",
+    "The scene starts with black ambient light and no override material.",
+    "`findByComponent` returns the node that carries the component. Use the node's component lookup to retrieve the component itself."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group, SceneIndex } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add a named child and retrieve it.",
+      "input": "const scene = new Scene();\nconst marker = new Group();\nmarker.name = 'marker';\nscene.add(marker);\nconst result = scene.findByName('marker') === marker;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read initial ambient light and override material.",
+      "input": "const scene = new Scene();\nconst result = [scene.ambientLight, scene.overrideMaterial];\nassert.deepEqual(result, [[0,0,0],null]);\nconsole.log(result);",
+      "output": "[[0,0,0],null]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An index and a live lookup agree before the scene changes.",
+      "input": "const scene = new Scene();\nconst marker = new Group();\nscene.add(marker);\nmarker.tags.add('marker');\nconst index = new SceneIndex(scene);\nconst result = index.findByTag('marker') === scene.findByTag('marker');\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Duplicate names return the first node in traversal order.",
+      "input": "const scene = new Scene();\nconst first = new Group();\nconst second = new Group();\nfirst.name = second.name = 'item';\nscene.add(first, second);\nconst result = [scene.findByName('item') === first, scene.findByName('missing') === null];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "QueryableScene",
+    "SceneIndex",
+    "SceneMaterial"
+  ]
+}

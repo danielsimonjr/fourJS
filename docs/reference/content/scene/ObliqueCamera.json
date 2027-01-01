@@ -1,0 +1,48 @@
+{
+  "usage": "new ObliqueCamera(options?)",
+  "definition": "Create a parallel projection camera with a horizontal and vertical shear along view depth.",
+  "otherImports": [
+    "import { ObliqueCamera } from 'fourJS/scene';",
+    "import { ObliqueCamera } from '@fourjs/scene';"
+  ],
+  "details": [
+    "Both shear values default to `0.5`.",
+    "After a shear change, `updateProjectionMatrix` rebuilds the projection and its inverse. It preserves the requested depth convention."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { copyCamera } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default shear pair.",
+      "input": "const camera = new ObliqueCamera();\nconst result = [camera.shearX, camera.shearY];\nassert.deepEqual(result, [0.5,0.5]);\nconsole.log(result);",
+      "output": "[0.5,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Change the shear and rebuild the projection.",
+      "input": "const camera = new ObliqueCamera();\ncamera.shearX = 2;\ncamera.updateProjectionMatrix();\nconst result = camera.projectionMatrix.elements[8];\nassert.deepEqual(result, -2);\nconsole.log(result);",
+      "output": "-2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Copy an oblique camera's shear.",
+      "input": "const camera = new ObliqueCamera({ shearX: 0.25, shearY: -0.5 });\nconst duplicate = copyCamera(camera);\nconst result = [duplicate.shearX, duplicate.shearY];\nassert.deepEqual(result, [0.25,-0.5]);\nconsole.log(result);",
+      "output": "[0.25,-0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject non-finite shear.",
+      "input": "assert.throws(() => new ObliqueCamera({ shearX: Infinity }), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ObliqueCameraOptions",
+    "OrthographicCamera",
+    "copyCamera"
+  ]
+}

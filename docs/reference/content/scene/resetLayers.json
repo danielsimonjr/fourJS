@@ -1,0 +1,48 @@
+{
+  "usage": "resetLayers()",
+  "definition": "Clear custom layer registrations and restore the default layer at index `0`.",
+  "otherImports": [
+    "import { resetLayers } from 'fourJS/scene';",
+    "import { resetLayers } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The function replaces the name array and index map used by lookups.",
+    "Existing numeric masks do not change. Their bits resolve against the new registry when you look up their names."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { defineLayer, layerIndex, layerNames, layerMask, layerMaskNames } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Restore the default-only registry.",
+      "input": "defineLayer('overlay');\nresetLayers();\nconst result = layerNames();\nassert.deepEqual(result, [\"default\"]);\nconsole.log(result);",
+      "output": "[\"default\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The next new layer takes the first free index.",
+      "input": "defineLayer('overlay');\nresetLayers();\nconst result = defineLayer('debug');\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Name lookups no longer find removed custom layers.",
+      "input": "defineLayer('overlay');\nresetLayers();\nconst result = layerIndex('overlay') === undefined;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A previously stored mask still has its original number, but its custom layer has no name.",
+      "input": "const mask = layerMask('overlay');\nresetLayers();\nconst result = [mask, layerMaskNames(mask)];\nassert.deepEqual(result, [2,[]]);\nconsole.log(result);",
+      "output": "[2,[]]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "defineLayer",
+    "layerNames",
+    "layerMaskNames"
+  ]
+}

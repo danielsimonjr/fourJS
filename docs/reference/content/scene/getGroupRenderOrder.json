@@ -1,0 +1,48 @@
+{
+  "usage": "getGroupRenderOrder(node)",
+  "definition": "Return the first defined group drawing order from the input node toward the root, or `0` if no node in the chain supplies one.",
+  "otherImports": [
+    "import { getGroupRenderOrder } from 'fourJS/scene';",
+    "import { getGroupRenderOrder } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The lookup starts at the input node and follows the parent chain.",
+    "An order of `0` is defined, so it stops the lookup."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group, Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the order inherited by a child.",
+      "input": "class Item extends Node {}\nconst group = new Group();\nconst child = new Item();\ngroup.groupRenderOrder = 5;\ngroup.add(child);\nconst result = getGroupRenderOrder(child);\nassert.deepEqual(result, 5);\nconsole.log(result);",
+      "output": "5",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the order directly from the input group.",
+      "input": "const group = new Group();\ngroup.groupRenderOrder = -2;\nconst result = getGroupRenderOrder(group);\nassert.deepEqual(result, -2);\nconsole.log(result);",
+      "output": "-2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Skip a group that has no assigned order.",
+      "input": "const parent = new Group();\nconst nested = new Group();\nparent.groupRenderOrder = 5;\nnested.groupRenderOrder = undefined;\nparent.add(nested);\nconst result = getGroupRenderOrder(nested);\nassert.deepEqual(result, 5);\nconsole.log(result);",
+      "output": "5",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Use the fallback for a null input or a node without a group.",
+      "input": "class Item extends Node {}\nconst result = [getGroupRenderOrder(null), getGroupRenderOrder(new Item())];\nassert.deepEqual(result, [0,0]);\nconsole.log(result);",
+      "output": "[0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Group",
+    "BundleGroup",
+    "walkAncestors"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "usage": "clearNodeChildren(parent)",
+  "definition": "Detach the children present when the call begins and return the parent.",
+  "otherImports": [
+    "import { clearNodeChildren } from 'fourJS/scene';",
+    "import { clearNodeChildren } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The function snapshots the child list and handles those entries in insertion order.",
+    "Children newly attached by removal listeners are outside that snapshot."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group, Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Clear a parent with two children.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nparent.add(new Item(), new Item());\nconst returned = clearNodeChildren(parent);\nconst result = [returned === parent, parent.children.length];\nassert.deepEqual(result, [true,0]);\nconsole.log(result);",
+      "output": "[true,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Observe the detach order.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nconst first = new Item();\nconst second = new Item();\nconst order = [];\nfirst.on('removed', () => order.push('first'));\nsecond.on('removed', () => order.push('second'));\nparent.add(first, second);\nclearNodeChildren(parent);\nconst result = order;\nassert.deepEqual(result, [\"first\",\"second\"]);\nconsole.log(result);",
+      "output": "[\"first\",\"second\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The cleared child has no parent.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nconst child = new Item();\nparent.add(child);\nclearNodeChildren(parent);\nconst result = child.parent === null;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A child added by a removal listener can stay in the group.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nconst first = new Item();\nconst addedLater = new Item();\nfirst.once('removed', () => parent.add(addedLater));\nparent.add(first);\nclearNodeChildren(parent);\nconst result = [parent.children.length, parent.children[0] === addedLater];\nassert.deepEqual(result, [1,true]);\nconsole.log(result);",
+      "output": "[1,true]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "appendNodeChild",
+    "Node",
+    "Group"
+  ]
+}

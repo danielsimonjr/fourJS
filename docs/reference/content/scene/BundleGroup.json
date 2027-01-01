@@ -1,0 +1,48 @@
+{
+  "usage": "new BundleGroup(options?)",
+  "definition": "Create a group with a revision key that a supporting renderer can use to reuse recorded draw commands.",
+  "otherImports": [
+    "import { BundleGroup } from 'fourJS/scene';",
+    "import { BundleGroup } from '@fourjs/scene';"
+  ],
+  "details": [
+    "`static` starts as `true`. Setting it to `false` clears `renderBundleKey`. Re-enabling it allocates a new key.",
+    "Setting `needsUpdate` to `true` increments `version` and replaces the key while the group is static."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect a new group's reuse state.",
+      "input": "const group = new BundleGroup();\nconst result = [group.static, group.version, group.renderBundleKey !== null];\nassert.deepEqual(result, [true,0,true]);\nconsole.log(result);",
+      "output": "[true,0,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Disable reuse of recorded commands.",
+      "input": "const group = new BundleGroup();\ngroup.static = false;\nconst result = [group.static, group.renderBundleKey];\nassert.deepEqual(result, [false,null]);\nconsole.log(result);",
+      "output": "[false,null]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Invalidate the current key after an edit.",
+      "input": "const group = new BundleGroup();\nconst original = group.renderBundleKey;\ngroup.needsUpdate = true;\nconst result = [group.version, group.renderBundleKey !== original];\nassert.deepEqual(result, [1,true]);\nconsole.log(result);",
+      "output": "[1,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Assigning `false` to `needsUpdate` does not increment the version.",
+      "input": "const group = new BundleGroup();\ngroup.needsUpdate = false;\nconst result = group.version;\nassert.deepEqual(result, 0);\nconsole.log(result);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Group",
+    "Node",
+    "getGroupRenderOrder"
+  ]
+}

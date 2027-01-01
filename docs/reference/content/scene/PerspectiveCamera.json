@@ -1,0 +1,49 @@
+{
+  "usage": "new PerspectiveCamera(options?)",
+  "definition": "Create a camera with perspective projection, configurable lens parameters and an optional image tile.",
+  "otherImports": [
+    "import { PerspectiveCamera } from 'fourJS/scene';",
+    "import { PerspectiveCamera } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The vertical field of view is in radians. Its default is `Math.PI / 3`.",
+    "The default aspect is `1` and the default zoom is `1`.",
+    "Call `updateProjectionMatrix` after changing a lens field. `setViewOffset` rebuilds the projection immediately."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getCameraViewSize } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default vertical field of view and aspect.",
+      "input": "const camera = new PerspectiveCamera();\nconst result = [camera.fieldOfView === Math.PI / 3, camera.aspect, camera.zoom];\nassert.deepEqual(result, [true,1,1]);\nconsole.log(result);",
+      "output": "[true,1,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set the aspect ratio, focus and clipping planes.",
+      "input": "const camera = new PerspectiveCamera({ aspect: 2, focus: 8, near: 1, far: 50 });\nconst result = [camera.aspect, camera.focus, camera.near, camera.far];\nassert.deepEqual(result, [2,8,1,50]);\nconsole.log(result);",
+      "output": "[2,8,1,50]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The visible width scales with viewing distance for a fixed lens.",
+      "input": "const camera = new PerspectiveCamera({ aspect: 2 });\nconst nearSize = getCameraViewSize(camera, 2);\nconst farSize = getCameraViewSize(camera, 4);\nassert.ok(Math.abs(farSize.x / nearSize.x - 2) < 1e-12);\nconsole.log('Width doubles');",
+      "output": "Width doubles",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a nonpositive film gauge.",
+      "input": "assert.throws(() => new PerspectiveCamera({ filmGauge: 0 }), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "PerspectiveCameraOptions",
+    "CameraViewOffset",
+    "StereoCamera"
+  ]
+}

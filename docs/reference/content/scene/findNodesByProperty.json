@@ -1,0 +1,48 @@
+{
+  "usage": "findNodesByProperty(root, property, value, out?)",
+  "definition": "Append each node whose property strictly equals the value to an output array and return that array.",
+  "otherImports": [
+    "import { findNodesByProperty } from 'fourJS/scene';",
+    "import { findNodesByProperty } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The search includes the root and visits nodes in depth-first insertion order.",
+    "If omitted, `out` is a new array. A supplied array keeps its previous entries."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, findNodeByProperty } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Collect nodes with the same property value.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nchild.name = leaf.name = 'target';\nconst result = findNodesByProperty(root, 'name', 'target').length;\nassert.deepEqual(result, 2);\nconsole.log(result);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Include the root before a matching child.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nroot.name = child.name = 'target';\nconst matches = findNodesByProperty(root, 'name', 'target');\nconst result = [matches[0] === root, matches[1] === child];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The first result equals the first-match search result.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nchild.name = leaf.name = 'target';\nconst result = findNodesByProperty(root, 'name', 'target')[0] === findNodeByProperty(root, 'name', 'target');\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reuse an output array without clearing existing entries.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nconst out = [leaf];\nconst resultArray = findNodesByProperty(root, 'name', 'missing', out);\nconst result = [resultArray === out, out.length];\nassert.deepEqual(result, [true,1]);\nconsole.log(result);",
+      "output": "[true,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "findNodeByProperty",
+    "walkSubtree",
+    "Node"
+  ]
+}
