@@ -81,9 +81,15 @@ export class NumberInput extends UIWidget {
     super({ focusable: true, role: "spinbutton", ...options });
     const min = options.min ?? Number.NEGATIVE_INFINITY;
     const max = options.max ?? Number.POSITIVE_INFINITY;
-    if (Number.isNaN(min) || Number.isNaN(max) || min > max) {
+    if (
+      Number.isNaN(min) ||
+      Number.isNaN(max) ||
+      min === Number.POSITIVE_INFINITY ||
+      max === Number.NEGATIVE_INFINITY ||
+      min > max
+    ) {
       throw new RangeError(
-        `NumberInput: min (${String(min)}) must be <= max (${String(max)}).`,
+        `NumberInput: min (${String(min)}) must be < +Infinity, max (${String(max)}) must be > -Infinity, and min <= max.`,
       );
     }
     const step = requireNonNegative("NumberInput", "step", options.step ?? 0);
@@ -457,7 +463,11 @@ export class ColorPicker extends UIWidget {
 
   #applyHex(hex: string | number): void {
     if (typeof hex === "number") {
-      requireFinite("ColorPicker", "hex", hex);
+      if (!Number.isInteger(hex) || hex < 0 || hex > 0xffffff) {
+        throw new RangeError(
+          `ColorPicker: hex must be an integer in [0x000000, 0xffffff]; got ${String(hex)}.`,
+        );
+      }
       unpackSrgbHex(hex, this.#rgb);
     } else {
       const parsed = parseColorRGB(hex);
@@ -610,10 +620,11 @@ export class TreeView<T = unknown> extends UIWidget {
         }
         nextById.set(item.id, item);
         nextParent.set(item.id, parentId);
-        if (item.expanded || this.#expanded.has(item.id)) {
+        const hasChildren = Boolean(item.children && item.children.length > 0);
+        if (hasChildren && (item.expanded || this.#expanded.has(item.id))) {
           nextExpanded.add(item.id);
         }
-        if (item.children && item.children.length > 0) {
+        if (hasChildren && item.children) {
           walk(item.children, item.id);
         }
       }
@@ -627,8 +638,11 @@ export class TreeView<T = unknown> extends UIWidget {
     for (const [k, v] of nextParent) this.#parentById.set(k, v);
     this.#expanded.clear();
     for (const id of nextExpanded) this.#expanded.add(id);
+    const selectedItem =
+      this.#selectedId !== null ? this.#byId.get(this.#selectedId) : undefined;
     const deselected =
-      this.#selectedId !== null && !this.#byId.has(this.#selectedId);
+      this.#selectedId !== null &&
+      (!selectedItem || Boolean(selectedItem.disabled));
     if (deselected) this.#selectedId = null;
     this.#rebuildRows();
     this.notifyContentChange();
@@ -642,7 +656,15 @@ export class TreeView<T = unknown> extends UIWidget {
 
   /** Expands a branch node by ID. */
   expand(id: string): void {
-    if (!this.#byId.has(id) || this.#expanded.has(id)) return;
+    const item = this.#byId.get(id);
+    if (
+      !item ||
+      !item.children ||
+      item.children.length === 0 ||
+      this.#expanded.has(id)
+    ) {
+      return;
+    }
     this.#expanded.add(id);
     this.#rebuildRows();
     this.notifyContentChange();

@@ -85,6 +85,19 @@ describe("NumberInput", () => {
 
     // Validation errors
     expect(() => new NumberInput({ min: 5, max: 1 })).toThrow(RangeError);
+    expect(() => new NumberInput({ min: Number.POSITIVE_INFINITY })).toThrow(
+      RangeError,
+    );
+    expect(() => new NumberInput({ max: Number.NEGATIVE_INFINITY })).toThrow(
+      RangeError,
+    );
+    expect(
+      () =>
+        new NumberInput({
+          min: Number.NEGATIVE_INFINITY,
+          max: Number.NEGATIVE_INFINITY,
+        }),
+    ).toThrow(RangeError);
     expect(() => new NumberInput({ step: -1 })).toThrow(RangeError);
     expect(() => new NumberInput({ precision: -1 })).toThrow(RangeError);
     expect(() => new NumberInput({ scrubSensitivity: 0 })).toThrow(RangeError);
@@ -224,6 +237,11 @@ describe("ColorPicker", () => {
       RangeError,
     );
     expect(() => picker.setHex("not-a-color")).toThrow();
+    expect(() => picker.setHex(-1)).toThrow(RangeError);
+    expect(() => picker.setHex(0x1000000)).toThrow(RangeError);
+    expect(() => picker.setHex(1.5)).toThrow(RangeError);
+    expect(() => picker.setHex(Number.NaN)).toThrow(RangeError);
+    expect(() => new ColorPicker({ hex: -1 })).toThrow(RangeError);
   });
 
   it("maps wheel points, SV square points, and keyboard nudges", () => {
@@ -503,15 +521,44 @@ describe("inspector widget change reports", () => {
     expect(changes).toHaveLength(3);
   });
 
-  it("reports a selection that a new model removes", () => {
+  it("reports a selection that a new model removes or disables, and ignores expanding leaves", () => {
     const onSelect = vi.fn();
-    const tree = new TreeView({ items: [{ id: "a", label: "A" }], onSelect });
+    const tree = new TreeView({
+      items: [
+        { id: "a", label: "A", expanded: true },
+        { id: "branch", label: "Branch", children: [{ id: "c", label: "C" }] },
+      ],
+      onSelect,
+    });
+    expect(tree.isExpanded("a")).toBe(false);
+    tree.expand("a");
+    expect(tree.isExpanded("a")).toBe(false);
+    tree.toggle("a");
+    expect(tree.isExpanded("a")).toBe(false);
+
+    tree.expand("branch");
+    expect(tree.isExpanded("branch")).toBe(true);
+
     tree.select("a");
-    tree.setItems([{ id: "a", label: "A2" }]);
+    tree.setItems([
+      { id: "a", label: "A2" },
+      { id: "branch", label: "NowLeaf" },
+    ]);
+    expect(tree.isExpanded("branch")).toBe(false);
     expect(onSelect).toHaveBeenCalledTimes(1);
-    tree.setItems([{ id: "b", label: "B" }]);
+
+    // Disabling the selected item clears selection and notifies onSelect(null)
+    tree.setItems([{ id: "a", label: "A2", disabled: true }]);
+    expect(tree.selectedId).toBeNull();
     expect(onSelect).toHaveBeenLastCalledWith(null);
     expect(onSelect).toHaveBeenCalledTimes(2);
+
+    tree.setItems([{ id: "b", label: "B" }]);
+    tree.select("b");
+    tree.setItems([{ id: "c", label: "C" }]);
+    expect(tree.selectedId).toBeNull();
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+    expect(onSelect).toHaveBeenCalledTimes(4);
   });
 
   it("moves right only to an enabled direct child", () => {
