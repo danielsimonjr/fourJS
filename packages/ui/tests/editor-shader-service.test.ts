@@ -176,6 +176,76 @@ describe("@fourjs/ui/editor shader language service (WGSL & GLSL)", () => {
     );
   });
 
+  it("ignores braces and declarations inside comments", () => {
+    const wgsl = analyzeShaderText(
+      `/*
+fn fake() {}
+*/
+fn real() {
+  /* } */
+  let x = 1; // }
+}
+`,
+      "wgsl",
+    );
+    expect(wgsl.diagnostics).toEqual([]);
+    expect(wgsl.symbols.map((s) => s.name)).toEqual(["real"]);
+    expect(wgsl.symbols[0].range).toMatchObject({
+      startLineNumber: 4,
+      endLineNumber: 7,
+    });
+
+    const glsl = analyzeShaderText(
+      `/*
+struct Fake { float a; };
+#define FAKE 1
+#version 999
+*/
+struct Real { /* } */
+  float a;
+};
+`,
+      "glsl",
+    );
+    expect(glsl.diagnostics).toEqual([]);
+    expect(glsl.symbols.map((s) => s.name)).toEqual(["Real"]);
+    expect(glsl.symbols[0].range.endLineNumber).toBe(8);
+  });
+
+  it("nests block comments in WGSL only", () => {
+    const text = "/* a /* b\n*/ } @nope */\nfn f() {}";
+    const wgsl = analyzeShaderText(text, "wgsl");
+    expect(wgsl.diagnostics).toEqual([]);
+    expect(wgsl.foldingRanges).toMatchObject([{ start: 1, end: 2 }]);
+    expect(analyzeShaderText(text, "glsl").diagnostics).toMatchObject([
+      { message: "Mismatched delimiter '}'." },
+    ]);
+    expect(analyzeShaderText("/* /* */", "wgsl").diagnostics).toMatchObject([
+      { message: "Unclosed block comment '/*'." },
+    ]);
+
+    const nested = "fn f() {\n/* { /* { */ { */\nlet x = 1;\n}";
+    expect(formatShaderText(nested, undefined, "wgsl")).toBe(
+      "fn f() {\n  /* { /* { */ { */\n  let x = 1;\n}",
+    );
+  });
+
+  it("accepts only published GLSL versions and profiles", () => {
+    const valid = (arg: string) =>
+      analyzeShaderText(`#version ${arg}`, "glsl").diagnostics.length === 0;
+    for (const arg of ["100", "120", "300 es", "320 es", "330", "330 core"])
+      expect(valid(arg), arg).toBe(true);
+    expect(valid("460 compatibility // comment")).toBe(true);
+    for (const arg of ["", "123", "999", "300", "100 es", "330 es", "120 core"])
+      expect(valid(arg), arg).toBe(false);
+  });
+
+  it("formats directive-like text inside a block comment as comment text", () => {
+    expect(formatShaderText("void f() {\n/*\n#define A {\n*/\nx = 1;\n}")).toBe(
+      "void f() {\n  /*\n  #define A {\n  */\n  x = 1;\n}",
+    );
+  });
+
   it("registers live WGSL and GLSL completion, hover, symbol, folding, formatting, and marker features", async () => {
     const registry = new LanguageRegistry();
     const markers = new MarkerService();

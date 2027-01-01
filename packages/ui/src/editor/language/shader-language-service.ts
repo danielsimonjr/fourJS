@@ -255,6 +255,55 @@ function matchingOpen(close: ")" | "]" | "}"): "(" | "[" | "{" {
   return "{";
 }
 
+/** GLSL versions without a profile suffix: GLSL ES 1.00 and desktop GLSL. */
+const GLSL_VERSIONS: ReadonlySet<string> = new Set(
+  "100 110 120 130 140 150 330 400 410 420 430 440 450 460".split(" "),
+);
+/** GLSL ES versions that require the `es` suffix. */
+const GLSL_ES_VERSIONS: ReadonlySet<string> = new Set(["300", "310", "320"]);
+
+/** Whether `arg` is a `#version` argument that a GLSL or GLSL ES compiler accepts. */
+function isGlslVersion(arg: string): boolean {
+  const match = /^(\d+)(?:\s+(es|core|compatibility))?$/.exec(arg);
+  if (!match) return false;
+  const [, version, profile] = match;
+  if (profile === "es") return GLSL_ES_VERSIONS.has(version);
+  return (
+    GLSL_VERSIONS.has(version) &&
+    // Profiles were added in desktop GLSL 1.50.
+    (profile === undefined || Number(version) >= 150)
+  );
+}
+
+/**
+ * Replaces every comment character with a space, so that columns stay valid.
+ * WGSL block comments nest. GLSL block comments do not.
+ */
+function maskComments(
+  lines: readonly string[],
+  dialect: ShaderDialect,
+): string[] {
+  let depth = 0;
+  return lines.map((line) => {
+    let masked = "";
+    for (let i = 0; i < line.length; i++) {
+      const pair = line.slice(i, i + 2);
+      if (depth === 0 && pair === "//")
+        return masked + " ".repeat(line.length - i);
+      if (pair === "/*" && (depth === 0 || dialect === "wgsl")) {
+        depth++;
+        masked += "  ";
+        i++;
+      } else if (pair === "*/" && depth > 0) {
+        depth--;
+        masked += "  ";
+        i++;
+      } else masked += depth > 0 ? " " : line[i];
+    }
+    return masked;
+  });
+}
+
 function findMatchingBraceEndLine(
   lines: readonly string[],
   startLineIndex: number,
@@ -264,7 +313,6 @@ function findMatchingBraceEndLine(
   for (let i = startLineIndex; i < lines.length; i++) {
     const line = lines[i];
     for (let j = 0; j < line.length; j++) {
-      if (line[j] === "/" && line[j + 1] === "/") break;
       if (line[j] === "{") {
         depth++;
         seenOpen = true;
@@ -463,7 +511,8 @@ export function analyzeShaderText(
   const diagnostics: IMarkerData[] = [];
   const foldingRanges: FoldingRange[] = [];
   const stack: BraceFrame[] = [];
-  let inBlockComment = false;
+  const code = maskComments(lines, dialect);
+  let commentDepth = 0;
   let blockCommentStartLine = 1;
   let depthOverflowReported = false;
 
@@ -471,11 +520,11 @@ export function analyzeShaderText(
     const line = lines[lineIdx];
     const lineNum = lineIdx + 1;
 
-    if (dialect === "glsl" && !inBlockComment) {
-      const versionMatch = /^\s*#\s*version\s+(.*)$/.exec(line);
+    if (dialect === "glsl") {
+      const versionMatch = /^\s*#\s*version\b(.*)$/.exec(code[lineIdx]);
       if (versionMatch) {
         const arg = versionMatch[1].trim();
-        if (!/^\d{3}(?:\s+(?:es|core|compatibility))?$/.test(arg)) {
+        if (!isGlslVersion(arg)) {
           diagnostics.push({
             severity: MarkerSeverity.Error,
             message: `Invalid GLSL #version directive: '${arg}'.`,
@@ -492,10 +541,13 @@ export function analyzeShaderText(
       const ch = line[col];
       const next = line[col + 1];
 
-      if (inBlockComment) {
-        if (ch === "*" && next === "/") {
-          inBlockComment = false;
-          if (lineNum > blockCommentStartLine) {
+      if (commentDepth > 0) {
+        if (dialect === "wgsl" && ch === "/" && next === "*") {
+          commentDepth++;
+          col++;
+        } else if (ch === "*" && next === "/") {
+          commentDepth--;
+          if (commentDepth === 0 && lineNum > blockCommentStartLine) {
             foldingRanges.push({
               start: blockCommentStartLine,
               end: lineNum,
@@ -509,7 +561,7 @@ export function analyzeShaderText(
 
       if (ch === "/" && next === "/") break;
       if (ch === "/" && next === "*") {
-        inBlockComment = true;
+        commentDepth = 1;
         blockCommentStartLine = lineNum;
         col++;
         continue;
@@ -583,7 +635,7 @@ export function analyzeShaderText(
     }
   }
 
-  if (inBlockComment) {
+  if (commentDepth > 0) {
     diagnostics.push({
       severity: MarkerSeverity.Error,
       message: "Unclosed block comment '/*'.",
@@ -606,61 +658,50 @@ export function analyzeShaderText(
   }
 
   const symbols =
-    dialect === "wgsl" ? collectWgslSymbols(lines) : collectGlslSymbols(lines);
+    dialect === "wgsl" ? collectWgslSymbols(code) : collectGlslSymbols(code);
   return { diagnostics, symbols, foldingRanges };
 }
 
 /**
  * Formats WGSL or GLSL shader source with deterministic indentation while
- * preserving comments and keeping preprocessor directives flush-left.
+ * preserving comments and keeping preprocessor directives flush-left. Pass
+ * `"wgsl"` as `dialect` for source with nested block comments.
  */
 export function formatShaderText(
   text: string,
   options: FormattingOptions = { tabSize: 2, insertSpaces: true },
+  dialect: ShaderDialect = "glsl",
 ): string {
   const indentUnit = options.insertSpaces
     ? " ".repeat(Math.max(1, options.tabSize))
     : "\t";
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const code = maskComments(lines, dialect);
   const output: string[] = [];
   let depth = 0;
-  let inBlockComment = false;
 
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    const source = code[i].trimStart();
     if (trimmed.length === 0) {
       output.push("");
       continue;
     }
-    if (trimmed.startsWith("#")) {
+    if (source.startsWith("#")) {
       output.push(trimmed);
       continue;
     }
 
-    let leadingCloses = 0;
-    while (leadingCloses < trimmed.length && trimmed[leadingCloses] === "}") {
-      leadingCloses++;
-    }
-    const lineDepth = Math.max(0, depth - leadingCloses);
-    output.push(indentUnit.repeat(lineDepth) + trimmed);
+    const leadingCloses = /^}*/.exec(source)![0].length;
+    output.push(
+      indentUnit.repeat(Math.max(0, depth - leadingCloses)) + trimmed,
+    );
 
-    let net = 0;
-    for (let i = 0; i < trimmed.length; i++) {
-      if (inBlockComment) {
-        if (trimmed[i] === "*" && trimmed[i + 1] === "/") {
-          inBlockComment = false;
-          i++;
-        }
-        continue;
-      }
-      if (trimmed[i] === "/" && trimmed[i + 1] === "/") break;
-      if (trimmed[i] === "/" && trimmed[i + 1] === "*") {
-        inBlockComment = true;
-        i++;
-      } else if (trimmed[i] === "{") net++;
-      else if (trimmed[i] === "}") net--;
+    for (const ch of source) {
+      if (ch === "{") depth++;
+      else if (ch === "}") depth--;
     }
-    depth = Math.max(0, depth + net);
+    depth = Math.max(0, depth);
   }
   return output.join("\n");
 }
@@ -835,7 +876,11 @@ export function registerShaderLanguageFeatures(
     disposables.push(
       registry.registerDocumentFormattingEditProvider(dialect, {
         provideDocumentFormattingEdits(model, fmtOptions): TextEdit[] {
-          const formatted = formatShaderText(model.getValue(), fmtOptions);
+          const formatted = formatShaderText(
+            model.getValue(),
+            fmtOptions,
+            dialect,
+          );
           const lastLine = model.getLineCount();
           const lastCol = model.getLineMaxColumn(lastLine);
           return [
