@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — `@fourjs/ui` workbench widgets
 
 - Add reusable tree-shakeable `DockTabs` (pinnable, closable, dirty-tracked, keyboard-reorderable tab bar), `ContextMenu` (hierarchical popup menu with viewport clamping, checkboxes, radio groups, and nested submenus), and `PropertyGrid` (grouped, searchable, type-validated inspector with modified tracking and reset) widgets to `@fourjs/ui`.
+- `PropertyGrid` rejects invalid initial values and duplicate keys, returns row snapshots, and keeps its selection on a visible row. `DockTabs` returns tab snapshots and renames through `setLabel`. All three widgets ignore keys that bubble from a child control, and Space activates rows and menu items.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
