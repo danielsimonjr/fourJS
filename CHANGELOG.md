@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
+
+- `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.
+
 ### 2026-12-31 — Relative tolerance for sRGB reference comparisons
 
 sRGB transfer tests compare with the r187 recording within four ULP (relative),
