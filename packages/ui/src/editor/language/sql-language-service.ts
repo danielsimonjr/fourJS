@@ -241,6 +241,24 @@ function scanSql(text: string): SqlSpan[] {
   return spans;
 }
 
+/** Text of a quoted identifier without its quotes. */
+function unquoteIdentifier(part: string, closed: boolean): string {
+  const quote = part[0];
+  const inner = part.slice(1, closed ? -1 : undefined);
+  return quote === "[" ? inner : inner.replaceAll(quote + quote, quote);
+}
+
+/** Whether the statement has a WHERE outside every pair of parentheses. */
+function hasOuterWhere(statement: string): boolean {
+  let depth = 0;
+  for (const [token] of statement.matchAll(/[()]|\bWHERE\b/gi)) {
+    if (token === "(") depth++;
+    else if (token === ")") depth--;
+    else if (depth === 0) return true;
+  }
+  return false;
+}
+
 /** Analyzes SQL source text for schema objects, folds, and syntax/safety diagnostics. */
 export function analyzeSqlText(text: string): SqlAnalysisResult {
   const lines = text.split(/\r?\n/);
@@ -251,14 +269,19 @@ export function analyzeSqlText(text: string): SqlAnalysisResult {
   const seenObjects = new Map<string, number>();
 
   const commentLines: number[] = [];
+  // Statement analysis sees a quoted identifier as its index in this list, so
+  // that a name such as "where" or "(" is not read as syntax.
+  const quotedNames: string[] = [];
   let masked = "";
   let lineNumber = 1;
   for (const { kind, start, end, closed } of scanSql(text)) {
     const part = text.slice(start, end);
     const endLine = lineNumber + part.split("\n").length - 1;
     if (kind === "code") masked += part;
-    else if (kind === "identifier") masked += part.replace(/[;()]/g, " ");
-    else masked += part.replace(/[^\r\n]/g, " ");
+    else if (kind === "identifier") {
+      masked += `"${quotedNames.length}"${part.replace(/[^\r\n]/g, "")}`;
+      quotedNames.push(unquoteIdentifier(part, closed));
+    } else masked += part.replace(/[^\r\n]/g, " ");
 
     if (kind === "line-comment") {
       const lineStart = text.lastIndexOf("\n", start) + 1;
@@ -344,12 +367,14 @@ export function analyzeSqlText(text: string): SqlAnalysisResult {
     }
 
     const createMatch =
-      /^CREATE\s+(?:TEMP(?:ORARY)?\s+)?(?:UNIQUE\s+)?(TABLE|VIEW|INDEX)\s+(?:IF\s+NOT\s+EXISTS\s+)?["`[]?([A-Za-z_][A-Za-z0-9_.]*)["`\]]?/i.exec(
+      /^CREATE\s+(?:TEMP(?:ORARY)?\s+)?(?:UNIQUE\s+)?(TABLE|VIEW|INDEX)\s+(?:IF\s+NOT\s+EXISTS\s+)?((?:"\d+"|[A-Za-z_]\w*)(?:\s*\.\s*(?:"\d+"|[A-Za-z_]\w*))*)/i.exec(
         clean,
       );
     if (createMatch) {
       const kind = createMatch[1].toUpperCase() as "TABLE" | "VIEW" | "INDEX";
-      const name = createMatch[2];
+      const name = createMatch[2]
+        .replace(/\s+/g, "")
+        .replace(/"(\d+)"/g, (_, index: string) => quotedNames[Number(index)]);
       const key = `${kind}:${name.toLowerCase()}`;
       const prev = seenObjects.get(key);
       if (prev !== undefined) {
@@ -390,7 +415,7 @@ export function analyzeSqlText(text: string): SqlAnalysisResult {
       });
     }
 
-    if (/^DELETE\s+FROM\b/i.test(clean) && !/\bWHERE\b/i.test(clean)) {
+    if (/^DELETE\s+FROM\b/i.test(clean) && !hasOuterWhere(clean)) {
       diagnostics.push({
         severity: MarkerSeverity.Warning,
         message: "DELETE without WHERE clause modifies all rows.",
@@ -400,7 +425,7 @@ export function analyzeSqlText(text: string): SqlAnalysisResult {
         endColumn: (lines[endLine - 1]?.length ?? 0) + 1,
       });
     }
-    if (/^UPDATE\b/i.test(clean) && !/\bWHERE\b/i.test(clean)) {
+    if (/^UPDATE\b/i.test(clean) && !hasOuterWhere(clean)) {
       diagnostics.push({
         severity: MarkerSeverity.Warning,
         message: "UPDATE without WHERE clause modifies all rows.",

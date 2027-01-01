@@ -416,3 +416,93 @@ describe("@fourjs/ui/editor SQL language service", () => {
     model.dispose();
   });
 });
+
+describe("@fourjs/ui/editor bookmark import", () => {
+  it("notifies listeners once", () => {
+    const source = new EditorBookmarkManager();
+    for (let line = 1; line <= 5; line++) source.add("file:///a.ts", line);
+    const target = new EditorBookmarkManager();
+    const sizes: number[] = [];
+    target.onDidChange((bookmarks) => sizes.push(bookmarks.length));
+    expect(target.fromJson(source.toJson())).toBe(5);
+    expect(target.fromJson("[]")).toBe(0);
+    expect(sizes).toEqual([5]);
+  });
+});
+
+describe("@fourjs/ui/editor SQL statement analysis", () => {
+  const messages = (sql: string): string[] =>
+    analyzeSqlText(sql).diagnostics.map((d) => d.message);
+
+  it("finds a WHERE only in the outer statement", () => {
+    for (const sql of [
+      "UPDATE users SET name = (SELECT name FROM d WHERE id = 1);",
+      'DELETE FROM "where";',
+      'UPDATE users SET "where" = 1;',
+      "DELETE FROM users RETURNING (SELECT 1 WHERE true);",
+    ]) {
+      expect(messages(sql), sql).toEqual([
+        expect.stringContaining("without WHERE"),
+      ]);
+    }
+    for (const sql of [
+      "UPDATE users SET a = (SELECT 1) WHERE id = 1;",
+      "DELETE/*note*/FROM users WHERE id IN (SELECT 1);",
+    ]) {
+      expect(messages(sql), sql).toEqual([]);
+    }
+  });
+
+  it("reads quoted names in full and ignores syntax inside them", () => {
+    const sql = [
+      'CREATE TABLE "order-items" (id INT);',
+      'CREATE TABLE app."a""b" (id INT);',
+      "CREATE VIEW [my view] AS SELECT 1;",
+      "CREATE/*note*/TABLE `t;(` (id INT);",
+      'SELECT "(";',
+    ].join("\n");
+    const result = analyzeSqlText(sql);
+    expect(result.objects.map((o) => [o.kind, o.name, o.startLine])).toEqual([
+      ["TABLE", "order-items", 1],
+      ["TABLE", 'app.a"b', 2],
+      ["VIEW", "my view", 3],
+      ["TABLE", "t;(", 4],
+    ]);
+    expect(result.diagnostics).toEqual([]);
+  });
+});
+
+describe("@fourjs/ui/editor Shell lines that continue", () => {
+  it("does not read a continued argument as syntax", () => {
+    for (const script of [
+      "echo \\\ndone",
+      'echo "a\nb" done',
+      "echo a \\\n  fi \\\n  esac",
+      "echo $(date) \\\n  done",
+    ]) {
+      expect(analyzeShellText(script).diagnostics, script).toEqual([]);
+    }
+    expect(analyzeShellText("echo \\\nA=1").variables).toEqual([]);
+    expect(analyzeShellText("echo a\ndone").diagnostics).toHaveLength(1);
+    expect(analyzeShellText("true && \\\n  done").diagnostics).toHaveLength(1);
+  });
+
+  it("gives a function the body that starts on a later line", () => {
+    const result = analyzeShellText(
+      "greet()\n\n# body\n{\n  echo hi\n}\nsub() (true)\nlast()",
+    );
+    expect(
+      result.functions.map((f) => [f.name, f.lineNumber, f.endLine]),
+    ).toEqual([
+      ["greet", 1, 6],
+      ["sub", 7, 7],
+      ["last", 8, 8],
+    ]);
+    expect(result.foldingRanges).toContainEqual(
+      expect.objectContaining({ start: 1, end: 6 }),
+    );
+    expect(analyzeShellText("a()\necho hi").functions).toEqual([
+      expect.objectContaining({ name: "a", endLine: 1 }),
+    ]);
+  });
+});

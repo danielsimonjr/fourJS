@@ -34,6 +34,12 @@ export class EditorBookmarkManager {
 
   /** Adds or updates a bookmark at `(uri, lineNumber)`. */
   add(uri: string, lineNumber: number, label?: string): EditorBookmark {
+    const record = this.#put(uri, lineNumber, label);
+    this.#emit();
+    return record;
+  }
+
+  #put(uri: string, lineNumber: number, label?: string): EditorBookmark {
     const cleanUri = uri.trim();
     if (cleanUri.length === 0) {
       throw new Error("Bookmark URI must be non-empty.");
@@ -52,7 +58,6 @@ export class EditorBookmarkManager {
         ? { uri: cleanUri, lineNumber, label: trimmedLabel }
         : { uri: cleanUri, lineNumber };
     map.set(lineNumber, record);
-    this.#emit();
     return record;
   }
 
@@ -157,7 +162,10 @@ export class EditorBookmarkManager {
     return JSON.stringify(this.list(), null, 2);
   }
 
-  /** Validates and loads bookmarks from untrusted JSON produced by {@link toJson}. */
+  /**
+   * Validates and adds bookmarks from untrusted JSON produced by {@link toJson}.
+   * Listeners run once, after the last bookmark.
+   */
   fromJson(json: string): number {
     let parsed: unknown;
     try {
@@ -192,12 +200,14 @@ export class EditorBookmarkManager {
       });
     }
     for (const bm of validated) {
-      this.add(bm.uri, bm.lineNumber, bm.label);
+      this.#put(bm.uri, bm.lineNumber, bm.label);
     }
+    if (validated.length > 0) this.#emit();
     return validated.length;
   }
 
   #emit(): void {
+    if (this.#listeners.size === 0) return;
     const snapshot = this.list();
     for (const listener of this.#listeners) {
       listener(snapshot);

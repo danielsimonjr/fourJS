@@ -149,14 +149,18 @@ function maskShellLine(
   readonly open: ShellQuote | null;
   /** Whether the open quote started on this line. */
   readonly openedHere: boolean;
+  /** Whether a backslash joins the next line to this one. */
+  readonly joinsNext: boolean;
 } {
   let quote = open;
   let openedHere = false;
+  let joinsNext = false;
   let text = "";
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (ch === "\\" && quote !== "'") {
-      text += i + 1 < line.length ? "  " : " ";
+      joinsNext = i + 1 === line.length;
+      text += joinsNext ? " " : "  ";
       i++;
     } else if (quote) {
       if (ch === quote) quote = null;
@@ -171,7 +175,7 @@ function maskShellLine(
       text += ch;
     }
   }
-  return { text, open: quote, openedHere };
+  return { text, open: quote, openedHere, joinsNext };
 }
 
 /** Index of the line that ends the heredoc opened on line `from`, or -1. */
@@ -197,6 +201,8 @@ interface MaskedShellLine {
   readonly text: string;
   /** False when the line starts inside a string or a heredoc. */
   readonly startsInCode: boolean;
+  /** Whether the line goes on with the command of the line before it. */
+  readonly continues: boolean;
   readonly unterminated: ShellQuote | null;
 }
 
@@ -204,6 +210,7 @@ interface MaskedShellLine {
 function maskShellLines(lines: readonly string[]): MaskedShellLine[] {
   const out: MaskedShellLine[] = [];
   let quote: ShellQuote | null = null;
+  let continues = false;
   while (out.length < lines.length) {
     const index = out.length;
     const startsInCode = quote === null;
@@ -221,10 +228,17 @@ function maskShellLines(lines: readonly string[]): MaskedShellLine[] {
         quote = null;
       }
     }
-    out.push({ text: line.text, startsInCode, unterminated });
+    out.push({ text: line.text, startsInCode, continues, unterminated });
+    continues = quote !== null || line.joinsNext;
     const end = heredocEnd(lines, index, line.text);
     while (out.length <= end) {
-      out.push({ text: "", startsInCode: false, unterminated: null });
+      out.push({
+        text: "",
+        startsInCode: false,
+        continues: false,
+        unterminated: null,
+      });
+      continues = false;
     }
   }
   return out;
@@ -254,14 +268,26 @@ const COMMAND_PREFIXES = new Set([
   "time",
 ]);
 
-/** Lists the block keywords that stand where the shell reads a command. */
+/** Parser position that a continued line takes over from the line before it. */
+interface CommandState {
+  /** Whether the next word is a command. */
+  command: boolean;
+  /** Value of `command` after each open parenthesis closes. */
+  readonly resume: boolean[];
+}
+
+/**
+ * Lists the block keywords that stand where the shell reads a command, and
+ * updates `state` to the end of the line.
+ */
 function blockKeywords(
   masked: string,
+  state: CommandState,
 ): { readonly word: string; readonly beforeParen: boolean }[] {
   const text = masked.replace(/\$\{[^}]*\}/g, (m) => "_".repeat(m.length));
   const found: { word: string; beforeParen: boolean }[] = [];
-  const resume: boolean[] = [];
-  let command = true;
+  const { resume } = state;
+  let { command } = state;
   for (const m of text.matchAll(/[;&|(){}`]|[^\s;&|(){}`]+/g)) {
     const word = m[0];
     if (word === "(") {
@@ -282,6 +308,7 @@ function blockKeywords(
       command = command && COMMAND_PREFIXES.has(word);
     }
   }
+  state.command = command;
   return found;
 }
 
@@ -325,7 +352,33 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
   const openFunctions: { name: string; startLine: number; depth: number }[] =
     [];
   let braceDepth = 0;
+  // A function whose body has not started yet.
+  let pending: { name: string; startLine: number } | null = null;
+  let commandState: CommandState = { command: true, resume: [] };
   const masked = maskShellLines(lines);
+
+  const finishFunction = (name: string, startLine: number, endLine: number) => {
+    functions.push({ name, lineNumber: startLine, endLine });
+    if (endLine > startLine) {
+      foldingRanges.push({
+        start: startLine,
+        end: endLine,
+        kind: FoldingRangeKind.Region,
+      });
+    }
+    symbols.push({
+      name,
+      detail: "function",
+      kind: SymbolKind.Function,
+      range: new Range(startLine, 1, endLine, lines[endLine - 1].length + 1),
+      selectionRange: new Range(
+        startLine,
+        1,
+        startLine,
+        lines[startLine - 1].length + 1,
+      ),
+    });
+  };
 
   const flushComment = () => {
     if (commentStart !== null && commentEnd > commentStart) {
@@ -348,7 +401,8 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
       flushComment();
       continue;
     }
-    const { text: stripped, startsInCode, unterminated } = masked[i];
+    const { text: stripped, startsInCode, continues, unterminated } = masked[i];
+    if (!continues) commandState = { command: true, resume: [] };
     if (startsInCode && trimmed.startsWith("#")) {
       if (commentStart === null) commentStart = lineNumber;
       commentEnd = lineNumber;
@@ -367,7 +421,18 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
       });
     }
 
+    if (pending) {
+      const { name, startLine } = pending;
+      pending = null;
+      if (/^\s*\{/.test(stripped)) {
+        openFunctions.push({ name, startLine, depth: braceDepth });
+      } else {
+        finishFunction(name, startLine, startLine);
+      }
+    }
+
     const fnMatch =
+      !continues &&
       /^\s*(?:function\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(\s*\))?|([A-Za-z_][A-Za-z0-9_]*)\s*\(\s*\))\s*(\{)?/.exec(
         stripped,
       );
@@ -388,15 +453,10 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
       }
       if (fnMatch[3]) {
         openFunctions.push({ name, startLine: lineNumber, depth: braceDepth });
+      } else if (stripped.slice(fnMatch[0].length).trim() === "") {
+        pending = { name, startLine: lineNumber };
       } else {
-        functions.push({ name, lineNumber, endLine: lineNumber });
-        symbols.push({
-          name,
-          detail: "function",
-          kind: SymbolKind.Function,
-          range: new Range(lineNumber, 1, lineNumber, raw.length + 1),
-          selectionRange: new Range(lineNumber, 1, lineNumber, raw.length + 1),
-        });
+        finishFunction(name, lineNumber, lineNumber);
       }
     }
 
@@ -411,29 +471,11 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
     ) {
       openFunctions.pop();
       const { name, startLine } = open;
-      functions.push({ name, lineNumber: startLine, endLine: lineNumber });
-      if (lineNumber > startLine) {
-        foldingRanges.push({
-          start: startLine,
-          end: lineNumber,
-          kind: FoldingRangeKind.Region,
-        });
-      }
-      symbols.push({
-        name,
-        detail: "function",
-        kind: SymbolKind.Function,
-        range: new Range(startLine, 1, lineNumber, raw.length + 1),
-        selectionRange: new Range(
-          startLine,
-          1,
-          startLine,
-          lines[startLine - 1].length + 1,
-        ),
-      });
+      finishFunction(name, startLine, lineNumber);
     }
 
     const varMatch =
+      !continues &&
       /^\s*(export\s+|local\s+|readonly\s+)?([A-Za-z_][A-Za-z0-9_]*)=/.exec(
         stripped,
       );
@@ -450,7 +492,7 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
       });
     }
 
-    for (const { word, beforeParen } of blockKeywords(stripped)) {
+    for (const { word, beforeParen } of blockKeywords(stripped, commandState)) {
       const top = blockStack.at(-1);
       if (word === "if") {
         blockStack.push({ kind: "if", keyword: word, lineNumber });
@@ -486,6 +528,9 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
   }
 
   flushComment();
+  if (pending) {
+    finishFunction(pending.name, pending.startLine, pending.startLine);
+  }
 
   for (const unclosed of blockStack) {
     diagnostics.push({

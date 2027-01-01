@@ -11,7 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Editor bookmarks and Shell/SQL language services in `@fourjs/ui/editor`
 
 - Add `EditorBookmarkManager` (wrap-around next/prev navigation, line-edit tracking, validated JSON persistence) and pure TypeScript Shell (`analyzeShellText`, `registerShellLanguage`, `registerShellLanguageFeatures`) and SQL (`analyzeSqlText`, `formatSqlText`, `registerSqlLanguage`, `registerSqlLanguageFeatures`) language services to `@fourjs/ui/editor`.
-- The SQL formatter keeps strings, quoted identifiers, bind parameters and line endings. The shell analysis accepts multi-line strings, heredocs, one-line functions and keywords used as arguments.
+- The SQL formatter keeps strings, quoted identifiers, bind parameters and line endings. The shell analysis accepts multi-line strings, heredocs, one-line functions and keywords used as arguments. The SQL analysis reads quoted names in full and warns about an `UPDATE` or `DELETE` whose only `WHERE` is in a subquery.
 
 ### 2026-12-31 — Relative tolerance for sRGB reference comparisons
 
