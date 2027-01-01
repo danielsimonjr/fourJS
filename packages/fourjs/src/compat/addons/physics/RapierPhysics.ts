@@ -35,6 +35,10 @@ export interface RapierPhysicsController {
    * geometries use the matching solid. A plain `BufferGeometry` uses its exact
    * triangles. For any other geometry type this method logs an error and adds
    * no body, as r187 does.
+   *
+   * As in r187, the simulation uses the position of the mesh in its parent, so
+   * give all simulated meshes the same parent space. Throws an `Error` for a
+   * mesh that another physics world or the application configured.
    */
   addMesh(mesh: PhysicsMesh, mass?: number, restitution?: number): void;
   /**
@@ -67,7 +71,7 @@ export interface RapierPhysicsController {
     velocity: { readonly x: number; readonly y: number; readonly z: number },
     index?: number,
   ): void;
-  /** Advances the Rapier world by `delta` seconds (default 1/60). */
+  /** Advances the Rapier world by `delta` seconds (default 1/60) and dispatches its events. */
   step(delta?: number): void;
   /** Stops any internal timer and disposes the native physics world. */
   dispose(): void;
@@ -77,6 +81,11 @@ function positive(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0
     ? value
     : fallback;
+}
+
+/** A radius or height that can be zero, such as the tip of a cylinder. */
+function nonnegative(value: unknown, fallback: number): number {
+  return value === 0 ? 0 : positive(value, fallback);
 }
 
 function requireFirstInstance(index: number): void {
@@ -130,20 +139,22 @@ function inferCollisionShape(mesh: PhysicsMesh): CollisionShape | null {
         radius: positive(params.radius, 0.5) * Math.max(sx, sy, sz),
       };
     case "CylinderGeometry": {
-      const rTop = positive(params.radiusTop, 0.5);
-      const rBottom = positive(params.radiusBottom, 0.5);
+      const rTop = nonnegative(params.radiusTop, 0.5);
+      const rBottom = nonnegative(params.radiusBottom, 0.5);
       return {
         type: "cylinder",
-        radius: Math.max(rTop, rBottom) * Math.max(sx, sz),
+        radius: Math.max(1e-3, rTop, rBottom) * Math.max(sx, sz),
         halfHeight: positive(params.height, 1) * 0.5 * sy,
       };
     }
-    case "CapsuleGeometry":
-      return {
-        type: "capsule",
-        radius: positive(params.radius, 0.5) * Math.max(sx, sz),
-        halfHeight: positive(params.height, 1) * 0.5 * sy,
-      };
+    case "CapsuleGeometry": {
+      const radius = positive(params.radius, 0.5) * Math.max(sx, sz);
+      const halfHeight = nonnegative(params.height, 1) * 0.5 * sy;
+      // A capsule without a straight section is a sphere.
+      return halfHeight > 0
+        ? { type: "capsule", radius, halfHeight }
+        : { type: "sphere", radius };
+    }
     case "ConeGeometry":
       return {
         type: "cone",
@@ -183,6 +194,13 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
   ): void {
     if (disposed) throw new Error("RapierPhysics world has been disposed.");
     const node = mesh.native;
+    if (
+      !bodies.has(node) &&
+      (node.getComponent(RigidBody) || node.getComponent(Collider))
+    )
+      throw new Error(
+        "RapierPhysics: the mesh already has physics components that this world does not own.",
+      );
     if (bodies.has(node)) {
       world.removeBody(node);
       bodies.delete(node);
@@ -283,6 +301,9 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
     if (previousAuthority.has(mesh.native)) {
       world.setLinearVelocity(mesh.native, new NativeVector3());
       world.setAngularVelocity(mesh.native, new NativeVector3());
+    } else {
+      // The world moves only dynamic meshes.
+      mesh.position.set(position.x, position.y, position.z);
     }
   }
 
@@ -304,6 +325,7 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
     if (disposed) return;
     const dt = Number.isFinite(delta) && delta > 0 ? delta : 1 / 60;
     world.step(dt);
+    world.dispatchEvents();
     for (const mesh of meshes) {
       mesh.matrixWorldNeedsUpdate = true;
     }

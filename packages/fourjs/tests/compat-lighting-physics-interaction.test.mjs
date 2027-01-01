@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { Collider, RigidBody } from "@fourjs/physics";
 import { HTMLTexture } from "@fourjs/render";
 import {
   BoxGeometry,
@@ -268,6 +269,36 @@ describe("compat lighting, physics, and interaction add-ons", () => {
     for (const x of [-1, 1])
       expect(dropDistance(physics, x, 1)).toBeCloseTo(8.5, 4);
     physics.dispose();
+  });
+
+  it("keeps zero sizes, moves static meshes, sends events and refuses foreign bodies", async () => {
+    const physics = await RapierPhysics();
+    const other = await RapierPhysics();
+    const add = (geometry, mass) => {
+      const mesh = new Mesh(geometry, new MeshBasicMaterial());
+      mesh.position.x = 50;
+      physics.addMesh(mesh, mass);
+      return mesh.native.getComponent(Collider).shape;
+    };
+    expect(add(new CylinderGeometry(0, 0.2, 1))).toMatchObject({ radius: 0.2 });
+    expect(add(new CapsuleGeometry(0.5, 0))).toMatchObject({ type: "sphere" });
+
+    const floor = new Mesh(new BoxGeometry(4, 1, 4), new MeshBasicMaterial());
+    const ball = new Mesh(new SphereGeometry(0.5), new MeshBasicMaterial());
+    ball.position.y = 1.5;
+    physics.addMesh(floor);
+    physics.addMesh(ball, 1);
+    const started = vi.fn();
+    ball.native.getComponent(RigidBody).on("collisionstart", started);
+    for (let i = 0; i < 60; i++) physics.step(1 / 60);
+    expect(started).toHaveBeenCalled();
+    physics.setMeshPosition(floor, new Vector3(0, -3, 0));
+    expect(floor.position.y).toBe(-3);
+
+    expect(() => other.addMesh(ball, 1)).toThrow(/does not own/);
+    expect(other.bodies.size).toBe(0);
+    physics.dispose();
+    other.dispose();
   });
 
   it("clears velocity on a teleport and rejects instance indices", async () => {
