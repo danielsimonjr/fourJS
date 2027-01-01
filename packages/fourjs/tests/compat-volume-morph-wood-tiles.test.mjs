@@ -450,7 +450,7 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
       ["double", new Float64Array([0.1])],
     ]) {
       const volume = new Volume(values.length, 1, 1, type, values.buffer);
-      expect([...volume.data], type).toEqual([...values]);
+      expect([...volume.data], type).toEqual(Array.from(values));
     }
     expect(() => new Volume(1, 1, 1, "int64", new ArrayBuffer(8))).toThrow(
       /int64/,
