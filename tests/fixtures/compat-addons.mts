@@ -41,8 +41,6 @@ import { AmmoPhysics } from "three/addons/physics/AmmoPhysics.js";
 import { JoltPhysics } from "three/addons/physics/JoltPhysics.js";
 import { Flow } from "three/addons/modifiers/CurveModifierGPU.js";
 import { SunLightNode } from "three/addons/lights/SunLightNode.js";
-import { SunShadowNode, sunShadow } from "three/addons/lights/SunShadowNode.js";
-import { CSMShadowNode } from "three/addons/csm/CSMShadowNode.js";
 import initJank from "three/addons/offscreen/jank.js";
 import "three/addons/offscreen/offscreen.js";
 import initOffscreenScene from "three/addons/offscreen/scene.js";
@@ -141,9 +139,6 @@ export function checkPhysicsModifiersOffscreenAndSunNodes() {
     JoltPhysics,
     Flow,
     SunLightNode,
-    SunShadowNode,
-    sunShadow,
-    CSMShadowNode,
     initJank,
     initOffscreenScene,
   };

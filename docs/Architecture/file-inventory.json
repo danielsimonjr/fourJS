@@ -1,9 +1,9 @@
 {
-  "generated": "2026-12-31",
-  "totalFiles": 3579,
+  "generated": "2027-01-01",
+  "totalFiles": 3577,
   "byDisposition": {
     "reachable": 1422,
-    "build-entry": 106,
+    "build-entry": 104,
     "test-only": 4,
     "orphan": 0,
     "test": 1878,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1532,
+    "src": 1530,
     "tests": 1878
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 512,
+    "fourJS": 510,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5033,13 +5033,6 @@
       "loc": 165
     },
     {
-      "file": "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 140
-    },
-    {
       "file": "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
       "package": "fourJS",
       "area": "src",
@@ -5058,14 +5051,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 32
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 82
+      "loc": 30
     },
     {
       "file": "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
@@ -5156,14 +5142,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 38
+      "loc": 42
     },
     {
       "file": "packages/fourjs/src/compat/addons/offscreen/scene.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 85
+      "loc": 111
     },
     {
       "file": "packages/fourjs/src/compat/addons/physics/AmmoPhysics.ts",
@@ -5184,7 +5170,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 251
+      "loc": 287
     },
     {
       "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
@@ -5219,7 +5205,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 67
+      "loc": 64
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -7263,7 +7249,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 62
+      "loc": 93
     },
     {
       "file": "packages/fourjs/tests/buffer-audio.test.ts",

@@ -6,7 +6,7 @@ import {
   type CollisionShape,
 } from "@fourjs/physics";
 import { Rapier3dAdapter } from "@fourjs/physics-rapier";
-import type { Node } from "@fourjs/scene";
+import { Transform, type Node } from "@fourjs/scene";
 import type { BufferGeometry } from "../../geometry.js";
 import type { Vector3 } from "../../math.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
@@ -31,14 +31,20 @@ export interface NativePhysicsController {
   addScene(scene: Object3D): void;
   /** Registers a mesh with an inferred collider shape and optional mass/restitution. */
   addMesh(mesh: PhysicsMesh, mass?: number, restitution?: number): void;
-  /** Teleports a registered mesh to `position`. */
+  /**
+   * Teleports a registered mesh to `position`. Throws a `RangeError` for an
+   * `index` other than 0, because a mesh owns one body.
+   */
   setMeshPosition(
     mesh: PhysicsMesh,
     position:
       Vector3 | { readonly x: number; readonly y: number; readonly z: number },
     index?: number,
   ): void;
-  /** Sets the linear velocity of a registered dynamic mesh. */
+  /**
+   * Sets the linear velocity of a registered dynamic mesh. Throws a
+   * `RangeError` for an `index` other than 0, because a mesh owns one body.
+   */
   setMeshVelocity(
     mesh: PhysicsMesh,
     velocity:
@@ -115,6 +121,32 @@ function inferCollisionShape(mesh: PhysicsMesh): CollisionShape {
 }
 
 /**
+ * Centre of the bounds relative to the mesh origin, for the shapes that
+ * {@link inferCollisionShape} fits to the bounds. Parametric solids are
+ * centred on the origin.
+ */
+function inferColliderOffset(mesh: PhysicsMesh, shape: CollisionShape) {
+  const offset = new Transform();
+  if (shape.type !== "box" || mesh.geometry.type === "BoxGeometry")
+    return offset;
+  const { min, max } = mesh.geometry.native.bounds;
+  offset.position.set(
+    (min.x + max.x) * 0.5 * mesh.scale.x,
+    (min.y + max.y) * 0.5 * mesh.scale.y,
+    (min.z + max.z) * 0.5 * mesh.scale.z,
+  );
+  return offset;
+}
+
+/** Each mesh owns one body, so only instance 0 exists. */
+function requireFirstInstance(index: number): void {
+  if (index !== 0)
+    throw new RangeError(
+      `Instance ${String(index)} does not exist. Instanced physics bodies are not supported.`,
+    );
+}
+
+/**
  * Initializes a 3D physics controller backed natively by `@fourjs/physics`
  * {@link PhysicsWorld} and `@fourjs/physics-rapier` {@link Rapier3dAdapter}.
  */
@@ -159,8 +191,10 @@ export async function createNativePhysicsController(
     const body = new RigidBody(
       isDynamic ? { type: "dynamic", mass } : { type: "static" },
     );
+    const shape = inferCollisionShape(mesh);
     const collider = new Collider({
-      shape: inferCollisionShape(mesh),
+      shape,
+      offset: inferColliderOffset(mesh, shape),
       material: {
         friction: 0.5,
         restitution: Math.max(0, Math.min(1, restitution)),
@@ -194,8 +228,9 @@ export async function createNativePhysicsController(
     mesh: PhysicsMesh,
     position:
       Vector3 | { readonly x: number; readonly y: number; readonly z: number },
-    _index?: number,
+    index = 0,
   ): void {
+    requireFirstInstance(index);
     if (!bodies.has(mesh.native)) return;
     world.teleport(
       mesh.native,
@@ -207,8 +242,9 @@ export async function createNativePhysicsController(
     mesh: PhysicsMesh,
     velocity:
       Vector3 | { readonly x: number; readonly y: number; readonly z: number },
-    _index?: number,
+    index = 0,
   ): void {
+    requireFirstInstance(index);
     if (!bodies.has(mesh.native)) return;
     world.setLinearVelocity(
       mesh.native,

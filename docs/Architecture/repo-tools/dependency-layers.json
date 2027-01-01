@@ -22277,30 +22277,6 @@
         "exports": ["CSMHelper"],
         "classes": ["CSMHelper"]
       },
-      "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts": {
-        "description": "CSMShadowNode module",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../cameras.js",
-            "imports": ["PerspectiveCamera"],
-            "typeOnly": true
-          },
-          {
-            "file": "../../lights.js",
-            "imports": ["DirectionalLight"]
-          },
-          {
-            "file": "../../tsl.js",
-            "imports": ["float", "TslNode"]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["CSMShadowNode"],
-        "classes": ["CSMShadowNode"],
-        "interfaces": ["CSMShadowNodeData"]
-      },
       "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": {
         "description": "Serialize loose roots in one additional scene without reparenting them or",
         "externalDependencies": [],
@@ -22398,7 +22374,7 @@
         ]
       },
       "packages/fourjs/src/compat/addons/lights/SunLightNode.ts": {
-        "description": "SunLightNode module",
+        "description": "Radiance node for a directional sun light. It carries no shadow: the",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22410,44 +22386,11 @@
           {
             "file": "../../tsl.js",
             "imports": ["float", "vec3", "TslNode"]
-          },
-          {
-            "file": "./SunShadowNode.js",
-            "imports": ["SunShadowNode"]
           }
         ],
         "workspaceDependencies": [],
         "exports": ["SunLightNode"],
         "classes": ["SunLightNode"]
-      },
-      "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts": {
-        "description": "SunShadowNode module",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../lights.js",
-            "imports": ["DirectionalLight"],
-            "typeOnly": true
-          },
-          {
-            "file": "../../renderer.js",
-            "imports": ["WebGLRenderTarget"]
-          },
-          {
-            "file": "../../shadows.js",
-            "imports": ["ShadowSettings"],
-            "typeOnly": true
-          },
-          {
-            "file": "../../tsl.js",
-            "imports": ["clamp", "float", "TslNode"]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["SunShadowNode", "sunShadow"],
-        "classes": ["SunShadowNode"],
-        "functions": ["sunShadow"]
       },
       "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": {
         "description": "The native loader checks the probed size and expansion ratio before this",
@@ -22878,14 +22821,18 @@
         "internalDependencies": [
           {
             "file": "./scene.js",
-            "imports": ["default", "OffscreenSceneHandle"]
+            "imports": [
+              "default",
+              "OffscreenSceneHandle",
+              "OffscreenSceneOptions"
+            ]
           }
         ],
         "workspaceDependencies": [],
         "exports": []
       },
       "packages/fourjs/src/compat/addons/offscreen/scene.ts": {
-        "description": "Initializes a lightweight fourJS compatibility scene graph matching the",
+        "description": "Builds a lit, rotating demo scene for the `three/addons/offscreen/scene.js`",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22898,12 +22845,20 @@
             "imports": ["BoxGeometry"]
           },
           {
+            "file": "../../lights.js",
+            "imports": ["AmbientLight", "DirectionalLight"]
+          },
+          {
             "file": "../../mesh.js",
             "imports": ["Mesh"]
           },
           {
             "file": "../../object3d.js",
             "imports": ["Group", "Scene"]
+          },
+          {
+            "file": "../../renderer.js",
+            "imports": ["WebGLRenderer", "RendererOptions"]
           },
           {
             "file": "../../standard.js",
@@ -22949,7 +22904,7 @@
         "functions": ["JoltPhysics"]
       },
       "packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts": {
-        "description": "Initializes a 3D physics controller backed natively by `@fourjs/physics`",
+        "description": "Teleports a registered mesh to `position`. Throws a `RangeError` for an",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22997,7 +22952,7 @@
           {
             "package": "@fourjs/scene",
             "directory": "packages/scene",
-            "imports": ["Node"]
+            "imports": ["Transform", "Node"]
           }
         ],
         "exports": ["createNativePhysicsController"],
@@ -79389,11 +79344,9 @@
         "packages/fourjs/src/compat/addons/csm/CSM.ts",
         "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
         "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
-        "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
         "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
         "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
         "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
-        "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
         "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",

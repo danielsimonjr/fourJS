@@ -45,9 +45,6 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/modifiers/CurveModifierGPU.js",
     "three/addons/lights/SunLightNode.js":
       prefix + "addons/lights/SunLightNode.js",
-    "three/addons/lights/SunShadowNode.js":
-      prefix + "addons/lights/SunShadowNode.js",
-    "three/addons/csm/CSMShadowNode.js": prefix + "addons/csm/CSMShadowNode.js",
     "three/addons/offscreen/jank.js": prefix + "addons/offscreen/jank.js",
     "three/addons/offscreen/offscreen.js":
       prefix + "addons/offscreen/offscreen.js",

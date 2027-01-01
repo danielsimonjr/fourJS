@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 194
+- **Potentially unused exports**: 191
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 182
+  - **Referenced in their own module**: 179
   - **Not classified**: 0
 
 ## Caveats
@@ -127,12 +127,10 @@ No other file imports these names, but their own module uses them.
 - `packages/assets/src/vtk-data.ts`: `VtkCells`
 - `packages/fourjs/src/compat/addons/csm/CSM.ts`: `CSMParameters`, `CSMSplitMode`
 - `packages/fourjs/src/compat/addons/csm/CSMFrustum.ts`: `CSMFrustumParameters`
-- `packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts`: `CSMShadowNodeData`, `CSMShadowSplitMode`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
 - `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`: `CubeFaceImage`, `CubePixelReader`, `CubeRenderTargetLike`, `CubeTextureLike`
 - `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
 - `packages/fourjs/src/compat/addons/offscreen/jank.ts`: `JankHandle`, `JankOptions`
-- `packages/fourjs/src/compat/addons/offscreen/scene.ts`: `OffscreenSceneOptions`
 - `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts`: `MeshPhysicsUserData`, `PhysicsMesh`
 - `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
 - `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`

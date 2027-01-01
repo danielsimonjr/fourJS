@@ -2,4 +2,4 @@
 "fourJS": minor
 ---
 
-Add 9 native-backed compatibility add-on routes completing `physics/*` (`AmmoPhysics`, `JoltPhysics`), `modifiers/*` (`CurveModifierGPU`), `lights/*` (`SunLightNode`, `SunShadowNode`), `offscreen/*` (`jank`, `offscreen`, `scene`), and `csm/CSMShadowNode.js`.
+Add 7 native-backed compatibility add-on routes: `physics/*` (`AmmoPhysics`, `JoltPhysics`), `modifiers/*` (`CurveModifierGPU`), `lights/*` (`SunLightNode`), and `offscreen/*` (`jank`, `offscreen`, `scene`).

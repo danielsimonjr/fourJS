@@ -1,11 +1,14 @@
-import initScene, { type OffscreenSceneHandle } from "./scene.js";
+import initScene, {
+  type OffscreenSceneHandle,
+  type OffscreenSceneOptions,
+} from "./scene.js";
 
 interface WorkerScopeLike {
   onmessage: ((event: { readonly data: unknown }) => void) | null;
 }
 
 interface WorkerInitMessage {
-  readonly drawingSurface?: unknown;
+  readonly drawingSurface?: OffscreenSceneOptions["canvas"];
   readonly width?: number;
   readonly height?: number;
   readonly pixelRatio?: number;
@@ -22,10 +25,11 @@ function installWorkerListener(): void {
   if (typeof scope.onmessage === "undefined") return;
   scope.onmessage = (event) => {
     const data = event.data as WorkerInitMessage | undefined;
-    if (!data || typeof data !== "object") return;
+    // Only the init message carries the transferred canvas.
+    if (!data || typeof data !== "object" || !data.drawingSurface) return;
     activeHandle?.dispose();
     activeHandle = initScene({
-      canvas: data.drawingSurface ?? null,
+      canvas: data.drawingSurface,
       width: data.width ?? 300,
       height: data.height ?? 150,
       pixelRatio: data.pixelRatio ?? 1,

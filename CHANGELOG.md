@@ -8,9 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-31 — Physics, GPU curve modifier, offscreen, and sun/CSM shadow node add-ons
+### 2026-12-31 — Physics, GPU curve modifier, offscreen, and sun light node add-ons
 
-- Add 9 native-backed `three/addons/*` routes: `physics/{AmmoPhysics,JoltPhysics}`, `modifiers/CurveModifierGPU`, `lights/{SunLightNode,SunShadowNode}`, `csm/CSMShadowNode`, and `offscreen/{jank,offscreen,scene}` backed by `@fourjs/physics`, `@fourjs/physics-rapier`, `CurveFlow`, and `@fourjs/materials` shader graphs.
+- Add 7 native-backed `three/addons/*` routes: `physics/{AmmoPhysics,JoltPhysics}`, `modifiers/CurveModifierGPU`, `lights/SunLightNode`, and `offscreen/{jank,offscreen,scene}` backed by `@fourjs/physics`, `@fourjs/physics-rapier`, `CurveFlow`, and `@fourjs/materials` shader graphs.
+- `offscreen/scene.js` draws to the transferred canvas with the WebGL2 renderer. Colliders fitted to geometry bounds keep the centre of the bounds. Physics setters throw for an instance index other than 0.
+- `lights/SunShadowNode.js` and `csm/CSMShadowNode.js` have no route. The renderer applies sun and cascade shadows from its own atlas.
 - List the side-effect-only `offscreen/offscreen.js` entry in the umbrella package's `sideEffects`, so bundlers keep its worker listener. The barrel test allows no runtime export for that entry only and checks that the import installs the listener.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities

@@ -4,7 +4,7 @@
 
 # fourjs-monorepo - Dependency Graph
 
-**Version**: 0.0.0 | **Last Updated**: 2026-12-31
+**Version**: 0.0.0 | **Last Updated**: 2027-01-01
 
 This document provides a comprehensive dependency graph of all files, components, imports, functions, and variables in the codebase.
 
@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 69 files
+- **packages/fourjs/compat**: 67 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/physics-rapier`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 352            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/physics-rapier`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 350            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10477,24 +10477,6 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts` - CSMShadowNode module
-
-**Internal Dependencies:**
-
-| File               | Imports             | Type               |
-| ------------------ | ------------------- | ------------------ |
-| `../../cameras.js` | `PerspectiveCamera` | Import (type-only) |
-| `../../lights.js`  | `DirectionalLight`  | Import             |
-| `../../tsl.js`     | `float, TslNode`    | Import             |
-
-**Exports:**
-
-- Classes: `CSMShadowNode`
-- Interfaces: `CSMShadowNodeData`
-- Types: `CSMShadowSplitMode`
-
----
-
 ### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - Serialize loose roots in one additional scene without reparenting them or
 
 **Workspace Dependencies:**
@@ -10542,37 +10524,18 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/lights/SunLightNode.ts` - SunLightNode module
+### `packages/fourjs/src/compat/addons/lights/SunLightNode.ts` - Radiance node for a directional sun light. It carries no shadow: the
 
 **Internal Dependencies:**
 
-| File                 | Imports                | Type               |
-| -------------------- | ---------------------- | ------------------ |
-| `../../lights.js`    | `DirectionalLight`     | Import (type-only) |
-| `../../tsl.js`       | `float, vec3, TslNode` | Import             |
-| `./SunShadowNode.js` | `SunShadowNode`        | Import             |
+| File              | Imports                | Type               |
+| ----------------- | ---------------------- | ------------------ |
+| `../../lights.js` | `DirectionalLight`     | Import (type-only) |
+| `../../tsl.js`    | `float, vec3, TslNode` | Import             |
 
 **Exports:**
 
 - Classes: `SunLightNode`
-
----
-
-### `packages/fourjs/src/compat/addons/lights/SunShadowNode.ts` - SunShadowNode module
-
-**Internal Dependencies:**
-
-| File                | Imports                 | Type               |
-| ------------------- | ----------------------- | ------------------ |
-| `../../lights.js`   | `DirectionalLight`      | Import (type-only) |
-| `../../renderer.js` | `WebGLRenderTarget`     | Import             |
-| `../../shadows.js`  | `ShadowSettings`        | Import (type-only) |
-| `../../tsl.js`      | `clamp, float, TslNode` | Import             |
-
-**Exports:**
-
-- Classes: `SunShadowNode`
-- Functions: `sunShadow`
 
 ---
 
@@ -10839,23 +10802,25 @@ graph LR
 
 **Internal Dependencies:**
 
-| File         | Imports                           | Type   |
-| ------------ | --------------------------------- | ------ |
-| `./scene.js` | `OffscreenSceneHandle, initScene` | Import |
+| File         | Imports                                                  | Type   |
+| ------------ | -------------------------------------------------------- | ------ |
+| `./scene.js` | `OffscreenSceneHandle, OffscreenSceneOptions, initScene` | Import |
 
 ---
 
-### `packages/fourjs/src/compat/addons/offscreen/scene.ts` - Initializes a lightweight fourJS compatibility scene graph matching the
+### `packages/fourjs/src/compat/addons/offscreen/scene.ts` - Builds a lit, rotating demo scene for the `three/addons/offscreen/scene.js`
 
 **Internal Dependencies:**
 
-| File                | Imports                | Type   |
-| ------------------- | ---------------------- | ------ |
-| `../../cameras.js`  | `PerspectiveCamera`    | Import |
-| `../../geometry.js` | `BoxGeometry`          | Import |
-| `../../mesh.js`     | `Mesh`                 | Import |
-| `../../object3d.js` | `Group, Scene`         | Import |
-| `../../standard.js` | `MeshStandardMaterial` | Import |
+| File                | Imports                          | Type   |
+| ------------------- | -------------------------------- | ------ |
+| `../../cameras.js`  | `PerspectiveCamera`              | Import |
+| `../../geometry.js` | `BoxGeometry`                    | Import |
+| `../../lights.js`   | `AmbientLight, DirectionalLight` | Import |
+| `../../mesh.js`     | `Mesh`                           | Import |
+| `../../object3d.js` | `Group, Scene`                   | Import |
+| `../../renderer.js` | `WebGLRenderer, RendererOptions` | Import |
+| `../../standard.js` | `MeshStandardMaterial`           | Import |
 
 **Exports:**
 
@@ -10892,7 +10857,7 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts` - Initializes a 3D physics controller backed natively by `@fourjs/physics`
+### `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts` - Teleports a registered mesh to `position`. Throws a `RangeError` for an
 
 **Workspace Dependencies:**
 
@@ -10901,7 +10866,7 @@ graph LR
 | `@fourjs/math`           | `Vector3`                                           |
 | `@fourjs/physics`        | `Collider, PhysicsWorld, RigidBody, CollisionShape` |
 | `@fourjs/physics-rapier` | `Rapier3dAdapter`                                   |
-| `@fourjs/scene`          | `Node`                                              |
+| `@fourjs/scene`          | `Transform, Node`                                   |
 
 **Internal Dependencies:**
 
@@ -31103,11 +31068,11 @@ graph TD
         N58[CSM]
         N59[CSMFrustum]
         N60[CSMHelper]
-        N61[CSMShadowNode]
-        N62[GLTFExporter]
-        N63[LightProbeGenerator]
-        N64[SunLightNode]
-        N65[...59 more]
+        N61[GLTFExporter]
+        N62[LightProbeGenerator]
+        N63[SunLightNode]
+        N64[geometry-loader]
+        N65[...57 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31509,21 +31474,21 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1528   |
+| Total TypeScript Files  | 1526   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 478271 |
-| Total Exports           | 9852   |
+| Total Lines of Code     | 478110 |
+| Total Exports           | 9849   |
 | Total Re-exports        | 5243   |
-| Total Classes           | 814    |
-| Total Interfaces        | 1832   |
-| Total Functions         | 2640   |
+| Total Classes           | 812    |
+| Total Interfaces        | 1831   |
+| Total Functions         | 2639   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1459   |
+| Type-only Imports       | 1456   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 
 ---
 
-_Last Updated_: 2026-12-31
+_Last Updated_: 2027-01-01
 _Version_: 0.0.0

@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 15 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 69 files
+- **packages/fourjs/compat**: 67 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -10686,24 +10686,6 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts` - CSMShadowNode module
-
-**Internal Dependencies:**
-
-| File               | Imports             | Type               |
-| ------------------ | ------------------- | ------------------ |
-| `../../cameras.js` | `PerspectiveCamera` | Import (type-only) |
-| `../../lights.js`  | `DirectionalLight`  | Import             |
-| `../../tsl.js`     | `float, TslNode`    | Import             |
-
-**Exports:**
-
-- Classes: `CSMShadowNode`
-- Interfaces: `CSMShadowNodeData`
-- Types: `CSMShadowSplitMode`
-
----
-
 ### `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts` - Serialize loose roots in one additional scene without reparenting them or
 
 **Workspace Dependencies:**
@@ -10751,37 +10733,18 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/addons/lights/SunLightNode.ts` - SunLightNode module
+### `packages/fourjs/src/compat/addons/lights/SunLightNode.ts` - Radiance node for a directional sun light. It carries no shadow: the
 
 **Internal Dependencies:**
 
-| File                 | Imports                | Type               |
-| -------------------- | ---------------------- | ------------------ |
-| `../../lights.js`    | `DirectionalLight`     | Import (type-only) |
-| `../../tsl.js`       | `float, vec3, TslNode` | Import             |
-| `./SunShadowNode.js` | `SunShadowNode`        | Import             |
+| File              | Imports                | Type               |
+| ----------------- | ---------------------- | ------------------ |
+| `../../lights.js` | `DirectionalLight`     | Import (type-only) |
+| `../../tsl.js`    | `float, vec3, TslNode` | Import             |
 
 **Exports:**
 
 - Classes: `SunLightNode`
-
----
-
-### `packages/fourjs/src/compat/addons/lights/SunShadowNode.ts` - SunShadowNode module
-
-**Internal Dependencies:**
-
-| File                | Imports                 | Type               |
-| ------------------- | ----------------------- | ------------------ |
-| `../../lights.js`   | `DirectionalLight`      | Import (type-only) |
-| `../../renderer.js` | `WebGLRenderTarget`     | Import             |
-| `../../shadows.js`  | `ShadowSettings`        | Import (type-only) |
-| `../../tsl.js`      | `clamp, float, TslNode` | Import             |
-
-**Exports:**
-
-- Classes: `SunShadowNode`
-- Functions: `sunShadow`
 
 ---
 
@@ -11048,23 +11011,25 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File         | Imports                         | Type   |
-| ------------ | ------------------------------- | ------ |
-| `./scene.js` | `default, OffscreenSceneHandle` | Import |
+| File         | Imports                                                | Type   |
+| ------------ | ------------------------------------------------------ | ------ |
+| `./scene.js` | `default, OffscreenSceneHandle, OffscreenSceneOptions` | Import |
 
 ---
 
-### `packages/fourjs/src/compat/addons/offscreen/scene.ts` - Initializes a lightweight fourJS compatibility scene graph matching the
+### `packages/fourjs/src/compat/addons/offscreen/scene.ts` - Builds a lit, rotating demo scene for the `three/addons/offscreen/scene.js`
 
 **Internal Dependencies:**
 
-| File                | Imports                | Type   |
-| ------------------- | ---------------------- | ------ |
-| `../../cameras.js`  | `PerspectiveCamera`    | Import |
-| `../../geometry.js` | `BoxGeometry`          | Import |
-| `../../mesh.js`     | `Mesh`                 | Import |
-| `../../object3d.js` | `Group, Scene`         | Import |
-| `../../standard.js` | `MeshStandardMaterial` | Import |
+| File                | Imports                          | Type   |
+| ------------------- | -------------------------------- | ------ |
+| `../../cameras.js`  | `PerspectiveCamera`              | Import |
+| `../../geometry.js` | `BoxGeometry`                    | Import |
+| `../../lights.js`   | `AmbientLight, DirectionalLight` | Import |
+| `../../mesh.js`     | `Mesh`                           | Import |
+| `../../object3d.js` | `Group, Scene`                   | Import |
+| `../../renderer.js` | `WebGLRenderer, RendererOptions` | Import |
+| `../../standard.js` | `MeshStandardMaterial`           | Import |
 
 **Exports:**
 
@@ -11101,7 +11066,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts` - Initializes a 3D physics controller backed natively by `@fourjs/physics`
+### `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts` - Teleports a registered mesh to `position`. Throws a `RangeError` for an
 
 **Workspace Dependencies:**
 
@@ -11110,7 +11075,7 @@ The codebase is organized into the following modules:
 | `@fourjs/math`           | `Vector3`                                           |
 | `@fourjs/physics`        | `Collider, PhysicsWorld, RigidBody, CollisionShape` |
 | `@fourjs/physics-rapier` | `Rapier3dAdapter`                                   |
-| `@fourjs/scene`          | `Node`                                              |
+| `@fourjs/scene`          | `Transform, Node`                                   |
 
 **Internal Dependencies:**
 
@@ -33229,11 +33194,11 @@ graph TD
         N58[CSM]
         N59[CSMFrustum]
         N60[CSMHelper]
-        N61[CSMShadowNode]
-        N62[GLTFExporter]
-        N63[LightProbeGenerator]
-        N64[SunLightNode]
-        N65[...59 more]
+        N61[GLTFExporter]
+        N62[LightProbeGenerator]
+        N63[SunLightNode]
+        N64[GLTFLoader]
+        N65[...57 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -33644,17 +33609,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4454    |
+| Total Source Files          | 4452    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1154319 |
-| Total Exports               | 14647   |
+| Total Lines of Code         | 1154234 |
+| Total Exports               | 14642   |
 | Total Re-exports            | 5322    |
-| Total Classes               | 837     |
-| Total Interfaces            | 2005    |
-| Total Functions             | 3750    |
+| Total Classes               | 835     |
+| Total Interfaces            | 2004    |
+| Total Functions             | 3749    |
 | Total Type Guards           | 75      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2224    |
+| Type-only Imports           | 2220    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

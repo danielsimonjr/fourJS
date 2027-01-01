@@ -10,7 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-31 — **Compat physics, GPU curve modifier, offscreen, and sun/CSM nodes:** Added 9 native-backed `three/addons/*` routes (`physics/AmmoPhysics`, `physics/JoltPhysics`, `modifiers/CurveModifierGPU`, `lights/SunLightNode`, `lights/SunShadowNode`, `csm/CSMShadowNode`, `offscreen/{jank,offscreen,scene}`) directly on `main`.
+- 2026-12-31 — **Compat physics, GPU curve modifier, offscreen, and sun light node:** Added 7 native-backed `three/addons/*` routes (`physics/AmmoPhysics`, `physics/JoltPhysics`, `modifiers/CurveModifierGPU`, `lights/SunLightNode`, `offscreen/{jank,offscreen,scene}`). `SunShadowNode` and `CSMShadowNode` get no route: shadows come from the renderer atlas, and a node that returns a constant is worse than a missing import.
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;
   `CSS2DObject` is DOM). Oracle compares against a no-spans `layoutText`

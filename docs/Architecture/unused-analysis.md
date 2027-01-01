@@ -4,7 +4,7 @@
 
 # Unused Files and Exports Analysis
 
-**Generated**: 2026-12-31
+**Generated**: 2027-01-01
 
 ## Summary
 
@@ -229,7 +229,7 @@ interfaces typing live guards and per-package API completeness, not rot.
 ### `packages/fourjs/src/compat/addons/physics/native-physics-bridge.ts`
 
 - `MeshPhysicsUserData` (interface) — 1 in-file ref
-- `PhysicsMesh` (type) — 9 in-file refs
+- `PhysicsMesh` (type) — 10 in-file refs
 
 ### `packages/fourjs/src/compat/image-utils.ts`
 

@@ -1,17 +1,17 @@
 {
   "metadata": {
-    "totalSourceFiles": 1540,
+    "totalSourceFiles": 1538,
     "totalTestFiles": 2012,
-    "testedCount": 1330,
+    "testedCount": 1328,
     "untestedCount": 210,
-    "coveragePercent": "86.4",
+    "coveragePercent": "86.3",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1540,
-      "testedActive": 1330,
+      "activeFiles": 1538,
+      "testedActive": 1328,
       "activeUntested": 210,
       "excludedTotal": 0,
-      "percent": "86.4",
+      "percent": "86.3",
       "breakdown": {
         "active_untested": 210
       }
@@ -501,11 +501,9 @@
     "packages/fourjs/src/compat/addons/csm/CSM.ts",
     "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
     "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
-    "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
     "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
     "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
-    "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
@@ -32929,9 +32927,6 @@
     "packages/fourjs/src/compat/addons/csm/CSMHelper.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
-    "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts": [
-      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
-    ],
     "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts": [
       "packages/fourjs/tests/compat-gltf-exporter.test.mjs",
       "packages/fourjs/tests/compat-gltf-loader.test.mjs"
@@ -32940,9 +32935,6 @@
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/lights/SunLightNode.ts": [
-      "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
-    ],
-    "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts": [
       "packages/fourjs/tests/compat-physics-modifiers-offscreen-sun.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts": [
@@ -275649,8 +275641,6 @@
       "packages/fourjs/src/compat/addons/physics/JoltPhysics.ts",
       "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts",
       "packages/fourjs/src/compat/addons/lights/SunLightNode.ts",
-      "packages/fourjs/src/compat/addons/lights/SunShadowNode.ts",
-      "packages/fourjs/src/compat/addons/csm/CSMShadowNode.ts",
       "packages/fourjs/src/compat/addons/offscreen/jank.ts",
       "packages/fourjs/src/compat/addons/offscreen/offscreen.ts",
       "packages/fourjs/src/compat/addons/offscreen/scene.ts",

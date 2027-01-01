@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "surfaces": {
     "packages/animation": [
       "ActionLoop",
@@ -977,7 +977,6 @@
       "CSM",
       "CSMFrustum",
       "CSMHelper",
-      "CSMShadowNode",
       "CSS2DObject",
       "CSS2DRenderer",
       "CSS3DObject",
@@ -1394,8 +1393,6 @@
       "sub",
       "SunLightNode",
       "SunlitWaterOptions",
-      "sunShadow",
-      "SunShadowNode",
       "SurfaceInteraction",
       "SurfaceObserver",
       "SurfaceResize",

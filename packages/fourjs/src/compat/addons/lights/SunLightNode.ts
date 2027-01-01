@@ -1,8 +1,11 @@
 import type { DirectionalLight } from "../../lights.js";
 import { float, vec3, type TslNode } from "../../tsl.js";
-import { SunShadowNode } from "./SunShadowNode.js";
 
-/** Compatibility node representation of a directional sun light for TSL/WebGPU pipelines. */
+/**
+ * Radiance node for a directional sun light. It carries no shadow: the
+ * renderer applies sun and cascade shadows from its own atlas, so r187's
+ * `setupShadowNode` has no counterpart here.
+ */
 export class SunLightNode {
   /** Upstream Three.js node type identifier. */
   static get type(): string {
@@ -22,10 +25,5 @@ export class SunLightNode {
     const c = this.light.color;
     const intensity = Math.max(0, this.light.intensity);
     return vec3(c.r, c.g, c.b).mul(float(intensity));
-  }
-
-  /** Creates a paired {@link SunShadowNode} bound to this sun light. */
-  setupShadowNode(): SunShadowNode {
-    return new SunShadowNode(this.light);
   }
 }

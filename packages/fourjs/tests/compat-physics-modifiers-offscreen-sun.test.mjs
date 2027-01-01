@@ -4,6 +4,8 @@ import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
 import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
 import {
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CapsuleGeometry,
   CatmullRomCurve3,
   ConeGeometry,
@@ -23,11 +25,6 @@ import { AmmoPhysics } from "../src/compat/addons/physics/AmmoPhysics.js";
 import { JoltPhysics } from "../src/compat/addons/physics/JoltPhysics.js";
 import { Flow } from "../src/compat/addons/modifiers/CurveModifierGPU.js";
 import { SunLightNode } from "../src/compat/addons/lights/SunLightNode.js";
-import {
-  SunShadowNode,
-  sunShadow,
-} from "../src/compat/addons/lights/SunShadowNode.js";
-import { CSMShadowNode } from "../src/compat/addons/csm/CSMShadowNode.js";
 import initJank from "../src/compat/addons/offscreen/jank.js";
 import * as offscreenEntry from "../src/compat/addons/offscreen/offscreen.js";
 import initOffscreenScene from "../src/compat/addons/offscreen/scene.js";
@@ -124,6 +121,64 @@ describe("three/addons physics (AmmoPhysics & JoltPhysics)", () => {
   });
 });
 
+describe("native physics bridge colliders", () => {
+  function slab() {
+    // Spans x 2..4, y -0.5..0.5 and z -1..1, so its centre is (3, 0, 0).
+    const geometry = new BufferGeometry();
+    const corners = [];
+    for (const x of [2, 4])
+      for (const y of [-0.5, 0.5])
+        for (const z of [-1, 1]) corners.push(x, y, z);
+    geometry.setAttribute(
+      "position",
+      new BufferAttribute(new Float32Array(corners), 3),
+    );
+    geometry.setIndex([0, 1, 2, 5, 6, 7]);
+    return new Mesh(geometry, new MeshBasicMaterial());
+  }
+
+  it("puts the collider at the centre of off-centre geometry", async () => {
+    const physics = await AmmoPhysics();
+    try {
+      const mesh = slab();
+      mesh.scale.set(2, 1, 1);
+      physics.addMesh(mesh, 0);
+      const drop = (x) => {
+        const ball = new Mesh(
+          new SphereGeometry(0.25, 8, 8),
+          new MeshBasicMaterial(),
+        );
+        ball.position.set(x, 2, 0);
+        physics.addMesh(ball, 1);
+        return ball;
+      };
+      const over = drop(6); // the scaled slab spans x 4..8
+      const beside = drop(0); // empty space at the mesh origin
+      for (let i = 0; i < 120; i++) physics.step(1 / 60);
+      expect(over.position.y).toBeCloseTo(0.75, 1);
+      expect(beside.position.y).toBeLessThan(-5);
+    } finally {
+      physics.dispose();
+    }
+  });
+
+  it("refuses an instance index that has no body", async () => {
+    const physics = await JoltPhysics();
+    try {
+      const mesh = slab();
+      physics.addMesh(mesh, 1);
+      const at = { x: 1, y: 2, z: 3 };
+      expect(() => physics.setMeshPosition(mesh, at, 1)).toThrow(RangeError);
+      expect(() => physics.setMeshVelocity(mesh, at, 1)).toThrow(RangeError);
+      physics.setMeshPosition(mesh, at, 0);
+      physics.step(1 / 600);
+      expect(mesh.position.x).toBeCloseTo(1, 3);
+    } finally {
+      physics.dispose();
+    }
+  });
+});
+
 describe("three/addons/modifiers/CurveModifierGPU", () => {
   it("bends a mesh along a CatmullRomCurve3 and advances with moveAlongCurve", () => {
     const source = new Mesh(
@@ -156,87 +211,28 @@ describe("three/addons/modifiers/CurveModifierGPU", () => {
   });
 });
 
-describe("three/addons/lights/SunLightNode & SunShadowNode", () => {
-  it("compiles SunLightNode direct lighting and SunShadowNode shadow factors into WGSL/GLSL", () => {
-    const light = new DirectionalLight(0xfff4d6, 2.5);
-    light.position.set(10, 20, 10);
-    light.castShadow = true;
-
-    const shadowNode = sunShadow(light);
-    expect(SunShadowNode.type).toBe("SunShadowNode");
-    expect(shadowNode).toBeInstanceOf(SunShadowNode);
-
-    const target = shadowNode.setupRenderTarget(light.shadow, 1024);
-    expect(target.width).toBe(1024);
-    expect(target.height).toBe(1024);
-
-    const lightNode = new SunLightNode(light);
+describe("three/addons/lights/SunLightNode", () => {
+  it("compiles the radiance of the light into WGSL and GLSL", () => {
+    const light = new DirectionalLight(0xffffff, 2.5);
+    const node = new SunLightNode(light);
     expect(SunLightNode.type).toBe("SunLightNode");
-    expect(lightNode.setupShadowNode()).toBeInstanceOf(SunShadowNode);
-
-    const builder = new NodeMaterialBuilder();
-    const direct = lightNode.setupDirect(builder);
-    const shadow = shadowNode.setupShadow(builder);
-    const blurred = shadowNode.vsmPass(shadow, 2);
-    builder.output.color = builder.vec4(
-      direct.build(builder).multiply(blurred.build(builder)),
-      1,
-    );
-    const material = builder.build();
-    expect(emitShaderGraphWgsl(material.graph).code).toContain("@fragment");
-    expect(emitShaderGraphGlsl(material.graph).fragment).toContain("void main");
-
-    shadowNode.renderShadow({ renderer: null });
-    material.dispose();
-    shadowNode.dispose();
-  });
-});
-
-describe("three/addons/csm/CSMShadowNode", () => {
-  it("computes practical/uniform/logarithmic cascade frustum splits and updates shadow cameras", () => {
-    const light = new DirectionalLight(0xffffff, 1.5);
-    light.position.set(5, 10, 5);
-    const camera = new PerspectiveCamera(60, 16 / 9, 0.5, 200);
-    camera.position.set(0, 2, 10);
-    camera.updateMatrixWorld(true);
-
-    const csm = new CSMShadowNode(light, {
-      cascades: 4,
-      maxFar: 120,
-      mode: "practical",
-      lightMargin: 20,
-    });
-    csm.camera = camera;
-    csm.setup();
-    expect(csm.breaks).toHaveLength(4);
-    expect(csm.breaks[0]).toBeGreaterThan(0);
-    expect(csm.breaks[3]).toBeCloseTo(1, 6);
-    expect(csm.lights).toHaveLength(4);
-
-    csm.mode = "uniform";
-    csm.updateFrustums();
-    expect(csm.breaks[0]).toBeCloseTo(0.25, 4);
-
-    csm.mode = "logarithmic";
-    csm.updateFrustums();
-    expect(csm.breaks[0]).toBeLessThan(0.25);
-
-    csm.mode = "custom";
-    csm.customSplitsCallback = (n) =>
-      Array.from({ length: n }, (_, i) => (i + 1) / n);
-    csm.updateFrustums();
-    expect(csm.breaks).toEqual([0.25, 0.5, 0.75, 1]);
-
-    csm.updateBefore({ camera });
-    const builder = new NodeMaterialBuilder();
-    const factor = csm.build(builder);
-    builder.output.color = builder.vec4(factor.build(builder), 0, 0, 1);
-    const mat = builder.build();
-    expect(emitShaderGraphWgsl(mat.graph).code).toContain("@fragment");
-    expect(emitShaderGraphGlsl(mat.graph).fragment).toContain("void main");
-    mat.dispose();
-    csm.dispose();
-    expect(csm.lights).toHaveLength(0);
+    const emit = () => {
+      const builder = new NodeMaterialBuilder();
+      const direct = node.setupDirect(builder);
+      builder.output.color = builder.vec4(direct.build(builder), 1);
+      const material = builder.build();
+      const code = [
+        emitShaderGraphWgsl(material.graph).code,
+        emitShaderGraphGlsl(material.graph).fragment,
+      ];
+      material.dispose();
+      return code;
+    };
+    const [wgsl, glsl] = emit();
+    expect(wgsl).toContain("2.5");
+    expect(glsl).toContain("2.5");
+    light.intensity = 0.75;
+    expect(emit()[0]).toContain("0.75");
   });
 });
 
@@ -261,10 +257,8 @@ describe("three/addons/offscreen/*", () => {
       await import("../src/compat/addons/offscreen/offscreen.js");
       expect(typeof g.onmessage).toBe("function");
       g.onmessage({ data: null });
+      // A message without the transferred canvas is not an init message.
       g.onmessage({ data: { width: 200, height: 100, pixelRatio: 1 } });
-      g.onmessage({
-        data: { width: 320, height: 180, pixelRatio: 2, path: "./" },
-      });
     } finally {
       if (prevOnMessage === undefined) delete g.onmessage;
       else g.onmessage = prevOnMessage;
@@ -277,6 +271,7 @@ describe("three/addons/offscreen/*", () => {
       pixelRatio: 2,
       path: "./",
     });
+    expect(sceneHandle.renderer).toBeNull();
     expect(sceneHandle.scene).toBeInstanceOf(Scene);
     expect(sceneHandle.group).toBeInstanceOf(Group);
     expect(sceneHandle.camera).toBeInstanceOf(PerspectiveCamera);
@@ -286,5 +281,53 @@ describe("three/addons/offscreen/*", () => {
     sceneHandle.resize(640, 360);
     expect(sceneHandle.camera.aspect).toBeCloseTo(640 / 360, 5);
     sceneHandle.dispose();
+  });
+
+  it("draws every animation frame to the canvas that the worker receives", async () => {
+    const surface = { width: 1, height: 1, getContext: () => null };
+    const frames = [];
+    vi.stubGlobal("requestAnimationFrame", (cb) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    vi.stubGlobal("onmessage", null);
+    // Stub only the device boundary of the modules that the worker loads.
+    vi.resetModules();
+    const { WebglRenderer } = await import("@fourjs/render-webgl");
+    const device = WebglRenderer.prototype;
+    const initialize = vi.spyOn(device, "initialize").mockResolvedValue();
+    vi.spyOn(device, "initialized", "get").mockReturnValue(true);
+    vi.spyOn(device, "capabilities", "get").mockReturnValue({});
+    const resize = vi.spyOn(device, "resize").mockImplementation((w, h) => {
+      surface.width = w;
+      surface.height = h;
+    });
+    const draw = vi.spyOn(device, "render").mockImplementation(() => {});
+    vi.spyOn(device, "renderEffect").mockImplementation(() => {});
+    const dispose = vi.spyOn(device, "dispose").mockImplementation(() => {});
+    try {
+      await import("../src/compat/addons/offscreen/offscreen.js");
+      const init = { drawingSurface: surface, width: 320, height: 180 };
+      globalThis.onmessage({ data: { ...init, pixelRatio: 2, path: "./" } });
+      expect(initialize.mock.calls[0][0].canvas).toBe(surface);
+      expect(resize).toHaveBeenLastCalledWith(640, 360);
+
+      const pose = () => {
+        const root = draw.mock.lastCall[0];
+        const spun = root.children.find((c) => c.children.length === 6);
+        return spun.transform.rotation.clone();
+      };
+      frames.shift()(0);
+      expect(draw).toHaveBeenCalledTimes(1);
+      const first = pose();
+      frames.shift()(500);
+      expect(draw).toHaveBeenCalledTimes(2);
+      expect(pose()).not.toEqual(first);
+
+      // A second init message replaces the first scene and its loop.
+      globalThis.onmessage({ data: init });
+      expect(dispose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
   });
 });

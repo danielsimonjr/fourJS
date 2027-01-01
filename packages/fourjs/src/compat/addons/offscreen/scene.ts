@@ -1,12 +1,15 @@
 import { PerspectiveCamera } from "../../cameras.js";
 import { BoxGeometry } from "../../geometry.js";
+import { AmbientLight, DirectionalLight } from "../../lights.js";
 import { Mesh } from "../../mesh.js";
 import { Group, Scene } from "../../object3d.js";
+import { WebGLRenderer, type RendererOptions } from "../../renderer.js";
 import { MeshStandardMaterial } from "../../standard.js";
 
 /** Configuration accepted by {@link initOffscreenScene}. */
 export interface OffscreenSceneOptions {
-  readonly canvas?: unknown;
+  /** Surface to draw on. Without one the scene only steps and draws nothing. */
+  readonly canvas?: RendererOptions["canvas"] | null;
   readonly width?: number;
   readonly height?: number;
   readonly pixelRatio?: number;
@@ -18,6 +21,8 @@ export interface OffscreenSceneHandle {
   readonly scene: Scene;
   readonly group: Group;
   readonly camera: PerspectiveCamera;
+  /** Renderer that animates `canvas`, or `null` when no canvas was given. */
+  readonly renderer: WebGLRenderer | null;
   readonly pixelRatio: number;
   readonly path: string;
   step(deltaSeconds?: number): void;
@@ -27,8 +32,8 @@ export interface OffscreenSceneHandle {
 
 /* oxlint-disable import/no-default-export -- r187 three/addons/offscreen/scene.js exports default */
 /**
- * Initializes a lightweight fourJS compatibility scene graph matching the
- * `three/addons/offscreen/scene.js` worker demo contract.
+ * Builds a lit, rotating demo scene for the `three/addons/offscreen/scene.js`
+ * worker contract. With a canvas it starts a WebGL2 animation loop at once.
  */
 export default function initOffscreenScene(
   data: OffscreenSceneOptions = {},
@@ -45,6 +50,10 @@ export default function initOffscreenScene(
   const group = new Group();
   scene.add(group);
 
+  const sun = new DirectionalLight(0xffffff, 3);
+  sun.position.set(1, 1, 1);
+  scene.add(new AmbientLight(0xffffff, 0.5), sun);
+
   const geometry = new BoxGeometry(2, 2, 2);
   const material = new MeshStandardMaterial({ color: 0x44aa88 });
   for (let i = 0; i < 6; i++) {
@@ -54,28 +63,45 @@ export default function initOffscreenScene(
     group.add(mesh);
   }
 
+  function step(deltaSeconds = 1 / 60): void {
+    const dt =
+      Number.isFinite(deltaSeconds) && deltaSeconds > 0 ? deltaSeconds : 1 / 60;
+    group.rotation.y += dt * 0.5;
+    group.rotation.x += dt * 0.25;
+    scene.updateMatrixWorld(true);
+  }
+
+  const renderer = data.canvas
+    ? new WebGLRenderer({ canvas: data.canvas, antialias: true })
+    : null;
+  if (renderer) {
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(width, height, false);
+    let previous: number | undefined;
+    renderer.setAnimationLoop((time) => {
+      step(previous === undefined ? undefined : (time - previous) / 1000);
+      previous = time;
+      renderer.render(scene, camera);
+    });
+  }
+
   return {
     scene,
     group,
     camera,
+    renderer,
     pixelRatio,
     path,
-    step(deltaSeconds = 1 / 60): void {
-      const dt =
-        Number.isFinite(deltaSeconds) && deltaSeconds > 0
-          ? deltaSeconds
-          : 1 / 60;
-      group.rotation.y += dt * 0.5;
-      group.rotation.x += dt * 0.25;
-      scene.updateMatrixWorld(true);
-    },
+    step,
     resize(nextWidth: number, nextHeight: number): void {
       const w = Math.max(1, nextWidth);
       const h = Math.max(1, nextHeight);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      renderer?.setSize(w, h, false);
     },
     dispose(): void {
+      renderer?.dispose();
       geometry.dispose();
       material.dispose();
       scene.dispose();

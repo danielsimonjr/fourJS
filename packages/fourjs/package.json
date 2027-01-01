@@ -249,14 +249,6 @@
       "types": "./dist/compat/addons/lights/SunLightNode.d.ts",
       "import": "./dist/compat/addons/lights/SunLightNode.js"
     },
-    "./compat/addons/lights/SunShadowNode.js": {
-      "types": "./dist/compat/addons/lights/SunShadowNode.d.ts",
-      "import": "./dist/compat/addons/lights/SunShadowNode.js"
-    },
-    "./compat/addons/csm/CSMShadowNode.js": {
-      "types": "./dist/compat/addons/csm/CSMShadowNode.d.ts",
-      "import": "./dist/compat/addons/csm/CSMShadowNode.js"
-    },
     "./compat/addons/offscreen/jank.js": {
       "types": "./dist/compat/addons/offscreen/jank.d.ts",
       "import": "./dist/compat/addons/offscreen/jank.js"
