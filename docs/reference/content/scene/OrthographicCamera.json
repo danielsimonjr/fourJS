@@ -1,0 +1,45 @@
+{
+  "usage": "new OrthographicCamera(options?)",
+  "definition": "Create a camera that projects a box-shaped camera-space volume without perspective.",
+  "otherImports": [
+    "import { OrthographicCamera } from '@danielsimonjr/fourjs/scene';",
+    "import { OrthographicCamera } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The default horizontal and vertical bounds are `-1` and `1`.",
+    "Zoom changes the width and height around the center of the original box.",
+    "Call `updateProjectionMatrix` after changing the authored box or zoom."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getCameraViewSize } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the full width and height of the default viewing box.",
+      "input": "const camera = new OrthographicCamera();\nconst size = getCameraViewSize(camera, 2);\nconst result = [size.x, size.y];\nassert.deepEqual(result, [2,2]);\nconsole.log(result);",
+      "output": "[2,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set unequal horizontal and vertical bounds.",
+      "input": "const camera = new OrthographicCamera({ left: -4, right: 4, bottom: -2, top: 2 });\nconst size = getCameraViewSize(camera, 4);\nconst result = [size.x, size.y];\nassert.deepEqual(result, [8,4]);\nconsole.log(result);",
+      "output": "[8,4]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The orthographic size stays constant at different distances.",
+      "input": "const camera = new OrthographicCamera();\nconst result = [getCameraViewSize(camera, 1).x, getCameraViewSize(camera, 8).x];\nassert.deepEqual(result, [2,2]);\nconsole.log(result);",
+      "output": "[2,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Rebuild the projection after changing zoom.",
+      "input": "const camera = new OrthographicCamera();\ncamera.zoom = 2;\nconst before = getCameraViewSize(camera, 1).x;\ncamera.updateProjectionMatrix();\nconst result = [before, getCameraViewSize(camera, 1).x];\nassert.deepEqual(result, [2,1]);\nconsole.log(result);",
+      "output": "[2,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["OrthographicCameraOptions", "ObliqueCamera", "getCameraViewSize"]
+}

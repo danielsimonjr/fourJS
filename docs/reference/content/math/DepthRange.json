@@ -1,0 +1,63 @@
+{
+  "usage": "\"negative-one-to-one\" | \"zero-to-one\" | \"reversed-zero-to-one\"",
+  "definition": "`DepthRange` is the string union that selects the clip-space depth to which a projection matrix maps the near and far planes.",
+  "otherImports": [
+    "import type { DepthRange } from 'fourJS/math';",
+    "import type { DepthRange } from '@fourjs/math';"
+  ],
+  "details": [
+    "`\"negative-one-to-one\"` maps the near plane to -1 and the far plane to 1. This is the OpenGL and WebGL 2 convention, and it is the default of the `Matrix4` projection methods that take a `DepthRange` and of `Frustum.setFromViewProjection`.",
+    "`\"zero-to-one\"` maps the near plane to 0 and the far plane to 1. This is the WebGPU, Direct3D and Vulkan convention.",
+    "`\"reversed-zero-to-one\"` maps the near plane to 1 and the far plane to 0.",
+    "`Matrix4.setPerspective`, `Matrix4.setPerspectiveFrustum` and `Matrix4.setOrthographic` take the value as their last argument.",
+    "`Matrix4.makePerspective` and `Matrix4.makeOrthographic` do not take a `DepthRange`. They select one from a numeric coordinate system and a `reversedDepth` flag.",
+    "A matrix does not record its depth range. Give the same value to each query that uses the projection, such as the extraction of frustum planes.",
+    "The type exists only at compile time, and the methods do not validate the string at run time. For an unknown string, `setPerspective` and `setPerspectiveFrustum` use `\"negative-one-to-one\"`, but `setOrthographic` and `Frustum.setFromViewProjection` use `\"zero-to-one\"`."
+  ],
+  "exampleImports": "import { Matrix4, Vector3, WebGPUCoordinateSystem, Frustum } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compare the depth of the near and far planes for each value.",
+      "input": "for (const range of ['negative-one-to-one', 'zero-to-one', 'reversed-zero-to-one']) {\n  const m = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, range);\n  const depth = (z) => new Vector3(0, 0, z).applyProjection(m).z;\n  console.log(range, depth(-1), depth(-3));\n}\nconst expected = { 'negative-one-to-one': [-1, 1], 'zero-to-one': [0, 1], 'reversed-zero-to-one': [1, 0] };\nfor (const [range, [nearDepth, farDepth]] of Object.entries(expected)) {\n  const m = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, range);\n  assert.equal(new Vector3(0, 0, -1).applyProjection(m).z, nearDepth);\n  assert.equal(new Vector3(0, 0, -3).applyProjection(m).z, farDepth);\n}",
+      "output": "negative-one-to-one -1 1\nzero-to-one 0 1\nreversed-zero-to-one 1 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Orthographic projections use the same values. The depth is then linear in the distance.",
+      "input": "for (const range of ['negative-one-to-one', 'zero-to-one', 'reversed-zero-to-one']) {\n  const m = new Matrix4().setOrthographic(-1, 1, -1, 1, 0, 4, range);\n  const logged1 = range;\n  const logged2 = [0, -2, -4].map((z) => new Vector3(0, 0, z).applyProjection(m).z);\n  console.log(logged1, logged2);\n}\nconst expected = { 'negative-one-to-one': [-1, 0, 1], 'zero-to-one': [0, 0.5, 1], 'reversed-zero-to-one': [1, 0.5, 0] };\nfor (const [range, depths] of Object.entries(expected)) {\n  const m = new Matrix4().setOrthographic(-1, 1, -1, 1, 0, 4, range);\n  [0, -2, -4].forEach((z, i) => assert.equal(new Vector3(0, 0, z).applyProjection(m).z, depths[i]));\n}",
+      "output": "negative-one-to-one [-1,0,1]\nzero-to-one [0,0.5,1]\nreversed-zero-to-one [1,0.5,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A reversed depth range with an infinite far distance. The depth goes toward 0 as the distance increases.",
+      "input": "const m = new Matrix4().setPerspective(Math.PI / 2, 1, 1, Infinity, 'reversed-zero-to-one');\nconst logged1 = [1, 2, 1000].map((d) => new Vector3(0, 0, -d).applyProjection(m).z);\nconsole.log(logged1);\n[1, 0.5, 0.001].forEach((depth, i) => assert.equal(new Vector3(0, 0, -[1, 2, 1000][i]).applyProjection(m).z, depth));",
+      "output": "[1,0.5,0.001]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`WebGPUCoordinateSystem` selects `\"zero-to-one\"` in the methods that take a number.",
+      "input": "const a = new Matrix4().makeOrthographic(-1, 1, 1, -1, 0, 4, WebGPUCoordinateSystem);\nconst b = new Matrix4().setOrthographic(-1, 1, -1, 1, 0, 4, 'zero-to-one');\nconsole.log(a.equals(b));\nassert.ok(a.equals(b));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An unknown string is not an error, and the fallback is not the same in all methods. A perspective projection gets the default depth range, but an orthographic projection gets `\"zero-to-one\"`.",
+      "input": "const perspective = new Matrix4().setPerspective(1, 1, 1, 10, 'zero-one');\nconst logged1 = perspective.equals(new Matrix4().setPerspective(1, 1, 1, 10));\nconsole.log(logged1);\nconst orthographic = new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-one');\nconst logged2 = orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one'));\nconsole.log(logged2);\nassert.ok(perspective.equals(new Matrix4().setPerspective(1, 1, 1, 10, 'negative-one-to-one')));\nassert.ok(orthographic.equals(new Matrix4().setOrthographic(-1, 1, -1, 1, 1, 3, 'zero-to-one')));",
+      "output": "true\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A query with a different depth range than the projection gives a wrong answer. Here a point between the camera and the near plane is reported as visible.",
+      "input": "const projection = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3, 'zero-to-one');\nconst point = new Vector3(0, 0, -0.8);\nfor (const range of ['zero-to-one', 'negative-one-to-one']) {\n  const logged1 = range;\n  const logged2 = new Frustum().setFromViewProjection(projection, range).containsPoint(point);\n  console.log(logged1, logged2);\n}\nassert.equal(new Frustum().setFromViewProjection(projection, 'zero-to-one').containsPoint(point), false);\nassert.equal(new Frustum().setFromViewProjection(projection, 'negative-one-to-one').containsPoint(point), true);",
+      "output": "zero-to-one false\nnegative-one-to-one true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Matrix4", "WebGLCoordinateSystem", "WebGPUCoordinateSystem"]
+}

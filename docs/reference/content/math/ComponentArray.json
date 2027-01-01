@@ -1,0 +1,46 @@
+{
+  "usage": "Float32Array | Uint32Array | Uint16Array | Uint8Array | Uint8ClampedArray | Int32Array | Int16Array | Int8Array",
+  "definition": "`ComponentArray` is the union of typed-array types accepted by `MathUtils.normalize` and `MathUtils.denormalize` for normalized vertex attribute components.",
+  "otherImports": [
+    "import type { ComponentArray } from '@danielsimonjr/fourjs/math';",
+    "import type { ComponentArray } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The union consists of `Float32Array`, `Uint32Array`, `Uint16Array`, `Uint8Array`, `Uint8ClampedArray`, `Int32Array`, `Int16Array`, and `Int8Array`.",
+    "The type exists only at compile time and is erased in JavaScript output.",
+    "For `Float32Array`, `MathUtils.normalize` and `MathUtils.denormalize` return the input value unchanged. For the seven integer typed-array types, they scale by `MathUtils.getNormalizationScale(array)`.",
+    "`Float64Array`, `BigInt64Array`, and `BigUint64Array` are excluded from `ComponentArray` and throw `Error(\"Invalid component type.\")` if passed at run time to `MathUtils.normalize` or `MathUtils.denormalize`."
+  ],
+  "exampleImports": "import { MathUtils } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Encode and decode a unit value using a `Uint8Array` component buffer.",
+      "input": "const buffer = new Uint8Array(1);\nconst stored = MathUtils.normalize(1, buffer);\nbuffer[0] = stored;\nconst restored = MathUtils.denormalize(buffer[0], buffer);\nassert.equal(stored, 255);\nassert.equal(restored, 1);\nconsole.log(stored, restored);",
+      "output": "255 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check normalization scales across all seven integer `ComponentArray` types and `Float32Array`.",
+      "input": "const arrays = [new Float32Array(1), new Uint8Array(1), new Uint8ClampedArray(1), new Uint16Array(1), new Uint32Array(1), new Int8Array(1), new Int16Array(1), new Int32Array(1)];\nconst scales = arrays.map((a) => MathUtils.getNormalizationScale(a) ?? 'float');\nassert.deepEqual(scales, ['float', 255, 255, 65535, 4294967295, 127, 32767, 2147483647]);\nconsole.log(scales);",
+      "output": "[\"float\",255,255,65535,4294967295,127,32767,2147483647]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`Float32Array` passes arbitrary floating-point values through `normalize` and `denormalize` unchanged.",
+      "input": "const f32 = new Float32Array(1);\nconst a = MathUtils.normalize(2.5, f32);\nconst b = MathUtils.denormalize(-3.25, f32);\nassert.equal(a, 2.5);\nassert.equal(b, -3.25);\nconsole.log(a, b);",
+      "output": "2.5 -3.25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`Float64Array` is not a `ComponentArray`: `getNormalizationScale` returns `undefined` and `denormalize` throws an `Error`.",
+      "input": "const f64 = new Float64Array(1);\nconst scale = MathUtils.getNormalizationScale(f64);\nlet errMsg = '';\ntry { MathUtils.denormalize(1, f64); } catch (e) { errMsg = e.name + ': ' + e.message; }\nassert.equal(scale, undefined);\nassert.equal(errMsg, 'Error: Invalid component type.');\nconsole.log(scale, errMsg);",
+      "output": "undefined Error: Invalid component type.",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["MathUtils"]
+}

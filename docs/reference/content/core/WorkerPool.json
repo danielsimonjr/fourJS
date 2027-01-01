@@ -1,0 +1,54 @@
+{
+  "usage": "new WorkerPool<Input, Output, Transfer>(create?, limit?)",
+  "definition": "`WorkerPool<Input, Output, Transfer>` manages a lazily created pool of `PoolWorker` instances, executing at most one request per worker at a time and dispatching queued requests in FIFO submission order.",
+  "otherImports": [
+    "import { WorkerPool } from '@danielsimonjr/fourjs/core';",
+    "import { WorkerPool } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`limit` defaults to `4` and must be a positive safe integer (`Number.isSafeInteger(limit) && limit >= 1`); passing or setting an invalid value throws `RangeError`. Lowering `limit` immediately terminates idle workers above the new cap while allowing in-flight requests to finish; raising `limit` immediately drains queued requests.",
+    "Workers are instantiated lazily via `create` (supplied to the constructor or `setWorkerCreator`) only when a queued job cannot reuse an idle worker and the active worker count is below `limit`. Calling `setWorkerCreator` replaces the factory for future workers without terminating existing reusable ones.",
+    "`run(input, transfer = [])` queues a job and resolves with the worker's first `message` event `data`. `input` and `transfer` are held by reference while queued and passed to `postMessage` only when dispatch begins, so transferred buffers are not detached until dispatch; do not mutate, reuse, or transfer them after calling `run()`. Replies are not correlated to requests by id, so each worker must post exactly one `message` per `postMessage`; an extra message can resolve a later job dispatched to that worker. If `postMessage` throws synchronously, the worker is returned to idle and that job rejects with the thrown error.",
+    "If a worker emits `error` or `messageerror`, it is removed from the pool and terminated, its active job rejects with `new Error(message, { cause: event })` (using `event.message` if it is a string, else `\"Worker request failed.\"`), and the pool drains remaining queued jobs onto other or newly created workers.",
+    "If no worker creator is set when a new worker is needed, the job rejects with `Error(\"Set a worker creator before submitting requests.\")`. If the creator returns a worker already tracked by the pool, the job rejects with `Error(\"Worker creator must return a new worker.\")`. If the creator or its `addEventListener` registration throws, that job rejects with the thrown error.",
+    "`dispose()` marks the pool disposed, terminates every worker, and rejects all in-flight, queued, and future `run()` calls with `Error(\"Worker pool disposed.\")`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Dispatch concurrent requests across a pool of 2 workers and verify lazy creation and reuse.",
+      "input": "let created = 0;\nfunction makeWorker() {\n  created += 1;\n  const listeners = { message: [] };\n  return {\n    addEventListener(type, fn) { if (listeners[type]) listeners[type].push(fn); },\n    postMessage(n) {\n      queueMicrotask(() => {\n        for (const fn of listeners.message) fn({ data: n * 10 });\n      });\n    },\n    terminate() {}\n  };\n}\nconst pool = new WorkerPool(makeWorker, 2);\nassert.equal(created, 0);\nconst results = await Promise.all([pool.run(1), pool.run(2), pool.run(3), pool.run(4)]);\nassert.deepEqual(results, [10, 20, 30, 40]);\nassert.equal(created, 2);\npool.dispose();\nconsole.log(results, created);",
+      "output": "[10,20,30,40] 2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Lower `limit` to trim idle workers and attach a new factory with `setWorkerCreator`.",
+      "input": "let terminated = 0;\nfunction makeFactory(tag) {\n  return () => {\n    const listeners = { message: [] };\n    return {\n      addEventListener(type, fn) { if (listeners[type]) listeners[type].push(fn); },\n      postMessage(v) {\n        queueMicrotask(() => {\n          for (const fn of listeners.message) fn({ data: tag + ':' + v });\n        });\n      },\n      terminate() { terminated += 1; }\n    };\n  };\n}\nconst pool = new WorkerPool(makeFactory('A'), 2);\nconst first = await Promise.all([pool.run(1), pool.run(2)]);\npool.limit = 1;\nassert.equal(terminated, 1);\npool.setWorkerCreator(makeFactory('B'));\npool.limit = 2;\nconst second = await Promise.all([pool.run(3), pool.run(4)]);\nassert.deepEqual(first, ['A:1', 'A:2']);\nassert.deepEqual(second, ['A:3', 'B:4']);\npool.dispose();\nassert.equal(terminated, 3);\nconsole.log(terminated, second);",
+      "output": "3 [\"A:3\",\"B:4\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "On a worker `error` event, the failing worker is terminated and replaced so subsequent queued jobs still succeed.",
+      "input": "let terminated = 0;\nfunction makeWorker() {\n  const listeners = { message: [], error: [], messageerror: [] };\n  return {\n    addEventListener(type, fn) { listeners[type].push(fn); },\n    postMessage(v) {\n      queueMicrotask(() => {\n        if (v < 0) {\n          for (const fn of listeners.error) fn({ message: 'bad input' });\n        } else {\n          for (const fn of listeners.message) fn({ data: v + 1 });\n        }\n      });\n    },\n    terminate() { terminated += 1; }\n  };\n}\nconst pool = new WorkerPool(makeWorker, 1);\nconst [r1, r2] = await Promise.allSettled([pool.run(-1), pool.run(5)]);\nassert.equal(r1.status, 'rejected');\nassert.equal(r1.reason.message, 'bad input');\nassert.equal(r2.status, 'fulfilled');\nassert.equal(r2.value, 6);\nassert.equal(terminated, 1);\npool.dispose();\nassert.equal(terminated, 2);\nconsole.log(r1.reason.message, r2.value, terminated);",
+      "output": "bad input 6 2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid `limit` throws `RangeError`, and submitting without a worker creator rejects the returned promise.",
+      "input": "let rangeErr = '';\ntry { new WorkerPool(undefined, 0); } catch (e) { rangeErr = e.name; }\nconst pool = new WorkerPool();\nlet noCreatorMsg = '';\ntry { await pool.run(1); } catch (e) { noCreatorMsg = e.message; }\npool.dispose();\nlet disposedMsg = '';\ntry { await pool.run(2); } catch (e) { disposedMsg = e.message; }\nassert.equal(rangeErr, 'RangeError');\nassert.equal(noCreatorMsg, 'Set a worker creator before submitting requests.');\nassert.equal(disposedMsg, 'Worker pool disposed.');\nconsole.log(rangeErr, '|', noCreatorMsg, '|', disposedMsg);",
+      "output": "RangeError | Set a worker creator before submitting requests. | Worker pool disposed.",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["PoolWorker", "SplitSimulation", "SimulationStep"],
+  "members": {
+    "setWorkerCreator": "Replaces the factory used to construct future workers; existing workers stay in the pool.",
+    "limit": "Gets or sets the maximum number of concurrent workers (positive safe integer; defaults to `4`).",
+    "run": "Queues a request with optional transfer list (transfer ownership changes at dispatch, not enqueue) and resolves with the worker's first reply.",
+    "dispose": "Terminates all workers and rejects all in-flight, queued, and future requests."
+  }
+}

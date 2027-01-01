@@ -1,0 +1,44 @@
+{
+  "usage": "NO_LAYERS",
+  "definition": "The zero layer mask. It has no set bits.",
+  "otherImports": [
+    "import { NO_LAYERS } from '@danielsimonjr/fourjs/scene';",
+    "import { NO_LAYERS } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The constant is a valid `LayerMask`.",
+    "`layersMatch` returns `false` if either mask has no set bits."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ALL_LAYERS, layerMask, layersMatch, isLayerMask } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the zero mask.",
+      "input": "const result = NO_LAYERS;\nassert.deepEqual(result, 0);\nconsole.log(result);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The mask passes validation.",
+      "input": "const result = isLayerMask(NO_LAYERS);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Calling `layerMask` with no names yields the same mask.",
+      "input": "const result = [layerMask(), NO_LAYERS];\nassert.deepEqual(result, [0, 0]);\nconsole.log(result);",
+      "output": "[0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The empty mask never intersects the all-bits mask.",
+      "input": "const result = layersMatch(NO_LAYERS, ALL_LAYERS);\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ALL_LAYERS", "LayerMask", "layerMask"]
+}

@@ -1,0 +1,45 @@
+{
+  "usage": "timeToDisplay(seconds, units)",
+  "definition": "`timeToDisplay(seconds, units)` converts engine seconds to the selected display unit.",
+  "otherImports": [
+    "import { timeToDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { timeToDisplay } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The `millisecond` selector divides seconds by `0.001`.",
+    "The `second` selector returns the input directly.",
+    "Finite floating-point conversions can round. Use the conversion at a display or authoring boundary."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { timeFromDisplay, resolveUnitSystem, SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Display a quarter of a second in milliseconds.",
+      "input": "const units = resolveUnitSystem({ time: 'millisecond' });\nconst result = timeToDisplay(0.25, units);\nassert.deepEqual(result, 250);\nconsole.log(result);",
+      "output": "250",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep seconds when using the SI defaults.",
+      "input": "const result = timeToDisplay(0.75, SI_UNITS);\nassert.deepEqual(result, 0.75);\nconsole.log(result);",
+      "output": "0.75",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Convert a value and apply the inverse conversion.",
+      "input": "const units = resolveUnitSystem({ time: 'millisecond' });\nconst result = timeFromDisplay(timeToDisplay(0.25, units), units);\nassert.deepEqual(result, 0.25);\nconsole.log(result);",
+      "output": "0.25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Preserve the sign of a negative value.",
+      "input": "const units = resolveUnitSystem({ time: 'millisecond' });\nconst result = timeToDisplay(-0.25, units);\nassert.deepEqual(result, -250);\nconsole.log(result);",
+      "output": "-250",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["timeFromDisplay", "TimeUnit", "resolveUnitSystem", "formatTime"]
+}

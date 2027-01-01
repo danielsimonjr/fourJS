@@ -1,0 +1,52 @@
+{
+  "usage": "convertRgbColor(source, from, to, out = [0, 0, 0])",
+  "definition": "`convertRgbColor(source, from, to, out?)` converts an RGB tuple between two D65 `RgbColorSpace` encodings without clipping, writes the result into `out`, and returns `out`.",
+  "otherImports": [
+    "import { convertRgbColor } from '@danielsimonjr/fourjs/math';",
+    "import { convertRgbColor } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "When `from === to`, copies `source[0..2]` directly into `out` and returns `out` without applying transfer or matrix transforms.",
+    "Otherwise decodes `source` with `srgbToLinear` if `from` is `\"srgb\"` or `\"display-p3\"`, multiplies by the D65 `toXyz` and `fromXyz` 3x3 matrices when the primary gamuts differ, and encodes with `linearToSrgb` if `to` is `\"srgb\"` or `\"display-p3\"`.",
+    "Never clips out-of-gamut components, so wide-gamut colors converted to a narrower gamut can produce negative components or values above 1.",
+    "The destination `out` may alias `source` (`convertRgbColor(rgb, from, to, rgb)`). If `out` is omitted, a new `[0, 0, 0]` array is allocated."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert sRGB `[0.5, 0.5, 0.5]` to linear sRGB and back.",
+      "input": "const lin = convertRgbColor([0.5, 0.5, 0.5], 'srgb', 'linear');\nconst back = convertRgbColor(lin, 'linear', 'srgb');\nassert.ok(Math.abs(lin[0] - 0.21404114) < 1e-6);\nassert.ok(Math.abs(back[0] - 0.5) < 1e-6);\nconsole.log(lin[0].toFixed(6), back[0].toFixed(6));",
+      "output": "0.214041 0.500000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert in place between `\"display-p3\"` and `\"rec2020-linear\"`.",
+      "input": "const buf = [0, 1, 0];\nconst ret = convertRgbColor(buf, 'display-p3', 'rec2020-linear', buf);\nassert.equal(ret, buf);\nassert.ok(buf[0] > 0 && buf[1] > 0.9 && buf[2] > 0);\nassert.ok([0.1986,0.9418,0.0176].every((v, i) => Math.abs(buf[i] - v) < 1e-4));\nconsole.log(buf.map((c) => c.toFixed(4)));",
+      "output": "[\"0.1986\",\"0.9418\",\"0.0176\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Converting between linear gamuts preserves relative luminance (`rgbLuminance`).",
+      "input": "import { rgbLuminance } from '@danielsimonjr/fourjs/math';\nconst p3 = [0.8, 0.3, 0.2];\nconst srgb = convertRgbColor(p3, 'display-p3-linear', 'linear');\nconst y1 = rgbLuminance(p3, 'display-p3-linear');\nconst y2 = rgbLuminance(srgb, 'linear');\nassert.ok(Math.abs(y1 - y2) < 1e-6);\nassert.ok(Math.abs(y1 - 0.406559) < 1e-6);\nconsole.log(y1.toFixed(6), y2.toFixed(6));",
+      "output": "0.406559 0.406559",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Converting saturated Display P3 colors into sRGB yields negative or `> 1` channels because `convertRgbColor` does not clip.",
+      "input": "const srgb = convertRgbColor([1, 0, 0], 'display-p3-linear', 'linear');\nassert.ok(srgb[0] > 1.2 && srgb[1] < 0 && srgb[2] < 0);\nassert.ok([1.2249,-0.0421,-0.0196].every((v, i) => Math.abs(srgb[i] - v) < 1e-4));\nconsole.log(srgb.map((c) => c.toFixed(4)));",
+      "output": "[\"1.2249\",\"-0.0421\",\"-0.0196\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "RgbColorSpace",
+    "rgbLuminance",
+    "srgbToLinear",
+    "linearToSrgb",
+    "ColorManagement"
+  ]
+}

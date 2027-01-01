@@ -1,0 +1,45 @@
+{
+  "usage": "PLUGIN_API_VERSION",
+  "definition": "`PLUGIN_API_VERSION` is the plugin API version that the host checks against a plugin's `engineRange`.",
+  "otherImports": [
+    "import { PLUGIN_API_VERSION } from '@danielsimonjr/fourjs/core';",
+    "import { PLUGIN_API_VERSION } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The current value is the string `\"0.1.0\"`. The plugin API version is independent of package versions.",
+    "A plugin can omit `engineRange` to skip the plugin API version check. Its own `version` must still pass the version parser.",
+    "A plugin can use `\"^0.1.0\"` to accept versions in the `0.1` series from `0.1.0` upward. The caret check at major version zero requires the same minor version."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { satisfiesPluginRange, installPlugins } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the current plugin API version.",
+      "input": "assert.equal(PLUGIN_API_VERSION, '0.1.0');\nconsole.log(PLUGIN_API_VERSION);",
+      "output": "0.1.0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check compatibility with a caret range.",
+      "input": "const accepts = satisfiesPluginRange(PLUGIN_API_VERSION, '^0.1.0');\nassert.equal(accepts, true);\nconsole.log(accepts);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Install a plugin that requires the current API version and declares its own separate version.",
+      "input": "const plugin = { name: 'grid', version: '3.2.1', engineRange: PLUGIN_API_VERSION, install() {} };\nconst context = await installPlugins([plugin]);\nassert.equal(context.plugins[0], plugin);\nassert.equal(context.plugins[0].version, '3.2.1');\nconsole.log(context.plugins[0].version);",
+      "output": "3.2.1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An incompatible range prevents the callback from running.",
+      "input": "let called = false;\nconst plugin = { name: 'grid', version: '1.0.0', engineRange: '^0.2.0', install() { called = true; } };\nawait assert.rejects(installPlugins([plugin]), { code: 'INVALID_APPLICATION_STATE' });\nassert.equal(called, false);\nconsole.log(called);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["FourPlugin", "satisfiesPluginRange", "installPlugins"]
+}

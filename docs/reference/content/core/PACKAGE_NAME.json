@@ -1,0 +1,45 @@
+{
+  "usage": "PACKAGE_NAME",
+  "definition": "The `PACKAGE_NAME` string identifies the core package. Its value is `\"@fourjs/core\"` in the workspace build and `\"@danielsimonjr/fourjs-core\"` in the published npm build.",
+  "otherImports": [
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs/core';",
+    "import { PACKAGE_NAME } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The workspace value matches the name in `packages/core/package.json`.",
+    "The release step rewrites the constant in the emitted code to `\"@danielsimonjr/fourjs-core\"`.",
+    "The export is a read-only ES module binding."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Check that the package identifier is a string with the core suffix.",
+      "input": "assert.equal(typeof PACKAGE_NAME, 'string');\nassert.ok(PACKAGE_NAME.endsWith('core'));\nconsole.log(PACKAGE_NAME.endsWith('core'));",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "Check the identifiers used by the workspace and published builds.",
+      "input": "const known = ['@fourjs/core', '@danielsimonjr/fourjs-core'].includes(PACKAGE_NAME);\nassert.equal(known, true);\nconsole.log(known);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that both builds use a scoped package name.",
+      "input": "const scoped = PACKAGE_NAME.startsWith('@');\nassert.equal(scoped, true);\nconsole.log(scoped);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Compare the package identifier with the umbrella import specifier.",
+      "input": "const isUmbrellaSpecifier = PACKAGE_NAME === '@danielsimonjr/fourjs/core';\nassert.equal(isUmbrellaSpecifier, false);\nconsole.log(isUmbrellaSpecifier);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": ["DEFAULT_GRAVITY_Y", "CHECKSUM_SEED", "FourError"]
+}

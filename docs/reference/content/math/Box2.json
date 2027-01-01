@@ -1,0 +1,42 @@
+{
+  "usage": "new Box2(min, max)",
+  "definition": "Represents an axis-aligned rectangle with minimum and maximum corners.",
+  "details": [
+    "The default bounds are empty. A box is empty if either axis has reversed bounds.",
+    "`setFromPoints` resets the bounds and expands them to include each point.",
+    "`containsPoint` includes points on the boundary.",
+    "`intersect` keeps the component-wise overlap and canonicalizes disjoint bounds to empty."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the bounds of two points.",
+      "input": "import { Box2, Vector2 } from '@danielsimonjr/fourjs/math';\nconst box = new Box2().setFromPoints([new Vector2(4, -1), new Vector2(2, 5)]);\nconst corners = [box.min.toArray(), box.max.toArray()];\nassert.deepEqual(corners, [[2, -1], [4, 5]]);\nconsole.log(JSON.stringify(corners));",
+      "output": "[[2,-1],[4,5]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test a point on the boundary and one outside the box.",
+      "input": "import { Box2, Vector2 } from '@danielsimonjr/fourjs/math';\nconst box = new Box2(new Vector2(0, 0), new Vector2(2, 3));\nconst contained = [box.containsPoint(new Vector2(2, 1)), box.containsPoint(new Vector2(3, 1))];\nassert.deepEqual(contained, [true, false]);\nconsole.log(JSON.stringify(contained));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Find the dimensions of the overlap of two boxes.",
+      "input": "import { Box2, Vector2 } from '@danielsimonjr/fourjs/math';\nconst first = new Box2(new Vector2(0, 0), new Vector2(4, 4));\nconst second = new Box2(new Vector2(1, 2), new Vector2(5, 5));\nconst size = first.intersect(second).getSize(new Vector2()).toArray();\nassert.deepEqual(size, [3, 2]);\nconsole.log(JSON.stringify(size));",
+      "output": "[3,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Use the empty-state check before reading the center of a default box.",
+      "input": "import { Box2, Vector2 } from '@danielsimonjr/fourjs/math';\nconst box = new Box2();\nassert.equal(box.isEmpty(), true);\nconst center = box.getCenter(new Vector2()).toArray();\nassert.deepEqual(center, [0, 0]);\nconsole.log(JSON.stringify(center));",
+      "output": "[0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Box3", "Rectangle2", "Vector2"]
+}

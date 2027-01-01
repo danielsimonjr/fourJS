@@ -1,0 +1,49 @@
+{
+  "usage": "DEFAULT_MAXIMUM_TEXT_LENGTH",
+  "definition": "`DEFAULT_MAXIMUM_TEXT_LENGTH` is the default ceiling (`33_554_432`, 32 Mi UTF-16 code units) on JSON text length enforced by `parseUntrustedJson`.",
+  "otherImports": [
+    "import { DEFAULT_MAXIMUM_TEXT_LENGTH } from '@danielsimonjr/fourjs/core';",
+    "import { DEFAULT_MAXIMUM_TEXT_LENGTH } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Equal to `33554432` (`32 * 1024 * 1024`) UTF-16 code units (`string.length`).",
+    "Used when `limits?.maximumTextLength` is omitted; the length check runs before `JSON.parse` allocates a parse tree.",
+    "Can be overridden per call via `UntrustedJsonLimits.maximumTextLength` (including `Number.POSITIVE_INFINITY` to disable the size check)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseUntrustedJson } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect the default maximum text length in UTF-16 code units.",
+      "input": "assert.equal(DEFAULT_MAXIMUM_TEXT_LENGTH, 33_554_432);\nassert.equal(DEFAULT_MAXIMUM_TEXT_LENGTH, 32 * 1024 * 1024);\nconsole.log(DEFAULT_MAXIMUM_TEXT_LENGTH);",
+      "output": "33554432",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compute a tighter budget relative to `DEFAULT_MAXIMUM_TEXT_LENGTH` and pass it to `parseUntrustedJson`.",
+      "input": "const smallBudget = DEFAULT_MAXIMUM_TEXT_LENGTH / 1024;\nconst parsed = parseUntrustedJson('{\"ok\":true}', 'Config', { maximumTextLength: smallBudget });\nassert.equal(smallBudget, 32768);\nassert.deepEqual(parsed, { ok: true });\nconsole.log(smallBudget, parsed);",
+      "output": "32768 {\"ok\":true}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Verify `DEFAULT_MAXIMUM_TEXT_LENGTH` is a positive safe integer power of two.",
+      "input": "assert.equal(Number.isSafeInteger(DEFAULT_MAXIMUM_TEXT_LENGTH), true);\nassert.equal(DEFAULT_MAXIMUM_TEXT_LENGTH, 2 ** 25);\nconsole.log(2 ** 25 === DEFAULT_MAXIMUM_TEXT_LENGTH);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The limit counts JS string UTF-16 code units (`text.length`), not encoded UTF-8 byte length; non-ASCII characters may occupy more UTF-8 bytes than code units.",
+      "input": "const text = JSON.stringify('é');\nconst utf8Bytes = new TextEncoder().encode(text).length;\nassert.equal(text.length, 3);\nassert.equal(utf8Bytes, 4);\nconsole.log(text.length, utf8Bytes);",
+      "output": "3 4",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "DEFAULT_MAXIMUM_DEPTH",
+    "UntrustedJsonLimits",
+    "parseUntrustedJson"
+  ]
+}

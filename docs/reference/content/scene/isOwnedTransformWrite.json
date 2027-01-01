@@ -1,0 +1,48 @@
+{
+  "usage": "isOwnedTransformWrite()",
+  "definition": "Reports whether the active owned-write depth is greater than zero.",
+  "otherImports": [
+    "import { isOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+    "import { isOwnedTransformWrite } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "An owned-write scope can start with `beginOwnedTransformWrite()` or `runOwnedTransformWrite()`.",
+    "The result describes the current scope. The function takes no node."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { beginOwnedTransformWrite, endOwnedTransformWrite, runOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Check the state outside an owned scope.",
+      "input": "assert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Scope",
+      "description": "Check the state inside a callback scope.",
+      "input": "const active = runOwnedTransformWrite(() => isOwnedTransformWrite());\nassert.equal(active, true);\nconsole.log(active);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check the state across a manual scope.",
+      "input": "beginOwnedTransformWrite();\ntry {\n  assert.equal(isOwnedTransformWrite(), true);\n} finally {\n  endOwnedTransformWrite();\n}\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Check the state after an owned callback throws.",
+      "input": "assert.throws(() => runOwnedTransformWrite(() => { throw new Error('failed'); }), /failed/);\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "beginOwnedTransformWrite",
+    "endOwnedTransformWrite",
+    "runOwnedTransformWrite"
+  ]
+}
