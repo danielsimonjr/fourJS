@@ -262,6 +262,42 @@
       "types": "./dist/compat/addons/transpiler/WGSLEncoder.d.ts",
       "import": "./dist/compat/addons/transpiler/WGSLEncoder.js"
     },
+    "./compat/addons/loaders/TTFLoader.js": {
+      "types": "./dist/compat/addons/loaders/TTFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/TTFLoader.js"
+    },
+    "./compat/addons/objects/GaussianSplat.js": {
+      "types": "./dist/compat/addons/objects/GaussianSplat.d.ts",
+      "import": "./dist/compat/addons/objects/GaussianSplat.js"
+    },
+    "./compat/addons/utils/GaussianSplatUtils.js": {
+      "types": "./dist/compat/addons/utils/GaussianSplatUtils.d.ts",
+      "import": "./dist/compat/addons/utils/GaussianSplatUtils.js"
+    },
+    "./compat/addons/renderers/Projector.js": {
+      "types": "./dist/compat/addons/renderers/Projector.d.ts",
+      "import": "./dist/compat/addons/renderers/Projector.js"
+    },
+    "./compat/addons/renderers/SVGRenderer.js": {
+      "types": "./dist/compat/addons/renderers/SVGRenderer.d.ts",
+      "import": "./dist/compat/addons/renderers/SVGRenderer.js"
+    },
+    "./compat/addons/webxr/VRButton.js": {
+      "types": "./dist/compat/addons/webxr/VRButton.d.ts",
+      "import": "./dist/compat/addons/webxr/VRButton.js"
+    },
+    "./compat/addons/webxr/ARButton.js": {
+      "types": "./dist/compat/addons/webxr/ARButton.d.ts",
+      "import": "./dist/compat/addons/webxr/ARButton.js"
+    },
+    "./compat/addons/webxr/XRButton.js": {
+      "types": "./dist/compat/addons/webxr/XRButton.d.ts",
+      "import": "./dist/compat/addons/webxr/XRButton.js"
+    },
+    "./compat/addons/webxr/Text2D.js": {
+      "types": "./dist/compat/addons/webxr/Text2D.d.ts",
+      "import": "./dist/compat/addons/webxr/Text2D.js"
+    },
     "./compat/addons/webxr/OculusHandModel.js": {
       "types": "./dist/compat/addons/webxr/OculusHandModel.d.ts",
       "import": "./dist/compat/addons/webxr/OculusHandModel.js"

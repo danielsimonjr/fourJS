@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4466,
-    "e": 14724,
+    "f": 4477,
+    "e": 14758,
     "re": 5335
   },
   "s": {
-    "loc": 1159914,
-    "cls": 872,
-    "int": 2027,
-    "fn": 3756,
+    "loc": 1161954,
+    "cls": 885,
+    "int": 2033,
+    "fn": 3768,
     "tg": 78,
     "en": 25,
-    "co": 2086,
-    "toi": 2224
+    "co": 2089,
+    "toi": 2233
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 77,
+      "f": 86,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -372,11 +372,11 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "geometryWithRgb",
         "convertGltf",
-        "gltfExtras",
-        "gltfSurface"
+        "gltfExtras"
       ],
       "cls": [
         "MapControls",
@@ -393,10 +393,20 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
         "ConvexObjectBreaker",
+        "GaussianSplat",
+        "RenderableObject",
+        "RenderableFace",
+        "RenderableVertex",
+        "RenderableLine",
+        "RenderableSprite",
+        "Projector",
+        "SVGObject",
+        "SVGRenderer",
         "FlakesTexture",
         "ASTNode",
         "Program",
@@ -428,8 +438,11 @@
         "Break",
         "Continue",
         "Discard",
+        "ARButton",
         "OculusHandModel",
         "OculusHandPointerModel",
+        "VRButton",
+        "XRButton",
         "XRControllerModelFactory",
         "XREstimatedLight",
         "XRHandMeshModel",
