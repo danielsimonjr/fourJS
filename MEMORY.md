@@ -10,7 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-31 — **Compat physics, GPU curve modifier, offscreen, and sun light node:** Added 7 native-backed `three/addons/*` routes (`physics/AmmoPhysics`, `physics/JoltPhysics`, `modifiers/CurveModifierGPU`, `lights/SunLightNode`, `offscreen/{jank,offscreen,scene}`). `SunShadowNode` and `CSMShadowNode` get no route: shadows come from the renderer atlas, and a node that returns a constant is worse than a missing import.
+- 2026-12-31 — **Compat physics, GPU curve modifier, and offscreen:** Added 6 native-backed `three/addons/*` routes (`physics/AmmoPhysics`, `physics/JoltPhysics`, `modifiers/CurveModifierGPU`, `offscreen/{jank,offscreen,scene}`). `SunLightNode`, `SunShadowNode` and `CSMShadowNode` get no route: shadows come from the renderer atlas, and a node that returns a constant is worse than a missing import.
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;

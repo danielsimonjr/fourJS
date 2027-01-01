@@ -50,7 +50,8 @@ const host: Host = globalThis as Host;
 
 /** Canvas options common to the explicit WebGL and WebGPU adapters. */
 export interface RendererOptions {
-  canvas?: BrowserCanvas;
+  /** An HTML canvas or an `OffscreenCanvas`. */
+  canvas?: BrowserCanvas | Surface;
   /** Allow copying the WebGPU presentation texture. */
   canvasCapture?: boolean;
   alpha?: boolean;
@@ -118,7 +119,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   ) {
     const canvas = options.canvas ?? host.document?.createElement("canvas");
     if (!canvas) throw new TypeError("Provide a canvas outside a browser.");
-    this.domElement = canvas;
+    this.domElement = canvas as BrowserCanvas;
     this.#width = canvas.width;
     this.#height = canvas.height;
     this.#alpha = options.alpha ? 0 : 1;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { NodeMaterialBuilder } from "@fourjs/materials";
-import { emitShaderGraphGlsl } from "@fourjs/render-webgl";
-import { emitShaderGraphWgsl } from "@fourjs/render-webgpu";
+import { transformGeometry } from "@fourjs/geometry";
+import { Matrix4 } from "@fourjs/math";
+import { Collider, RigidBody } from "@fourjs/physics";
 import {
   BoxGeometry,
   BufferAttribute,
@@ -10,7 +10,6 @@ import {
   CatmullRomCurve3,
   ConeGeometry,
   CylinderGeometry,
-  DirectionalLight,
   Group,
   Mesh,
   MeshBasicMaterial,
@@ -24,7 +23,6 @@ import {
 import { AmmoPhysics } from "../src/compat/addons/physics/AmmoPhysics.js";
 import { JoltPhysics } from "../src/compat/addons/physics/JoltPhysics.js";
 import { Flow } from "../src/compat/addons/modifiers/CurveModifierGPU.js";
-import { SunLightNode } from "../src/compat/addons/lights/SunLightNode.js";
 import initJank from "../src/compat/addons/offscreen/jank.js";
 import * as offscreenEntry from "../src/compat/addons/offscreen/offscreen.js";
 import initOffscreenScene from "../src/compat/addons/offscreen/scene.js";
@@ -162,6 +160,61 @@ describe("native physics bridge colliders", () => {
     }
   });
 
+  it("keeps zero radii and heights and reads the capsule height", async () => {
+    const physics = await AmmoPhysics();
+    try {
+      const shape = (geometry) => {
+        const mesh = new Mesh(geometry, new MeshBasicMaterial());
+        physics.addMesh(mesh);
+        return mesh.native.getComponent(Collider).shape;
+      };
+      expect(shape(new CylinderGeometry(0, 0.2, 1))).toMatchObject({
+        type: "cylinder",
+        radius: 0.2,
+      });
+      expect(shape(new CapsuleGeometry(0.5, 4))).toMatchObject({
+        type: "capsule",
+        halfHeight: 2,
+      });
+      expect(shape(new CapsuleGeometry(0.5, 0))).toMatchObject({
+        type: "sphere",
+        radius: 0.5,
+      });
+    } finally {
+      physics.dispose();
+    }
+  });
+
+  it("moves static meshes, clears velocity, sends events and rejects foreign bodies", async () => {
+    const physics = await AmmoPhysics();
+    const other = await JoltPhysics();
+    try {
+      const floor = new Mesh(new BoxGeometry(4, 1, 4), new MeshBasicMaterial());
+      const ball = new Mesh(new SphereGeometry(0.5), new MeshBasicMaterial());
+      ball.position.y = 1.5;
+      physics.addMesh(floor);
+      physics.addMesh(ball, 1);
+      const hits = vi.fn();
+      ball.native.getComponent(RigidBody).on("collisionstart", hits);
+      for (let i = 0; i < 60; i++) physics.step(1 / 60);
+      expect(hits).toHaveBeenCalled();
+
+      physics.setMeshPosition(floor, { x: 0, y: -3, z: 0 });
+      expect(floor.position.y).toBe(-3);
+      physics.setMeshVelocity(ball, { x: 0, y: -50, z: 0 });
+      physics.setMeshPosition(ball, { x: 0, y: 9, z: 0 });
+      physics.step(1 / 60);
+      expect(ball.position.y).toBeGreaterThan(8.9);
+
+      expect(() => other.addMesh(ball, 1)).toThrow(/does not own/);
+      expect(physics.bodies.has(ball.native)).toBe(true);
+      expect(other.bodies.size).toBe(0);
+    } finally {
+      physics.dispose();
+      other.dispose();
+    }
+  });
+
   it("refuses an instance index that has no body", async () => {
     const physics = await JoltPhysics();
     try {
@@ -211,28 +264,103 @@ describe("three/addons/modifiers/CurveModifierGPU", () => {
   });
 });
 
-describe("three/addons/lights/SunLightNode", () => {
-  it("compiles the radiance of the light into WGSL and GLSL", () => {
-    const light = new DirectionalLight(0xffffff, 2.5);
-    const node = new SunLightNode(light);
-    expect(SunLightNode.type).toBe("SunLightNode");
-    const emit = () => {
-      const builder = new NodeMaterialBuilder();
-      const direct = node.setupDirect(builder);
-      builder.output.color = builder.vec4(direct.build(builder), 1);
-      const material = builder.build();
-      const code = [
-        emitShaderGraphWgsl(material.graph).code,
-        emitShaderGraphGlsl(material.graph).fragment,
-      ];
-      material.dispose();
-      return code;
+describe("CurveModifierGPU hierarchy and wrapping", () => {
+  const ring = () =>
+    new CatmullRomCurve3(
+      [
+        new Vector3(4, 0, 0),
+        new Vector3(0, 0, 4),
+        new Vector3(-4, 0, 0),
+        new Vector3(0, 0, -4),
+      ],
+      true,
+    );
+  const positions = (mesh) =>
+    Array.from(mesh.geometry.getAttribute("position").array);
+  const expectClose = (actual, expected) => {
+    expect(actual).toHaveLength(expected.length);
+    actual.forEach((v, i) => expect(v).toBeCloseTo(expected[i], 4));
+  };
+
+  it("wraps in both directions and keeps one output geometry", () => {
+    for (const curve of [
+      ring(),
+      new CatmullRomCurve3([
+        new Vector3(0, 0, 0),
+        new Vector3(3, 1, 0),
+        new Vector3(6, 0, 2),
+      ]),
+    ]) {
+      const flow = new Flow(
+        new Mesh(new BoxGeometry(1, 0.2, 0.2, 4), new MeshBasicMaterial()),
+      );
+      flow.updateCurve(0, curve);
+      const start = positions(flow.object3D);
+      const { geometry } = flow.object3D;
+      flow.moveAlongCurve(0.3);
+      expect(positions(flow.object3D)).not.toEqual(start);
+      flow.moveAlongCurve(0.7);
+      expectClose(positions(flow.object3D), start);
+      flow.moveAlongCurve(-1);
+      expectClose(positions(flow.object3D), start);
+      expect(flow.object3D.geometry).toBe(geometry);
+      flow.object3D.syncResources();
+      expect(flow.object3D.native.geometry).toBe(geometry.native);
+      flow.dispose();
+    }
+  });
+
+  it("deforms child meshes in the space of the root", () => {
+    // The child offset puts its vertices where the vertices of `plain` are.
+    const root = new Mesh(
+      new BoxGeometry(1, 0.2, 0.2),
+      new MeshBasicMaterial(),
+    );
+    const child = new Mesh(
+      new BoxGeometry(1, 0.2, 0.2),
+      new MeshBasicMaterial(),
+    );
+    child.position.set(2, 0.5, 0);
+    child.scale.set(2, 1, 1);
+    root.add(child);
+    const moved = new BufferGeometry(
+      transformGeometry(
+        new BoxGeometry(2, 0.2, 0.2).native,
+        new Matrix4().setPosition(2, 0.5, 0),
+      ),
+    );
+    const plain = new Flow(new Mesh(moved, new MeshBasicMaterial()));
+    const flow = new Flow(root);
+    plain.updateCurve(0, ring());
+    flow.updateCurve(0, ring());
+    const bent = flow.object3D.children[0];
+    bent.updateMatrix();
+    const world = positions(bent);
+    const point = new Vector3();
+    for (let i = 0; i < world.length; i += 3) {
+      point.fromArray(world, i).applyMatrix4(bent.matrix);
+      point.toArray(world, i);
+    }
+    expectClose(world, positions(plain.object3D));
+    flow.dispose();
+    plain.dispose();
+  });
+
+  it("uses the vectors that a custom curve returns", () => {
+    const line = {
+      getLength: () => 10,
+      getPointAt: (u) => new Vector3(0, 0, 10 * u),
+      getTangentAt: () => new Vector3(0, 0, 1),
     };
-    const [wgsl, glsl] = emit();
-    expect(wgsl).toContain("2.5");
-    expect(glsl).toContain("2.5");
-    light.intensity = 0.75;
-    expect(emit()[0]).toContain("0.75");
+    const flow = new Flow(
+      new Mesh(new BoxGeometry(1, 0.2, 0.2), new MeshBasicMaterial()),
+    );
+    flow.updateCurve(0, line);
+    flow.moveAlongCurve(0.5);
+    const z = positions(flow.object3D).filter((_, i) => i % 3 === 2);
+    expect(Math.min(...z)).toBeCloseTo(4.5, 4);
+    expect(Math.max(...z)).toBeCloseTo(5.5, 4);
+    flow.dispose();
   });
 });
 
@@ -321,6 +449,17 @@ describe("three/addons/offscreen/*", () => {
       frames.shift()(500);
       expect(draw).toHaveBeenCalledTimes(2);
       expect(pose()).not.toEqual(first);
+
+      // The r187 argument order reaches the same renderer.
+      const { default: init187 } =
+        await import("../src/compat/addons/offscreen/scene.js");
+      const direct = init187(surface, 100, 50, 3, "./");
+      expect(direct.renderer.domElement).toBe(surface);
+      expect(direct.pixelRatio).toBe(3);
+      expect(direct.camera.aspect).toBe(2);
+      expect(resize).toHaveBeenLastCalledWith(300, 150);
+      direct.dispose();
+      dispose.mockClear();
 
       // A second init message replaces the first scene and its loop.
       globalThis.onmessage({ data: init });

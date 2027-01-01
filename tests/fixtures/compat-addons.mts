@@ -60,7 +60,6 @@ import { createText } from "three/addons/webxr/Text2D.js";
 import { AmmoPhysics } from "three/addons/physics/AmmoPhysics.js";
 import { JoltPhysics } from "three/addons/physics/JoltPhysics.js";
 import { Flow } from "three/addons/modifiers/CurveModifierGPU.js";
-import { SunLightNode } from "three/addons/lights/SunLightNode.js";
 import initJank from "three/addons/offscreen/jank.js";
 import "three/addons/offscreen/offscreen.js";
 import initOffscreenScene from "three/addons/offscreen/scene.js";
@@ -197,8 +196,7 @@ export function checkPhysicsModifiersOffscreenAndSunNodes() {
     AmmoPhysics,
     JoltPhysics,
     Flow,
-    SunLightNode,
     initJank,
-    initOffscreenScene,
+    offscreen: initOffscreenScene({ canvas: new OffscreenCanvas(1, 1) }),
   };
 }

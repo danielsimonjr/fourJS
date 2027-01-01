@@ -313,10 +313,6 @@
       "types": "./dist/compat/addons/modifiers/CurveModifierGPU.d.ts",
       "import": "./dist/compat/addons/modifiers/CurveModifierGPU.js"
     },
-    "./compat/addons/lights/SunLightNode.js": {
-      "types": "./dist/compat/addons/lights/SunLightNode.d.ts",
-      "import": "./dist/compat/addons/lights/SunLightNode.js"
-    },
     "./compat/addons/offscreen/jank.js": {
       "types": "./dist/compat/addons/offscreen/jank.d.ts",
       "import": "./dist/compat/addons/offscreen/jank.js"

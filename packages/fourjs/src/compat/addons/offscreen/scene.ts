@@ -36,8 +36,31 @@ export interface OffscreenSceneHandle {
  * worker contract. With a canvas it starts a WebGL2 animation loop at once.
  */
 export default function initOffscreenScene(
-  data: OffscreenSceneOptions = {},
+  options?: OffscreenSceneOptions,
+): OffscreenSceneHandle;
+/** Takes the arguments in the order of the r187 `init()` function. */
+export default function initOffscreenScene(
+  canvas: NonNullable<OffscreenSceneOptions["canvas"]>,
+  width: number,
+  height: number,
+  pixelRatio?: number,
+  path?: string,
+): OffscreenSceneHandle;
+export default function initOffscreenScene(
+  first:
+    OffscreenSceneOptions | NonNullable<OffscreenSceneOptions["canvas"]> = {},
+  ...rest: [width?: number, height?: number, pixelRatio?: number, path?: string]
 ): OffscreenSceneHandle {
+  const data: OffscreenSceneOptions =
+    "getContext" in first
+      ? {
+          canvas: first,
+          width: rest[0],
+          height: rest[1],
+          pixelRatio: rest[2],
+          path: rest[3],
+        }
+      : first;
   const width = Math.max(1, data.width ?? 300);
   const height = Math.max(1, data.height ?? 150);
   const pixelRatio = Math.max(0.5, data.pixelRatio ?? 1);
