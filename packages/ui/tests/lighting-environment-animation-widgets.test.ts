@@ -95,6 +95,97 @@ describe("@fourjs/ui LightRigWidget", () => {
   });
 });
 
+describe("@fourjs/ui LightRigWidget import validation", () => {
+  const good = { id: "a", kind: "point" };
+  it.each([
+    ["name", [{ ...good, name: 3 }]],
+    ["enabled", [{ ...good, enabled: "no" }]],
+    ["intensity", [{ ...good, intensity: "5" }]],
+    ["color", [{ ...good, color: [1, 0] }]],
+    ["castShadow", [{ ...good, castShadow: 1 }]],
+    ["position", [{ ...good, position: [0, null, 0] }]],
+    ["Duplicate", [good, { ...good, id: " a " }]],
+  ])("rejects a bad %s and keeps the current rig", (message, payload) => {
+    const widget = new LightRigWidget({
+      lights: [{ id: "key", name: "Key", kind: "spot" }],
+    });
+    const before = widget.toJson();
+    expect(() => widget.fromJson(JSON.stringify(payload))).toThrow(message);
+    expect(widget.toJson()).toBe(before);
+  });
+
+  it("applies defaults to absent fields", () => {
+    const widget = new LightRigWidget();
+    expect(widget.fromJson(JSON.stringify([good]))).toBe(1);
+    expect(widget.getLight("a")).toEqual({
+      id: "a",
+      name: "a",
+      kind: "point",
+      enabled: true,
+      intensity: 1,
+      color: [1, 1, 1],
+      castShadow: false,
+      position: [0, 4, 0],
+    });
+  });
+});
+
+describe("@fourjs/ui AnimationClipPlayerWidget edge cases", () => {
+  const player = (
+    duration: number,
+    loopMode: "once" | "repeat" | "pingpong",
+    speed = 1,
+  ) => {
+    const widget = new AnimationClipPlayerWidget({
+      clips: [{ id: "clip", name: "Clip", duration }],
+      loopMode,
+      speed,
+    });
+    widget.play();
+    return widget;
+  };
+
+  it("reflects a ping-pong step much longer than the clip", () => {
+    const widget = player(1, "pingpong");
+    widget.step(1000.25);
+    expect(widget.time).toBeCloseTo(0.25, 6);
+    widget.step(1); // forward to 1.25, which reflects to 0.75
+    expect(widget.time).toBeCloseTo(0.75, 6);
+    widget.step(0.5); // still moving backward
+    expect(widget.time).toBeCloseTo(0.25, 6);
+  });
+
+  it("reflects reverse ping-pong playback at zero", () => {
+    const widget = player(1, "pingpong", -1);
+    widget.seek(0.25);
+    widget.step(0.5);
+    expect(widget.time).toBeCloseTo(0.25, 6);
+    widget.step(0.5);
+    expect(widget.time).toBeCloseTo(0.75, 6);
+  });
+
+  it("does not complete a one-shot clip while the speed is zero", () => {
+    const widget = player(2, "once", 0);
+    widget.step(0.5);
+    expect(widget.playing).toBe(true);
+    expect(widget.time).toBe(0);
+  });
+
+  it("keeps the playhead inside a clip that is replaced by a shorter one", () => {
+    const widget = player(4, "once");
+    widget.seek(3);
+    widget.addClip({ id: "clip", name: "Clip", duration: 1 });
+    expect(widget.time).toBe(1);
+  });
+
+  it("finishes a ping-pong step when rounding hides the clip length", () => {
+    const widget = player(1e-9, "pingpong");
+    widget.step(1e9);
+    expect(widget.time).toBeGreaterThanOrEqual(0);
+    expect(widget.time).toBeLessThanOrEqual(1e-9);
+  });
+});
+
 describe("@fourjs/ui EnvironmentMapWidget", () => {
   it("controls IBL source, exposure, 3-axis rotation, fog, and reset", () => {
     const reasons: string[] = [];

@@ -192,6 +192,48 @@ const VALID_KINDS = new Set<string>([
   "area",
 ]);
 
+function isTriple(value: unknown): value is [number, number, number] {
+  return (
+    Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
+  );
+}
+
+/** Reads one imported light, and throws for a field of the wrong type. */
+function parseLight(item: unknown): LightRigEntry {
+  if (typeof item !== "object" || item === null) {
+    throw new Error("Invalid light entry in JSON payload.");
+  }
+  const r = item as Record<string, unknown>;
+  if (
+    typeof r.id !== "string" ||
+    r.id.trim().length === 0 ||
+    typeof r.kind !== "string" ||
+    !VALID_KINDS.has(r.kind)
+  ) {
+    throw new Error("Malformed light entry in JSON payload.");
+  }
+  const { id } = r;
+  function field<T>(key: string, valid: (v: unknown) => v is T): T | undefined {
+    const value = r[key];
+    if (value === undefined) return undefined;
+    if (!valid(value)) {
+      throw new TypeError(`Invalid "${key}" in light "${id}".`);
+    }
+    return value;
+  }
+  const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
+  return normalizeLight({
+    id,
+    name: field("name", (v): v is string => typeof v === "string") ?? id,
+    kind: r.kind as LightRigKind,
+    enabled: field("enabled", isBoolean),
+    intensity: field("intensity", (v): v is number => Number.isFinite(v)),
+    color: field("color", isTriple),
+    castShadow: field("castShadow", isBoolean),
+    position: field("position", isTriple),
+  });
+}
+
 function normalizeLight(init: LightRigEntryInit): LightRigEntry {
   const id = init.id.trim();
   if (id.length === 0) {
@@ -333,7 +375,11 @@ export class LightRigWidget extends UIWidget {
     return JSON.stringify(this.lights, null, 2);
   }
 
-  /** Replaces the rig from untrusted JSON produced by {@link toJson}. */
+  /**
+   * Replaces the rig from JSON produced by {@link toJson}. Absent fields get
+   * their defaults. A field of the wrong type or a duplicate id throws, and
+   * the current rig stays unchanged.
+   */
   fromJson(json: string): number {
     let parsed: unknown;
     try {
@@ -344,50 +390,21 @@ export class LightRigWidget extends UIWidget {
     if (!Array.isArray(parsed)) {
       throw new Error("Expected a JSON array of light definitions.");
     }
-    const entries: LightRigEntry[] = [];
+    const entries = new Map<string, LightRigEntry>();
     for (const item of parsed) {
-      if (typeof item !== "object" || item === null) {
-        throw new Error("Invalid light entry in JSON payload.");
+      const entry = parseLight(item);
+      if (entries.has(entry.id)) {
+        throw new Error(`Duplicate light id "${entry.id}" in JSON payload.`);
       }
-      const r = item as Record<string, unknown>;
-      if (
-        typeof r.id !== "string" ||
-        r.id.trim().length === 0 ||
-        typeof r.kind !== "string" ||
-        !VALID_KINDS.has(r.kind)
-      ) {
-        throw new Error("Malformed light entry in JSON payload.");
-      }
-      entries.push(
-        normalizeLight({
-          id: r.id,
-          name: typeof r.name === "string" ? r.name : r.id,
-          kind: r.kind as LightRigKind,
-          enabled: typeof r.enabled === "boolean" ? r.enabled : true,
-          intensity: typeof r.intensity === "number" ? r.intensity : 1,
-          color:
-            Array.isArray(r.color) &&
-            r.color.length >= 3 &&
-            r.color.every((v) => typeof v === "number")
-              ? [r.color[0], r.color[1], r.color[2]]
-              : undefined,
-          castShadow: typeof r.castShadow === "boolean" ? r.castShadow : false,
-          position:
-            Array.isArray(r.position) &&
-            r.position.length >= 3 &&
-            r.position.every((v) => typeof v === "number")
-              ? [r.position[0], r.position[1], r.position[2]]
-              : undefined,
-        }),
-      );
+      entries.set(entry.id, entry);
     }
     this.#lights.clear();
     this.#soloLightId = null;
-    for (const entry of entries) {
+    for (const entry of entries.values()) {
       this.#lights.set(entry.id, entry);
     }
     this.#emit("import");
-    return entries.length;
+    return entries.size;
   }
 
   public override measureIntrinsic(out: Vector2): void {

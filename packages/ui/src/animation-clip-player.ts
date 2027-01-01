@@ -170,6 +170,8 @@ export class AnimationClipPlayerWidget extends UIWidget {
     this.#clips.set(normalized.id, normalized);
     if (this.#activeClipId === null) {
       this.#activeClipId = normalized.id;
+    } else if (this.#activeClipId === normalized.id) {
+      this.#time = Math.min(this.#time, normalized.duration);
     }
     this.#emit("clip");
     return normalized;
@@ -272,10 +274,8 @@ export class AnimationClipPlayerWidget extends UIWidget {
       return;
     }
 
-    const delta =
-      deltaSeconds *
-      this.#speed *
-      (this.#loopMode === "pingpong" ? this.#pingPongDir : 1);
+    const delta = deltaSeconds * this.#speed;
+    if (delta === 0) return;
     let next = this.#time + delta;
 
     if (this.#loopMode === "repeat") {
@@ -286,16 +286,12 @@ export class AnimationClipPlayerWidget extends UIWidget {
     }
 
     if (this.#loopMode === "pingpong") {
-      while (next > dur || next < 0) {
-        if (next > dur) {
-          next = 2 * dur - next;
-          this.#pingPongDir = this.#pingPongDir === 1 ? -1 : 1;
-        } else if (next < 0) {
-          next = -next;
-          this.#pingPongDir = this.#pingPongDir === 1 ? -1 : 1;
-        }
-      }
-      this.#time = clamp(next, 0, dur);
+      // One period is the forward pass and then the backward pass.
+      const period = 2 * dur;
+      const start = this.#pingPongDir === 1 ? this.#time : period - this.#time;
+      const phase = (((start + delta) % period) + period) % period;
+      this.#pingPongDir = phase <= dur ? 1 : -1;
+      this.#time = clamp(phase <= dur ? phase : period - phase, 0, dur);
       this.#emit("step");
       return;
     }
