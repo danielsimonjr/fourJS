@@ -18,6 +18,8 @@ const streams = [
   "tangents1",
 ] as const;
 
+const morphStreams = ["positions", "normals", "tangents"] as const;
+
 /** One mesh of the cloned hierarchy. */
 interface FlowPart {
   readonly mesh: Mesh<BufferGeometry, MeshSurface>;
@@ -138,6 +140,10 @@ export class Flow<
         // Reuse the drawn geometry, so a move uploads to the same buffers.
         const target = part.output.native;
         for (const key of streams) target[key]?.set(local[key]!);
+        target.extraMorphTargets?.forEach((morph, i) => {
+          const from = local.extraMorphTargets![i];
+          for (const key of morphStreams) morph[key]?.set(from[key]!);
+        });
         target.markDirty();
         local.dispose();
       } else {

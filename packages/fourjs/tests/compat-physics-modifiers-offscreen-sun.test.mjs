@@ -224,6 +224,36 @@ describe("native physics bridge colliders", () => {
     }
   });
 
+  it("releases its components on dispose, so another world can use the mesh", async () => {
+    const first = await AmmoPhysics();
+    const ball = new Mesh(new SphereGeometry(0.5), new MeshBasicMaterial());
+    const replaced = new Mesh(
+      new BoxGeometry(1, 1, 1),
+      new MeshBasicMaterial(),
+    );
+    ball.position.y = 5;
+    first.addMesh(ball, 1);
+    first.addMesh(replaced);
+    // The application puts its own collider in place of the one of the bridge.
+    const ownCollider = new Collider({ shape: { type: "sphere", radius: 2 } });
+    replaced.native.removeComponent(replaced.native.getComponent(Collider));
+    replaced.native.addComponent(ownCollider);
+
+    first.dispose();
+    first.dispose();
+    expect(ball.native.getComponent(RigidBody)).toBeUndefined();
+    expect(ball.native.getComponent(Collider)).toBeUndefined();
+    expect(replaced.native.getComponent(RigidBody)).toBeUndefined();
+    expect(replaced.native.getComponent(Collider)).toBe(ownCollider);
+
+    const second = await JoltPhysics();
+    second.addMesh(ball, 1);
+    for (let i = 0; i < 10; i++) second.step(1 / 60);
+    expect(ball.position.y).toBeLessThan(5);
+    expect(() => second.addMesh(replaced)).toThrow(/does not own/);
+    second.dispose();
+  });
+
   it("refuses an instance index that has no body", async () => {
     const physics = await JoltPhysics();
     try {
@@ -317,6 +347,48 @@ describe("CurveModifierGPU hierarchy and wrapping", () => {
       expect(flow.object3D.native.geometry).toBe(geometry.native);
       flow.dispose();
     }
+  });
+
+  it("moves every morph target, not only the first", () => {
+    const morphed = () => {
+      const box = new BoxGeometry(1, 0.2, 0.2, 4);
+      const { native } = box;
+      const raised = (dy) =>
+        native.positions.map((v, i) => v + (i % 3 === 1 ? dy : 0));
+      const tangents = new Float32Array(native.positions.length);
+      for (let i = 0; i < tangents.length; i += 3) tangents[i] = 1;
+      native.tangents = new Float32Array((tangents.length / 3) * 4).map(
+        (_, i) => (i % 4 === 0 || i % 4 === 3 ? 1 : 0),
+      );
+      native.positions1 = raised(0.1);
+      native.extraMorphTargets = [0.2, 0.3].map((dy) => ({
+        positions: raised(dy),
+        normals: native.normals.slice(),
+        tangents: tangents.slice(),
+      }));
+      return new Flow(new Mesh(box, new MeshBasicMaterial()));
+    };
+    const extras = (flow) => flow.object3D.geometry.native.extraMorphTargets;
+    const moved = morphed();
+    moved.updateCurve(0, ring());
+    const start = extras(moved).map((target) => target.positions.slice());
+    moved.moveAlongCurve(0.3);
+
+    // A flow that starts at the same offset gives the expected poses.
+    const expected = morphed();
+    expected.moveAlongCurve(0.3);
+    expected.updateCurve(0, ring());
+    expect(extras(moved)).toHaveLength(2);
+    extras(moved).forEach((target, i) => {
+      expect(target.positions).not.toEqual(start[i]);
+      for (const key of ["positions", "normals", "tangents"])
+        expectClose(
+          Array.from(target[key]),
+          Array.from(extras(expected)[i][key]),
+        );
+    });
+    moved.dispose();
+    expected.dispose();
   });
 
   it("deforms child meshes in the space of the root", () => {

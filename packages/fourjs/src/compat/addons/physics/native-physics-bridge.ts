@@ -58,7 +58,10 @@ export interface NativePhysicsController {
   ): void;
   /** Advances the physics world by `delta` seconds (default 1/60) and dispatches its events. */
   step(delta?: number): void;
-  /** Stops simulation and disposes the native physics world. */
+  /**
+   * Stops simulation and disposes the native physics world. Removes the components that this
+   * bridge added, so another world can use the meshes.
+   */
   dispose(): void;
 }
 
@@ -178,6 +181,8 @@ export async function createNativePhysicsController(
   const bodies = new Set<Node>();
   const meshes = new Set<PhysicsMesh>();
   const previousAuthority = new Map<Node, Node["transformAuthority"]>();
+  /** The components that this bridge added, so that dispose removes only these. */
+  const installed = new Map<Node, readonly [RigidBody, Collider]>();
   let disposed = false;
 
   function addMesh(mesh: PhysicsMesh, mass = 0, restitution = 0): void {
@@ -230,6 +235,7 @@ export async function createNativePhysicsController(
     });
     node.addComponent(body);
     node.addComponent(collider);
+    installed.set(node, [body, collider]);
     world.addBody(node);
     bodies.add(node);
     meshes.add(mesh);
@@ -303,6 +309,13 @@ export async function createNativePhysicsController(
     for (const [node, prev] of previousAuthority) {
       node.transformAuthority = prev;
     }
+    for (const [node, [body, collider]] of installed) {
+      // The application can replace a component. Its own component stays.
+      if (node.getComponent(RigidBody) === body) node.removeComponent(body);
+      if (node.getComponent(Collider) === collider)
+        node.removeComponent(collider);
+    }
+    installed.clear();
     previousAuthority.clear();
     bodies.clear();
     meshes.clear();

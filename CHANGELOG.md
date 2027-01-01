@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Physics, GPU curve modifier, offscreen, and sun light node add-ons
 
 - Add 6 native-backed `three/addons/*` routes: `physics/{AmmoPhysics,JoltPhysics}`, `modifiers/CurveModifierGPU`, and `offscreen/{jank,offscreen,scene}` backed by `@fourjs/physics`, `@fourjs/physics-rapier`, and `CurveFlow`.
+- `dispose()` of `AmmoPhysics` and `JoltPhysics` removes the body and the collider that it added to each mesh. A component that the application put there stays. `CurveModifierGPU` moves every morph target along the curve, not only the first.
 - `offscreen/scene.js` draws to the transferred canvas with the WebGL2 renderer. Colliders fitted to geometry bounds keep the centre of the bounds. Physics setters throw for an instance index other than 0. `addMesh()` throws for a mesh below a transformed parent and for a mesh of another physics world.
 - `SunLightNode.js`, `SunShadowNode.js` and `CSMShadowNode.js` have no route, because they extend the r187 light node graph and the native renderer applies sun light and shadows itself. The `canvas` option of the compatibility renderers accepts an `OffscreenCanvas`.
 - List the side-effect-only `offscreen/offscreen.js` entry in the umbrella package's `sideEffects`, so bundlers keep its worker listener. The barrel test allows no runtime export for that entry only and checks that the import installs the listener.
