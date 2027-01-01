@@ -1,0 +1,58 @@
+{
+  "usage": "new SeededRandom(seed)",
+  "definition": "`SeededRandom` is a deterministic xorshift128 pseudo-random number stream initialized from a single finite number that is reduced to a uint32 seed.",
+  "otherImports": [
+    "import { SeededRandom } from 'fourJS/core';",
+    "import { SeededRandom } from '@fourjs/core';"
+  ],
+  "details": [
+    "Uses Marsaglia's xorshift128 generator with shift triple `(11, 8, 19)` and period `2^128 - 1`. The four internal uint32 state words are expanded from `seed >>> 0` via a SplitMix32-style avalanche (`0x9e3779b9`, `0x21f0aaad`, `0x735a2d97`), with the first word OR-ed with `1` so the all-zero absorbing state is unreachable.",
+    "The constructor requires a finite `seed` and throws `RangeError` on `NaN`, `Infinity`, or `-Infinity`. Finite negatives and fractions are reduced via `seed >>> 0` (`-1` equals `4294967295`; `1.9` equals `1`).",
+    "Every draw advances the stream by exactly one `nextUint32()` step without allocating. `nextFloat01()` returns `nextUint32() / 4294967296`, an exact binary64 value in `[0, 1)`.",
+    "`nextRange(min, max)` computes `min + (max - min) * nextFloat01()` without range validation: `min === max` returns `min`, `max < min` spans `(max, min]`, and non-finite bounds propagate.",
+    "`reset()` rewinds the stream to its initial `seed` and returns `this`. `clone()` returns a new independent `SeededRandom` at the current stream position."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Draw reproducible unsigned 32-bit integers and floats in `[0, 1)` from seed `1337`.",
+      "input": "const a = new SeededRandom(1337);\nconst b = new SeededRandom(1337);\nconst u1 = a.nextUint32();\nconst f1 = a.nextFloat01();\nassert.equal(u1, 576148533);\nassert.equal(u1, b.nextUint32());\nassert.equal(f1, b.nextFloat01());\nassert.equal(Number(f1.toFixed(6)), 0.115106);\nconsole.log(u1, Number(f1.toFixed(6)));",
+      "output": "576148533 0.115106",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Sample a custom range with `nextRange`, snapshot mid-stream with `clone()`, and rewind with `reset()`.",
+      "input": "const rng = new SeededRandom(42);\nconst first = rng.nextUint32();\nconst snap = rng.clone();\nconst r1 = rng.nextRange(-10, 10);\nconst r2 = snap.nextRange(-10, 10);\nassert.equal(r1, r2);\nassert.equal(r1 >= -10 && r1 < 10, true);\nconst rewound = rng.reset().nextUint32();\nassert.equal(rewound, first);\nconsole.log(r1 === r2, rewound === first);",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Constructor reduces finite seeds via `>>> 0`, so `-1` and `4294967295` produce identical streams.",
+      "input": "const neg = new SeededRandom(-1);\nconst maxU32 = new SeededRandom(4294967295);\nassert.equal(neg.seed, 4294967295);\nassert.equal(neg.seed, maxU32.seed);\nassert.equal(neg.nextUint32(), maxU32.nextUint32());\nconsole.log(neg.seed);",
+      "output": "4294967295",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Non-finite seeds (`NaN`, `Infinity`) throw `RangeError` rather than silently collapsing to seed `0`.",
+      "input": "const caught = [];\nfor (const bad of [NaN, Infinity, -Infinity]) {\n  try {\n    new SeededRandom(bad);\n  } catch (e) {\n    caught.push(e.name);\n  }\n}\nassert.deepEqual(caught, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(caught);",
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "CHECKSUM_SEED",
+    "appendChecksumFloat"
+  ],
+  "members": {
+    "seed": "Read-only uint32 seed reduced from the constructor argument via `seed >>> 0`.",
+    "reset": "Rewinds the internal xorshift128 state to `this.seed` and returns `this`.",
+    "nextUint32": "Advances the generator by one step and returns a uniform unsigned 32-bit integer in `[0, 2^32)`.",
+    "nextFloat01": "Consumes one uint32 draw and returns an exact binary64 float in `[0, 1)` (`nextUint32() / 2^32`).",
+    "nextRange": "Consumes one float draw and returns `min + (max - min) * nextFloat01()` without validating bounds.",
+    "clone": "Returns a new `SeededRandom` sharing the same `seed` and current internal state position."
+  }
+}

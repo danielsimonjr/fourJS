@@ -1,0 +1,54 @@
+{
+  "usage": "parseUntrustedJson(text, label, limits?)",
+  "definition": "`parseUntrustedJson(text, label, limits?)` parses a JSON string under explicit UTF-16 text-length and iterative nesting-depth bounds, rejecting oversized or overly nested input with `FourError` (`UNTRUSTED_INPUT_REJECTED`).",
+  "otherImports": [
+    "import { parseUntrustedJson } from 'fourJS/core';",
+    "import { parseUntrustedJson } from '@fourjs/core';"
+  ],
+  "details": [
+    "Checks `text.length <= maximumTextLength` (default `DEFAULT_MAXIMUM_TEXT_LENGTH = 33_554_432`) before calling `JSON.parse`, preventing parse-tree allocation for oversized text.",
+    "Validates both `maximumTextLength` and `maximumDepth` (default `DEFAULT_MAXIMUM_DEPTH = 1024`) as strictly positive numbers (`> 0`, with `Number.POSITIVE_INFINITY` disabling the guard). Invalid limits (`0`, negatives, `NaN`) throw `FourError` with code `\"INVALID_APPLICATION_STATE\"`.",
+    "Measures nesting depth iteratively on an explicit container stack (counting the parsed root as level 1; empty `{}`/`[]` has depth 1, `[1]`/`{\"a\":1}` has depth 2) and returns early once `depth > maximumDepth` so hostile deep documents cannot overflow the call stack.",
+    "When a bound is exceeded, throws `FourError` with code `\"UNTRUSTED_INPUT_REJECTED\"` and `context: { document: label, limitName, limit, observed }`. Malformed JSON throws the native `SyntaxError` from `JSON.parse`.",
+    "Returns the parsed `unknown` value without stripping or rejecting `\"__proto__\"` keys; pair with `cloneJsonValue` when snapshotting validated JSON.",
+    "Check order: `maximumTextLength` is validated, the text length is checked, `maximumDepth` is validated, the text is parsed, then the depth is measured. Oversized text therefore reports `UNTRUSTED_INPUT_REJECTED` even when `maximumDepth` is invalid."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { isFourError } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a JSON document within default bounds.",
+      "input": "const value = parseUntrustedJson('{\"scene\":\"main\",\"nodes\":[1,2]}', 'Scene document');\nassert.deepEqual(value, { scene: 'main', nodes: [1, 2] });\nconsole.log(value);",
+      "output": "{\"scene\":\"main\",\"nodes\":[1,2]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Enforce custom length and depth bounds and inspect structured `FourError.context` fields.",
+      "input": "let lenErr;\ntry {\n  parseUntrustedJson('\"0123456789\"', 'Payload', { maximumTextLength: 5 });\n} catch (e) {\n  lenErr = e;\n}\nlet depthErr;\ntry {\n  parseUntrustedJson('[[[1]]]', 'Payload', { maximumDepth: 3 });\n} catch (e) {\n  depthErr = e;\n}\nassert.equal(isFourError(lenErr) && lenErr.code === 'UNTRUSTED_INPUT_REJECTED', true);\nassert.equal(lenErr.context.limitName, 'maximumTextLength');\nassert.equal(lenErr.context.observed, 12);\nassert.equal(isFourError(depthErr) && depthErr.code === 'UNTRUSTED_INPUT_REJECTED', true);\nassert.equal(depthErr.context.limitName, 'maximumDepth');\nassert.equal(depthErr.context.observed, 4);\nconsole.log(lenErr.context.observed, depthErr.context.observed);",
+      "output": "12 4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Text length is enforced before `JSON.parse`, so oversized invalid JSON throws `FourError` rather than `SyntaxError`.",
+      "input": "let caught;\ntry {\n  parseUntrustedJson('{not valid json!!!', 'Broken', { maximumTextLength: 4 });\n} catch (e) {\n  caught = e;\n}\nassert.equal(isFourError(caught), true);\nassert.equal(caught.code, 'UNTRUSTED_INPUT_REJECTED');\nconsole.log(caught.name, caught.code);",
+      "output": "FourError UNTRUSTED_INPUT_REJECTED",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Invalid JSON within the length budget throws `SyntaxError`, and a fractional `maximumDepth` below `1` rejects even scalars.",
+      "input": "let synName = '';\ntry {\n  parseUntrustedJson('{bad}', 'Doc');\n} catch (e) {\n  synName = e.name;\n}\nlet fracCode = '';\ntry {\n  parseUntrustedJson('42', 'Doc', { maximumDepth: 0.5 });\n} catch (e) {\n  fracCode = e.code;\n}\nassert.equal(synName, 'SyntaxError');\nassert.equal(fracCode, 'UNTRUSTED_INPUT_REJECTED');\nconsole.log(synName, fracCode);",
+      "output": "SyntaxError UNTRUSTED_INPUT_REJECTED",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UntrustedJsonLimits",
+    "DEFAULT_MAXIMUM_TEXT_LENGTH",
+    "DEFAULT_MAXIMUM_DEPTH",
+    "cloneJsonValue",
+    "FourError"
+  ]
+}

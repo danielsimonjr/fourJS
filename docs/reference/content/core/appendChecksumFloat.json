@@ -1,0 +1,49 @@
+{
+  "usage": "appendChecksumFloat(state, value)",
+  "definition": "`appendChecksumFloat(state, value)` quantizes `value` onto a `1e-6` grid and folds its signed 64-bit two's-complement grid index into a 32-bit FNV-1a digest `state` without allocating.",
+  "otherImports": [
+    "import { appendChecksumFloat } from 'fourJS/core';",
+    "import { appendChecksumFloat } from '@fourjs/core';"
+  ],
+  "details": [
+    "Quantizes `value` as `q = Math.round(value * 1e6)` (ties toward `+Infinity`), so `+0` and `-0` encode identically.",
+    "Splits `q` into a low unsigned 32-bit word (`q >>> 0`) and high signed 32-bit word (`(q - low) / 2^32`), then applies 32-bit FNV-1a (prime `16777619`) byte-by-byte in little-endian order, low word first.",
+    "Returns an unsigned 32-bit integer (`>>> 0`) suitable for feeding directly as `state` into the next call, starting from `CHECKSUM_SEED`.",
+    "Throws `RangeError` if `value` is non-finite (`NaN`, `Infinity`, `-Infinity`) or if `Math.round(value * 1e6)` is not a safe integer (`!Number.isSafeInteger(q)`, which happens at magnitudes of about `9.007e9` and above)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { CHECKSUM_SEED } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Fold a sequence of coordinates into a deterministic 32-bit checksum starting from `CHECKSUM_SEED`.",
+      "input": "let h = CHECKSUM_SEED;\nh = appendChecksumFloat(h, 1.5);\nh = appendChecksumFloat(h, -2.25);\nassert.equal(h, 4216389416);\nconsole.log(h);",
+      "output": "4216389416",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Values within the same `1e-6` grid cell produce the same digest, and negative zero matches positive zero.",
+      "input": "const hPosZero = appendChecksumFloat(CHECKSUM_SEED, 0);\nconst hNegZero = appendChecksumFloat(CHECKSUM_SEED, -0);\nconst hTiny = appendChecksumFloat(CHECKSUM_SEED, 4e-7);\nconst hNext = appendChecksumFloat(CHECKSUM_SEED, 6e-7);\nassert.equal(hPosZero, hNegZero);\nassert.equal(hPosZero, hTiny);\nassert.notEqual(hPosZero, hNext);\nconsole.log(hPosZero === hNegZero, hPosZero === hTiny, hPosZero !== hNext);",
+      "output": "true true true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Digest depends on field order and handles negative values via signed 64-bit two's-complement words.",
+      "input": "const ab = appendChecksumFloat(appendChecksumFloat(CHECKSUM_SEED, 1), -1);\nconst ba = appendChecksumFloat(appendChecksumFloat(CHECKSUM_SEED, -1), 1);\nassert.equal(ab, 524887138);\nassert.equal(ba, 2539219150);\nassert.notEqual(ab, ba);\nconsole.log(ab !== ba, ab, ba);",
+      "output": "true 524887138 2539219150",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Throws `RangeError` for non-finite inputs or magnitudes whose `1e6`-scaled index exceeds `Number.MAX_SAFE_INTEGER`.",
+      "input": "const errors = [];\nfor (const bad of [NaN, Infinity, 1e10]) {\n  try {\n    appendChecksumFloat(CHECKSUM_SEED, bad);\n  } catch (e) {\n    errors.push(e.name);\n  }\n}\nassert.deepEqual(errors, ['RangeError', 'RangeError', 'RangeError']);\nconsole.log(errors);",
+      "output": "[\"RangeError\",\"RangeError\",\"RangeError\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "CHECKSUM_SEED",
+    "SeededRandom"
+  ]
+}

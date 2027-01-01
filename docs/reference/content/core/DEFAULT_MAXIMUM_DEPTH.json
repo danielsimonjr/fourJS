@@ -1,0 +1,50 @@
+{
+  "usage": "DEFAULT_MAXIMUM_DEPTH",
+  "definition": "`DEFAULT_MAXIMUM_DEPTH` is the default ceiling (`1024` levels) on JSON nesting depth enforced by `parseUntrustedJson`.",
+  "otherImports": [
+    "import { DEFAULT_MAXIMUM_DEPTH } from 'fourJS/core';",
+    "import { DEFAULT_MAXIMUM_DEPTH } from '@fourjs/core';"
+  ],
+  "details": [
+    "Equal to `1024`, counting the parsed root value itself as level 1 (`{}` has depth 1; `{\"a\": 1}` has depth 2).",
+    "Has the same value as the fixed ceiling in `cloneJsonValue`, with one difference: a `null` inside the 1024th container is rejected by `parseUntrustedJson` and accepted by `cloneJsonValue`.",
+    "Can be overridden per call in `parseUntrustedJson` via `UntrustedJsonLimits.maximumDepth` (including `Number.POSITIVE_INFINITY` to disable the depth check)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { parseUntrustedJson } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default maximum JSON nesting depth.",
+      "input": "assert.equal(DEFAULT_MAXIMUM_DEPTH, 1024);\nconsole.log(DEFAULT_MAXIMUM_DEPTH);",
+      "output": "1024",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Verify that a document nested to `DEFAULT_MAXIMUM_DEPTH` levels is accepted.",
+      "input": "const text = '['.repeat(DEFAULT_MAXIMUM_DEPTH) + ']'.repeat(DEFAULT_MAXIMUM_DEPTH);\nconst parsed = parseUntrustedJson(text, 'Nested');\nassert.equal(Array.isArray(parsed), true);\nassert.equal(text.length, 2048);\nconsole.log(Array.isArray(parsed), text.length);",
+      "output": "true 2048",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Verify `DEFAULT_MAXIMUM_DEPTH` is `2^10` and that one level more is rejected.",
+      "input": "assert.equal(DEFAULT_MAXIMUM_DEPTH, 2 ** 10);\nconst tooDeep = '['.repeat(DEFAULT_MAXIMUM_DEPTH + 1) + ']'.repeat(DEFAULT_MAXIMUM_DEPTH + 1);\nlet code = '';\ntry {\n  parseUntrustedJson(tooDeep, 'TooDeep');\n} catch (e) {\n  code = e.code;\n}\nassert.equal(code, 'UNTRUSTED_INPUT_REJECTED');\nconsole.log(code);",
+      "output": "UNTRUSTED_INPUT_REJECTED",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An empty container `{}` has depth `1`, while a container with a scalar entry `{\"a\":1}` has depth `2`, so `maximumDepth: 1` rejects `{\"a\":1}`.",
+      "input": "const emptyOk = parseUntrustedJson('{}', 'Doc', { maximumDepth: 1 });\nassert.deepEqual(emptyOk, {});\nlet rejected = '';\ntry {\n  parseUntrustedJson('{\"a\":1}', 'Doc', { maximumDepth: 1 });\n} catch (e) {\n  rejected = e.code;\n}\nassert.equal(rejected, 'UNTRUSTED_INPUT_REJECTED');\nconsole.log(rejected);",
+      "output": "UNTRUSTED_INPUT_REJECTED",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "DEFAULT_MAXIMUM_TEXT_LENGTH",
+    "UntrustedJsonLimits",
+    "parseUntrustedJson",
+    "cloneJsonValue"
+  ]
+}

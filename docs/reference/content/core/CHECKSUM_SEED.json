@@ -1,0 +1,47 @@
+{
+  "usage": "CHECKSUM_SEED",
+  "definition": "`CHECKSUM_SEED` is the 32-bit FNV-1a offset basis (`2166136261`, `0x811c9dc5`) used to initialize replay checksums.",
+  "otherImports": [
+    "import { CHECKSUM_SEED } from 'fourJS/core';",
+    "import { CHECKSUM_SEED } from '@fourjs/core';"
+  ],
+  "details": [
+    "Equal to the unsigned 32-bit integer `2166136261` (`0x811c9dc5`).",
+    "Serves as both the initial `state` passed into `appendChecksumFloat` and the digest of an empty sequence."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { appendChecksumFloat } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect `CHECKSUM_SEED` in decimal and hexadecimal.",
+      "input": "assert.equal(CHECKSUM_SEED, 2166136261);\nassert.equal(CHECKSUM_SEED, 0x811c9dc5);\nconsole.log(CHECKSUM_SEED, '0x' + CHECKSUM_SEED.toString(16));",
+      "output": "2166136261 0x811c9dc5",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use `CHECKSUM_SEED` as the initial digest for hashing a sequence of floats.",
+      "input": "let h = CHECKSUM_SEED;\nfor (const v of [1.25, -0.5, 3]) {\n  h = appendChecksumFloat(h, v);\n}\nassert.equal(h, 1559928184);\nconsole.log(h);",
+      "output": "1559928184",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Verify `CHECKSUM_SEED` is an unsigned 32-bit integer invariant under `>>> 0`.",
+      "input": "assert.equal(CHECKSUM_SEED >>> 0, CHECKSUM_SEED);\nassert.equal(CHECKSUM_SEED > 0 && CHECKSUM_SEED < 2 ** 32, true);\nconsole.log(CHECKSUM_SEED >>> 0 === CHECKSUM_SEED);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Starting from `0` instead of `CHECKSUM_SEED` produces a different FNV-1a digest.",
+      "input": "const withSeed = appendChecksumFloat(CHECKSUM_SEED, 0);\nconst withZero = appendChecksumFloat(0, 0);\nassert.equal(withSeed, 2615243109);\nassert.equal(withZero, 0);\nassert.notEqual(withSeed, withZero);\nconsole.log(withSeed !== withZero, withSeed, withZero);",
+      "output": "true 2615243109 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "appendChecksumFloat",
+    "SeededRandom"
+  ]
+}

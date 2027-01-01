@@ -1,0 +1,47 @@
+{
+  "usage": "Disposable",
+  "definition": "`Disposable` is the fourJS interface for resources with explicit lifetime teardown via a plain `dispose(): void` method.",
+  "otherImports": [
+    "import type { Disposable } from 'fourJS/core';",
+    "import type { Disposable } from '@fourjs/core';"
+  ],
+  "details": [
+    "Declares a single member: `dispose(): void`.",
+    "Distinct from TC39's global `Disposable` (`[Symbol.dispose]()`). Implementing both is harmless, but implementing only `[Symbol.dispose]()` does not satisfy fourJS's `Disposable` interface and causes `disposeAll` to throw `TypeError`.",
+    "Used across renderers, geometries, materials, textures, physics worlds, and applications to release native, GPU, or solver resources deterministically."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { disposeAll } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Implement `Disposable` on a lightweight resource object and call `dispose()`.",
+      "input": "let released = false;\nconst resource = {\n  dispose() {\n    released = true;\n  }\n};\nresource.dispose();\nassert.equal(released, true);\nconsole.log(released);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Make a custom `Disposable` idempotent so repeated `dispose()` calls only release once.",
+      "input": "let count = 0;\nconst resource = {\n  disposed: false,\n  dispose() {\n    if (this.disposed) return;\n    this.disposed = true;\n    count += 1;\n  }\n};\ndisposeAll([resource, resource]);\nassert.equal(count, 1);\nconsole.log(count);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compose owned `Disposable` children in acquisition order and tear them down in reverse via `disposeAll`.",
+      "input": "const log = [];\nconst make = (name) => ({ dispose() { log.push(name); } });\ndisposeAll([make('device'), make('target')]);\nassert.deepEqual(log, ['target', 'device']);\nconsole.log(log);",
+      "output": "[\"target\",\"device\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An object implementing only `[Symbol.dispose]()` (and not `dispose()`) fails with `TypeError` when passed to `disposeAll`.",
+      "input": "const sym = Symbol.dispose ?? Symbol('dispose');\nconst tc39Only = { [sym]() {} };\nlet errName = '';\ntry {\n  disposeAll([tc39Only]);\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'TypeError');\nconsole.log(errName);",
+      "output": "TypeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "disposeAll"
+  ]
+}

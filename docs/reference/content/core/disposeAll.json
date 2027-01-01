@@ -1,0 +1,50 @@
+{
+  "usage": "disposeAll(items)",
+  "definition": "`disposeAll(items)` calls `dispose()` on every item in an iterable in reverse insertion order, continuing past failures and re-throwing the first error encountered.",
+  "otherImports": [
+    "import { disposeAll } from 'fourJS/core';",
+    "import { disposeAll } from '@fourjs/core';"
+  ],
+  "details": [
+    "Materializes `items` with `[...items].reverse()` so resources acquired later (for example, a render target or joint) are torn down before the resources they depend on (a device or body).",
+    "Continues disposing every remaining item even if one or more `dispose()` calls throw, preventing teardown leaks.",
+    "After all items have been visited, re-throws the first thrown value in reverse iteration order (for `[a, b, c]` where `b` and `c` both throw, `c`'s error is re-thrown).",
+    "Does not deduplicate items: passing the same `Disposable` twice invokes its `dispose()` twice.",
+    "Non-disposable entries (`null`, `undefined`, or objects without a `dispose` method) trigger a `TypeError` handled identically to a throwing disposer: remaining items still dispose, then the first failure is re-thrown.",
+    "Synchronous only: a promise returned by `dispose()` is not awaited, so its rejection is not captured. The iterable is consumed completely before the first `dispose()` call."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Dispose resources in reverse acquisition order.",
+      "input": "const order = [];\nconst items = ['a', 'b', 'c'].map((id) => ({ dispose() { order.push(id); } }));\ndisposeAll(items);\nassert.deepEqual(order, ['c', 'b', 'a']);\nconsole.log(order);",
+      "output": "[\"c\",\"b\",\"a\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Accepts any `Iterable<Disposable>`, such as a `Set`.",
+      "input": "const order = [];\nconst set = new Set([\n  { dispose() { order.push(1); } },\n  { dispose() { order.push(2); } }\n]);\ndisposeAll(set);\nassert.deepEqual(order, [2, 1]);\nconsole.log(order);",
+      "output": "[2,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "All items still run when multiple disposers throw, and the first error in reverse order is re-thrown.",
+      "input": "const ran = [];\nconst a = { dispose() { ran.push('a'); } };\nconst b = { dispose() { ran.push('b'); throw new Error('b-fail'); } };\nconst c = { dispose() { ran.push('c'); throw new Error('c-fail'); } };\nlet caught = '';\ntry {\n  disposeAll([a, b, c]);\n} catch (e) {\n  caught = e.message;\n}\nassert.deepEqual(ran, ['c', 'b', 'a']);\nassert.equal(caught, 'c-fail');\nconsole.log(ran, caught);",
+      "output": "[\"c\",\"b\",\"a\"] c-fail",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Duplicates are called twice and invalid entries throw `TypeError` after still disposing earlier valid entries.",
+      "input": "let hits = 0;\nconst valid = { dispose() { hits += 1; } };\ndisposeAll([valid, valid]);\nassert.equal(hits, 2);\nlet errName = '';\ntry {\n  disposeAll([valid, null]);\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(hits, 3);\nassert.equal(errName, 'TypeError');\nconsole.log(hits, errName);",
+      "output": "3 TypeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Disposable"
+  ]
+}

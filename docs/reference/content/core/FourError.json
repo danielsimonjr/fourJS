@@ -1,0 +1,55 @@
+{
+  "usage": "new FourError(code, message, options?)",
+  "definition": "`FourError` is the standard engine `Error` subclass carrying a machine-readable `FourErrorCode`, optional structured `context`, and standard ES2022 `Error.cause`.",
+  "otherImports": [
+    "import { FourError } from 'fourJS/core';",
+    "import { FourError } from '@fourjs/core';"
+  ],
+  "details": [
+    "Extends native `Error` and overrides `readonly name = \"FourError\"`.",
+    "Stores `code` on `readonly code: FourErrorCode` and passes `message` to the native `Error` constructor.",
+    "Assigns `readonly context` only when `options?.context !== undefined`, keeping the object reference as supplied. `context` is a declared class field, so test `error.context !== undefined`, not `'context' in error`.",
+    "Forwards `options.cause` via `super(message, { cause: options.cause })` only when `options?.cause !== undefined`, preserving standard `Error.cause` semantics and stack chains."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { isFourError } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a `FourError` with a code, message, and diagnostic context.",
+      "input": "const err = new FourError('INVALID_APPLICATION_STATE', 'Engine already disposed', {\n  context: { state: 'disposed' }\n});\nassert.equal(err instanceof Error, true);\nassert.equal(err.name, 'FourError');\nassert.equal(err.code, 'INVALID_APPLICATION_STATE');\nassert.equal(err.context.state, 'disposed');\nconsole.log(err.name, err.code, err.message);",
+      "output": "FourError INVALID_APPLICATION_STATE Engine already disposed",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Wrap an underlying error using `options.cause` while preserving the error chain.",
+      "input": "const inner = new TypeError('bad buffer');\nconst outer = new FourError('ASSET_LOAD_FAILED', 'Could not decode asset', { cause: inner });\nassert.equal(outer.cause, inner);\nassert.equal(outer.context, undefined);\nconsole.log(outer.code, outer.cause.name);",
+      "output": "ASSET_LOAD_FAILED TypeError",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Identify `FourError` instances with `isFourError` and distinguish them from plain `Error` objects.",
+      "input": "const four = new FourError('NOT_IMPLEMENTED', 'Planned feature');\nconst plain = new Error('Planned feature');\nassert.equal(isFourError(four), true);\nassert.equal(isFourError(plain), false);\nconsole.log(isFourError(four), isFourError(plain));",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `{ context: undefined }` leaves `context` as `undefined`, and `{ cause: undefined }` adds no `cause` property.",
+      "input": "const err = new FourError('CONTEXT_LOST', 'WebGL lost', { context: undefined, cause: undefined });\nassert.equal(err.context, undefined);\nassert.equal('cause' in err, false);\nassert.equal('context' in err, true);\nconsole.log(err.context, 'cause' in err);",
+      "output": "undefined false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "FourErrorCode",
+    "FourErrorOptions",
+    "isFourError"
+  ],
+  "members": {
+    "name": "Read-only string identifier always set to `\"FourError\"`.",
+    "code": "Read-only `FourErrorCode` identifying the failure category.",
+    "context": "Optional read-only structured diagnostic record supplied via `options.context`."
+  }
+}
