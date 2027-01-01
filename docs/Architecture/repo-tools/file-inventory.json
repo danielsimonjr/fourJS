@@ -22567,7 +22567,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 373
+      "loc": 389
     },
     {
       "file": "packages/ui/src/dialogs.ts",
@@ -23057,7 +23057,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 309
+      "loc": 319
     },
     {
       "file": "packages/ui/src/floating-window.ts",
@@ -23078,7 +23078,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 356
+      "loc": 379
     },
     {
       "file": "packages/ui/src/image.ts",
@@ -23232,7 +23232,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 369
+      "loc": 475
     },
     {
       "file": "packages/ui/tests/dialogs.test.ts",

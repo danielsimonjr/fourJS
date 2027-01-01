@@ -1,7 +1,7 @@
 metadata:
   name: fourjs-monorepo
   version: 0.0.0
-  lastUpdated: "2026-12-31"
+  lastUpdated: "2027-01-01"
   totalFiles: 1540
   totalModules: 33
   totalExports: 9951
@@ -63620,6 +63620,9 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
+        - file: ./numbers.js
+          imports:
+            - requireFinite
         - file: ./widget.js
           imports:
             - UIWidget
@@ -72582,7 +72585,7 @@ dependencyGraph:
 statistics:
   totalTypeScriptFiles: 1540
   totalModules: 33
-  totalLinesOfCode: 484084
+  totalLinesOfCode: 484133
   totalExports: 9951
   totalClasses: 856
   totalInterfaces: 1857

@@ -75,15 +75,37 @@ const MODIFIER_CANONICAL: Readonly<Record<string, string>> = {
   command: "Meta",
 };
 
+/** `KeyboardEvent.key` names with inner capitals, by lowercase name. */
+const KEY_NAMES: ReadonlyMap<string, string> = new Map(
+  [
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "PageUp",
+    "PageDown",
+    "CapsLock",
+    "NumLock",
+    "ScrollLock",
+    "PrintScreen",
+    "ContextMenu",
+  ].map((name) => [name.toLowerCase(), name]),
+);
+
 /**
  * Normalizes a keyboard chord string (e.g. `"shift + ctrl + s"`) into canonical
- * modifier-ordered form (`"Ctrl+Shift+S"`).
+ * modifier-ordered form (`"Ctrl+Shift+S"`). Named keys use the spelling of
+ * `KeyboardEvent.key`, such as `ArrowUp`. A final `+` is the plus key, as in
+ * `"Ctrl++"`.
  */
 export function normalizeHotkeyChord(chord: string): string {
-  const parts = chord
+  const trimmed = chord.trim();
+  const plusKey = /(^|\+\s*)\+$/.test(trimmed);
+  const parts = (plusKey ? trimmed.slice(0, -1) : trimmed)
     .split("+")
     .map((p) => p.trim())
     .filter((p) => p.length > 0);
+  if (plusKey) parts.push("+");
   const modifiers = new Map<number, string>();
   const keys: string[] = [];
 
@@ -94,7 +116,7 @@ export function normalizeHotkeyChord(chord: string): string {
     } else if (part.length === 1) {
       keys.push(part.toUpperCase());
     } else {
-      keys.push(part[0].toUpperCase() + part.slice(1).toLowerCase());
+      keys.push(KEY_NAMES.get(lower) ?? part[0].toUpperCase() + lower.slice(1));
     }
   }
 
@@ -150,6 +172,9 @@ export class HotkeyCheatsheetWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
   }
 
   /** Sorted distinct shortcut category names. */

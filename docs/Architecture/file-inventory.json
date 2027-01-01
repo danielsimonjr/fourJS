@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "totalFiles": 3593,
   "byDisposition": {
     "reachable": 1426,
@@ -19093,7 +19093,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 374
+      "loc": 390
     },
     {
       "file": "packages/ui/src/dialogs.ts",
@@ -19583,7 +19583,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 310
+      "loc": 320
     },
     {
       "file": "packages/ui/src/floating-window.ts",
@@ -19604,7 +19604,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 357
+      "loc": 380
     },
     {
       "file": "packages/ui/src/image.ts",
@@ -19758,7 +19758,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 370
+      "loc": 476
     },
     {
       "file": "packages/ui/tests/dialogs.test.ts",

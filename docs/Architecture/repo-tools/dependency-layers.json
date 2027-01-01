@@ -71213,6 +71213,10 @@
         "nodeDependencies": [],
         "internalDependencies": [
           {
+            "file": "./numbers.js",
+            "imports": ["requireFinite"]
+          },
+          {
             "file": "./widget.js",
             "imports": ["UIWidget", "UIWidgetOptions"]
           }

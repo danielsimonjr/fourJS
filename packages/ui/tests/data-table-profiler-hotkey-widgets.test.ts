@@ -7,6 +7,7 @@ import {
   normalizeHotkeyChord,
   type DataTableChangeEvent,
   type FlameGraphChangeEvent,
+  type FlameGraphSample,
   type HotkeyCheatsheetChangeEvent,
   type UIWidget,
 } from "../src/index.js";
@@ -372,5 +373,103 @@ describe("HotkeyCheatsheetWidget", () => {
     sheet.layout();
     expect(sheet.measuredWidth).toBeGreaterThan(0);
     expect(events.length).toBeGreaterThan(4);
+  });
+});
+
+describe("data table, flame graph and hotkey edge cases", () => {
+  it("clamps the initial column width and rejects non-finite widths", () => {
+    const columns = [{ id: "a", label: "A", width: 40, minWidth: 80 }];
+    const options = {
+      getRowId: (row: string) => row,
+      getCellValue: (row: string) => row,
+    };
+    const table = new DataTableWidget<string>({ ...options, columns });
+    expect(table.columns[0].width).toBe(80);
+    expect(() => table.resizeColumn("a", Number.NaN)).toThrow(RangeError);
+    expect(table.columns[0].width).toBe(80);
+    expect(
+      () =>
+        new DataTableWidget<string>({
+          ...options,
+          columns: [{ id: "a", label: "A", width: Number.NaN }],
+        }),
+    ).toThrow(RangeError);
+
+    // A key that bubbles from a child does not move the selection.
+    table.setRows(["x", "y"]);
+    const child = new FlameGraphWidget();
+    table.emit(
+      "keydown",
+      new SceneKeyEvent({
+        type: "keydown",
+        key: "ArrowDown",
+        code: "ArrowDown",
+        modifiers: { alt: false, ctrl: false, meta: false, shift: false },
+        target: child,
+      }),
+    );
+    expect(table.selectedRowIds).toEqual([]);
+  });
+
+  it("shows only the zoomed frame and its descendants", () => {
+    const sample = (
+      id: string,
+      startMs: number,
+      durationMs: number,
+      children: FlameGraphSample[] = [],
+    ): FlameGraphSample => ({
+      id,
+      name: id,
+      category: "c",
+      startMs,
+      durationMs,
+      children,
+    });
+    const graph = new FlameGraphWidget();
+    graph.setRootSamples([
+      sample("root", 0, 10, [
+        sample("left", 0, 6, [sample("leaf", 1, 2)]),
+        sample("overlap", 2, 6),
+      ]),
+      sample("worker", 0, 10),
+    ]);
+    const visible = (): string[] => graph.getVisibleFrames().map((f) => f.id);
+    graph.zoomTo("left");
+    expect(visible()).toEqual(["left", "leaf"]);
+    graph.zoomTo("worker");
+    expect(visible()).toEqual(["worker"]);
+    graph.resetZoom();
+    expect(visible()).toEqual(["root", "left", "leaf", "overlap", "worker"]);
+  });
+
+  it("keeps the standard spelling of key names and the plus key", () => {
+    for (const [chord, expected] of [
+      ["ctrl+arrowup", "Ctrl+ArrowUp"],
+      ["PAGEDOWN", "PageDown"],
+      ["shift + ArrowLeft", "Shift+ArrowLeft"],
+      ["escape", "Escape"],
+      ["f12", "F12"],
+      ["ctrl++", "Ctrl++"],
+      ["Ctrl + +", "Ctrl++"],
+      ["+", "+"],
+      ["ctrl+", "Ctrl"],
+    ]) {
+      expect(normalizeHotkeyChord(chord), chord).toBe(expected);
+      expect(normalizeHotkeyChord(expected), expected).toBe(expected);
+    }
+  });
+
+  it("releases change listeners on dispose", () => {
+    let calls = 0;
+    const graph = new FlameGraphWidget({ onChange: () => calls++ });
+    const keys = new HotkeyCheatsheetWidget({
+      bindings: [],
+      onChange: () => calls++,
+    });
+    graph.dispose();
+    keys.dispose();
+    graph.setSearchQuery("a");
+    keys.setFilter("a");
+    expect(calls).toBe(0);
   });
 });

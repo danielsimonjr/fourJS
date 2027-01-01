@@ -7,6 +7,7 @@
 import type { Unsubscribe } from "@fourjs/core";
 import type { SceneKeyEvent } from "@fourjs/input";
 import type { Vector2 } from "@fourjs/math";
+import { requireFinite } from "./numbers.js";
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
 
 /** Horizontal text alignment for a {@link DataTableColumn}. */
@@ -103,14 +104,23 @@ export class DataTableWidget<T> extends UIWidget {
         label: "Data Table",
       },
     });
-    this.#columns = options.columns.map((c) => ({
-      id: c.id,
-      label: c.label,
-      width: Math.max(24, c.width),
-      minWidth: Math.max(24, c.minWidth ?? 48),
-      align: c.align ?? "left",
-      sortable: c.sortable ?? true,
-    }));
+    this.#columns = options.columns.map((c) => {
+      const minWidth = Math.max(
+        24,
+        requireFinite("DataTableWidget", "minWidth", c.minWidth ?? 48),
+      );
+      return {
+        id: c.id,
+        label: c.label,
+        width: Math.max(
+          minWidth,
+          requireFinite("DataTableWidget", "width", c.width),
+        ),
+        minWidth,
+        align: c.align ?? "left",
+        sortable: c.sortable ?? true,
+      };
+    });
     this.#getRowId = options.getRowId;
     this.#getCellValue = options.getCellValue;
     this.#rowHeight = Math.max(12, Math.floor(options.rowHeight ?? 24));
@@ -119,8 +129,12 @@ export class DataTableWidget<T> extends UIWidget {
       this.#listeners.add(options.onChange);
     }
 
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
     this.on("keydown", (event: SceneKeyEvent) => {
-      if (!this.interactive || this.#processed.length === 0) return;
+      if (event.target !== this || !this.interactive) return;
+      if (this.#processed.length === 0) return;
       const last = this.#processed.length - 1;
       if (event.key === "ArrowDown") {
         this.#focusedIndex = Math.min(last, this.#focusedIndex + 1);
@@ -240,7 +254,10 @@ export class DataTableWidget<T> extends UIWidget {
   resizeColumn(columnId: string, width: number): void {
     const col = this.#columns.find((c) => c.id === columnId);
     if (!col) return;
-    const clamped = Math.max(col.minWidth, width);
+    const clamped = Math.max(
+      col.minWidth,
+      requireFinite("DataTableWidget", "width", width),
+    );
     if (clamped === col.width) return;
     col.width = clamped;
     this.#emit("columns");

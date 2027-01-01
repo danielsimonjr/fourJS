@@ -42323,7 +42323,7 @@ modules:
         - file: packages/input/src/index.ts
           imports:
             - SceneKeyEvent
-          typeOnly: true
+          typeOnly: false
         - file: packages/ui/src/index.ts
           imports:
             - DataTableWidget
@@ -42332,6 +42332,7 @@ modules:
             - normalizeHotkeyChord
             - DataTableChangeEvent
             - FlameGraphChangeEvent
+            - FlameGraphSample
             - HotkeyCheatsheetChangeEvent
             - UIWidget
           typeOnly: false
@@ -124706,6 +124707,10 @@ modules:
           imports:
             - Vector2
           typeOnly: true
+        - file: packages/ui/src/numbers.ts
+          imports:
+            - requireFinite
+          typeOnly: false
         - file: packages/ui/src/widget.ts
           imports:
             - UIWidget
@@ -131679,7 +131684,7 @@ statistics:
   totalTypeScriptFiles: 4469
   totalSourceFiles: 4469
   totalModules: 6
-  totalLinesOfCode: 1161783
+  totalLinesOfCode: 1161938
   totalExports: 14774
   entryRoots: 108
   reachableFiles: 1538
@@ -131688,7 +131693,7 @@ statistics:
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2237
+  totalTypeOnlyImports: 2236
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false

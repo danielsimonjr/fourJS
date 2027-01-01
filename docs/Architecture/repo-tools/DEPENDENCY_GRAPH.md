@@ -30773,9 +30773,10 @@ The codebase is organized into the following modules:
 
 **Internal Dependencies:**
 
-| File          | Imports                     | Type   |
-| ------------- | --------------------------- | ------ |
-| `./widget.js` | `UIWidget, UIWidgetOptions` | Import |
+| File           | Imports                     | Type   |
+| -------------- | --------------------------- | ------ |
+| `./numbers.js` | `requireFinite`             | Import |
+| `./widget.js`  | `UIWidget, UIWidgetOptions` | Import |
 
 **Exports:**
 
@@ -33885,7 +33886,7 @@ graph TD
 | --------------------------- | ------- |
 | Total Source Files          | 4469    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1161783 |
+| Total Lines of Code         | 1161938 |
 | Total Exports               | 14774   |
 | Total Re-exports            | 5359    |
 | Total Classes               | 879     |
@@ -33893,7 +33894,7 @@ graph TD
 | Total Functions             | 3767    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2237    |
+| Type-only Imports           | 2236    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |

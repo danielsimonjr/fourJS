@@ -67,6 +67,8 @@ interface InternalFrame {
   readonly startMs: number;
   readonly durationMs: number;
   readonly selfMs: number;
+  /** Index after the last descendant in the depth-first frame list. */
+  subtreeEnd: number;
 }
 
 /**
@@ -98,6 +100,9 @@ export class FlameGraphWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
   }
 
   /** Total span duration across all root samples in milliseconds. */
@@ -165,12 +170,14 @@ export class FlameGraphWidget extends UIWidget {
         startMs,
         durationMs,
         selfMs,
+        subtreeEnd: 0,
       };
       this.#frames.push(frame);
       this.#byId.set(frame.id, frame);
       for (const child of children) {
         visit(child, depth + 1);
       }
+      frame.subtreeEnd = this.#frames.length;
     };
 
     for (const root of samples) {
@@ -187,7 +194,7 @@ export class FlameGraphWidget extends UIWidget {
     this.#emit("samples");
   }
 
-  /** Zooms the horizontal time window onto `frameId`. */
+  /** Zooms onto `frameId`: only the frame and its descendants stay visible. */
   zoomTo(frameId: string): void {
     if (!this.#byId.has(frameId) || this.#zoomedFrameId === frameId) return;
     this.#zoomedFrameId = frameId;
@@ -229,7 +236,10 @@ export class FlameGraphWidget extends UIWidget {
     const viewEnd = viewStart + viewDuration;
 
     const result: FlameGraphFrame[] = [];
-    for (const f of this.#frames) {
+    const visible = zoomed
+      ? this.#frames.slice(this.#frames.indexOf(zoomed), zoomed.subtreeEnd)
+      : this.#frames;
+    for (const f of visible) {
       const endMs = f.startMs + f.durationMs;
       if (endMs <= viewStart || f.startMs >= viewEnd) continue;
       const x0 = Math.max(0, (f.startMs - viewStart) / viewDuration);

@@ -3289,7 +3289,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/constraints.ts`                                        | @fourjs/ui             | src        | reachable   |   215 |
 | `packages/ui/src/control-registry.ts`                                   | @fourjs/ui             | src        | reachable   |    96 |
 | `packages/ui/src/controls.ts`                                           | @fourjs/ui             | src        | reachable   |   404 |
-| `packages/ui/src/data-table.ts`                                         | @fourjs/ui             | src        | reachable   |   373 |
+| `packages/ui/src/data-table.ts`                                         | @fourjs/ui             | src        | reachable   |   389 |
 | `packages/ui/src/dialogs.ts`                                            | @fourjs/ui             | src        | reachable   |   502 |
 | `packages/ui/src/editor/code-editor-actions.ts`                         | @fourjs/ui             | src        | reachable   |   897 |
 | `packages/ui/src/editor/code-editor-dom-bridge.ts`                      | @fourjs/ui             | src        | reachable   |   625 |
@@ -3359,10 +3359,10 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/widgets/navigation-controllers.ts`              | @fourjs/ui             | src        | reachable   |   911 |
 | `packages/ui/src/editor/widgets/widget-managers.ts`                     | @fourjs/ui             | src        | reachable   |   747 |
 | `packages/ui/src/feedback.ts`                                           | @fourjs/ui             | src        | reachable   |   340 |
-| `packages/ui/src/flame-graph.ts`                                        | @fourjs/ui             | src        | reachable   |   309 |
+| `packages/ui/src/flame-graph.ts`                                        | @fourjs/ui             | src        | reachable   |   319 |
 | `packages/ui/src/floating-window.ts`                                    | @fourjs/ui             | src        | reachable   |   467 |
 | `packages/ui/src/gauge.ts`                                              | @fourjs/ui             | src        | reachable   |    67 |
-| `packages/ui/src/hotkey-cheatsheet.ts`                                  | @fourjs/ui             | src        | reachable   |   356 |
+| `packages/ui/src/hotkey-cheatsheet.ts`                                  | @fourjs/ui             | src        | reachable   |   379 |
 | `packages/ui/src/image.ts`                                              | @fourjs/ui             | src        | reachable   |   172 |
 | `packages/ui/src/index.ts`                                              | @fourjs/ui             | src        | build-entry |   215 |
 | `packages/ui/src/keyboard.ts`                                           | @fourjs/ui             | src        | reachable   |   292 |
@@ -3384,7 +3384,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/constraints.test.ts`                                 | @fourjs/ui             | tests      | test        |    98 |
 | `packages/ui/tests/controls.test.ts`                                    | @fourjs/ui             | tests      | test        |   160 |
 | `packages/ui/tests/dashboard.test.ts`                                   | @fourjs/ui             | tests      | test        |    68 |
-| `packages/ui/tests/data-table-profiler-hotkey-widgets.test.ts`          | @fourjs/ui             | tests      | test        |   369 |
+| `packages/ui/tests/data-table-profiler-hotkey-widgets.test.ts`          | @fourjs/ui             | tests      | test        |   475 |
 | `packages/ui/tests/dialogs.test.ts`                                     | @fourjs/ui             | tests      | test        |   335 |
 | `packages/ui/tests/editor-accessibility.test.ts`                        | @fourjs/ui             | tests      | test        |   842 |
 | `packages/ui/tests/editor-brackets-indent.test.ts`                      | @fourjs/ui             | tests      | test        |  1741 |
