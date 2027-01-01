@@ -106,9 +106,17 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
     );
   });
 
-  // Resolve the actual targets. Several paths (e.g. text/sdf) differ from
-  // their filenames. Load lazily, with the broad root import last.
-  for (const [path, entry] of Object.entries(manifest.exports).reverse()) {
+  // Load individual packages before the add-ons that depend on them. A
+  // cold add-on import otherwise pays for the entire shared graph at once.
+  // Keep the broad compatibility and root barrels last.
+  const entries = Object.entries(manifest.exports);
+  const packages = entries.filter(
+    ([path]) => path !== "." && !path.startsWith("./compat/"),
+  );
+  const compat = entries.filter(
+    ([path]) => path === "." || path.startsWith("./compat/"),
+  );
+  for (const [path, entry] of [...packages, ...compat.reverse()]) {
     it(`maps ${path} to matching source, declarations and runtime exports`, async () => {
       expect(entry.import).toMatch(/^\.\/dist\/.+\.js$/);
       expect(entry.types).toBe(entry.import.replace(/\.js$/, ".d.ts"));
