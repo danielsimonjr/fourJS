@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add 10 native-backed Three.js r187 add-on compatibility routes: `misc/Volume.js`, `misc/VolumeSlice.js`, `misc/MorphAnimMesh.js`, `misc/MorphBlendMesh.js`, `misc/TileCreasedNormalsPlugin.js`, `materials/WoodNodeMaterial.js`, `materials/LDrawConditionalLineMaterial.js`, `materials/LDrawConditionalLineNodeMaterial.js`, `utils/WebGLTextureUtils.js`, and `utils/WebGPUTextureUtils.js`.
 - `WoodNodeMaterial` draws its grain, uses the r187 clearcoat of each finish and changes its grain with `setGrain()`. `MorphAnimMesh` and `MorphBlendMesh` write the weights that the renderer reads, and `MorphAnimMesh.playAnimation()` throws an error for an unknown name. The WebGPU `decompress()` rejects its promise for an invalid texture.
+- `Volume` throws when the element count of its data differs from `xLength * yLength * zLength`, as r187 does.
 - The x-axis `VolumeSlice` samples z along the plane width and y along the height, so voxels match the rotated plane.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs

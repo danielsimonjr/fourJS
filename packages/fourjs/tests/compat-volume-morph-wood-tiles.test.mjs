@@ -457,6 +457,28 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
     );
   });
 
+  it("rejects volume data whose element count differs from the dimensions", () => {
+    const mismatch = /does not match/;
+    // Too short, too long, and a byte count that matches while the element count does not.
+    expect(() => new Volume(2, 1, 1, "uint8", new ArrayBuffer(1))).toThrow(
+      mismatch,
+    );
+    expect(() => new Volume(2, 1, 1, "uint8", new ArrayBuffer(3))).toThrow(
+      mismatch,
+    );
+    expect(() => new Volume(2, 2, 1, "int16", new ArrayBuffer(4))).toThrow(
+      mismatch,
+    );
+    expect(() => new Volume(2, 1, 1, "float32", new Float32Array([1]))).toThrow(
+      mismatch,
+    );
+    expect(() => new Volume(1, 1, 1, "uint8", new ArrayBuffer(0))).toThrow(
+      mismatch,
+    );
+    // A volume without data stays valid: the caller assigns the data later.
+    expect(new Volume(2, 1, 1).data.length).toBe(0);
+  });
+
   it("expands red and red-green textures and keeps their row order", async () => {
     const red = new DataTexture(new Uint8Array([10, 20]), 1, 2, RedFormat);
     const redGreen = new DataTexture(

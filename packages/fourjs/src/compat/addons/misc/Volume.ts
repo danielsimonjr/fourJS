@@ -31,6 +31,12 @@ export class Volume {
   min = Infinity;
   max = -Infinity;
 
+  /**
+   * Creates a volume of `xLength * yLength * zLength` voxels.
+   *
+   * @throws Error when `arrayBuffer` is given and its element count, decoded as `type`, differs
+   * from the number of voxels. A volume without `arrayBuffer` starts with empty data.
+   */
   constructor(
     xLength = 1,
     yLength = 1,
@@ -49,6 +55,13 @@ export class Volume {
       this.data = arrayBuffer;
     } else {
       this.data = new Float32Array(0);
+    }
+
+    const voxelCount = xLength * yLength * zLength;
+    if (arrayBuffer && this.data.length !== voxelCount) {
+      throw new Error(
+        `Volume: the data holds ${this.data.length} elements, which does not match ${xLength} x ${yLength} x ${zLength} = ${voxelCount} voxels.`,
+      );
     }
 
     if (this.data.length > 0) {
