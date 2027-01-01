@@ -17,6 +17,8 @@ export type CompatUniformMap = Record<string, CompatUniformEntry>;
 export interface CompatShaderBuildContext {
   readonly width: number;
   readonly height: number;
+  /** Uniform that the pass source (the read buffer) fills. */
+  readonly textureID?: string;
   readonly toneMapping?: OutputTransformEffect["toneMapping"];
   readonly toneMappingExposure?: number;
 }

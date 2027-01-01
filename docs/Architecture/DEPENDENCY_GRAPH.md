@@ -4,7 +4,7 @@
 
 # fourjs-monorepo - Dependency Graph
 
-**Version**: 0.0.0 | **Last Updated**: 2026-12-31
+**Version**: 0.0.0 | **Last Updated**: 2027-01-01
 
 This document provides a comprehensive dependency graph of all files, components, imports, functions, and variables in the codebase.
 
@@ -10803,7 +10803,7 @@ graph LR
 | Package          | Import                                                              |
 | ---------------- | ------------------------------------------------------------------- |
 | `@fourjs/core`   | `FourError`                                                         |
-| `@fourjs/render` | `EffectRenderPass, RenderTarget, RenderTargetTexture, ScreenEffect` |
+| `@fourjs/render` | `RenderTarget, EffectRenderPass, RenderTargetTexture, ScreenEffect` |
 
 **Internal Dependencies:**
 
@@ -10873,9 +10873,9 @@ graph LR
 
 **Workspace Dependencies:**
 
-| Package          | Import        |
-| ---------------- | ------------- |
-| `@fourjs/render` | `COPY_EFFECT` |
+| Package             | Import                            |
+| ------------------- | --------------------------------- |
+| `@fourjs/materials` | `ShaderGraphBuilder, ShaderGraph` |
 
 **Internal Dependencies:**
 
@@ -10909,13 +10909,14 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/shaders/BlendShader.ts` - BlendShader module
+### `packages/fourjs/src/compat/addons/shaders/BlendShader.ts` - Typed two-texture blend screen shader backed by `@fourjs/render`. The pass
 
 **Workspace Dependencies:**
 
-| Package          | Import                                |
-| ---------------- | ------------------------------------- |
-| `@fourjs/render` | `createBlendEffect, createCopyEffect` |
+| Package             | Import                                |
+| ------------------- | ------------------------------------- |
+| `@fourjs/materials` | `ShaderGraphBuilder, ShaderGraph`     |
+| `@fourjs/render`    | `createBlendEffect, createCopyEffect` |
 
 **Internal Dependencies:**
 
@@ -10991,7 +10992,7 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts` - ConvolutionShader module
+### `packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts` - Builds a normalised Gaussian kernel for a standard deviation in texels.
 
 **Workspace Dependencies:**
 
@@ -11032,13 +11033,14 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts` - DOFMipMapShader module
+### `packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts` - Typed mipmap depth-of-field screen shader backed by `@fourjs/render`. The
 
 **Workspace Dependencies:**
 
-| Package          | Import                                 |
-| ---------------- | -------------------------------------- |
-| `@fourjs/render` | `createMipDepthOfFieldEffect, Texture` |
+| Package             | Import                                                      |
+| ------------------- | ----------------------------------------------------------- |
+| `@fourjs/materials` | `ShaderGraphBuilder, ShaderGraph`                           |
+| `@fourjs/render`    | `createMipDepthOfFieldEffect, RenderTargetTexture, Texture` |
 
 **Internal Dependencies:**
 
@@ -32343,7 +32345,7 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1572   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 484215 |
+| Total Lines of Code     | 484366 |
 | Total Exports           | 9968   |
 | Total Re-exports        | 5256   |
 | Total Classes           | 854    |
@@ -32357,5 +32359,5 @@ graph TD
 
 ---
 
-_Last Updated_: 2026-12-31
+_Last Updated_: 2027-01-01
 _Version_: 0.0.0

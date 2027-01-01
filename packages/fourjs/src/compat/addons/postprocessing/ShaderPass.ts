@@ -1,9 +1,9 @@
 import { FourError } from "@fourjs/core";
-import type {
-  EffectRenderPass,
+import {
   RenderTarget as NativeRenderTarget,
-  RenderTargetTexture,
-  ScreenEffect,
+  type EffectRenderPass,
+  type RenderTargetTexture,
+  type ScreenEffect,
 } from "@fourjs/render";
 import {
   TYPED_SHADER_EFFECT_BUILDER,
@@ -21,6 +21,27 @@ export interface ShaderPassBufferLike {
   readonly height?: number;
   readonly texture?: unknown;
   readonly native?: NativeRenderTarget;
+}
+
+/** Detects a descriptor that carries GLSL program source. */
+function hasProgramSource(shader: unknown): boolean {
+  return (
+    typeof shader === "object" &&
+    shader !== null &&
+    ("vertexShader" in shader || "fragmentShader" in shader)
+  );
+}
+
+/** Finds the native target of a write buffer. `null` selects the canvas. */
+function resolveWriteTarget(
+  buffer: ShaderPassBufferLike | NativeRenderTarget | null,
+): NativeRenderTarget | undefined {
+  if (buffer === null) return undefined;
+  if (buffer instanceof NativeRenderTarget) return buffer;
+  if (buffer.native) return buffer.native;
+  throw new TypeError(
+    "ShaderPass writeBuffer must be a render target. Pass null or set renderToScreen to draw to the canvas.",
+  );
 }
 
 /** Renderer accepted by {@link ShaderPass.render}. */
@@ -57,6 +78,7 @@ export class ShaderPass {
   readonly material: ShaderPassMaterialLike;
 
   readonly #builder: TypedShaderEffectBuilder;
+  readonly #ownedValues: { dispose(): void }[] = [];
   #width = 1;
   #height = 1;
   #disposed = false;
@@ -68,7 +90,9 @@ export class ShaderPass {
         "ShaderPass only accepts typed fourJS screen shader descriptors; arbitrary GLSL shader source strings are unsupported under RFC 0012.",
         {
           context: {
-            reason: "glsl-program-source",
+            reason: hasProgramSource(shader)
+              ? "glsl-program-source"
+              : "untyped-shader-descriptor",
             entry: "ShaderPass",
           },
         },
@@ -79,6 +103,17 @@ export class ShaderPass {
     this.name = shader.name;
     this.uniforms = cloneUniforms(shader.uniforms);
     this.#builder = shader[TYPED_SHADER_EFFECT_BUILDER];
+    for (const [key, { value }] of Object.entries(this.uniforms)) {
+      if (
+        value !== shader.uniforms[key]?.value &&
+        typeof value === "object" &&
+        value !== null &&
+        "dispose" in value &&
+        typeof value.dispose === "function"
+      ) {
+        this.#ownedValues.push(value as { dispose(): void });
+      }
+    }
     this.material = {
       name: shader.name,
       uniforms: this.uniforms,
@@ -101,12 +136,16 @@ export class ShaderPass {
     return this.#builder(this.uniforms, {
       width: context?.width ?? this.#width,
       height: context?.height ?? this.#height,
+      textureID: this.textureID,
       toneMapping: context?.toneMapping,
       toneMappingExposure: context?.toneMappingExposure,
     });
   }
 
-  /** Builds a validated-ready native `@fourjs/render` {@link EffectRenderPass}. */
+  /**
+   * Builds a native `@fourjs/render` {@link EffectRenderPass}. The pass is not
+   * validated. An output-transform shader needs an sRGB `target` or none.
+   */
   toEffectPass(
     source: RenderTargetTexture,
     target?: NativeRenderTarget,
@@ -123,7 +162,7 @@ export class ShaderPass {
   /** Executes the pass against `readBuffer` and `writeBuffer` on a compatible renderer. */
   render(
     renderer: ShaderPassRendererLike,
-    writeBuffer: ShaderPassBufferLike | null,
+    writeBuffer: ShaderPassBufferLike | NativeRenderTarget | null,
     readBuffer: ShaderPassBufferLike | null,
     _deltaTime?: number,
     _maskActive?: boolean,
@@ -150,7 +189,9 @@ export class ShaderPass {
       renderer.clear();
     }
 
-    const target = this.renderToScreen ? undefined : writeBuffer?.native;
+    const target = this.renderToScreen
+      ? undefined
+      : resolveWriteTarget(writeBuffer);
     const pass = this.toEffectPass(source, target);
     if (typeof renderer.native?.renderEffect === "function") {
       renderer.native.renderEffect(pass);
@@ -159,8 +200,10 @@ export class ShaderPass {
     }
   }
 
-  /** Marks this pass as disposed so subsequent renders become no-ops. */
+  /** Frees the textures this pass cloned. Later renders are no-ops. */
   dispose(): void {
+    if (this.#disposed) return;
+    for (const value of this.#ownedValues) value.dispose();
     this.#disposed = true;
   }
 }

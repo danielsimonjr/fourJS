@@ -1,9 +1,23 @@
-import { COPY_EFFECT } from "@fourjs/render";
+import { ShaderGraphBuilder, type ShaderGraph } from "@fourjs/materials";
 import { createTypedShaderDescriptor } from "./typed-shader-descriptor.js";
 
-/** Typed identity pass-through shader backed by `@fourjs/render`'s `COPY_EFFECT`. */
+let basicGraph: ShaderGraph | undefined;
+
+function getBasicGraph(): ShaderGraph {
+  if (!basicGraph) {
+    const b = new ShaderGraphBuilder("screen");
+    b.output.color = b.vec4(1, 0, 0, 0.5);
+    basicGraph = b.graph();
+  }
+  return basicGraph;
+}
+
+/** Typed constant shader. Writes `vec4(1, 0, 0, 0.5)` to every pixel and reads no input. */
 export const BasicShader = createTypedShaderDescriptor(
   "BasicShader",
   {},
-  () => COPY_EFFECT,
+  () => ({
+    kind: "graph",
+    graph: getBasicGraph(),
+  }),
 );

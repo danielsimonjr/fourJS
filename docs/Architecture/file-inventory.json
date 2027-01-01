@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "totalFiles": 3624,
   "byDisposition": {
     "reachable": 1424,
@@ -5135,7 +5135,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 167
+      "loc": 210
     },
     {
       "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
@@ -5163,7 +5163,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 10
+      "loc": 24
     },
     {
       "file": "packages/fourjs/src/compat/addons/shaders/BleachBypassShader.ts",
@@ -5177,7 +5177,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 28
+      "loc": 62
     },
     {
       "file": "packages/fourjs/src/compat/addons/shaders/BrightnessContrastShader.ts",
@@ -5205,7 +5205,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 40
+      "loc": 43
     },
     {
       "file": "packages/fourjs/src/compat/addons/shaders/CopyShader.ts",
@@ -5219,7 +5219,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 43
+      "loc": 99
     },
     {
       "file": "packages/fourjs/src/compat/addons/shaders/ExposureShader.ts",
@@ -5359,14 +5359,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "reachable",
-      "loc": 247
+      "loc": 249
     },
     {
       "file": "packages/fourjs/src/compat/addons/shaders/UnpackDepthRGBAShader.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 20
+      "loc": 19
     },
     {
       "file": "packages/fourjs/src/compat/addons/shaders/VerticalBlurShader.ts",

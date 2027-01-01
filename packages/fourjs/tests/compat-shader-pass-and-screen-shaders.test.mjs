@@ -1,13 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { FourError } from "@fourjs/core";
+import { analyzeShaderGraph } from "@fourjs/materials";
 import {
   RenderTarget as NativeRenderTarget,
   Texture as NativeTexture,
+  createDepthVisualizationEffect,
   createGaussianKernel,
   validateEffectRenderPass,
 } from "@fourjs/render";
 import {
   Color,
+  DataTexture,
   Vector2,
   Vector3,
   WebGLRenderTarget,
@@ -70,7 +73,16 @@ describe("ShaderPass and RFC 0012 typed screen-shader boundary", () => {
       expect(err.code).toBe("UNTRUSTED_INPUT_REJECTED");
       expect(err.context?.reason).toBe("glsl-program-source");
     }
-    expect(() => new ShaderPass(null)).toThrow(FourError);
+    for (const untyped of [null, {}]) {
+      let error;
+      try {
+        new ShaderPass(untyped);
+      } catch (err) {
+        error = err;
+      }
+      expect(error).toBeInstanceOf(FourError);
+      expect(error.context?.reason).toBe("untyped-shader-descriptor");
+    }
   });
 
   it("deep-clones uniforms per pass instance and renders via native EffectRenderPass", () => {
@@ -148,6 +160,46 @@ describe("ShaderPass and RFC 0012 typed screen-shader boundary", () => {
     readBuffer.dispose();
     writeBuffer.dispose();
   });
+
+  it("draws to a native write target and refuses a buffer that has no target", () => {
+    const pass = new ShaderPass(VignetteShader);
+    const readBuffer = new WebGLRenderTarget(8, 8);
+    const target = new NativeRenderTarget({ width: 8, height: 8 });
+    const renderEffect = vi.fn();
+    pass.render({ renderEffect }, target, readBuffer);
+    expect(renderEffect.mock.calls[0][0].target).toBe(target);
+    pass.render({ renderEffect }, null, readBuffer);
+    expect(renderEffect.mock.calls[1][0].target).toBeUndefined();
+    expect(() =>
+      pass.render({ renderEffect }, { width: 8, height: 8 }, readBuffer),
+    ).toThrow(TypeError);
+    expect(renderEffect).toHaveBeenCalledTimes(2);
+    readBuffer.dispose();
+    target.dispose();
+  });
+
+  it("disposes the textures it cloned and leaves the other textures alone", () => {
+    const shared = new DataTexture(new Uint8Array(4), 1, 1);
+    const sharedDispose = vi.spyOn(shared, "dispose");
+    BlendShader.uniforms.tDiffuse2.value = shared;
+    let pass;
+    try {
+      pass = new ShaderPass(BlendShader, "tDiffuse1");
+    } finally {
+      BlendShader.uniforms.tDiffuse2.value = null;
+    }
+    const clone = pass.uniforms.tDiffuse2.value;
+    expect(clone).not.toBe(shared);
+    const cloneDispose = vi.spyOn(clone, "dispose");
+    const replacement = new DataTexture(new Uint8Array(4), 1, 1);
+    const replacementDispose = vi.spyOn(replacement, "dispose");
+    pass.uniforms.tDiffuse2.value = replacement;
+    pass.dispose();
+    pass.dispose();
+    expect(cloneDispose).toHaveBeenCalledTimes(1);
+    expect(sharedDispose).not.toHaveBeenCalled();
+    expect(replacementDispose).not.toHaveBeenCalled();
+  });
 });
 
 describe("33 native-backed three/addons/shaders/* typed screen shader descriptors", () => {
@@ -171,11 +223,16 @@ describe("33 native-backed three/addons/shaders/* typed screen shader descriptor
     expect(new ShaderPass(GammaCorrectionShader).toNativeEffect()).toEqual({
       kind: "output-transform",
     });
-    expect(new ShaderPass(BasicShader).toNativeEffect()).toEqual({
-      kind: "copy",
-    });
+    const basic = new ShaderPass(BasicShader).toNativeEffect();
+    expect(basic.kind).toBe("graph");
+    const { nodes, color } = basic.graph;
+    expect(nodes[color].parts.map((id) => nodes[id].value[0])).toEqual([
+      1, 0, 0, 0.5,
+    ]);
+    expect(analyzeShaderGraph(basic.graph).reflection.textures).toEqual([]);
     expect(new ShaderPass(FXAAShader).toNativeEffect()).toEqual({
       kind: "fxaa",
+      variant: "r187",
     });
 
     const copy = new ShaderPass(CopyShader);
@@ -280,6 +337,13 @@ describe("33 native-backed three/addons/shaders/* typed screen shader descriptor
 
     const unpack = new ShaderPass(UnpackDepthRGBAShader);
     unpack.uniforms.opacity.value = 0.75;
+    // The encodings have separate graphs, so this identity pins red depth.
+    expect(unpack.toNativeEffect().graph).toBe(
+      createDepthVisualizationEffect({ encoding: "red" }).graph,
+    );
+    expect(unpack.toNativeEffect().graph).not.toBe(
+      createDepthVisualizationEffect({ encoding: "rgba" }).graph,
+    );
     expect(unpack.toNativeEffect().uniforms).toEqual({
       reversed: 0,
       opacity: 0.75,
@@ -294,6 +358,80 @@ describe("33 native-backed three/addons/shaders/* typed screen shader descriptor
     expect(dofEff.kind).toBe("graph");
     expect(dofEff.textures?.mipColor).toBe(tex2);
     expect(dofEff.uniforms).toEqual({ focus: 0.5, maxBlur: 2.0 });
+  });
+
+  /** Renders one pass and returns the submitted effect after native validation. */
+  function submit(pass, readBuffer) {
+    const renderEffect = vi.fn();
+    pass.render({ renderEffect }, null, readBuffer);
+    const submitted = renderEffect.mock.calls[0][0];
+    expect(submitted.source).toBe(readBuffer.texture);
+    expect(() => validateEffectRenderPass(submitted)).not.toThrow();
+    return submitted.effect;
+  }
+
+  it("blends tDiffuse1 and tDiffuse2 whichever input the read buffer fills", () => {
+    const readBuffer = new WebGLRenderTarget(4, 4);
+    const first = makeTestTexture();
+    const second = makeTestTexture();
+
+    const intoFirst = new ShaderPass(BlendShader, "tDiffuse1");
+    intoFirst.uniforms.tDiffuse2.value = second;
+    intoFirst.uniforms.mixRatio.value = 0.25;
+    const a = submit(intoFirst, readBuffer);
+    expect(a.textures).toEqual({ destination: second });
+    expect(a.uniforms).toEqual({ progress: 0.25, opacity: 1 });
+
+    // mix(first, source, 0.25) equals mix(source, first, 0.75)
+    const intoSecond = new ShaderPass(BlendShader, "tDiffuse2");
+    intoSecond.uniforms.tDiffuse1.value = first;
+    intoSecond.uniforms.mixRatio.value = 0.25;
+    const b = submit(intoSecond, readBuffer);
+    expect(b.textures.destination).toBe(first);
+    expect(b.uniforms).toEqual({ progress: 0.75, opacity: 1 });
+
+    const explicit = new ShaderPass(BlendShader);
+    explicit.uniforms.tDiffuse1.value = first;
+    explicit.uniforms.tDiffuse2.value = second;
+    explicit.uniforms.mixRatio.value = 0.25;
+    const c = submit(explicit, readBuffer);
+    expect(c.textures.tDiffuse1).toBe(first);
+    expect(c.textures.tDiffuse2).toBe(second);
+    expect(c.uniforms).toEqual({ progress: 0.25, opacity: 1 });
+
+    readBuffer.dispose();
+  });
+
+  it("reads DOFMipMapShader color and depth whichever input the read buffer fills", () => {
+    const readBuffer = new WebGLRenderTarget(4, 4);
+    const other = new WebGLRenderTarget(4, 4);
+    const color = makeTestTexture();
+    const depth = makeTestTexture();
+
+    const intoColor = new ShaderPass(DOFMipMapShader, "tColor");
+    expect(() => intoColor.toNativeEffect()).toThrow(/tDepth/);
+    intoColor.uniforms.tDepth.value = depth;
+    intoColor.uniforms.focus.value = 0.5;
+    const a = submit(intoColor, readBuffer);
+    expect(a.textures).toEqual({ tDepth: depth });
+    expect(a.uniforms).toEqual({ focus: 0.5, maxBlur: 1 });
+
+    const explicit = new ShaderPass(DOFMipMapShader);
+    explicit.uniforms.tColor.value = color;
+    expect(submit(explicit, readBuffer).textures).toEqual({ mipColor: color });
+    explicit.uniforms.tDepth.value = depth;
+    const b = submit(explicit, readBuffer);
+    expect(b.textures.mipColor).toBe(color);
+    expect(b.textures.tDepth).toBe(depth);
+
+    const targetColor = new ShaderPass(DOFMipMapShader, "tDepth");
+    targetColor.uniforms.tColor.value = other.texture;
+    expect(submit(targetColor, readBuffer).textures.mipColor).toBe(
+      other.texture,
+    );
+
+    readBuffer.dispose();
+    other.dispose();
   });
 
   it("builds valid native blur, tilt-shift, convolution, focus, and high-pass effects", () => {
@@ -363,7 +501,7 @@ describe("33 native-backed three/addons/shaders/* typed screen shader descriptor
       fallback: [0.1, 0.2, 0.3, 0.5],
     });
 
-    // Validate full pass graph on every screen shader with a native RenderTarget
+    // Validate one full pass with a native RenderTarget
     const rt = new NativeRenderTarget({ width: 8, height: 8, depth: false });
     const pass = new ShaderPass(VignetteShader);
     const validated = pass.toEffectPass(rt.colorTexture);

@@ -4,7 +4,7 @@ import {
   readNumberUniform,
 } from "./typed-shader-descriptor.js";
 
-/** Typed RGBA-packed depth unpacking shader backed by `@fourjs/render`. */
+/** Typed depth display shader backed by `@fourjs/render`. Reads depth from red, as the r187 module does. */
 export const UnpackDepthRGBAShader = createTypedShaderDescriptor(
   "UnpackDepthRGBAShader",
   {
@@ -13,7 +13,6 @@ export const UnpackDepthRGBAShader = createTypedShaderDescriptor(
   },
   (uniforms) =>
     createDepthVisualizationEffect({
-      encoding: "rgba",
       opacity: readNumberUniform(uniforms, "opacity", 1.0),
     }),
 );

@@ -15,6 +15,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Compatibility `ShaderPass` and 33 native-backed screen-space shader descriptors
 
 - Add `three/addons/postprocessing/ShaderPass.js` (`ShaderPass`) backed by `@fourjs/render`'s closed screen-effect IR, rejecting arbitrary raw GLSL strings with `FourError("UNTRUSTED_INPUT_REJECTED")` per RFC 0012.
+- Correct the typed screen shaders. `BasicShader` writes constant `vec4(1, 0, 0, 0.5)`. `UnpackDepthRGBAShader` reads depth from red. `FXAAShader` selects the r187 filter. `BlendShader` and `DOFMipMapShader` read both inputs, whichever one the read buffer fills.
+- `ShaderPass` frees the textures it clones, accepts a native write target, and refuses a write buffer that has no target.
 - Add 33 native-backed `three/addons/shaders/*` screen-space shader descriptors (`ACESFilmicToneMappingShader`, `BasicShader`, `BleachBypassShader`, `BlendShader`, `BrightnessContrastShader`, `ColorCorrectionShader`, `ColorifyShader`, `ConvolutionShader`, `CopyShader`, `DOFMipMapShader`, `ExposureShader`, `FXAAShader`, `FocusShader`, `FreiChenShader`, `GammaCorrectionShader`, `HorizontalBlurShader`, `HorizontalTiltShiftShader`, `HueSaturationShader`, `KaleidoShader`, `LuminosityHighPassShader`, `LuminosityShader`, `MirrorShader`, `NormalMapShader`, `OutputShader`, `RGBShiftShader`, `SepiaShader`, `SobelOperatorShader`, `TechnicolorShader`, `TriangleBlurShader`, `UnpackDepthRGBAShader`, `VerticalBlurShader`, `VerticalTiltShiftShader`, `VignetteShader`).
 
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader

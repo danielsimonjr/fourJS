@@ -1,7 +1,7 @@
 metadata:
   name: fourjs-monorepo
   version: 0.0.0
-  lastUpdated: "2026-12-31"
+  lastUpdated: "2027-01-01"
   totalFiles: 1572
   totalModules: 33
   totalExports: 9968
@@ -20638,8 +20638,8 @@ modules:
         - package: "@fourjs/render"
           directory: packages/render
           imports:
-            - EffectRenderPass
             - RenderTarget
+            - EffectRenderPass
             - RenderTargetTexture
             - ScreenEffect
       exports:
@@ -20744,10 +20744,11 @@ modules:
           imports:
             - createTypedShaderDescriptor
       workspaceDependencies:
-        - package: "@fourjs/render"
-          directory: packages/render
+        - package: "@fourjs/materials"
+          directory: packages/materials
           imports:
-            - COPY_EFFECT
+            - ShaderGraphBuilder
+            - ShaderGraph
       exports:
         - BasicShader
       constants:
@@ -20771,7 +20772,7 @@ modules:
       constants:
         - BleachBypassShader
     packages/fourjs/src/compat/addons/shaders/BlendShader.ts:
-      description: BlendShader module
+      description: Typed two-texture blend screen shader backed by `@fourjs/render`. The pass
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -20781,6 +20782,11 @@ modules:
             - readNumberUniform
             - resolveNativeTexture
       workspaceDependencies:
+        - package: "@fourjs/materials"
+          directory: packages/materials
+          imports:
+            - ShaderGraphBuilder
+            - ShaderGraph
         - package: "@fourjs/render"
           directory: packages/render
           imports:
@@ -20851,7 +20857,7 @@ modules:
       constants:
         - ColorifyShader
     packages/fourjs/src/compat/addons/shaders/ConvolutionShader.ts:
-      description: ConvolutionShader module
+      description: Builds a normalised Gaussian kernel for a standard deviation in texels.
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -20891,7 +20897,7 @@ modules:
       constants:
         - CopyShader
     packages/fourjs/src/compat/addons/shaders/DOFMipMapShader.ts:
-      description: DOFMipMapShader module
+      description: Typed mipmap depth-of-field screen shader backed by `@fourjs/render`. The
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
@@ -20901,10 +20907,16 @@ modules:
             - readNumberUniform
             - resolveNativeTexture
       workspaceDependencies:
+        - package: "@fourjs/materials"
+          directory: packages/materials
+          imports:
+            - ShaderGraphBuilder
+            - ShaderGraph
         - package: "@fourjs/render"
           directory: packages/render
           imports:
             - createMipDepthOfFieldEffect
+            - RenderTargetTexture
             - Texture
       exports:
         - DOFMipMapShader
@@ -73131,7 +73143,7 @@ dependencyGraph:
 statistics:
   totalTypeScriptFiles: 1572
   totalModules: 33
-  totalLinesOfCode: 484215
+  totalLinesOfCode: 484366
   totalExports: 9968
   totalClasses: 854
   totalInterfaces: 1848

@@ -8,5 +8,5 @@ export const FXAAShader = createTypedShaderDescriptor(
     tDiffuse: { value: null },
     resolution: { value: new Vector2(1 / 1024, 1 / 512) },
   },
-  () => ({ kind: "fxaa" }),
+  () => ({ kind: "fxaa", variant: "r187" }),
 );
