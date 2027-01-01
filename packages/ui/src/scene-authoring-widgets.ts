@@ -412,6 +412,8 @@ export class CurveEditorWidget extends UIWidget {
         ),
       }))
       .sort((a, b) => a.x - b.x);
+    this.#points[0].x = dx[0];
+    this.#points[this.#points.length - 1].x = dx[1];
 
     this.addSubscription(
       this.on("keydown", (event) => {
@@ -854,13 +856,23 @@ export class SplitPane extends UIWidget {
     const decKey = this.orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
     const incKey =
       this.orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
+    const shown =
+      this.#collapsed === "first"
+        ? 0
+        : this.#collapsed === "second"
+          ? 1
+          : this.#ratio;
     if (event.key === decKey) {
-      this.ratio = this.#ratio - step;
+      if (this.#collapsed !== "first") {
+        this.ratio = shown - step;
+      }
       consume(event);
       return;
     }
     if (event.key === incKey) {
-      this.ratio = this.#ratio + step;
+      if (this.#collapsed !== "second") {
+        this.ratio = shown + step;
+      }
       consume(event);
       return;
     }

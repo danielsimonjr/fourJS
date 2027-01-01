@@ -409,6 +409,17 @@ describe("scene-authoring widget edge cases", () => {
     stacked.movePoint(1, 0.5, 0);
     const xs = stacked.points.map((p) => p.x);
     expect(xs).toEqual([...xs].sort((a, b) => a - b));
+
+    // Constructor pins caller-provided endpoints to domainX boundaries
+    const interior = new CurveEditorWidget({
+      domainX: [1, 5],
+      points: [
+        { x: 2, y: 0.2 },
+        { x: 4, y: 0.8 },
+      ],
+    });
+    expect(interior.points[0].x).toBe(1);
+    expect(interior.points[1].x).toBe(5);
   });
 
   it("changes a step segment at its key", () => {
@@ -449,6 +460,23 @@ describe("scene-authoring widget edge cases", () => {
     split.ratio = 0.8;
     expect(split.collapsed).toBe("none");
     expect(changed).not.toHaveBeenCalled();
+
+    // Keyboard movement starts from the displayed edge when collapsed
+    const kbSplit = new SplitPane({ ratio: 0.4 });
+    kbSplit.toggleCollapse("second");
+    pressKey(kbSplit, "ArrowRight");
+    expect(kbSplit.collapsed).toBe("second");
+    pressKey(kbSplit, "ArrowLeft");
+    expect(kbSplit.collapsed).toBe("none");
+    expect(kbSplit.ratio).toBeCloseTo(0.98, 6);
+
+    kbSplit.ratio = 0.6;
+    kbSplit.toggleCollapse("first");
+    pressKey(kbSplit, "ArrowLeft");
+    expect(kbSplit.collapsed).toBe("first");
+    pressKey(kbSplit, "ArrowRight", { shift: true });
+    expect(kbSplit.collapsed).toBe("none");
+    expect(kbSplit.ratio).toBeCloseTo(0.1, 6);
   });
 
   it("reports the divider position to assistive technology", () => {
