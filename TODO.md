@@ -66,6 +66,13 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [ ] Verify and add the [unavailable TSL math, shadow, and WebGL routes](docs/R187-PARITY-STATUS.md#tsl-math-shadows-and-webgl-nodes).
+  - Math: `Bayer.js`, `curlNoise.js`, and `voronoiNoise.js`.
+  - Shader utilities: `GroundedSkybox.js`, `RNoise.js`, `Raymarching.js`, `SoftParticles.js`, and `SpecularHelpers.js`.
+  - Shadow tiles: `TileShadowNode.js` and `TileShadowNodeHelper.js`.
+  - Renderer integration: `WebGLNodesHandler.js`.
+  - TAA utilities: `clipAABB`, `flickerReduction`, `sampleCurrentDepth`, `samplePreviousDepth`.
+
 - [x] Route map and transform controls, glTF import and export and shared loading through the [compatibility entry points](docs/guides/three-compatibility.md). Cover the renderer shadow switch and glTF round trips.
 
 - [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).

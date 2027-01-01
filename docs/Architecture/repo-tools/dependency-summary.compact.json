@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4479,
-    "e": 14764,
+    "f": 4468,
+    "e": 14728,
     "re": 5335
   },
   "s": {
-    "loc": 1161378,
-    "cls": 879,
-    "int": 2019,
-    "fn": 3795,
+    "loc": 1160501,
+    "cls": 876,
+    "int": 2015,
+    "fn": 3768,
     "tg": 78,
     "en": 25,
-    "co": 2091,
-    "toi": 2231
+    "co": 2089,
+    "toi": 2229
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 88,
+      "f": 77,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -437,9 +437,6 @@
         "Break",
         "Continue",
         "Discard",
-        "WebGLNodesHandler",
-        "TileShadowNode",
-        "TileShadowNodeHelper",
         "ARButton",
         "VRButton",
         "XRButton",

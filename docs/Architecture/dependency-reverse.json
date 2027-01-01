@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-30",
+  "generated": "2027-01-01",
   "dependents": {
     "packages/animation/src/clip-tools.ts": [
       "packages/animation/src/action-mixer.ts",
@@ -1327,6 +1327,7 @@
       "packages/fourjs/src/export-mesh-scene.ts"
     ],
     "packages/fourjs/src/export-texture-pixels.ts": [
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
       "packages/fourjs/src/export-mesh-scene.ts",
       "packages/fourjs/src/exports/exporters.ts",
       "packages/fourjs/src/glb-material-textures.ts",
@@ -1493,10 +1494,15 @@
       "packages/fourjs/src/scene-audio.ts"
     ],
     "packages/fourjs/src/buffer-audio.ts": [
+      "packages/fourjs/src/compat/audio.ts",
       "packages/fourjs/src/scene-audio.ts"
     ],
-    "packages/fourjs/src/audio-bus.ts": ["packages/fourjs/src/scene-audio.ts"],
+    "packages/fourjs/src/audio-bus.ts": [
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/scene-audio.ts"
+    ],
     "packages/fourjs/src/audio-loader.ts": [
+      "packages/fourjs/src/compat/audio.ts",
       "packages/fourjs/src/scene-audio.ts"
     ],
     "packages/fourjs/src/three-instance-sources.ts": [
@@ -1616,6 +1622,7 @@
     "packages/fourjs/src/three-object-data.ts": [
       "packages/fourjs/src/compat/animation.ts",
       "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/shapes.ts",
       "packages/fourjs/src/three-morph-weights.ts",
       "packages/fourjs/src/three-node-export.ts",
       "packages/fourjs/src/three-object-optics.ts",
@@ -1638,6 +1645,7 @@
       "packages/fourjs/src/three-object.ts"
     ],
     "packages/fourjs/src/three-primitive-surface.ts": [
+      "packages/fourjs/src/compat/geometry.ts",
       "packages/fourjs/src/compat/loaders.ts",
       "packages/fourjs/src/three-object.ts",
       "packages/fourjs/src/three-primitive.ts",
@@ -1659,6 +1667,7 @@
       "packages/fourjs/src/three-primitive.ts"
     ],
     "packages/fourjs/src/three-tube.ts": [
+      "packages/fourjs/src/compat/geometry.ts",
       "packages/fourjs/src/three-primitive.ts",
       "packages/fourjs/src/three-shape.ts"
     ],
@@ -1669,6 +1678,7 @@
       "packages/fourjs/src/three-scene-writer.ts"
     ],
     "packages/fourjs/src/three-texture-sampling.ts": [
+      "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
       "packages/fourjs/src/compat/texture.ts",
       "packages/fourjs/src/three-texture.ts"
     ],
@@ -1782,9 +1792,22 @@
       "packages/fourjs/src/webxr.ts"
     ],
     "packages/fourjs/src/compat/math.ts": [
+      "packages/fourjs/src/compat/addons/controls/MapControls.ts",
       "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
       "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/audio.ts",
       "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/curves.ts",
       "packages/fourjs/src/compat/geometry.ts",
       "packages/fourjs/src/compat/loaders.ts",
       "packages/fourjs/src/compat/object3d.ts",
@@ -1793,6 +1816,16 @@
       "packages/fourjs/src/compat/shadows.ts",
       "packages/fourjs/src/compat/shapes.ts",
       "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/constants.ts": [
+      "packages/fourjs/src/compat/addons/controls/MapControls.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/interpolant.ts",
+      "packages/fourjs/src/compat/shadow-map.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/addons/controls/OrbitControls.ts": [
+      "packages/fourjs/src/compat/addons/controls/MapControls.ts"
     ],
     "packages/fourjs/src/compat/events.ts": [
       "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
@@ -1805,21 +1838,171 @@
     ],
     "packages/fourjs/src/compat/cameras.ts": [
       "packages/fourjs/src/compat/addons/controls/OrbitControls.ts",
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
       "packages/fourjs/src/compat/loaders.ts",
       "packages/fourjs/src/compat/raycaster.ts",
       "packages/fourjs/src/compat/renderer.ts",
       "packages/fourjs/src/compat/shadows.ts",
       "packages/fourjs/src/compat/three.ts"
     ],
+    "packages/fourjs/src/transform-gizmo.ts": [
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/fourjs/src/exports/interaction.ts"
+    ],
+    "packages/fourjs/src/compat/basic.ts": [
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/webgpu.ts"
+    ],
+    "packages/fourjs/src/compat/controls.ts": [
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/object3d.ts": [
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts",
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/shadow-map.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/raycaster.ts": [
+      "packages/fourjs/src/compat/addons/controls/TransformControls.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/lights.ts": [
+      "packages/fourjs/src/compat/addons/csm/CSM.ts",
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/shadow-map.ts",
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/webgpu-lights.ts"
+    ],
+    "packages/fourjs/src/compat/addons/csm/CSMFrustum.ts": [
+      "packages/fourjs/src/compat/addons/csm/CSM.ts"
+    ],
+    "packages/fourjs/src/compat/addons/csm/CSM.ts": [
+      "packages/fourjs/src/compat/addons/csm/CSMHelper.ts"
+    ],
+    "packages/fourjs/src/export-mesh-scene.ts": [
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/exports/exporters.ts"
+    ],
+    "packages/fourjs/src/compat/animation.ts": [
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
     "packages/fourjs/src/compat/geometry.ts": [
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
       "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
       "packages/fourjs/src/compat/addons/loaders/STLLoader.ts",
       "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
       "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
+      "packages/fourjs/src/compat/addons/utils/UVsDebug.ts",
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
       "packages/fourjs/src/compat/loaders.ts",
       "packages/fourjs/src/compat/mesh.ts",
       "packages/fourjs/src/compat/shapes.ts",
       "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/mesh.ts": [
+      "packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/texture.ts": [
+      "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/webgpu-lights.ts"
+    ],
+    "packages/fourjs/src/compat/file-loader.ts": [
+      "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts",
+      "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
+      "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/loading-manager.ts": [
+      "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
+      "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/gltf.ts": [
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts",
+      "packages/fourjs/src/exports/importers.ts"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts": [
+      "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts"
+    ],
+    "packages/fourjs/src/compat/standard.ts": [
+      "packages/fourjs/src/compat/addons/loaders/gltf-surface.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/addons/loaders/gltf-scene.ts": [
+      "packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts"
     ],
     "packages/fourjs/src/compat/addons/loaders/geometry-loader.ts": [
       "packages/fourjs/src/compat/addons/loaders/PLYLoader.ts",
@@ -1827,15 +2010,40 @@
       "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
       "packages/fourjs/src/compat/loaders.ts"
     ],
-    "packages/fourjs/src/compat/object3d.ts": [
-      "packages/fourjs/src/compat/animation.ts",
-      "packages/fourjs/src/compat/cameras.ts",
-      "packages/fourjs/src/compat/lights.ts",
-      "packages/fourjs/src/compat/loaders.ts",
-      "packages/fourjs/src/compat/mesh.ts",
-      "packages/fourjs/src/compat/raycaster.ts",
-      "packages/fourjs/src/compat/renderer.ts",
-      "packages/fourjs/src/compat/three.ts"
+    "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": [
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts"
+    ],
+    "packages/fourjs/src/compat/addons/renderers/Projector.ts": [
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": [
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/AST.ts": [
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": [
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/Linker.ts": [
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/VRButton.ts": [
+      "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/XRButton.ts"
+    ],
+    "packages/fourjs/src/compat/interpolant.ts": [
+      "packages/fourjs/src/compat/animation.ts"
+    ],
+    "packages/fourjs/src/scene-audio.ts": [
+      "packages/fourjs/src/compat/audio.ts"
     ],
     "packages/fourjs/src/compat/json-resources.ts": [
       "packages/fourjs/src/compat/basic.ts",
@@ -1843,29 +2051,21 @@
       "packages/fourjs/src/compat/object3d.ts",
       "packages/fourjs/src/compat/shapes.ts"
     ],
-    "packages/fourjs/src/compat/texture.ts": [
-      "packages/fourjs/src/compat/basic.ts",
-      "packages/fourjs/src/compat/constants.ts",
-      "packages/fourjs/src/compat/lights.ts",
-      "packages/fourjs/src/compat/loaders.ts",
-      "packages/fourjs/src/compat/renderer.ts",
-      "packages/fourjs/src/compat/three.ts",
-      "packages/fourjs/src/compat/webgpu-lights.ts"
-    ],
     "packages/fourjs/src/compat/material-id.ts": [
       "packages/fourjs/src/compat/basic.ts",
       "packages/fourjs/src/compat/texture.ts"
     ],
-    "packages/fourjs/src/compat/basic.ts": [
-      "packages/fourjs/src/compat/fog.ts",
-      "packages/fourjs/src/compat/lights.ts",
-      "packages/fourjs/src/compat/loaders.ts",
-      "packages/fourjs/src/compat/mesh.ts",
-      "packages/fourjs/src/compat/object3d.ts",
-      "packages/fourjs/src/compat/renderer.ts",
-      "packages/fourjs/src/compat/standard.ts",
-      "packages/fourjs/src/compat/three.ts",
-      "packages/fourjs/src/compat/webgpu.ts"
+    "packages/fourjs/src/compat/loader-utils.ts": [
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/curves.ts": [
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/three.ts"
+    ],
+    "packages/fourjs/src/compat/attributes.ts": [
+      "packages/fourjs/src/compat/geometry.ts"
     ],
     "packages/fourjs/src/compat/fog.ts": [
       "packages/fourjs/src/compat/lights.ts",
@@ -1874,33 +2074,23 @@
     "packages/fourjs/src/compat/shadows.ts": [
       "packages/fourjs/src/compat/lights.ts"
     ],
-    "packages/fourjs/src/compat/animation.ts": [
-      "packages/fourjs/src/compat/loaders.ts",
-      "packages/fourjs/src/compat/three.ts"
-    ],
-    "packages/fourjs/src/compat/lights.ts": [
-      "packages/fourjs/src/compat/loaders.ts",
-      "packages/fourjs/src/compat/three.ts",
-      "packages/fourjs/src/compat/webgpu-lights.ts"
-    ],
-    "packages/fourjs/src/compat/mesh.ts": [
-      "packages/fourjs/src/compat/loaders.ts",
-      "packages/fourjs/src/compat/renderer.ts",
-      "packages/fourjs/src/compat/three.ts"
-    ],
     "packages/fourjs/src/compat/shapes.ts": [
       "packages/fourjs/src/compat/loaders.ts",
       "packages/fourjs/src/compat/three.ts"
     ],
-    "packages/fourjs/src/compat/standard.ts": [
-      "packages/fourjs/src/compat/loaders.ts",
+    "packages/fourjs/src/compat/shadow-map.ts": [
+      "packages/fourjs/src/compat/renderer.ts"
+    ],
+    "packages/fourjs/src/compat/image-utils.ts": [
+      "packages/fourjs/src/compat/texture.ts"
+    ],
+    "packages/fourjs/src/compat/image-loaders.ts": [
       "packages/fourjs/src/compat/three.ts"
     ],
-    "packages/fourjs/src/compat/raycaster.ts": [
-      "packages/fourjs/src/compat/mesh.ts",
+    "packages/fourjs/src/compat/audio.ts": [
       "packages/fourjs/src/compat/three.ts"
     ],
-    "packages/fourjs/src/compat/constants.ts": [
+    "packages/fourjs/src/compat/time.ts": [
       "packages/fourjs/src/compat/three.ts"
     ],
     "packages/fourjs/src/compat/renderer.ts": [
@@ -1910,8 +2100,9 @@
     "packages/fourjs/src/compat/loaders.ts": [
       "packages/fourjs/src/compat/three.ts"
     ],
-    "packages/fourjs/src/compat/controls.ts": [
-      "packages/fourjs/src/compat/three.ts"
+    "packages/fourjs/src/frame-timer.ts": [
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/exports/application.ts"
     ],
     "packages/fourjs/src/compat/tsl.ts": [
       "packages/fourjs/src/compat/webgpu.ts"
@@ -1943,9 +2134,6 @@
     "packages/fourjs/src/application.ts": [
       "packages/fourjs/src/exports/application.ts"
     ],
-    "packages/fourjs/src/frame-timer.ts": [
-      "packages/fourjs/src/exports/application.ts"
-    ],
     "packages/fourjs/src/live-resource-counts.ts": [
       "packages/fourjs/src/exports/application.ts"
     ],
@@ -1953,9 +2141,6 @@
       "packages/fourjs/src/exports/city.ts"
     ],
     "packages/fourjs/src/tree.ts": ["packages/fourjs/src/exports/city.ts"],
-    "packages/fourjs/src/export-mesh-scene.ts": [
-      "packages/fourjs/src/exports/exporters.ts"
-    ],
     "packages/fourjs/src/obj-scene.ts": [
       "packages/fourjs/src/exports/exporters.ts"
     ],
@@ -2026,7 +2211,6 @@
       "packages/fourjs/src/exports/importers.ts"
     ],
     "packages/fourjs/src/fbx.ts": ["packages/fourjs/src/exports/importers.ts"],
-    "packages/fourjs/src/gltf.ts": ["packages/fourjs/src/exports/importers.ts"],
     "packages/fourjs/src/ldraw.ts": [
       "packages/fourjs/src/exports/importers.ts"
     ],
@@ -2061,9 +2245,6 @@
       "packages/fourjs/src/exports/interaction.ts"
     ],
     "packages/fourjs/src/trackball-controls.ts": [
-      "packages/fourjs/src/exports/interaction.ts"
-    ],
-    "packages/fourjs/src/transform-gizmo.ts": [
       "packages/fourjs/src/exports/interaction.ts"
     ],
     "packages/fourjs/src/view-helper.ts": [
@@ -5930,6 +6111,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/index.ts",
       "packages/ui/src/editor/language/languages-facade.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/widgets/code-features-controllers.ts",
       "packages/ui/src/editor/widgets/intellisense-controllers.ts",
       "packages/ui/src/editor/widgets/navigation-controllers.ts"
@@ -5948,6 +6131,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/index.ts",
       "packages/ui/src/editor/interaction/accessibility.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/widgets/code-features-controllers.ts",
       "packages/ui/src/editor/widgets/intellisense-controllers.ts",
       "packages/ui/src/editor/widgets/widget-managers.ts"
@@ -5972,7 +6157,9 @@
       "packages/ui/src/editor/language/language-config.ts",
       "packages/ui/src/editor/language/language-registry-store.ts",
       "packages/ui/src/editor/language/language-registry.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
       "packages/ui/src/editor/language/provider-types.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/language/snippets.ts",
       "packages/ui/src/editor/model/decorations.ts",
       "packages/ui/src/editor/model/markers.ts",
@@ -6014,7 +6201,9 @@
       "packages/ui/src/editor/language/language-config.ts",
       "packages/ui/src/editor/language/language-registry-store.ts",
       "packages/ui/src/editor/language/language-registry.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
       "packages/ui/src/editor/language/provider-types.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/language/snippets.ts",
       "packages/ui/src/editor/language/tokenization-controller.ts",
       "packages/ui/src/editor/model/markers.ts",
@@ -6100,7 +6289,9 @@
       "packages/ui/src/editor/language/language-registry-store.ts",
       "packages/ui/src/editor/language/language-registry.ts",
       "packages/ui/src/editor/language/languages-facade.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
       "packages/ui/src/editor/language/provider-types.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/language/snippets.ts",
       "packages/ui/src/editor/language/themes.ts",
       "packages/ui/src/editor/language/tokenization-controller.ts",
@@ -6157,6 +6348,7 @@
       "packages/ui/src/editor/language/brackets.ts",
       "packages/ui/src/editor/language/language-registry.ts",
       "packages/ui/src/editor/language/languages-facade.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
       "packages/ui/src/editor/language/provider-types.ts",
       "packages/ui/src/editor/widgets/intellisense-controllers.ts"
     ],
@@ -6166,6 +6358,8 @@
       "packages/ui/src/editor/language/language-registry-store.ts",
       "packages/ui/src/editor/language/language-registry.ts",
       "packages/ui/src/editor/language/languages-facade.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/widgets/code-features-controllers.ts",
       "packages/ui/src/editor/widgets/dom-suggest-hover.ts",
       "packages/ui/src/editor/widgets/intellisense-controllers.ts",
@@ -6279,7 +6473,9 @@
     ],
     "packages/ui/src/editor/language/languages-facade.ts": [
       "packages/ui/src/editor/code-editor.ts",
-      "packages/ui/src/editor/index.ts"
+      "packages/ui/src/editor/index.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts"
     ],
     "packages/ui/src/editor/code-editor.ts": [
       "packages/ui/src/editor/diff-editor-helpers.ts",
@@ -6339,13 +6535,21 @@
       "packages/ui/src/editor/index.ts",
       "packages/ui/src/editor/language/folding.ts",
       "packages/ui/src/editor/language/language-registry.ts",
-      "packages/ui/src/editor/language/languages-facade.ts"
+      "packages/ui/src/editor/language/languages-facade.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts"
     ],
     "packages/ui/src/editor/widgets/dom-markdown.ts": [
       "packages/ui/src/editor/index.ts",
       "packages/ui/src/editor/widgets/dom-find-palette.ts",
       "packages/ui/src/editor/widgets/dom-peek-context.ts",
       "packages/ui/src/editor/widgets/dom-suggest-hover.ts"
+    ],
+    "packages/ui/src/editor/language/markdown-language-service.ts": [
+      "packages/ui/src/editor/index.ts"
+    ],
+    "packages/ui/src/editor/language/python-language-service.ts": [
+      "packages/ui/src/editor/index.ts"
     ],
     "packages/ui/src/editor/interaction/cursor-edits.ts": [
       "packages/ui/src/editor/interaction/cursor.ts"

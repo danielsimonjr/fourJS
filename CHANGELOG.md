@@ -8,9 +8,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-31 — TSL math, utils, shadow tile, and WebGLNodesHandler add-ons
+### 2026-12-31 — TSL Halton jitter helper
 
-- Add 12 native-backed `three/addons/tsl/*` routes compiling through `@fourjs/materials` shader graphs to both WGSL and GLSL: `tsl/math/{Bayer,curlNoise,voronoiNoise}`, `tsl/utils/{GroundedSkybox,RNoise,Raymarching,SoftParticles,SpecularHelpers,TAAUtils}`, `tsl/shadows/{TileShadowNode,TileShadowNodeHelper}`, and `tsl/WebGLNodesHandler`.
+- Add `computeHaltonOffsets` on the `three/addons/tsl/utils/TAAUtils.js` route.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

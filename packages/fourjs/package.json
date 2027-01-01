@@ -298,53 +298,9 @@
       "types": "./dist/compat/addons/webxr/Text2D.d.ts",
       "import": "./dist/compat/addons/webxr/Text2D.js"
     },
-    "./compat/addons/tsl/math/Bayer.js": {
-      "types": "./dist/compat/addons/tsl/math/Bayer.d.ts",
-      "import": "./dist/compat/addons/tsl/math/Bayer.js"
-    },
-    "./compat/addons/tsl/math/curlNoise.js": {
-      "types": "./dist/compat/addons/tsl/math/curlNoise.d.ts",
-      "import": "./dist/compat/addons/tsl/math/curlNoise.js"
-    },
-    "./compat/addons/tsl/math/voronoiNoise.js": {
-      "types": "./dist/compat/addons/tsl/math/voronoiNoise.d.ts",
-      "import": "./dist/compat/addons/tsl/math/voronoiNoise.js"
-    },
-    "./compat/addons/tsl/utils/GroundedSkybox.js": {
-      "types": "./dist/compat/addons/tsl/utils/GroundedSkybox.d.ts",
-      "import": "./dist/compat/addons/tsl/utils/GroundedSkybox.js"
-    },
-    "./compat/addons/tsl/utils/RNoise.js": {
-      "types": "./dist/compat/addons/tsl/utils/RNoise.d.ts",
-      "import": "./dist/compat/addons/tsl/utils/RNoise.js"
-    },
-    "./compat/addons/tsl/utils/Raymarching.js": {
-      "types": "./dist/compat/addons/tsl/utils/Raymarching.d.ts",
-      "import": "./dist/compat/addons/tsl/utils/Raymarching.js"
-    },
-    "./compat/addons/tsl/utils/SoftParticles.js": {
-      "types": "./dist/compat/addons/tsl/utils/SoftParticles.d.ts",
-      "import": "./dist/compat/addons/tsl/utils/SoftParticles.js"
-    },
-    "./compat/addons/tsl/utils/SpecularHelpers.js": {
-      "types": "./dist/compat/addons/tsl/utils/SpecularHelpers.d.ts",
-      "import": "./dist/compat/addons/tsl/utils/SpecularHelpers.js"
-    },
     "./compat/addons/tsl/utils/TAAUtils.js": {
       "types": "./dist/compat/addons/tsl/utils/TAAUtils.d.ts",
       "import": "./dist/compat/addons/tsl/utils/TAAUtils.js"
-    },
-    "./compat/addons/tsl/shadows/TileShadowNode.js": {
-      "types": "./dist/compat/addons/tsl/shadows/TileShadowNode.d.ts",
-      "import": "./dist/compat/addons/tsl/shadows/TileShadowNode.js"
-    },
-    "./compat/addons/tsl/shadows/TileShadowNodeHelper.js": {
-      "types": "./dist/compat/addons/tsl/shadows/TileShadowNodeHelper.d.ts",
-      "import": "./dist/compat/addons/tsl/shadows/TileShadowNodeHelper.js"
-    },
-    "./compat/addons/tsl/WebGLNodesHandler.js": {
-      "types": "./dist/compat/addons/tsl/WebGLNodesHandler.d.ts",
-      "import": "./dist/compat/addons/tsl/WebGLNodesHandler.js"
     }
   },
   "files": [

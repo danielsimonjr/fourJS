@@ -57,38 +57,7 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { ARButton } from "three/addons/webxr/ARButton.js";
 import { XRButton } from "three/addons/webxr/XRButton.js";
 import { createText } from "three/addons/webxr/Text2D.js";
-import { bayer16, bayerDither } from "three/addons/tsl/math/Bayer.js";
-import {
-  curlNoise,
-  permute,
-  snoise,
-  snoiseVec3,
-} from "three/addons/tsl/math/curlNoise.js";
-import {
-  hash2d,
-  hash3d,
-  voronoi2d,
-  voronoi3d,
-} from "three/addons/tsl/math/voronoiNoise.js";
-import { getGroundProjectedNormal } from "three/addons/tsl/utils/GroundedSkybox.js";
-import { bindAnalyticNoise } from "three/addons/tsl/utils/RNoise.js";
-import { RaymarchingBox } from "three/addons/tsl/utils/Raymarching.js";
-import { softParticles } from "three/addons/tsl/utils/SoftParticles.js";
-import {
-  D_GTR,
-  F_Schlick,
-  GeometryTerm,
-  SmithG,
-  misPowerHeuristic,
-} from "three/addons/tsl/utils/SpecularHelpers.js";
-import {
-  clipAABB,
-  computeHaltonOffsets,
-  flickerReduction,
-} from "three/addons/tsl/utils/TAAUtils.js";
-import { TileShadowNode } from "three/addons/tsl/shadows/TileShadowNode.js";
-import { TileShadowNodeHelper } from "three/addons/tsl/shadows/TileShadowNodeHelper.js";
-import { WebGLNodesHandler } from "three/addons/tsl/WebGLNodesHandler.js";
+import { computeHaltonOffsets } from "three/addons/tsl/utils/TAAUtils.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -218,31 +187,5 @@ export function verifyWebxrSvgSplats() {
 }
 
 export function checkTslMathUtilsAndShadows() {
-  return {
-    bayer16,
-    bayerDither,
-    curlNoise,
-    permute,
-    snoise,
-    snoiseVec3,
-    hash2d,
-    hash3d,
-    voronoi2d,
-    voronoi3d,
-    getGroundProjectedNormal,
-    bindAnalyticNoise,
-    RaymarchingBox,
-    softParticles,
-    D_GTR,
-    F_Schlick,
-    GeometryTerm,
-    SmithG,
-    misPowerHeuristic,
-    clipAABB,
-    computeHaltonOffsets,
-    flickerReduction,
-    TileShadowNode,
-    TileShadowNodeHelper,
-    WebGLNodesHandler,
-  };
+  return { computeHaltonOffsets };
 }

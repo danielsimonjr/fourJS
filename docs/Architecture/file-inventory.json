@@ -1,9 +1,9 @@
 {
   "generated": "2027-01-01",
-  "totalFiles": 3601,
+  "totalFiles": 3590,
   "byDisposition": {
     "reachable": 1423,
-    "build-entry": 126,
+    "build-entry": 115,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1553,
+    "src": 1542,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 531,
+    "fourJS": 520,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -5208,88 +5208,11 @@
       "loc": 294
     },
     {
-      "file": "packages/fourjs/src/compat/addons/tsl/math/Bayer.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 37
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 68
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/math/voronoiNoise.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 82
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 129
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNodeHelper.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 67
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/utils/GroundedSkybox.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 24
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 31
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/utils/RNoise.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 17
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/utils/SoftParticles.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 21
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/utils/SpecularHelpers.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 120
-    },
-    {
       "file": "packages/fourjs/src/compat/addons/tsl/utils/TAAUtils.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 63
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 86
+      "loc": 22
     },
     {
       "file": "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
@@ -5352,7 +5275,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 101
+      "loc": 81
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",

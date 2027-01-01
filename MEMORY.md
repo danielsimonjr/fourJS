@@ -10,7 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-31 — **Compat TSL math, utils, shadows, and WebGLNodesHandler:** Added 12 native-backed `three/addons/tsl/*` routes directly on `main` completing `tsl/math/*` (3/3), `tsl/utils/*` (6/6), `tsl/shadows/*` (2/2), and `tsl/WebGLNodesHandler.js`.
+- 2026-12-31 — **Compat TSL Halton jitter:** `TAAUtils.js` exports `computeHaltonOffsets`. The parity status records the unavailable renderer and shader routes.
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187
   has no rich-span API (`TextGeometry` is one string / one size;

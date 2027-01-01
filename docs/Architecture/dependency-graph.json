@@ -3,9 +3,9 @@
     "name": "fourjs-monorepo",
     "version": "0.0.0",
     "lastUpdated": "2027-01-01",
-    "totalFiles": 1549,
+    "totalFiles": 1538,
     "totalModules": 33,
-    "totalExports": 9956
+    "totalExports": 9924
   },
   "entryPoints": [
     {
@@ -23059,293 +23059,14 @@
         "workspaceDependencies": [],
         "exports": []
       },
-      "packages/fourjs/src/compat/addons/tsl/math/Bayer.ts": {
-        "description": "Evaluates a normalized 4x4 ordered Bayer matrix threshold in `[0, 15/16]`",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": ["float", "floor", "mod", "TslInput", "TslNode"]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["bayer16", "bayerDither"],
-        "functions": ["bayer16", "bayerDither"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts": {
-        "description": "Divergence-free 3D curl noise vector computed by finite differences over",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": [
-              "dot",
-              "floor",
-              "fract",
-              "mix",
-              "mod",
-              "sin",
-              "vec3",
-              "TslInput",
-              "TslNode"
-            ]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["permute", "snoise", "snoiseVec3", "curlNoise"],
-        "functions": ["permute", "snoise", "snoiseVec3", "curlNoise"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/math/voronoiNoise.ts": {
-        "description": "2D Voronoi cellular noise over a 3x3 neighborhood returning",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": [
-              "dot",
-              "float",
-              "floor",
-              "fract",
-              "length",
-              "lessThan",
-              "select",
-              "sin",
-              "vec2",
-              "vec3",
-              "vec4",
-              "TslInput",
-              "TslNode"
-            ]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["hash2d", "hash3d", "voronoi2d", "voronoi3d"],
-        "functions": ["hash2d", "hash3d", "voronoi2d", "voronoi3d"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts": {
-        "description": "Tiled directional shadow node splitting a directional light shadow frustum",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../lights.js",
-            "imports": ["DirectionalLight"]
-          },
-          {
-            "file": "../../../math.js",
-            "imports": ["Vector3"],
-            "typeOnly": true
-          },
-          {
-            "file": "../../../tsl.js",
-            "imports": ["float", "TslNode"]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["TileShadowNode"],
-        "classes": ["TileShadowNode"],
-        "interfaces": ["TileShadowNodeOptions", "ShadowTileDescriptor"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNodeHelper.ts": {
-        "description": "TileShadowNodeHelper module",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../basic.js",
-            "imports": ["MeshBasicMaterial"]
-          },
-          {
-            "file": "../../../geometry.js",
-            "imports": ["BoxGeometry"]
-          },
-          {
-            "file": "../../../mesh.js",
-            "imports": ["Mesh"]
-          },
-          {
-            "file": "../../../object3d.js",
-            "imports": ["Group"]
-          },
-          {
-            "file": "./TileShadowNode.js",
-            "imports": ["TileShadowNode"],
-            "typeOnly": true
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["TileShadowNodeHelper"],
-        "classes": ["TileShadowNodeHelper"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/utils/GroundedSkybox.ts": {
-        "description": "Computes a ground-projected environment lookup direction for a skybox dome",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": [
-              "float",
-              "max",
-              "normalize",
-              "vec3",
-              "TslInput",
-              "TslNode"
-            ]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["getGroundProjectedNormal"],
-        "functions": ["getGroundProjectedNormal"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts": {
-        "description": "Evaluates a bounded raymarch across a unit box `[-0.5, 0.5]^3`, accumulating",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": ["float", "vec3", "TslNode"]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["RaymarchingBox"],
-        "interfaces": ["RaymarchStepContext"],
-        "functions": ["RaymarchingBox"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/utils/RNoise.ts": {
-        "description": "Binds an analytic two-octave noise expression over `input` scaled by `scale`.",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": ["float", "TslInput", "TslNode"]
-          },
-          {
-            "file": "../math/curlNoise.js",
-            "imports": ["snoise"]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["bindAnalyticNoise"],
-        "functions": ["bindAnalyticNoise"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/utils/SoftParticles.ts": {
-        "description": "Computes a soft-particle depth fade factor in `[0, 1]` as a particle fragment",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": ["float", "max", "saturate", "TslInput", "TslNode"]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": ["softParticles"],
-        "functions": ["softParticles"]
-      },
-      "packages/fourjs/src/compat/addons/tsl/utils/SpecularHelpers.ts": {
-        "description": "SpecularHelpers module",
-        "externalDependencies": [],
-        "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": [
-              "abs",
-              "cos",
-              "cross",
-              "float",
-              "max",
-              "mix",
-              "normalize",
-              "oneMinus",
-              "pow2",
-              "pow4",
-              "reflect",
-              "saturate",
-              "sin",
-              "sqrt",
-              "vec3",
-              "TslInput",
-              "TslNode"
-            ]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": [
-          "ENV_RAY_LENGTH",
-          "ENV_RAY_LENGTH_THRESHOLD",
-          "D_GTR",
-          "F_Schlick",
-          "SmithG",
-          "GeometryTerm",
-          "equirectUvToDir",
-          "equirectDirPdf",
-          "getSpecularDominantFactor",
-          "ggxReflectionSample",
-          "misPowerHeuristic"
-        ],
-        "functions": [
-          "D_GTR",
-          "F_Schlick",
-          "SmithG",
-          "GeometryTerm",
-          "equirectUvToDir",
-          "equirectDirPdf",
-          "getSpecularDominantFactor",
-          "ggxReflectionSample",
-          "misPowerHeuristic"
-        ],
-        "constants": ["ENV_RAY_LENGTH", "ENV_RAY_LENGTH_THRESHOLD"]
-      },
       "packages/fourjs/src/compat/addons/tsl/utils/TAAUtils.ts": {
         "description": "TAAUtils module",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../../tsl.js",
-            "imports": [
-              "abs",
-              "clamp",
-              "float",
-              "max",
-              "saturate",
-              "TslInput",
-              "TslNode"
-            ]
-          }
-        ],
-        "workspaceDependencies": [],
-        "exports": [
-          "computeHaltonOffsets",
-          "clipAABB",
-          "flickerReduction",
-          "sampleCurrentDepth",
-          "samplePreviousDepth"
-        ],
-        "functions": [
-          "computeHaltonOffsets",
-          "clipAABB",
-          "flickerReduction",
-          "sampleCurrentDepth",
-          "samplePreviousDepth"
-        ]
-      },
-      "packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts": {
-        "description": "Coordinates node-material updates and uniform-group collection for the",
-        "externalDependencies": [],
-        "nodeDependencies": [],
         "internalDependencies": [],
         "workspaceDependencies": [],
-        "exports": ["WebGLNodesHandler"],
-        "classes": ["WebGLNodesHandler"],
-        "interfaces": ["WebGLNodesBuildResult"]
+        "exports": ["computeHaltonOffsets"],
+        "functions": ["computeHaltonOffsets"]
       },
       "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": {
         "description": "GaussianSplatUtils module",
@@ -79510,18 +79231,7 @@
           "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
           "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
           "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
-          "packages/fourjs/src/compat/addons/tsl/math/Bayer.ts",
-          "packages/fourjs/src/compat/addons/tsl/math/curlNoise.ts",
-          "packages/fourjs/src/compat/addons/tsl/math/voronoiNoise.ts",
-          "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts",
-          "packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNodeHelper.ts",
-          "packages/fourjs/src/compat/addons/tsl/utils/GroundedSkybox.ts",
-          "packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts",
-          "packages/fourjs/src/compat/addons/tsl/utils/RNoise.ts",
-          "packages/fourjs/src/compat/addons/tsl/utils/SoftParticles.ts",
-          "packages/fourjs/src/compat/addons/tsl/utils/SpecularHelpers.ts",
           "packages/fourjs/src/compat/addons/tsl/utils/TAAUtils.ts",
-          "packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts",
           "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
           "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
           "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
@@ -80632,18 +80342,18 @@
     ]
   },
   "statistics": {
-    "totalTypeScriptFiles": 1549,
+    "totalTypeScriptFiles": 1538,
     "totalModules": 33,
-    "totalLinesOfCode": 483780,
-    "totalExports": 9956,
-    "totalClasses": 856,
-    "totalInterfaces": 1846,
-    "totalFunctions": 2684,
+    "totalLinesOfCode": 483037,
+    "totalExports": 9924,
+    "totalClasses": 853,
+    "totalInterfaces": 1842,
+    "totalFunctions": 2657,
     "totalTypeGuards": 73,
     "totalEnums": 25,
-    "totalConstants": 1182,
+    "totalConstants": 1180,
     "totalReExports": 5256,
-    "totalTypeOnlyImports": 1468,
+    "totalTypeOnlyImports": 1466,
     "runtimeCircularDeps": 0,
     "typeOnlyCircularDeps": 17,
     "unusedFilesCount": 0,

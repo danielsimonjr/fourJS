@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 197
+- **Potentially unused exports**: 193
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 185
+  - **Referenced in their own module**: 181
   - **Not classified**: 0
 
 ## Caveats
@@ -134,9 +134,6 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts`: `SvgElementLike`
 - `packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts`: `GLSLToken`
 - `packages/fourjs/src/compat/addons/transpiler/Transpiler.ts`: `TranspilerDecoder`, `TranspilerEncoder`
-- `packages/fourjs/src/compat/addons/tsl/WebGLNodesHandler.ts`: `WebGLNodesBuildResult`
-- `packages/fourjs/src/compat/addons/tsl/shadows/TileShadowNode.ts`: `ShadowTileDescriptor`, `TileShadowNodeOptions`
-- `packages/fourjs/src/compat/addons/tsl/utils/Raymarching.ts`: `RaymarchStepContext`
 - `packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts`: `GaussianSplatGeometryInput`
 - `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts`: `NormalCompressionEncoding`
 - `packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts`: `CreateMeshletsOptions`, `MeshletResult`
