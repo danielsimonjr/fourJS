@@ -50,7 +50,7 @@
     "tools:deps": "repo-tools map . --out=docs/Architecture/repo-tools && prettier --write docs/Architecture/repo-tools",
     "tools:deps:full": "bun run tools:deps",
     "lint": "bun tools/lint.mjs",
-    "lint:test": "node --test tools/lint.test.mjs tools/workspace-packages.test.mjs",
+    "lint:test": "bun tools/check-changeset-packages.mjs && node --test tools/lint.test.mjs tools/workspace-packages.test.mjs tools/check-changeset-packages.test.mjs",
     "mechanism:build": "bunx vite build examples/mechanism",
     "particles-demo:build": "bunx vite build examples/particles-demo",
     "playground:build": "bunx vite build examples/physics-playground",
