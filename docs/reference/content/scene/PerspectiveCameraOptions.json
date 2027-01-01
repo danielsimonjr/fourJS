@@ -1,0 +1,44 @@
+{
+  "usage": "{ focus?, zoom?, filmGauge?, filmOffset?, fieldOfView?, aspect?, autoAspect?, near?, far? }",
+  "definition": "Configure the initial lens, clipping planes and surface aspect behavior of a perspective camera.",
+  "otherImports": [
+    "import type { PerspectiveCameraOptions } from '@danielsimonjr/fourjs/scene';",
+    "import type { PerspectiveCameraOptions } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The vertical `fieldOfView` uses radians. `aspect` gives the image width divided by height.",
+    "`focus`, `filmGauge`, and `filmOffset` default to `10`, `35`, and `0`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PerspectiveCamera, StereoCamera } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Pass vertical field of view and aspect options.",
+      "input": "const camera = new PerspectiveCamera({ fieldOfView: Math.PI / 2, aspect: 2 });\nconst result = [camera.fieldOfView, camera.aspect];\nassert.deepEqual(result, [1.5707963267948966,2]);\nconsole.log(result);",
+      "output": "[1.5707963267948966,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Inspect the default focus and film settings.",
+      "input": "const camera = new PerspectiveCamera();\nconst result = [camera.focus, camera.filmGauge, camera.filmOffset];\nassert.deepEqual(result, [10,35,0]);\nconsole.log(result);",
+      "output": "[10,35,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The stereo rig preserves the source's clipping planes.",
+      "input": "const camera = new PerspectiveCamera({ near: 2, far: 40 });\nconst rig = new StereoCamera();\nrig.update(camera);\nconst result = [rig.left.near, rig.right.far];\nassert.deepEqual(result, [2,40]);\nconsole.log(result);",
+      "output": "[2,40]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject zero magnification.",
+      "input": "assert.throws(() => new PerspectiveCamera({ zoom: 0 }), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["PerspectiveCamera", "StereoCameraOptions", "CameraViewOffset"]
+}

@@ -1,0 +1,42 @@
+{
+  "usage": "writeNormalMatrixOrIdentity(model, target, offset, columnStride)",
+  "definition": "Packs a column-major normal matrix into caller-owned storage and uses identity for absent or singular models.",
+  "details": [
+    "The normal matrix uses the inverse transpose of the linear part of the model.",
+    "Default storage consists of three contiguous columns of three elements each.",
+    "Offset and stride count elements. The function preserves padding between columns.",
+    "A null or singular model writes the identity matrix."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Pack a normal matrix for an invertible axis scale.",
+      "input": "import { Matrix4, writeNormalMatrixOrIdentity } from '@danielsimonjr/fourjs/math';\nconst target = new Float64Array(9);\nwriteNormalMatrixOrIdentity(new Matrix4().makeScale(2, 4, 8), target);\nconst diagonal = [target[0], target[4], target[8]];\nassert.deepEqual(diagonal, [0.5, 0.25, 0.125]);\nconsole.log(JSON.stringify(diagonal));",
+      "output": "[0.5,0.25,0.125]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Pack the identity with an offset and leave padding between columns.",
+      "input": "import { writeNormalMatrixOrIdentity } from '@danielsimonjr/fourjs/math';\nconst target = new Float32Array(13).fill(99);\nwriteNormalMatrixOrIdentity(null, target, 1, 4);\nconst values = Array.from(target);\nassert.deepEqual(values, [99, 1, 0, 0, 99, 0, 1, 0, 99, 0, 0, 1, 99]);\nconsole.log(JSON.stringify(values));",
+      "output": "[99,1,0,0,99,0,1,0,99,0,0,1,99]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare contiguous output with the normal matrix from Matrix3.",
+      "input": "import { Matrix3, Matrix4, writeNormalMatrixOrIdentity } from '@danielsimonjr/fourjs/math';\nconst model = new Matrix4().makeScale(1, 2, 4);\nconst target = new Float64Array(9);\nwriteNormalMatrixOrIdentity(model, target);\nconst entries = Array.from(target, (value) => value || 0);\nassert.deepEqual(entries, [1, 0, 0, 0, 0.5, 0, 0, 0, 0.25]);\nassert.deepEqual(entries, new Matrix3().getNormalMatrix(model).toArray().map((value) => value || 0));\nconsole.log(JSON.stringify(entries));",
+      "output": "[1,0,0,0,0.5,0,0,0,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A singular model writes identity to the destination.",
+      "input": "import { Matrix4, writeNormalMatrixOrIdentity } from '@danielsimonjr/fourjs/math';\nconst target = new Float64Array(9).fill(99);\nwriteNormalMatrixOrIdentity(new Matrix4().makeScale(1, 0, 1), target);\nconst values = Array.from(target);\nassert.deepEqual(values, [1, 0, 0, 0, 1, 0, 0, 0, 1]);\nconsole.log(JSON.stringify(values));",
+      "output": "[1,0,0,0,1,0,0,0,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Matrix3", "Matrix4", "Vector3"]
+}

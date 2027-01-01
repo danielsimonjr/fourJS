@@ -1,0 +1,44 @@
+{
+  "usage": "FourErrorOptions",
+  "definition": "`FourErrorOptions` specifies optional structured `context` metadata and an underlying `cause` passed to the `FourError` constructor.",
+  "otherImports": [
+    "import type { FourErrorOptions } from '@danielsimonjr/fourjs/core';",
+    "import type { FourErrorOptions } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`context?: Record<string, unknown>`: optional structured diagnostic fields assigned directly onto `error.context` when not `undefined`.",
+    "`cause?: unknown`: optional underlying error forwarded to the standard ES2022 `Error` constructor (`super(message, { cause })`) when not `undefined`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { FourError } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach both `context` and `cause` via `FourErrorOptions`.",
+      "input": "const root = new Error('network timeout');\nconst options = { context: { url: '/mesh.glb', retries: 3 }, cause: root };\nconst err = new FourError('ASSET_LOAD_FAILED', 'Failed to fetch mesh', options);\nassert.equal(err.cause, root);\nassert.deepEqual(err.context, { url: '/mesh.glb', retries: 3 });\nconsole.log(err.context.retries, err.cause.message);",
+      "output": "3 network timeout",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Pass only `context` or only `cause` when constructing a `FourError`.",
+      "input": "const ctxOnly = new FourError('INVALID_SCENE_GRAPH', 'Cycle detected', { context: { nodeId: 'n4' } });\nconst causeOnly = new FourError('SHADER_COMPILATION_FAILED', 'WGSL error', { cause: 'line 12' });\nassert.equal(ctxOnly.cause, undefined);\nassert.equal(ctxOnly.context.nodeId, 'n4');\nassert.equal(causeOnly.context, undefined);\nassert.equal(causeOnly.cause, 'line 12');\nconsole.log(ctxOnly.context.nodeId, causeOnly.cause);",
+      "output": "n4 line 12",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Omitting `cause` avoids defining an own `cause` property on the `FourError` instance.",
+      "input": "const withoutCause = new FourError('CONTEXT_LOST', 'Lost');\nconst withCause = new FourError('CONTEXT_LOST', 'Lost', { cause: null });\nassert.equal('cause' in withoutCause, false);\nassert.equal('cause' in withCause, true);\nassert.equal(withCause.cause, null);\nconsole.log('cause' in withoutCause, 'cause' in withCause);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`FourError` stores the `context` object reference as passed without cloning or freezing it.",
+      "input": "const ctx = { attempt: 1 };\nconst err = new FourError('PHYSICS_SOLVER_FAILED', 'Diverged', { context: ctx });\nctx.attempt = 2;\nassert.equal(err.context.attempt, 2);\nconsole.log(err.context.attempt);",
+      "output": "2",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["FourError", "FourErrorCode", "isFourError"]
+}

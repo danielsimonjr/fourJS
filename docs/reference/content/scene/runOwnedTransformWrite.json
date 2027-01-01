@@ -1,0 +1,51 @@
+{
+  "usage": "runOwnedTransformWrite(fn)",
+  "definition": "Calls `fn` in an owned transform-write scope and returns its result.",
+  "otherImports": [
+    "import { runOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+    "import { runOwnedTransformWrite } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "Call the helper after you check that the writer owns the transform.",
+    "Each call opens a scope and closes it in a `finally` block.",
+    "The helper closes the scope when the callback returns. A returned promise can settle later.",
+    "Inside the scope, `Transform.markDirty` skips the application-write warning. Transform writes still apply."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { isOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Return a value from the scope.",
+      "input": "const result = runOwnedTransformWrite(() => {\n  assert.equal(isOwnedTransformWrite(), true);\n  return 'applied';\n});\nassert.equal(result, 'applied');\nconsole.log(result);",
+      "executed": true,
+      "output": "applied"
+    },
+    {
+      "section": "Scope",
+      "description": "Keep the outer scope active after a nested callback.",
+      "input": "const result = runOwnedTransformWrite(() => {\n  const inner = runOwnedTransformWrite(() => isOwnedTransformWrite());\n  return [inner, isOwnedTransformWrite()];\n});\nassert.deepEqual(result, [true, true]);\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(JSON.stringify(result));",
+      "executed": true,
+      "output": "[true,true]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Restore the scope and propagate the callback error.",
+      "input": "const error = new Error('write failed');\nassert.throws(() => runOwnedTransformWrite(() => { throw error; }), (caught) => caught === error);\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Check the scope after a callback yields to a promise.",
+      "input": "const result = await runOwnedTransformWrite(async () => {\n  const before = isOwnedTransformWrite();\n  await Promise.resolve();\n  return [before, isOwnedTransformWrite()];\n});\nassert.deepEqual(result, [true, false]);\nconsole.log(JSON.stringify(result));",
+      "executed": true,
+      "output": "[true,false]"
+    }
+  ],
+  "seeAlso": [
+    "beginOwnedTransformWrite",
+    "endOwnedTransformWrite",
+    "isOwnedTransformWrite",
+    "TransformAuthority"
+  ]
+}

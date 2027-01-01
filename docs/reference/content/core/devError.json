@@ -1,0 +1,52 @@
+{
+  "usage": "devError(message, ...details)",
+  "definition": "`devError(message, ...details)` reports an error diagnostic when `DEV` is `true`.",
+  "otherImports": [
+    "import { devError } from '@danielsimonjr/fourjs/core';",
+    "import { devError } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The dispatcher sends level `\"error\"` and the message prefixed with `\"[fourJS] \"` to the installed handler. It calls `console.error` when the handler is `null`.",
+    "The dispatcher forwards each optional detail argument in order.",
+    "The function returns `undefined`. When `DEV` is `false`, it produces no diagnostic.",
+    "The dispatcher lets an exception from the installed callback propagate to the caller."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getDevConsoleFunction, setDevConsoleFunction, devLog } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Capture the error level and prefixed message.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  const result = devError('bad resource');\n  assert.deepEqual(received, [['error', '[fourJS] bad resource']]);\n  assert.equal(result, undefined);\n  console.log(received[0]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[\"error\",\"[fourJS] bad resource\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Forward an object and a string as separate detail arguments.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  const resource = { count: 3 };\n  devError('inspect', resource, 'mesh');\n  assert.equal(received[0][2], resource);\n  assert.deepEqual(received[0].slice(2), [{ count: 3 }, 'mesh']);\n  console.log(received[0].slice(2));\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[{\"count\":3},\"mesh\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Distinguish this diagnostic level from another level in the same handler.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devError('check');\n  devLog('other');\n  const levels = received.map(([level]) => level);\n  assert.deepEqual(levels, ['error', 'log']);\n  console.log(levels);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[\"error\",\"log\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A handler that throws passes its exception to the caller.",
+      "input": "const previous = getDevConsoleFunction();\nconst failure = new Error('handler failed');\nsetDevConsoleFunction(() => { throw failure; });\ntry {\n  assert.throws(() => devError('check'), error => error === failure);\n  console.log(failure.message);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "handler failed",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "DEV",
+    "DEV_WARNING_PREFIX",
+    "setDevConsoleFunction",
+    "devLog",
+    "devWarn"
+  ]
+}

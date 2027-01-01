@@ -1,0 +1,49 @@
+{
+  "usage": "DEFAULT_TRANSFORM_AUTHORITY",
+  "definition": "Supplies the `manual` authority assigned to a new node.",
+  "otherImports": [
+    "import { DEFAULT_TRANSFORM_AUTHORITY } from '@danielsimonjr/fourjs/scene';",
+    "import { DEFAULT_TRANSFORM_AUTHORITY } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "Manual authority assigns transform ownership to application code.",
+    "`Node` uses this value to initialize `transformAuthority`.",
+    "The application-write warning helper returns `false` for manual authority."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, TRANSFORM_AUTHORITIES, warnApplicationTransformWrite } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default authority.",
+      "input": "assert.equal(DEFAULT_TRANSFORM_AUTHORITY, 'manual');\nconsole.log(DEFAULT_TRANSFORM_AUTHORITY);",
+      "executed": true,
+      "output": "manual"
+    },
+    {
+      "section": "Scope",
+      "description": "Compare the default with a new node.",
+      "input": "const actual = new Node().transformAuthority;\nassert.equal(actual, DEFAULT_TRANSFORM_AUTHORITY);\nconsole.log(actual);",
+      "executed": true,
+      "output": "manual"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that the default is supported.",
+      "input": "const supported = TRANSFORM_AUTHORITIES.includes(DEFAULT_TRANSFORM_AUTHORITY);\nassert.equal(supported, true);\nconsole.log(supported);",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Check a new manual node with the warning helper.",
+      "input": "const warned = warnApplicationTransformWrite(new Node());\nassert.equal(warned, false);\nconsole.log(warned);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "TransformAuthority",
+    "TRANSFORM_AUTHORITIES",
+    "warnApplicationTransformWrite"
+  ]
+}
