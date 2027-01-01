@@ -165,7 +165,7 @@ and [Three.js r187 coverage](../R187-PARITY-STATUS.md) separately.
 
 These reports are generated locally and ignored by Git. Run `bun run docs:map`, `bun run graph` and `bun run graph:query` to create them.
 
-Use the tracked file inventory (`docs/Architecture/repo-tools/FILE_INVENTORY.md`) to locate a source file and see how the graph classifies the file.
+Use the generated file inventory (`docs/Architecture/repo-tools/FILE_INVENTORY.md`) to locate a source file and see how the graph classifies the file.
 Follow the dependency graph (`docs/Architecture/repo-tools/DEPENDENCY_GRAPH.md`) for imports and the layers (`docs/Architecture/repo-tools/dependency-layers.json`) for entry points.
 Check names against package export surfaces (`docs/Architecture/repo-tools/package-export-surfaces.json`) and the package manifest.
 Use the test import report (`docs/Architecture/repo-tools/TEST_COVERAGE.md`) to find tests that load an implementation.
