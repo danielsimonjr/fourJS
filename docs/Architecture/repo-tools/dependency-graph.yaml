@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4476
+  totalFiles: 4477
   totalModules: 6
-  totalExports: 14745
+  totalExports: 14746
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -11522,6 +11522,10 @@ modules:
         - node:path
         - node:url
       internalDependencies:
+        - file: tools/reference/expect-srgb-close.mjs
+          imports:
+            - expectSRGBClose
+          typeOnly: false
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
@@ -27291,6 +27295,10 @@ modules:
             - ColorRGB
             - "*"
           typeOnly: false
+        - file: tools/reference/expect-srgb-close.mjs
+          imports:
+            - expectSRGBClose
+          typeOnly: false
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
@@ -27369,6 +27377,10 @@ modules:
             - Matrix4
             - Spherical
             - Vector3
+          typeOnly: false
+        - file: tools/reference/expect-srgb-close.mjs
+          imports:
+            - expectSRGBClose
           typeOnly: false
         - file: tools/reference/recorded.mjs
           imports:
@@ -131551,6 +131563,13 @@ modules:
         - pack
         - toBase64
         - fromBase64
+    tools/reference/expect-srgb-close.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - expectSRGBClose
     tools/reference/inflate.mjs:
       externalDependencies: []
       nodeDependencies: []
@@ -131757,11 +131776,11 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4476
-  totalSourceFiles: 4476
+  totalTypeScriptFiles: 4477
+  totalSourceFiles: 4477
   totalModules: 6
-  totalLinesOfCode: 1161435
-  totalExports: 14745
+  totalLinesOfCode: 1161516
+  totalExports: 14746
   entryRoots: 118
   reachableFiles: 1545
   dormantFiles: 16
@@ -131779,7 +131798,7 @@ statistics:
   typeOnlyFilesInCycles: 29
   totalClasses: 883
   totalInterfaces: 2017
-  totalFunctions: 3769
+  totalFunctions: 3770
   totalTypeGuards: 78
   totalEnums: 25
   totalConstants: 2091

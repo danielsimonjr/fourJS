@@ -13,6 +13,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add 10 native-backed Three.js r187 add-on compatibility routes: `misc/Volume.js`, `misc/VolumeSlice.js`, `misc/MorphAnimMesh.js`, `misc/MorphBlendMesh.js`, `misc/TileCreasedNormalsPlugin.js`, `materials/WoodNodeMaterial.js`, `materials/LDrawConditionalLineMaterial.js`, `materials/LDrawConditionalLineNodeMaterial.js`, `utils/WebGLTextureUtils.js`, and `utils/WebGPUTextureUtils.js`.
 - The x-axis `VolumeSlice` samples z along the plane width and y along the height, so voxels match the rotated plane.
 
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.

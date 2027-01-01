@@ -2506,6 +2506,14 @@ function assertTrustedCiGate(definition) {
       "ci-gate may use only the GITHUB_TOKEN secret",
     );
 
+  // runs-on is evaluated by the runner as a label and never reaches a shell, so
+  // pull request head data there cannot become script. This exact expression only
+  // selects a GitHub-hosted runner for fork pull requests and the self-hosted
+  // a10-gate runner otherwise. Any other runs-on value that carries head data is
+  // still rejected.
+  const trustedForkRunsOn =
+    "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON('[\"self-hosted\",\"a10-gate\"]') }}";
+
   for (const { key, child, parent } of entries) {
     if (typeof child !== "string" || key === "workflow_run") continue;
     if (key === "run") {
@@ -2526,8 +2534,12 @@ function assertTrustedCiGate(definition) {
       const isConcurrency =
         parent === definition.concurrency ||
         jobs.some(([, details]) => parent === details.concurrency);
+      const isTrustedForkRunsOn =
+        key === "runs-on" &&
+        jobs.some(([, details]) => parent === details) &&
+        child.trim() === trustedForkRunsOn;
       assert.ok(
-        parentIsEnv || isConcurrency,
+        parentIsEnv || isConcurrency || isTrustedForkRunsOn,
         "ci-gate head data may reach scripts only through env: " + key,
       );
     }
@@ -2562,6 +2574,32 @@ function assertSafeTriggers(file, definition) {
 test("no workflow runs with the privileges of the base repository on pull request content", () => {
   for (const name of workflowNames)
     assertSafeTriggers(name + ".yml", workflow(name));
+});
+
+test("ci-gate rejects a runs-on that interpolates other pull request head data", () => {
+  const gate = workflow("ci-gate");
+  assert.doesNotThrow(() => assertTrustedCiGate(gate));
+  const jobName = Object.keys(gate.jobs)[0];
+  for (const runsOn of [
+    "${{ github.event.pull_request.head.ref }}",
+    "${{ github.event.pull_request.head.sha }}",
+    "${{ github.event.pull_request.head.repo.full_name }}",
+    // The trusted fork expression with extra head data appended is not the exact value.
+    gate.jobs[jobName]["runs-on"] +
+      "-${{ github.event.pull_request.head.ref }}",
+  ]) {
+    const definition = structuredClone(gate);
+    definition.jobs[jobName]["runs-on"] = runsOn;
+    assert.throws(
+      () => assertTrustedCiGate(definition),
+      {
+        name: "AssertionError",
+        message:
+          "ci-gate head data may reach scripts only through env: runs-on",
+      },
+      runsOn,
+    );
+  }
 });
 
 test("another workflow using workflow_run is rejected", () => {
