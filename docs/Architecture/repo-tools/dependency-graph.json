@@ -5,7 +5,7 @@
     "language": "typescript",
     "totalFiles": 4479,
     "totalModules": 6,
-    "totalExports": 14753
+    "totalExports": 14751
   },
   "modules": {
     "benchmarks": {
@@ -15759,6 +15759,8 @@
             "file": "packages/fourjs/src/compat/three.ts",
             "imports": [
               "BoxGeometry",
+              "BufferAttribute",
+              "BufferGeometry",
               "CapsuleGeometry",
               "Color",
               "ConeGeometry",
@@ -97259,26 +97261,15 @@
             "file": "packages/fourjs/src/compat/texture.ts",
             "imports": ["DataTexture"],
             "typeOnly": true
-          },
-          {
-            "file": "packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts",
-            "imports": ["RectAreaLightUniformsLib"],
-            "typeOnly": false
           }
         ],
-        "exports": ["RectAreaLightTextures", "RectAreaLightTexturesLib"]
+        "exports": ["RectAreaLightTexturesLib"]
       },
       "packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts": {
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "packages/fourjs/src/compat/texture.ts",
-            "imports": ["DataTexture", "LinearFilter", "ClampToEdgeWrapping"],
-            "typeOnly": false
-          }
-        ],
-        "exports": ["RectAreaLightUniforms", "RectAreaLightUniformsLib"]
+        "internalDependencies": [],
+        "exports": ["RectAreaLightUniformsLib"]
       },
       "packages/fourjs/src/compat/addons/lights/SunLight.ts": {
         "externalDependencies": [],
@@ -155028,8 +155019,8 @@
     "totalTypeScriptFiles": 4479,
     "totalSourceFiles": 4479,
     "totalModules": 6,
-    "totalLinesOfCode": 1161578,
-    "totalExports": 14753,
+    "totalLinesOfCode": 1161688,
+    "totalExports": 14751,
     "entryRoots": 120,
     "reachableFiles": 1547,
     "dormantFiles": 16,
@@ -155039,14 +155030,14 @@
     "typeOnlyCircularDeps": 23,
     "totalTypeOnlyImports": 2247,
     "noImporterFileCount": 12,
-    "unusedExportsCount": 205,
+    "unusedExportsCount": 203,
     "circularDepsTruncated": false,
     "runtimeCyclicComponents": 0,
     "typeOnlyCyclicComponents": 12,
     "runtimeFilesInCycles": 0,
     "typeOnlyFilesInCycles": 27,
     "totalClasses": 886,
-    "totalInterfaces": 2022,
+    "totalInterfaces": 2020,
     "totalFunctions": 3770,
     "totalTypeGuards": 78,
     "totalEnums": 25,

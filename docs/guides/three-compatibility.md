@@ -78,6 +78,10 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/webxr/XRButton.js`                    | `./compat/addons/webxr/XRButton.js`                    |
 | `three/addons/webxr/Text2D.js`                      | `./compat/addons/webxr/Text2D.js`                      |
 
+`RectAreaLightUniformsLib.init()` and `RectAreaLightTexturesLib.init()` succeed but create nothing, because fourJS area lights need no LTC table. Each `RectAreaLightTexturesLib.LTC_*` texture throws an error when it is read.
+
+`RapierPhysics` uses the exact triangles of a plain `BufferGeometry`. It also supports box, sphere, icosahedron, cylinder, capsule and cone geometries. For any other geometry type it logs an error and adds no body.
+
 On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 48 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene

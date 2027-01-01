@@ -22469,7 +22469,7 @@
         "interfaces": ["InteractionCanvas"]
       },
       "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts": {
-        "description": "LightProbeGrid module",
+        "description": "Dispatches the `dispose` event. The grid stays in its parent and keeps its",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22572,7 +22572,7 @@
         ]
       },
       "packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts": {
-        "description": "Compatibility initializer for WebGPU/node `RectAreaLight` LTC textures.",
+        "description": "Compatibility entry for the r187 `RectAreaLight` lookup textures.",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
@@ -22580,31 +22580,20 @@
             "file": "../../texture.js",
             "imports": ["DataTexture"],
             "typeOnly": true
-          },
-          {
-            "file": "./RectAreaLightUniformsLib.js",
-            "imports": ["RectAreaLightUniformsLib"]
           }
         ],
         "workspaceDependencies": [],
         "exports": ["RectAreaLightTexturesLib"],
-        "classes": ["RectAreaLightTexturesLib"],
-        "interfaces": ["RectAreaLightTextures"]
+        "classes": ["RectAreaLightTexturesLib"]
       },
       "packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts": {
-        "description": "Compatibility initializer for `RectAreaLight` LTC shader tables.",
+        "description": "Compatibility entry for the r187 `RectAreaLight` uniform setup.",
         "externalDependencies": [],
         "nodeDependencies": [],
-        "internalDependencies": [
-          {
-            "file": "../../texture.js",
-            "imports": ["DataTexture", "LinearFilter", "ClampToEdgeWrapping"]
-          }
-        ],
+        "internalDependencies": [],
         "workspaceDependencies": [],
         "exports": ["RectAreaLightUniformsLib"],
-        "classes": ["RectAreaLightUniformsLib"],
-        "interfaces": ["RectAreaLightUniforms"]
+        "classes": ["RectAreaLightUniformsLib"]
       },
       "packages/fourjs/src/compat/addons/lights/SunLight.ts": {
         "description": "SunLight module",
@@ -23110,7 +23099,7 @@
         "classes": ["GaussianSplat"]
       },
       "packages/fourjs/src/compat/addons/physics/RapierPhysics.ts": {
-        "description": "Initializes a 3D Rapier physics simulation backed natively by",
+        "description": "Registers a mesh with the collider of its geometry and optional",
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [

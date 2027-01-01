@@ -10798,7 +10798,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts` - LightProbeGrid module
+### `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts` - Dispatches the `dispose` event. The grid stays in its parent and keeps its
 
 **Workspace Dependencies:**
 
@@ -10870,34 +10870,25 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts` - Compatibility initializer for WebGPU/node `RectAreaLight` LTC textures.
+### `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts` - Compatibility entry for the r187 `RectAreaLight` lookup textures.
 
 **Internal Dependencies:**
 
-| File                            | Imports                    | Type               |
-| ------------------------------- | -------------------------- | ------------------ |
-| `../../texture.js`              | `DataTexture`              | Import (type-only) |
-| `./RectAreaLightUniformsLib.js` | `RectAreaLightUniformsLib` | Import             |
+| File               | Imports       | Type               |
+| ------------------ | ------------- | ------------------ |
+| `../../texture.js` | `DataTexture` | Import (type-only) |
 
 **Exports:**
 
 - Classes: `RectAreaLightTexturesLib`
-- Interfaces: `RectAreaLightTextures`
 
 ---
 
-### `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts` - Compatibility initializer for `RectAreaLight` LTC shader tables.
-
-**Internal Dependencies:**
-
-| File               | Imports                                          | Type   |
-| ------------------ | ------------------------------------------------ | ------ |
-| `../../texture.js` | `DataTexture, LinearFilter, ClampToEdgeWrapping` | Import |
+### `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts` - Compatibility entry for the r187 `RectAreaLight` uniform setup.
 
 **Exports:**
 
 - Classes: `RectAreaLightUniformsLib`
-- Interfaces: `RectAreaLightUniforms`
 
 ---
 
@@ -11213,7 +11204,7 @@ The codebase is organized into the following modules:
 
 ---
 
-### `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts` - Initializes a 3D Rapier physics simulation backed natively by
+### `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts` - Registers a mesh with the collider of its geometry and optional
 
 **Workspace Dependencies:**
 
@@ -34041,11 +34032,11 @@ graph TD
 | --------------------------- | ------- |
 | Total Source Files          | 4479    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1161578 |
-| Total Exports               | 14753   |
+| Total Lines of Code         | 1161688 |
+| Total Exports               | 14751   |
 | Total Re-exports            | 5335    |
 | Total Classes               | 886     |
-| Total Interfaces            | 2022    |
+| Total Interfaces            | 2020    |
 | Total Functions             | 3770    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |

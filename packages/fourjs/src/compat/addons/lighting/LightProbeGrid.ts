@@ -113,7 +113,10 @@ export class LightProbeGrid extends Object3D {
     await bakeLightProbeGrid(nativeRenderer, nativeScene, this.native, options);
   }
 
-  /** Releases scene-graph resources held by this probe grid. */
+  /**
+   * Dispatches the `dispose` event. The grid stays in its parent and keeps its
+   * coefficients, because both are plain memory that the collector reclaims.
+   */
   override dispose(): void {
     super.dispose();
   }

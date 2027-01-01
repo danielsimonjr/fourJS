@@ -5072,7 +5072,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 121
+      "loc": 124
     },
     {
       "file": "packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts",
@@ -5100,14 +5100,14 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 29
+      "loc": 43
     },
     {
       "file": "packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 77
+      "loc": 13
     },
     {
       "file": "packages/fourjs/src/compat/addons/lights/SunLight.ts",
@@ -5212,7 +5212,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 286
+      "loc": 336
     },
     {
       "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",

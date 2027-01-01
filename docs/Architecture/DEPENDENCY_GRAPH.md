@@ -10589,7 +10589,7 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts` - LightProbeGrid module
+### `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts` - Dispatches the `dispose` event. The grid stays in its parent and keeps its
 
 **Workspace Dependencies:**
 
@@ -10661,34 +10661,25 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts` - Compatibility initializer for WebGPU/node `RectAreaLight` LTC textures.
+### `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts` - Compatibility entry for the r187 `RectAreaLight` lookup textures.
 
 **Internal Dependencies:**
 
-| File                            | Imports                    | Type               |
-| ------------------------------- | -------------------------- | ------------------ |
-| `../../texture.js`              | `DataTexture`              | Import (type-only) |
-| `./RectAreaLightUniformsLib.js` | `RectAreaLightUniformsLib` | Import             |
+| File               | Imports       | Type               |
+| ------------------ | ------------- | ------------------ |
+| `../../texture.js` | `DataTexture` | Import (type-only) |
 
 **Exports:**
 
 - Classes: `RectAreaLightTexturesLib`
-- Interfaces: `RectAreaLightTextures`
 
 ---
 
-### `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts` - Compatibility initializer for `RectAreaLight` LTC shader tables.
-
-**Internal Dependencies:**
-
-| File               | Imports                                          | Type   |
-| ------------------ | ------------------------------------------------ | ------ |
-| `../../texture.js` | `DataTexture, LinearFilter, ClampToEdgeWrapping` | Import |
+### `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts` - Compatibility entry for the r187 `RectAreaLight` uniform setup.
 
 **Exports:**
 
 - Classes: `RectAreaLightUniformsLib`
-- Interfaces: `RectAreaLightUniforms`
 
 ---
 
@@ -11004,7 +10995,7 @@ graph LR
 
 ---
 
-### `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts` - Initializes a 3D Rapier physics simulation backed natively by
+### `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts` - Registers a mesh with the collider of its geometry and optional
 
 **Workspace Dependencies:**
 
@@ -31889,11 +31880,11 @@ graph TD
 | ----------------------- | ------ |
 | Total TypeScript Files  | 1549   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 483914 |
+| Total Lines of Code     | 483917 |
 | Total Exports           | 9936   |
 | Total Re-exports        | 5256   |
 | Total Classes           | 863    |
-| Total Interfaces        | 1849   |
+| Total Interfaces        | 1847   |
 | Total Functions         | 2659   |
 | Total Type Guards       | 73     |
 | Total Enums             | 25     |

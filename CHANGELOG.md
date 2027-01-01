@@ -11,6 +11,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Compatibility lighting, Rapier physics, and HTML interaction add-ons
 
 - Add 12 native-backed Three.js r187 add-on compatibility routes: `interaction/InteractionManager.js`, `lighting/LightProbeGrid.js`, `lighting/LightProbeGridWebGL.js`, `lighting/LightProbeGridUtils.js`, `helpers/LightProbeGridHelper.js`, `helpers/LightProbeGridHelperWebGL.js`, `lights/RectAreaLightUniformsLib.js`, `lights/RectAreaLightTexturesLib.js`, `lights/SunLight.js`, `lights/SunLightShadow.js`, `physics/RapierPhysics.js`, and `helpers/RapierHelper.js`.
+- `RectAreaLightUniformsLib.init()` and `RectAreaLightTexturesLib.init()` succeed but create nothing, because fourJS area lights need no LTC table. Each `RectAreaLightTexturesLib.LTC_*` texture throws an error when it is read.
+- `RapierPhysics` uses the exact triangles of a plain `BufferGeometry`. It also supports box, sphere, icosahedron, cylinder, capsule and cone geometries. For any other geometry type it logs an error and adds no body.
+
+### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
+
+- `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.
 
 ### 2026-12-31 — Relative tolerance for sRGB reference comparisons
 

@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { HTMLTexture } from "@fourjs/render";
 import {
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   CapsuleGeometry,
   Color,
   ConeGeometry,
@@ -31,6 +33,16 @@ import { SunLight } from "../src/compat/addons/lights/SunLight.js";
 import { SunLightShadow } from "../src/compat/addons/lights/SunLightShadow.js";
 import { RapierPhysics } from "../src/compat/addons/physics/RapierPhysics.js";
 import { RapierHelper } from "../src/compat/addons/helpers/RapierHelper.js";
+
+/** Distance from y = 10 down to the first collider below `(x, z)`. */
+function dropDistance(physics, x, z) {
+  const hits = physics.world.raycast({
+    origin: { x, y: 10, z },
+    direction: { x: 0, y: -1, z: 0 },
+    maxDistance: 20,
+  });
+  return hits[0]?.distance;
+}
 
 describe("compat lighting, physics, and interaction add-ons", () => {
   it("projects HTMLTexture meshes onto CSS viewport via InteractionManager", () => {
@@ -175,18 +187,106 @@ describe("compat lighting, physics, and interaction add-ons", () => {
     sun.dispose();
   });
 
-  it("initializes RectAreaLightUniformsLib and RectAreaLightTexturesLib idempotently", () => {
-    const uniformsFirst = RectAreaLightUniformsLib.init();
-    const uniformsSecond = RectAreaLightUniformsLib.init();
-    expect(uniformsFirst).toBe(uniformsSecond);
-    expect(uniformsFirst.LTC_FLOAT_1.width).toBe(64);
-    expect(uniformsFirst.LTC_FLOAT_2.height).toBe(64);
+  it("accepts the area-light setup calls and refuses to hand out LTC tables", () => {
+    expect(RectAreaLightUniformsLib.init()).toBeUndefined();
+    const textures = RectAreaLightTexturesLib.init();
+    expect(textures).toBe(RectAreaLightTexturesLib);
+    for (const name of [
+      "LTC_HALF_1",
+      "LTC_HALF_2",
+      "LTC_FLOAT_1",
+      "LTC_FLOAT_2",
+    ])
+      expect(() => textures[name]).toThrow(`${name} is not available`);
+  });
 
-    const texturesFirst = RectAreaLightTexturesLib.init();
-    const texturesSecond = RectAreaLightTexturesLib.init();
-    expect(texturesFirst).toBe(texturesSecond);
-    expect(texturesFirst.LTC_1).toBeDefined();
-    expect(texturesFirst.LTC_2).toBeDefined();
+  it("dispatches dispose from a probe grid and leaves it attached", () => {
+    const scene = new Scene();
+    const grid = new LightProbeGrid(1, 1, 1, 1, 1, 1);
+    scene.add(grid);
+    let disposed = 0;
+    grid.addEventListener("dispose", () => disposed++);
+    grid.dispose();
+    expect(disposed).toBe(1);
+    expect(grid.parent).toBe(scene);
+    expect(grid.coefficients.length).toBe(27);
+  });
+
+  it("collides with the exact triangles of a BufferGeometry", async () => {
+    const physics = await RapierPhysics();
+    // One triangle, far from the origin, covering half of its bounds.
+    const geometry = new BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new BufferAttribute(new Float32Array([10, 1, 0, 10, 1, 4, 14, 1, 0]), 3),
+    );
+    const mesh = new Mesh(geometry, new MeshBasicMaterial());
+    mesh.scale.set(2, 1, 1);
+    physics.addMesh(mesh);
+    physics.step(1 / 60);
+    const distance = dropDistance(physics, 21, 1);
+    expect(distance).toBeCloseTo(9, 4);
+    // Inside the bounds but outside the triangle.
+    expect(dropDistance(physics, 27, 3.5)).toBeUndefined();
+    physics.dispose();
+  });
+
+  it("reports an unsupported geometry and adds no body", async () => {
+    const physics = await RapierPhysics();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const plane = new Mesh(new PlaneGeometry(2, 2), new MeshBasicMaterial());
+    physics.addMesh(plane, 1);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining("Unsupported geometry type: PlaneGeometry"),
+    );
+    expect(physics.bodies.size).toBe(0);
+    expect(plane.native.transformAuthority).not.toBe("physics");
+    error.mockRestore();
+    physics.dispose();
+  });
+
+  it("uses the capsule height and the r187 height-field axis order", async () => {
+    const physics = await RapierPhysics();
+    const capsule = new Mesh(
+      new CapsuleGeometry(0.5, 4, 4, 8),
+      new MeshBasicMaterial(),
+    );
+    capsule.position.set(20, 0, 0);
+    physics.addMesh(capsule);
+    const terrain = new Mesh(new PlaneGeometry(4, 4), new MeshBasicMaterial());
+    // width 2, depth 1: three samples along Z for each of two X columns.
+    physics.addHeightfield(
+      terrain,
+      2,
+      1,
+      [0, 1, 2, 0, 1, 2],
+      new Vector3(4, 1, 4),
+    );
+    physics.step(1 / 60);
+    // Half height 2 plus radius 0.5.
+    expect(dropDistance(physics, 20, 0)).toBeCloseTo(7.5, 4);
+    for (const x of [-1, 1])
+      expect(dropDistance(physics, x, 1)).toBeCloseTo(8.5, 4);
+    physics.dispose();
+  });
+
+  it("clears velocity on a teleport and rejects instance indices", async () => {
+    const physics = await RapierPhysics();
+    const ball = new Mesh(new SphereGeometry(0.5), new MeshBasicMaterial());
+    physics.addMesh(ball, 1);
+    physics.setMeshVelocity(ball, new Vector3(30, 0, 0));
+    physics.step(1 / 60);
+    expect(ball.position.x).toBeGreaterThan(0.4);
+    physics.setMeshPosition(ball, new Vector3(5, 0, 0));
+    physics.step(1 / 60);
+    expect(ball.position.x).toBeCloseTo(5, 5);
+    expect(() => physics.setMeshPosition(ball, new Vector3(), 1)).toThrow(
+      RangeError,
+    );
+    expect(() => physics.setMeshVelocity(ball, new Vector3(), 2)).toThrow(
+      RangeError,
+    );
+    physics.dispose();
   });
 
   it("simulates rigid bodies with native RapierPhysics and renders wireframes via RapierHelper", async () => {
@@ -232,12 +332,10 @@ describe("compat lighting, physics, and interaction add-ons", () => {
       new MeshBasicMaterial(),
     );
     const cone = new Mesh(new ConeGeometry(0.4, 1, 8), new MeshBasicMaterial());
-    const plane = new Mesh(new PlaneGeometry(2, 2), new MeshBasicMaterial());
     const terrain = new Mesh(new PlaneGeometry(4, 4), new MeshBasicMaterial());
     physics.addMesh(cyl, 1, 0.2);
     physics.addMesh(cap, 1, 0.2);
     physics.addMesh(cone, 1, 0.2);
-    physics.addMesh(plane, 0);
     physics.addHeightfield(
       terrain,
       1,

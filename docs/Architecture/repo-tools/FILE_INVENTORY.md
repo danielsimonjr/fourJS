@@ -885,12 +885,12 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/helpers/LightProbeGridHelperWebGL.ts` | fourJS                 | src        | build-entry |     6 |
 | `packages/fourjs/src/compat/addons/helpers/RapierHelper.ts`              | fourJS                 | src        | build-entry |    73 |
 | `packages/fourjs/src/compat/addons/interaction/InteractionManager.ts`    | fourJS                 | src        | build-entry |    60 |
-| `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts`           | fourJS                 | src        | build-entry |   120 |
+| `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts`           | fourJS                 | src        | build-entry |   123 |
 | `packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts`      | fourJS                 | src        | build-entry |    59 |
 | `packages/fourjs/src/compat/addons/lighting/LightProbeGridWebGL.ts`      | fourJS                 | src        | build-entry |     6 |
 | `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`        | fourJS                 | src        | build-entry |   296 |
-| `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts`   | fourJS                 | src        | build-entry |    28 |
-| `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts`   | fourJS                 | src        | build-entry |    76 |
+| `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts`   | fourJS                 | src        | build-entry |    42 |
+| `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts`   | fourJS                 | src        | build-entry |    12 |
 | `packages/fourjs/src/compat/addons/lights/SunLight.ts`                   | fourJS                 | src        | build-entry |    41 |
 | `packages/fourjs/src/compat/addons/lights/SunLightShadow.ts`             | fourJS                 | src        | build-entry |    80 |
 | `packages/fourjs/src/compat/addons/loaders/GLTFLoader.ts`                | fourJS                 | src        | build-entry |   218 |
@@ -905,7 +905,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`                 | fourJS                 | src        | build-entry |    18 |
 | `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`          | fourJS                 | src        | build-entry |   277 |
 | `packages/fourjs/src/compat/addons/objects/GaussianSplat.ts`             | fourJS                 | src        | build-entry |   133 |
-| `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts`             | fourJS                 | src        | build-entry |   285 |
+| `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts`             | fourJS                 | src        | build-entry |   335 |
 | `packages/fourjs/src/compat/addons/renderers/Projector.ts`               | fourJS                 | src        | build-entry |   196 |
 | `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts`             | fourJS                 | src        | build-entry |   206 |
 | `packages/fourjs/src/compat/addons/textures/FlakesTexture.ts`            | fourJS                 | src        | build-entry |   160 |
@@ -1264,7 +1264,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-interpolants.test.mjs`                     | fourJS                 | tests      | test        |   430 |
 | `packages/fourjs/tests/compat-json-loaders.test.mjs`                     | fourJS                 | tests      | test        |   251 |
 | `packages/fourjs/tests/compat-light-resources.test.mjs`                  | fourJS                 | tests      | test        |   176 |
-| `packages/fourjs/tests/compat-lighting-physics-interaction.test.mjs`     | fourJS                 | tests      | test        |   262 |
+| `packages/fourjs/tests/compat-lighting-physics-interaction.test.mjs`     | fourJS                 | tests      | test        |   369 |
 | `packages/fourjs/tests/compat-lights.test.mjs`                           | fourJS                 | tests      | test        |   202 |
 | `packages/fourjs/tests/compat-loader-utils.test.mjs`                     | fourJS                 | tests      | test        |   104 |
 | `packages/fourjs/tests/compat-loading.test.mjs`                          | fourJS                 | tests      | test        |   353 |

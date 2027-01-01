@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 205
+- **Potentially unused exports**: 203
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 193
+  - **Referenced in their own module**: 191
   - **Not classified**: 0
 
 ## Caveats
@@ -133,8 +133,6 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts`: `LightProbeRendererInput`, `LightProbeSceneInput`
 - `packages/fourjs/src/compat/addons/lighting/LightProbeGridUtils.ts`: `ReplacedSunLightEntry`
 - `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`: `CubeFaceImage`, `CubePixelReader`, `CubeRenderTargetLike`, `CubeTextureLike`
-- `packages/fourjs/src/compat/addons/lights/RectAreaLightTexturesLib.ts`: `RectAreaLightTextures`
-- `packages/fourjs/src/compat/addons/lights/RectAreaLightUniformsLib.ts`: `RectAreaLightUniforms`
 - `packages/fourjs/src/compat/addons/lights/SunLightShadow.ts`: `SunLightShadowTarget`
 - `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
 - `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts`: `MeshPhysicsUserData`, `PhysicsMesh`

@@ -191,7 +191,7 @@ export async function lightingAndPhysics(canvas: HTMLCanvasElement) {
   scene.add(grid, gridHelper, sun, sun.target);
   const swapped = replaceSunLights(scene);
   restoreSunLights(swapped);
-  const ltcUniforms = RectAreaLightUniformsLib.init();
+  RectAreaLightUniformsLib.init();
   const ltcTextures = RectAreaLightTexturesLib.init();
   const physics = await RapierPhysics();
   physics.addScene(scene);
@@ -200,7 +200,6 @@ export async function lightingAndPhysics(canvas: HTMLCanvasElement) {
   return {
     interaction,
     gridHelperWebGL,
-    ltcUniforms,
     ltcTextures,
     physics,
     physicsHelper,

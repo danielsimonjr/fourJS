@@ -29,9 +29,19 @@ export interface RapierPhysicsController {
   readonly bodies: ReadonlySet<Node>;
   /** Registers every mesh in `scene` that declares `userData.physics`. */
   addScene(scene: Object3D): void;
-  /** Registers a mesh with an inferred collider shape and optional mass/restitution. */
+  /**
+   * Registers a mesh with the collider of its geometry and optional
+   * mass/restitution. Box, sphere, icosahedron, cylinder, capsule and cone
+   * geometries use the matching solid. A plain `BufferGeometry` uses its exact
+   * triangles. For any other geometry type this method logs an error and adds
+   * no body, as r187 does.
+   */
   addMesh(mesh: PhysicsMesh, mass?: number, restitution?: number): void;
-  /** Registers a static height-field collider attached to `mesh`. */
+  /**
+   * Registers a static height-field collider attached to `mesh`. As in r187,
+   * `heights` holds `(width + 1) * (depth + 1)` samples and the first
+   * `width + 1` of them run along local Z.
+   */
   addHeightfield(
     mesh: PhysicsMesh,
     width: number,
@@ -39,13 +49,19 @@ export interface RapierPhysicsController {
     heights: ArrayLike<number>,
     scale: { readonly x: number; readonly y: number; readonly z: number },
   ): void;
-  /** Teleports a registered mesh to `position`. */
+  /**
+   * Teleports a registered mesh to `position` and clears its velocity. Throws a
+   * `RangeError` for an `index` other than 0, because a mesh owns one body.
+   */
   setMeshPosition(
     mesh: PhysicsMesh,
     position: { readonly x: number; readonly y: number; readonly z: number },
     index?: number,
   ): void;
-  /** Sets the linear velocity of a registered dynamic mesh. */
+  /**
+   * Sets the linear velocity of a registered dynamic mesh. Throws a
+   * `RangeError` for an `index` other than 0, because a mesh owns one body.
+   */
   setMeshVelocity(
     mesh: PhysicsMesh,
     velocity: { readonly x: number; readonly y: number; readonly z: number },
@@ -63,7 +79,34 @@ function positive(value: unknown, fallback: number): number {
     : fallback;
 }
 
-function inferCollisionShape(mesh: PhysicsMesh): CollisionShape {
+function requireFirstInstance(index: number): void {
+  if (index !== 0)
+    throw new RangeError(
+      `Instance ${String(index)} does not exist. Instanced physics bodies are not supported.`,
+    );
+}
+
+/** The triangles of a mesh in its scaled local frame. */
+function triangleMeshShape(mesh: PhysicsMesh): CollisionShape {
+  const { positions, indices } = mesh.geometry.native;
+  const vertices: NativeVector3[] = [];
+  for (let i = 0; i + 2 < positions.length; i += 3)
+    vertices.push(
+      new NativeVector3(
+        positions[i] * mesh.scale.x,
+        positions[i + 1] * mesh.scale.y,
+        positions[i + 2] * mesh.scale.z,
+      ),
+    );
+  return {
+    type: "triangle-mesh",
+    vertices,
+    indices: indices ? Array.from(indices) : vertices.map((_, i) => i),
+  };
+}
+
+/** The collider of a mesh, or `null` for an unsupported geometry type. */
+function inferCollisionShape(mesh: PhysicsMesh): CollisionShape | null {
   const geometry = mesh.geometry;
   const params = geometry.parameters;
   const sx = Math.max(1e-3, Math.abs(mesh.scale.x));
@@ -99,7 +142,7 @@ function inferCollisionShape(mesh: PhysicsMesh): CollisionShape {
       return {
         type: "capsule",
         radius: positive(params.radius, 0.5) * Math.max(sx, sz),
-        halfHeight: positive(params.length, 1) * 0.5 * sy,
+        halfHeight: positive(params.height, 1) * 0.5 * sy,
       };
     case "ConeGeometry":
       return {
@@ -107,16 +150,10 @@ function inferCollisionShape(mesh: PhysicsMesh): CollisionShape {
         radius: positive(params.radius, 0.5) * Math.max(sx, sz),
         halfHeight: positive(params.height, 1) * 0.5 * sy,
       };
-    default: {
-      const bounds = geometry.native.bounds;
-      const hx = Math.max(1e-3, (bounds.max.x - bounds.min.x) * 0.5 * sx);
-      const hy = Math.max(1e-3, (bounds.max.y - bounds.min.y) * 0.5 * sy);
-      const hz = Math.max(1e-3, (bounds.max.z - bounds.min.z) * 0.5 * sz);
-      return {
-        type: "box",
-        halfExtents: new NativeVector3(hx, hy, hz),
-      };
-    }
+    case "BufferGeometry":
+      return triangleMeshShape(mesh);
+    default:
+      return null;
   }
 }
 
@@ -184,7 +221,14 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
   }
 
   function addMesh(mesh: PhysicsMesh, mass = 0, restitution = 0): void {
-    registerBody(mesh, inferCollisionShape(mesh), mass, restitution);
+    const shape = inferCollisionShape(mesh);
+    if (shape === null) {
+      console.error(
+        `RapierPhysics: Unsupported geometry type: ${mesh.geometry.type}. No body was added. Use a BufferGeometry to collide with the exact triangles.`,
+      );
+      return;
+    }
+    registerBody(mesh, shape, mass, restitution);
   }
 
   function addScene(scene: Object3D): void {
@@ -214,8 +258,8 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
       mesh,
       {
         type: "height-field",
-        rows: depth + 1,
-        columns: width + 1,
+        rows: width + 1,
+        columns: depth + 1,
         heights: Array.from(heights),
         scale: new NativeVector3(scale.x, scale.y, scale.z),
       },
@@ -228,21 +272,27 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
     mesh: PhysicsMesh,
     position:
       Vector3 | { readonly x: number; readonly y: number; readonly z: number },
-    _index?: number,
+    index = 0,
   ): void {
+    requireFirstInstance(index);
     if (!bodies.has(mesh.native)) return;
     world.teleport(
       mesh.native,
       new NativeVector3(position.x, position.y, position.z),
     );
+    if (previousAuthority.has(mesh.native)) {
+      world.setLinearVelocity(mesh.native, new NativeVector3());
+      world.setAngularVelocity(mesh.native, new NativeVector3());
+    }
   }
 
   function setMeshVelocity(
     mesh: PhysicsMesh,
     velocity:
       Vector3 | { readonly x: number; readonly y: number; readonly z: number },
-    _index?: number,
+    index = 0,
   ): void {
+    requireFirstInstance(index);
     if (!bodies.has(mesh.native)) return;
     world.setLinearVelocity(
       mesh.native,
