@@ -1,0 +1,48 @@
+{
+  "usage": "getDevConsoleFunction()",
+  "definition": "`getDevConsoleFunction()` returns the current core diagnostic handler or `null` while diagnostics use the host console.",
+  "otherImports": [
+    "import { getDevConsoleFunction } from 'fourJS/core';",
+    "import { getDevConsoleFunction } from '@fourjs/core';"
+  ],
+  "details": [
+    "The initial handler is `null`.",
+    "The getter returns the stored callback itself. Use `setDevConsoleFunction` to replace the callback or restore the default route."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { setDevConsoleFunction, devWarn } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the initial diagnostic route.",
+      "input": "assert.equal(getDevConsoleFunction(), null);\nconsole.log(getDevConsoleFunction());",
+      "output": "null",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Retrieve the exact function installed by the setter.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nconst handler = (...args) => received.push(args);\nsetDevConsoleFunction(handler);\ntry {\n  const installed = getDevConsoleFunction();\n  assert.equal(installed, handler);\n  devWarn('check');\n  assert.equal(received[0][1], '[fourJS] check');\n  console.log(installed === handler);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Save a handler, replace it temporarily, then restore it.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  const saved = getDevConsoleFunction();\n  setDevConsoleFunction(() => {});\n  assert.notEqual(getDevConsoleFunction(), saved);\n  setDevConsoleFunction(saved);\n  devWarn('restored');\n  assert.equal(received[0][1], '[fourJS] restored');\n  console.log(received[0][1]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[fourJS] restored",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Read the route after the handler is cleared.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  setDevConsoleFunction(null);\n  const handler = getDevConsoleFunction();\n  assert.equal(handler, null);\n  console.log(handler);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "null",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "setDevConsoleFunction",
+    "DevConsoleFunction",
+    "devWarn"
+  ]
+}

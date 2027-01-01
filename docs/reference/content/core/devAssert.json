@@ -1,0 +1,51 @@
+{
+  "usage": "devAssert(condition, code, message, context?)",
+  "definition": "`devAssert(condition, code, message, context?)` throws a `FourError` when `DEV` is `true` and `condition` is `false`.",
+  "otherImports": [
+    "import { devAssert } from 'fourJS/core';",
+    "import { devAssert } from '@fourjs/core';"
+  ],
+  "details": [
+    "When `DEV` is `false` or the condition is `true`, the function returns `undefined`.",
+    "On failure, `FourError` receives the supplied code and message. When the caller supplies a context object, the error stores the object itself.",
+    "Use this function for development validation. Use a check that runs in every build for conditions required for safe execution.",
+    "JavaScript evaluates the condition and other arguments before calling the function. Guard an expensive argument expression with `if (DEV)`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { FourError, DEV } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Continue when the condition holds.",
+      "input": "const isValid = Number.isFinite(2);\nconst result = devAssert(isValid, 'INVALID_SCENE_GRAPH', 'Invalid coordinate');\nassert.equal(isValid, true);\nassert.equal(result, undefined);\nconsole.log(result);",
+      "output": "undefined",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Catch the error and check its code and message.",
+      "input": "let failure;\ntry {\n  devAssert(false, 'INVALID_SCENE_GRAPH', 'Invalid node');\n} catch (error) {\n  failure = error;\n}\nassert.equal(failure instanceof FourError, true);\nassert.equal(failure.code, 'INVALID_SCENE_GRAPH');\nassert.equal(failure.message, 'Invalid node');\nconsole.log(failure.code, failure.message);",
+      "output": "INVALID_SCENE_GRAPH Invalid node",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Attach context to the `FourError`.",
+      "input": "const context = { node: 'root', childCount: 2 };\nlet failure;\ntry {\n  devAssert(false, 'INVALID_SCENE_GRAPH', 'Invalid children', context);\n} catch (error) {\n  failure = error;\n}\nassert.equal(failure.context, context);\nassert.deepEqual(failure.context, { node: 'root', childCount: 2 });\nconsole.log(failure.context);",
+      "output": "{\"node\":\"root\",\"childCount\":2}",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Guard evaluation of the condition when a check is only for development.",
+      "input": "let checks = 0;\nfunction validate() {\n  checks += 1;\n  return true;\n}\nif (DEV) devAssert(validate(), 'INVALID_SCENE_GRAPH', 'Invalid scene');\nassert.equal(checks, 1);\nconsole.log(checks);",
+      "output": "1",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "DEV",
+    "FourError",
+    "FourErrorCode",
+    "devError"
+  ]
+}

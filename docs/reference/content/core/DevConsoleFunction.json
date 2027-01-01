@@ -1,0 +1,50 @@
+{
+  "usage": "DevConsoleFunction",
+  "definition": "`DevConsoleFunction` describes the callback that receives core development diagnostics.",
+  "otherImports": [
+    "import type { DevConsoleFunction } from 'fourJS/core';",
+    "import type { DevConsoleFunction } from '@fourjs/core';"
+  ],
+  "details": [
+    "The callback parameters are `level: \"log\" | \"warn\" | \"error\"`, `message: string`, and `...details: unknown[]`. The declared return type is `void`.",
+    "The dispatcher calls the callback with the level, the prefixed message, and the detail arguments in order.",
+    "Use `setDevConsoleFunction` to install the callback. Pass `null` to route future diagnostics to the corresponding host console method."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { devLog, devWarn, devError, getDevConsoleFunction, setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Install a callback that records the message and level.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((level, message) => received.push([level, message]));\ntry {\n  devLog('started');\n  assert.deepEqual(received, [['log', '[fourJS] started']]);\n  console.log(received[0]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[\"log\",\"[fourJS] started\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read detail arguments through a rest parameter.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((level, message, ...details) => received.push([level, message, details]));\ntry {\n  const metadata = { id: 7 };\n  devWarn('inspect resource', metadata, false);\n  assert.equal(received[0][2][0], metadata);\n  assert.deepEqual(received[0][2], [{ id: 7 }, false]);\n  console.log(received[0][2]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[{\"id\":7},false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use the level to group or filter incoming calls.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devWarn('check');\n  devError('failed');\n  const levels = received.map(([level]) => level);\n  assert.deepEqual(levels, ['warn', 'error']);\n  console.log(levels);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[\"warn\",\"error\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Accept a call that supplies no detail arguments.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((level, message, ...details) => received.push([level, message, details]));\ntry {\n  devError('failed');\n  assert.deepEqual(received[0], ['error', '[fourJS] failed', []]);\n  console.log(received[0][2]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getDevConsoleFunction",
+    "setDevConsoleFunction",
+    "DEV_WARNING_PREFIX",
+    "devWarn"
+  ]
+}

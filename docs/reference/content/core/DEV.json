@@ -1,0 +1,49 @@
+{
+  "usage": "DEV",
+  "definition": "`DEV` is the development-mode flag used by the core diagnostics.",
+  "otherImports": [
+    "import { DEV } from 'fourJS/core';",
+    "import { DEV } from '@fourjs/core';"
+  ],
+  "details": [
+    "The flag reads `__FOUR_DEV__` when that identifier is defined. It defaults to `true` when the identifier is absent.",
+    "Use `if (DEV)` around development-only work, including argument expressions that allocate or format a diagnostic message.",
+    "Keep simulation results independent of `DEV`. The module limits its use to author-facing work such as diagnostics and measurement."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { devWarn, getDevConsoleFunction, setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the flag in the standard build with no override.",
+      "input": "assert.equal(DEV, true);\nconsole.log(DEV);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Run a diagnostic only when the development flag is set.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  if (DEV) devWarn('check transform');\n  assert.deepEqual(received, [['warn', '[fourJS] check transform']]);\n  console.log(received[0][0]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "warn",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use the flag to choose whether to collect an author-facing diagnostic.",
+      "input": "const notes = [];\nif (DEV) notes.push('development');\nassert.deepEqual(notes, ['development']);\nconsole.log(notes);",
+      "output": "[\"development\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A guard around the call covers the message expression too.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  let messagesBuilt = 0;\n  function buildMessage() {\n    messagesBuilt += 1;\n    return 'measure';\n  }\n  if (DEV) devWarn(buildMessage());\n  assert.equal(messagesBuilt, 1);\n  assert.equal(received[0][1], '[fourJS] measure');\n  console.log(messagesBuilt);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "1",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "devWarn",
+    "devWarnOnce",
+    "devAssert"
+  ]
+}

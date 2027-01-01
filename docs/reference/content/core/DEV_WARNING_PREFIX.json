@@ -1,0 +1,50 @@
+{
+  "usage": "DEV_WARNING_PREFIX",
+  "definition": "`DEV_WARNING_PREFIX` is the string prefix that the core diagnostic helpers add to their messages.",
+  "otherImports": [
+    "import { DEV_WARNING_PREFIX } from 'fourJS/core';",
+    "import { DEV_WARNING_PREFIX } from '@fourjs/core';"
+  ],
+  "details": [
+    "The prefix is the literal string `\"[fourJS]\"`.",
+    "The diagnostic dispatcher inserts a space after the prefix. It sends the formatted message to the installed handler. When the handler is `null`, the dispatcher sends the message to the matching host console method.",
+    "The `devLog`, `devWarn` and `devError` helpers share the dispatcher."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { devLog, devWarn, devError, getDevConsoleFunction, setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the prefix literal.",
+      "input": "assert.equal(DEV_WARNING_PREFIX, '[fourJS]');\nconsole.log(DEV_WARNING_PREFIX);",
+      "output": "[fourJS]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Inspect the separator after the prefix.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devWarn('empty mesh');\n  const text = received[0][1];\n  assert.equal(text, `${DEV_WARNING_PREFIX} empty mesh`);\n  console.log(text);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[fourJS] empty mesh",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check the prefix on messages at each of the three diagnostic levels.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devLog('loaded');\n  devWarn('check');\n  devError('invalid');\n  const matches = received.map(([, text]) => text.startsWith(`${DEV_WARNING_PREFIX} `));\n  assert.deepEqual(matches, [true, true, true]);\n  console.log(matches);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[true,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Use the prefix and space together to filter messages.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devWarn('check transform');\n  const texts = [received[0][1], '[fourJS]-other'];\n  const filtered = texts.filter(text => text.startsWith(`${DEV_WARNING_PREFIX} `));\n  assert.deepEqual(filtered, ['[fourJS] check transform']);\n  console.log(filtered);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[\"[fourJS] check transform\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "devLog",
+    "devWarn",
+    "devError",
+    "DevConsoleFunction"
+  ]
+}
