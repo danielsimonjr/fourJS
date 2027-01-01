@@ -478,6 +478,6 @@ The host validates the item payloads.
 
 The graph counts entry roots. See [dependency layers](repo-tools/dependency-layers.json) for the files that an entry reaches. The [test import report](repo-tools/TEST_COVERAGE.md) traces which tests load implementation files.
 
-| Claim      | Value | Source                                                    |
-| ---------- | ----- | --------------------------------------------------------- |
-| entryRoots | 109   | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| Claim      | Value     | Source                                                    |
+| ---------- | --------- | --------------------------------------------------------- |
+| entryRoots | generated | [dependency-graph.json](repo-tools/dependency-graph.json) |

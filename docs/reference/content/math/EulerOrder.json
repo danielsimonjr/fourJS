@@ -1,0 +1,76 @@
+{
+  "usage": "\"XYZ\" | \"YXZ\" | \"ZXY\" | \"ZYX\" | \"YZX\" | \"XZY\"",
+  "definition": "`EulerOrder` is the string union of the six orders in which three intrinsic Euler rotations about the X, Y and Z axes can be combined.",
+  "otherImports": [
+    "import type { EulerOrder } from 'fourJS/math';",
+    "import type { EulerOrder } from '@fourjs/math';"
+  ],
+  "details": [
+    "The rotations are intrinsic: each one is about an axis of the already rotated frame, in the order in which the letters appear. For `\"XYZ\"` the rotation is the quaternion product X * Y * Z.",
+    "In terms of fixed axes, the last letter applies to a vector first. For `\"XYZ\"` a vector rotates about Z, then Y, then X.",
+    "`Quaternion.setFromEuler` and `Matrix4.makeRotationFromEuler` read the order from the `order` field of their argument. The angles are in radians.",
+    "Each order uses every axis exactly once. Orders that repeat an axis, such as ZXZ, are not part of this type.",
+    "The type exists only at compile time. `setFromEuler` finds the positions of the uppercase letters X, Y and Z in the string and does not validate it.",
+    "`setFromEuler` writes quaternion components in (x, y, z, w) order, not (w, x, y, z). The world is right-handed with +Y up, and a positive angle is counter-clockwise when you look down its axis toward the origin."
+  ],
+  "exampleImports": "import { Quaternion, Vector3, Matrix4 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The same three angles give a different rotation for each order.",
+      "input": "for (const order of ['XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY']) {\n  const q = new Quaternion().setFromEuler({ x: 0.3, y: 0.4, z: 0.5, order });\n  console.log(order, q.toArray().map((c) => c.toFixed(4)).join(' '));\n}\nconst rows = [];\nfor (const order of ['XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY']) {\n  const q = new Quaternion().setFromEuler({ x: 0.3, y: 0.4, z: 0.5, order });\n  rows.push(q.toArray().map((c) => c.toFixed(4)).join(' '));\n}\nassert.deepEqual(rows, ['0.1905 0.1541 0.2685 0.9316', '0.1905 0.1541 0.2110 0.9463', '0.0933 0.2266 0.2685 0.9316', '0.0933 0.2266 0.2110 0.9463', '0.1905 0.2266 0.2110 0.9316', '0.0933 0.1541 0.2685 0.9463']);\nassert.equal(new Set(rows).size, 6);",
+      "output": "XYZ 0.1905 0.1541 0.2685 0.9316\nYXZ 0.1905 0.1541 0.2110 0.9463\nZXY 0.0933 0.2266 0.2685 0.9316\nZYX 0.0933 0.2266 0.2110 0.9463\nYZX 0.1905 0.2266 0.2110 0.9316\nXZY 0.0933 0.1541 0.2685 0.9463",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use `\"YXZ\"` for a heading about +Y and then a pitch about the turned X axis.",
+      "input": "const heading = Math.PI / 2;\nconst pitch = Math.PI / 6;\nconst q = new Quaternion().setFromEuler({ x: pitch, y: heading, z: 0, order: 'YXZ' });\nconst forward = new Vector3(0, 0, -1).applyQuaternion(q);\nconsole.log(forward.x.toFixed(3), forward.y.toFixed(3));\nassert.equal(forward.x.toFixed(3), \"-0.866\");\nassert.equal(forward.y.toFixed(3), \"0.500\");\nassert.ok(Math.abs(forward.z) < 1e-6);",
+      "output": "-0.866 0.500",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "`Matrix4.makeRotationFromEuler` takes the same argument.",
+      "input": "const euler = { x: 0.3, y: 0.4, z: 0.5, order: 'ZYX' };\nconst a = new Matrix4().makeRotationFromEuler(euler);\nconst b = new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromEuler(euler));\nconsole.log(a.equals(b));\nassert.ok(a.equals(b));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The order is the order of the factors in the quaternion product.",
+      "input": "const axis = {\n  X: new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.3),\n  Y: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4),\n  Z: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.5),\n};\nfor (const order of ['XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY']) {\n  const product = new Quaternion();\n  for (const letter of order) product.multiply(axis[letter]);\n  const q = new Quaternion().setFromEuler({ x: 0.3, y: 0.4, z: 0.5, order });\n  console.log(order, product.equalsApprox(q, 1e-12));\n}\nfor (const order of ['XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY']) {\n  const product = new Quaternion();\n  for (const letter of order) product.multiply(axis[letter]);\n  assert.ok(product.equalsApprox(new Quaternion().setFromEuler({ x: 0.3, y: 0.4, z: 0.5, order }), 1e-12));\n}",
+      "output": "XYZ true\nYXZ true\nZXY true\nZYX true\nYZX true\nXZY true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The order has no effect when only one angle is not zero.",
+      "input": "const a = new Quaternion().setFromEuler({ x: 0, y: 0.4, z: 0, order: 'XYZ' });\nconst b = new Quaternion().setFromEuler({ x: 0, y: 0.4, z: 0, order: 'ZYX' });\nconsole.log(a.equalsApprox(b));\nassert.ok(a.equalsApprox(b));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A positive quarter turn about +X takes +Y to +Z, and the result is `(sin(π/4), 0, 0, cos(π/4))` in (x, y, z, w) order.",
+      "input": "const q = new Quaternion().setFromEuler({ x: Math.PI / 2, y: 0, z: 0, order: 'XYZ' });\nconsole.log(q.toArray().map((c) => c.toFixed(4)).join(' '));\nassert.ok(Math.abs(q.x - Math.sin(Math.PI / 4)) < 1e-6 && Math.abs(q.w - Math.cos(Math.PI / 4)) < 1e-6);\nassert.ok(Math.abs(q.y) < 1e-6 && Math.abs(q.z) < 1e-6);\nassert.ok(new Vector3(0, 1, 0).applyQuaternion(q).equalsApprox(new Vector3(0, 0, 1)));",
+      "output": "0.7071 0.0000 0.0000 0.7071",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The string is case-sensitive and is not checked. A lowercase order gives a different rotation without an error.",
+      "input": "const angles = { x: 0.3, y: 0.4, z: 0.5 };\nconst upper = new Quaternion().setFromEuler({ ...angles, order: 'XYZ' });\nconst lower = new Quaternion().setFromEuler({ ...angles, order: 'xyz' });\nconsole.log(lower.equalsApprox(upper), lower.angleTo(upper).toFixed(3));\nassert.equal(lower.equalsApprox(upper), false);\nassert.equal(lower.angleTo(upper).toFixed(3), \"0.523\");",
+      "output": "false 0.523",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`setFromEuler` has no default order. An object without the `order` field throws a `TypeError`.",
+      "input": "try {\n  new Quaternion().setFromEuler({ x: 0.3, y: 0, z: 0 });\n} catch (e) {\n  console.log(e.name);\n}\nassert.throws(() => new Quaternion().setFromEuler({ x: 0.3, y: 0, z: 0 }), { name: 'TypeError' });",
+      "output": "TypeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Quaternion", "Matrix4", "Vector3"]
+}

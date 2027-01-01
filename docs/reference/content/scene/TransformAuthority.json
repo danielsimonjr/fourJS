@@ -1,0 +1,50 @@
+{
+  "usage": "TransformAuthority",
+  "definition": "Names the authority that owns a node’s transform.",
+  "otherImports": [
+    "import type { TransformAuthority } from '@danielsimonjr/fourjs/scene';",
+    "import type { TransformAuthority } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The union contains `manual`, `animation`, `kinematic`, `physics`, `blended`, `constraint`, and `network`.",
+    "A new `Node` starts with `manual` authority.",
+    "Use `TRANSFORM_AUTHORITIES` to enumerate the values at runtime."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, TRANSFORM_AUTHORITIES } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a new node’s authority.",
+      "input": "const authority = new Node().transformAuthority;\nassert.equal(authority, 'manual');\nconsole.log(authority);",
+      "executed": true,
+      "output": "manual"
+    },
+    {
+      "section": "Scope",
+      "description": "Check the available authority values.",
+      "input": "assert.deepEqual(TRANSFORM_AUTHORITIES, [\"manual\", \"animation\", \"kinematic\", \"physics\", \"blended\", \"constraint\", \"network\"]);\nconsole.log(JSON.stringify(TRANSFORM_AUTHORITIES));",
+      "executed": true,
+      "output": "[\"manual\",\"animation\",\"kinematic\",\"physics\",\"blended\",\"constraint\",\"network\"]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Assign a system authority to a node.",
+      "input": "const node = new Node();\nnode.transformAuthority = 'kinematic';\nassert.equal(node.transformAuthority, 'kinematic');\nconsole.log(node.transformAuthority);",
+      "executed": true,
+      "output": "kinematic"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Test an unknown authority string.",
+      "input": "const candidate = String('script');\nconst known = TRANSFORM_AUTHORITIES.some((value) => value === candidate);\nassert.equal(known, false);\nconsole.log(known);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "AuthorityNode",
+    "DEFAULT_TRANSFORM_AUTHORITY",
+    "TRANSFORM_AUTHORITIES",
+    "Node"
+  ]
+}

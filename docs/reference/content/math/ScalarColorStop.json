@@ -1,0 +1,45 @@
+{
+  "usage": "readonly [position: number, rgb: number]",
+  "definition": "`ScalarColorStop` is a read-only two-element tuple `[position, rgb]` pairing a normalized stop position in `[0, 1]` with a packed 24-bit integer color (`0x000000` to `0xffffff`) for `ScalarColorMap`.",
+  "otherImports": [
+    "import type { ScalarColorStop } from '@danielsimonjr/fourjs/math';",
+    "import type { ScalarColorStop } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The type is `readonly [position: number, rgb: number]` and exists only at compile time.",
+    "A stop list passed to `new ScalarColorMap`, `setPalette`, or `ScalarColorMap.registerPalette` must start at `position === 0`, end at `position === 1`, have strictly increasing finite positions, and use integer `rgb` values in `[0, 0xffffff]`; otherwise a `RangeError` is thrown.",
+    "Channel bytes are unpacked linearly by dividing by 255 without sRGB transfer decoding."
+  ],
+  "exampleImports": "import { ScalarColorMap } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Build a custom two-stop `ScalarColorMap` from blue (`0x0000ff`) to red (`0xff0000`).",
+      "input": "const stops = [[0, 0x0000ff], [1, 0xff0000]];\nconst map = new ScalarColorMap(stops, 2);\nconst mid = map.sample(0.5, [0, 0, 0]);\nassert.deepEqual(mid, [0.5, 0, 0.5]);\nconsole.log(mid);",
+      "output": "[0.5,0,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use non-uniform stop positions to concentrate color contrast near one end of the domain.",
+      "input": "const stops = [[0, 0x000000], [0.25, 0x00ff00], [1, 0xffffff]];\nconst map = new ScalarColorMap(stops, 4);\nconst q1 = map.sample(0.25, [0, 0, 0]);\nassert.deepEqual(q1, [0, 1, 0]);\nconsole.log(q1);",
+      "output": "[0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`ScalarColorMap` copies stop tuples on capture, so mutating the caller's array afterward does not change the map.",
+      "input": "const stops = [[0, 0x000000], [1, 0xffffff]];\nconst map = new ScalarColorMap(stops, 2);\nstops[1] = [1, 0xff0000];\nconst hi = map.sample(1, [0, 0, 0]);\nassert.deepEqual(hi, [1, 1, 1]);\nassert.deepEqual(Array.from(map.writeCanvasLegend()), [128, 128, 128, 255, 0, 0, 0, 255]);\nconsole.log(hi);",
+      "output": "[1,1,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A stop list that does not begin at 0, does not end at 1, has non-increasing positions, or uses a non-24-bit color throws `RangeError`.",
+      "input": "let e1 = '';\ntry { new ScalarColorMap([[0.1, 0x000000], [1, 0xffffff]]); } catch (e) { e1 = e.name; }\nlet e2 = '';\ntry { new ScalarColorMap([[0, 0x000000], [1, 0x1000000]]); } catch (e) { e2 = e.name; }\nassert.equal(e1, 'RangeError');\nassert.equal(e2, 'RangeError');\nconsole.log(e1, e2);",
+      "output": "RangeError RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScalarColorPalette", "ScalarColorMap", "ColorRGB"]
+}

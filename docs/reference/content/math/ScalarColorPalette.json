@@ -1,0 +1,46 @@
+{
+  "usage": "string | readonly ScalarColorStop[]",
+  "definition": "`ScalarColorPalette` is the union of either a registered palette name (`string`) or an authored array of `ScalarColorStop` entries accepted by `ScalarColorMap`.",
+  "otherImports": [
+    "import type { ScalarColorPalette } from '@danielsimonjr/fourjs/math';",
+    "import type { ScalarColorPalette } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The type is `string | readonly ScalarColorStop[]` and exists only at compile time.",
+    "Four built-in palette names are pre-registered with stops at `[0, 0.2, 0.5, 0.8, 1]`: `\"rainbow\"`, `\"cooltowarm\"`, `\"blackbody\"`, and `\"grayscale\"`.",
+    "Additional names can be registered globally via `ScalarColorMap.registerPalette(name, stops)`.",
+    "An unknown string palette name falls back to `\"rainbow\"` rather than throwing."
+  ],
+  "exampleImports": "import { ScalarColorMap } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample endpoints of the built-in `\"grayscale\"` and `\"blackbody\"` named palettes.",
+      "input": "const gray = new ScalarColorMap('grayscale', 10);\nconst bb = new ScalarColorMap('blackbody', 10);\nconst g0 = gray.sample(0, [0, 0, 0]);\nconst g1 = gray.sample(1, [0, 0, 0]);\nconst b1 = bb.sample(1, [0, 0, 0]);\nassert.deepEqual(g0, [0, 0, 0]);\nassert.deepEqual(g1, [1, 1, 1]);\nassert.deepEqual(b1, [1, 1, 1]);\nconsole.log(g0, g1);",
+      "output": "[0,0,0] [1,1,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Register a custom named palette and select it by string name.",
+      "input": "ScalarColorMap.registerPalette('doc-demo-heat', [[0, 0x000000], [1, 0xff0000]]);\nconst map = new ScalarColorMap('doc-demo-heat', 4);\nconst mid = map.sample(0.5, [0, 0, 0]);\nassert.deepEqual(mid, [0.5, 0, 0]);\nconsole.log(mid);",
+      "output": "[0.5,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Switching a `ScalarColorMap` from a named palette to an authored stop list preserves its scalar `[min, max]` range.",
+      "input": "const map = new ScalarColorMap('rainbow', 10).setRange(10, 20);\nmap.setPalette([[0, 0x000000], [1, 0x00ff00]], 10);\nconst mid = map.sample(15, [0, 0, 0]);\nassert.deepEqual(mid, [0, 0.5, 0]);\nconsole.log(mid);",
+      "output": "[0,0.5,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing an unregistered string name silently selects `\"rainbow\"` instead of throwing.",
+      "input": "const unknown = new ScalarColorMap('nonexistent-palette', 4);\nconst rainbow = new ScalarColorMap('rainbow', 4);\nconst a = unknown.sample(0, [0, 0, 0]);\nconst b = rainbow.sample(0, [0, 0, 0]);\nassert.deepEqual(a, b);\nassert.deepEqual(a, [0, 0, 1]);\nconsole.log(a);",
+      "output": "[0,0,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScalarColorStop", "ScalarColorMap"]
+}

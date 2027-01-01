@@ -20,6 +20,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { build } from "vite";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 import { serveFixture } from "./fixture-server.js";
+import { navigatePrebuiltProbe } from "./prebuilt-probe-navigation.mjs";
 
 /** WGSL that r187's GLSL transpiler produced from the .glsl fixtures. */
 const r187 = recorded(import.meta.url);
@@ -34,8 +35,11 @@ export async function loadProbe(
     process.env["FOURJS_BUILT_BROWSER_PROBES"] === "1" &&
     /-page\.(ts|mjs)$/.test(fixture)
   ) {
-    await page.goto("/__probes/" + fixture + ".html");
-    await page.waitForSelector(selector, { state: "attached" });
+    await navigatePrebuiltProbe(
+      page,
+      "/__probes/" + fixture + ".html",
+      selector,
+    );
     return;
   }
   const result = await build({

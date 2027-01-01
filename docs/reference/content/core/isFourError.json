@@ -1,0 +1,45 @@
+{
+  "usage": "isFourError(value)",
+  "definition": "`isFourError(value)` returns `true` if and only if `value` is an instance of `FourError`, narrowing `unknown` caught values to `FourError`.",
+  "otherImports": [
+    "import { isFourError } from '@danielsimonjr/fourjs/core';",
+    "import { isFourError } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Implemented directly as `value instanceof FourError`.",
+    "Safe to call on any `unknown` value, including primitives, `null`, `undefined`, plain objects, and other `Error` subclasses.",
+    "Because it uses `instanceof`, it returns `false` for a `FourError` created by a second copy of the package or in another JavaScript realm."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { FourError } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Narrow a caught exception to `FourError` to read its `code`.",
+      "input": "let code = '';\ntry {\n  throw new FourError('DEVICE_LOST', 'Adapter removed');\n} catch (err) {\n  if (isFourError(err)) code = err.code;\n}\nassert.equal(code, 'DEVICE_LOST');\nconsole.log(code);",
+      "output": "DEVICE_LOST",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Returns `false` for standard errors, `null`, `undefined`, and primitives.",
+      "input": "const checks = [new Error('x'), new TypeError('y'), null, undefined, 'FourError', 42].map(isFourError);\nassert.deepEqual(checks, [false, false, false, false, false, false]);\nconsole.log(checks);",
+      "output": "[false,false,false,false,false,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Matches subclasses of `FourError` because it checks the prototype chain with `instanceof`.",
+      "input": "class CustomFourError extends FourError {}\nconst sub = new CustomFourError('NOT_IMPLEMENTED', 'sub');\nassert.equal(isFourError(sub), true);\nconsole.log(isFourError(sub));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A plain object spoofing `{ name: 'FourError', code: 'CONTEXT_LOST' }` does not pass `isFourError`.",
+      "input": "const fake = { name: 'FourError', code: 'CONTEXT_LOST', message: 'spoofed' };\nassert.equal(isFourError(fake), false);\nconsole.log(isFourError(fake));",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["FourError", "FourErrorCode", "FourErrorOptions"]
+}

@@ -1,0 +1,44 @@
+{
+  "usage": "{ node, distance, hysteresis }",
+  "definition": "Describe a node registered as an LOD level with its entry distance and hysteresis fraction.",
+  "otherImports": [
+    "import type { LODLevel } from '@danielsimonjr/fourjs/scene';",
+    "import type { LODLevel } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The `distance` is the level's threshold before hysteresis adjusts it.",
+    "For the previously active level in `selectForView`, the threshold is reduced by `distance * hysteresis` during automatic switching."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { LOD, Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the threshold and hysteresis from a registered level.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst detail = new Item();\nlod.addLevel(detail, 12, 0.25);\nconst [level] = lod.levels;\nconst result = [level.node === detail, level.distance, level.hysteresis];\nassert.deepEqual(result, [true,12,0.25]);\nconsole.log(result);",
+      "output": "[true,12,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the zero defaults for omitted distance and hysteresis.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nlod.addLevel(new Item());\nconst [level] = lod.levels;\nconst result = [level.distance, level.hysteresis];\nassert.deepEqual(result, [0,0]);\nconsole.log(result);",
+      "output": "[0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Hysteresis keeps the previously active far level below its nominal threshold.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nconst near = new Item();\nconst far = new Item();\nconst camera = new Item();\nlod.addLevel(near, 0).addLevel(far, 10, 0.2);\nconst active = lod.selectForView(camera, 10);\nconst retained = lod.selectForView(camera, 9);\nconst switched = lod.selectForView(camera, 7);\nconst result = [active === far, retained === far, switched === near];\nassert.deepEqual(result, [true,true,true]);\nconsole.log(result);",
+      "output": "[true,true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a hysteresis fraction greater than one.",
+      "input": "class Item extends Node {}\nconst lod = new LOD();\nassert.throws(() => lod.addLevel(new Item(), 10, 1.25), { code: 'INVALID_SCENE_GRAPH' });\nconsole.log('Hysteresis rejected');",
+      "output": "Hysteresis rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["LOD", "Node", "isLODVisible"]
+}

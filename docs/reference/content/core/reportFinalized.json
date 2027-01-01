@@ -1,0 +1,53 @@
+{
+  "usage": "reportFinalized(id)",
+  "definition": "`reportFinalized(id)` marks tracking record `id` as garbage-collected, enqueueing it for `auditFinalizedLeaks()` if the resource was never passed to `disposeTracked`.",
+  "otherImports": [
+    "import { reportFinalized } from '@danielsimonjr/fourjs/core';",
+    "import { reportFinalized } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Serves as both the internal `FinalizationRegistry` held-value callback and a deterministic test hook so suites do not wait for nondeterministic garbage collection.",
+    "No-op in production (`DEV` is `false`) or when `id` is not present in the id table.",
+    "Removes `id` from the internal id map on the first call, so calling `reportFinalized(id)` a second time for the same id is a no-op.",
+    "If the record was already marked disposed via `disposeTracked`, deletes it from the id map without adding it to the pending leak queue. Calling `disposeTracked` *after* `reportFinalized` has already queued a record does not withdraw it from the pending audit queue because `auditFinalizedLeaks()` does not re-check `disposed`.",
+    "When called manually on a still-live object, `reportFinalized` does not remove the object's `WeakMap` entry: `trackedDisposableId` still returns the id and `trackDisposable` returns that same id without re-registering, so the object cannot be reported again until it is disposed and re-tracked. Do not reuse ids obtained before `resetLeakRegistry()`: reset clears `byId` and restarts ids at `1` without clearing the `WeakMap`, so a pre-reset id is a no-op until reissued, after which `reportFinalized(oldId)` acts on the newer resource."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { auditFinalizedLeaks, disposeTracked, resetDevWarnings, resetLeakRegistry, setDevConsoleFunction, trackDisposable } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Simulate finalization of an undisposed resource and verify one leak is queued and reported.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  const obj = {};\n  const id = trackDisposable(obj, 'shadow-map', 'render.ts:18');\n  reportFinalized(id);\n  const leaks = auditFinalizedLeaks();\n  assert.equal(leaks, 1);\n  assert.equal(msgs.length, 1);\n  assert.ok(msgs[0].includes('\"shadow-map\"'));\n  console.log(leaks, msgs.length);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Unknown ids and already-disposed resources are ignored by `reportFinalized`.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst obj = {};\nconst id = trackDisposable(obj, 'clean-tex', 'ok.ts:1');\ndisposeTracked(obj);\nreportFinalized(id);\nreportFinalized(9999);\nconst leaks = auditFinalizedLeaks();\nassert.equal(leaks, 0);\nconsole.log(leaks);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A second `reportFinalized` call with the same id queues nothing, even after warning deduplication is reset.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  const obj = {};\n  const id = trackDisposable(obj, 'dup-check', 'dup.ts:4');\n  reportFinalized(id);\n  const first = auditFinalizedLeaks();\n  resetDevWarnings();\n  reportFinalized(id);\n  const second = auditFinalizedLeaks();\n  assert.equal(first, 1);\n  assert.equal(second, 0);\n  console.log(first, second);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`reportFinalized` only enqueues the record; warnings are not emitted until `auditFinalizedLeaks()` is explicitly called.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  const obj = {};\n  const id = trackDisposable(obj, 'deferred-warn', 'def.ts:7');\n  reportFinalized(id);\n  const beforeAudit = msgs.length;\n  const emitted = auditFinalizedLeaks();\n  const afterAudit = msgs.length;\n  assert.equal(beforeAudit, 0);\n  assert.equal(emitted, 1);\n  assert.equal(afterAudit, 1);\n  console.log(beforeAudit, emitted, afterAudit);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "0 1 1",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "trackDisposable",
+    "disposeTracked",
+    "trackedDisposableId",
+    "auditFinalizedLeaks",
+    "resetLeakRegistry"
+  ]
+}

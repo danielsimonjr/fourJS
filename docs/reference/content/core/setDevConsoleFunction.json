@@ -1,0 +1,51 @@
+{
+  "usage": "setDevConsoleFunction(handler)",
+  "definition": "`setDevConsoleFunction(handler)` sets the callback for core development diagnostics. Pass `null` to restore the host console.",
+  "otherImports": [
+    "import { setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+    "import { setDevConsoleFunction } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The setter replaces the stored handler and returns `undefined`.",
+    "The dispatcher invokes the installed handler with the level, prefixed message and detail arguments. With a `null` handler it calls the host console method for the same level.",
+    "Use `getDevConsoleFunction()` to save and restore the previous handler when a replacement is temporary."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { getDevConsoleFunction, devLog, devWarn, devError } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Install a handler and receive a warning.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devWarn('empty mesh');\n  assert.deepEqual(received, [['warn', '[fourJS] empty mesh']]);\n  console.log(received[0]);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[\"warn\",\"[fourJS] empty mesh\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Receive informational, warning and error levels through one callback.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  devLog('begin');\n  devWarn('check');\n  devError('failed');\n  const levels = received.map(([level]) => level);\n  assert.deepEqual(levels, ['log', 'warn', 'error']);\n  console.log(levels);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "[\"log\",\"warn\",\"error\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Save the current callback before replacing it.",
+      "input": "const previous = getDevConsoleFunction();\nconst received = [];\nsetDevConsoleFunction((...args) => received.push(args));\ntry {\n  const saved = getDevConsoleFunction();\n  const temporary = () => {};\n  const result = setDevConsoleFunction(temporary);\n  assert.equal(result, undefined);\n  assert.equal(getDevConsoleFunction(), temporary);\n  setDevConsoleFunction(saved);\n  assert.equal(getDevConsoleFunction(), saved);\n  console.log(result);\n} finally {\n  setDevConsoleFunction(previous);\n}",
+      "output": "undefined",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Pass `null` to restore the host console route.",
+      "input": "const previous = getDevConsoleFunction();\nconst restoreWarn = console.warn;\nconst received = [];\nconsole.warn = (...args) => received.push(args);\ntry {\n  setDevConsoleFunction(null);\n  devWarn('host route');\n  assert.equal(getDevConsoleFunction(), null);\n  assert.deepEqual(received, [['[fourJS] host route']]);\n  console.log(received[0][0]);\n} finally {\n  console.warn = restoreWarn;\n  setDevConsoleFunction(previous);\n}",
+      "output": "[fourJS] host route",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getDevConsoleFunction",
+    "DevConsoleFunction",
+    "devLog",
+    "devWarn",
+    "devError"
+  ]
+}

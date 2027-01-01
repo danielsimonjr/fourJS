@@ -1,0 +1,42 @@
+{
+  "usage": "new Spherical(radius, phi, theta)",
+  "definition": "Represents distance from the origin, a polar angle from positive y, and an azimuth around y.",
+  "details": [
+    "The constructor defaults to unit radius with both angles zero.",
+    "Cartesian conversion computes polar angle from y divided by radius and azimuth from `atan2(x, z)`.",
+    "The origin converts to zero radius and zero angles.",
+    "`makeSafe` clamps the polar angle a microradian from each pole."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a point on the positive y axis.",
+      "input": "import { Spherical, Vector3 } from '@danielsimonjr/fourjs/math';\nconst value = new Spherical().setFromVector3(new Vector3(0, 3, 0));\nconst components = [value.radius, value.phi, value.theta];\nassert.deepEqual(components, [3, 0, 0]);\nconsole.log(JSON.stringify(components));",
+      "output": "[3,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the angles for the positive x axis as fractions of a full turn.",
+      "input": "import { Spherical } from '@danielsimonjr/fourjs/math';\nconst value = new Spherical().setFromCartesianCoords(2, 0, 0);\nconst angles = [value.phi / (2 * Math.PI), value.theta / (2 * Math.PI)];\nassert.equal(value.radius, 2);\nassert.deepEqual(angles, [0.25, 0.25]);\nconsole.log(JSON.stringify(angles));",
+      "output": "[0.25,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The spherical radius matches the Euclidean length of the Cartesian vector.",
+      "input": "import { Spherical, Vector3 } from '@danielsimonjr/fourjs/math';\nconst point = new Vector3(2, 3, 6);\nconst value = new Spherical().setFromVector3(point);\nassert.equal(value.radius, 7);\nassert.equal(value.radius, point.length());\nconsole.log(value.radius);",
+      "output": "7",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Use makeSafe when the polar angle must stay away from the poles.",
+      "input": "import { Spherical } from '@danielsimonjr/fourjs/math';\nconst coordinates = new Spherical(2, 0, 0).makeSafe();\nassert.equal(coordinates.radius, 2);\nassert.equal(coordinates.phi, 1e-6);\nconsole.log(coordinates.phi);",
+      "output": "0.000001",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Cylindrical", "Vector3"]
+}

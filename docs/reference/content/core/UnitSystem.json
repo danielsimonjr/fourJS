@@ -1,0 +1,45 @@
+{
+  "usage": "{ length, mass, time, angle, scale }",
+  "definition": "`UnitSystem` holds four display selectors and the two world-to-SI scale factors.",
+  "otherImports": [
+    "import type { UnitSystem } from '@danielsimonjr/fourjs/core';",
+    "import type { UnitSystem } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The `length`, `mass`, `time`, and `angle` fields select display units.",
+    "The `scale` record relates world length and mass units to SI.",
+    "The interface declares read-only fields. `resolveUnitSystem` freezes the returned record and its `scale`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, lengthToDisplay } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read display selectors after overriding the time unit.",
+      "input": "const units = resolveUnitSystem({ time: 'millisecond' });\nconst result = [units.length, units.mass, units.time, units.angle];\nassert.deepEqual(result, ['meter', 'kilogram', 'millisecond', 'radian']);\nconsole.log(result);",
+      "output": "[\"meter\",\"kilogram\",\"millisecond\",\"radian\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a centimetre display with a world scale of one metre per unit.",
+      "input": "const result = lengthToDisplay(2, resolveUnitSystem({ length: 'centimeter' }));\nassert.deepEqual(result, 200);\nconsole.log(result);",
+      "output": "200",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Confirm that both resolved records are frozen.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = [Object.isFrozen(units), Object.isFrozen(units.scale)];\nassert.deepEqual(result, [true, true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject an unsupported angle selector during resolution.",
+      "input": "assert.throws(() => resolveUnitSystem({ angle: 'turn' }), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["UnitSystemInit", "UnitScale", "SI_UNITS", "resolveUnitSystem"]
+}

@@ -1,0 +1,51 @@
+{
+  "usage": "latLonFromDegrees(latitude, longitude, out)",
+  "definition": "`latLonFromDegrees(latitude, longitude, out)` converts `latitude` and `longitude` from degrees to radians, writes them to `out.lat` and `out.lon`, and returns `out`.",
+  "otherImports": [
+    "import { latLonFromDegrees } from '@danielsimonjr/fourjs/math';",
+    "import { latLonFromDegrees } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Multiplies both inputs by `MathUtils.DEG2RAD` (`Math.PI / 180`) via `MathUtils.degToRad`.",
+    "Does not clamp `latitude`, does not wrap `longitude`, and leaves any other fields on `out` (such as `alt` on a `LatLonAlt`) untouched.",
+    "Mutates `out` in place and allocates no objects."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert latitude and longitude in degrees to radians in place.",
+      "input": "const out = { lat: 0, lon: 0 };\nconst ret = latLonFromDegrees(30, -60, out);\nassert.equal(ret, out);\nassert.ok(Math.abs(out.lat - Math.PI / 6) < 1e-12);\nassert.ok(Math.abs(out.lon - (-Math.PI / 3)) < 1e-12);\nconsole.log(out.lat.toFixed(6), out.lon.toFixed(6));",
+      "output": "0.523599 -1.047198",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Accepts a `LatLonAlt` object and preserves its existing `alt` value.",
+      "input": "const pos = { lat: 0, lon: 0, alt: 1200 };\nlatLonFromDegrees(-45, 135, pos);\nassert.equal(pos.alt, 1200);\nassert.ok(Math.abs(pos.lat - (-Math.PI / 4)) < 1e-12);\nassert.ok(Math.abs(pos.lon - (3 * Math.PI / 4)) < 1e-12);\nconsole.log(pos.lat.toFixed(4), pos.lon.toFixed(4), pos.alt);",
+      "output": "-0.7854 2.3562 1200",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Matches `MathUtils.degToRad` directly on each angle.",
+      "input": "import { MathUtils } from '@danielsimonjr/fourjs/math';\nconst out = latLonFromDegrees(18, 72, { lat: 0, lon: 0 });\nassert.equal(out.lat, MathUtils.degToRad(18));\nassert.equal(out.lon, MathUtils.degToRad(72));\nconsole.log(out.lat === MathUtils.degToRad(18), out.lon === MathUtils.degToRad(72));",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Out-of-range degrees are not clamped or wrapped; clamping happens later in `latLonToNormal` and `ecefFromLatLonAlt`.",
+      "input": "const out = latLonFromDegrees(120, 540, { lat: 0, lon: 0 });\nassert.ok(Math.abs(out.lat - (2 * Math.PI) / 3) < 1e-12);\nassert.ok(Math.abs(out.lon - 3 * Math.PI) < 1e-12);\nconsole.log(out.lat.toFixed(4), out.lon.toFixed(4));",
+      "output": "2.0944 9.4248",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LatLon",
+    "LatLonAlt",
+    "latLonToNormal",
+    "ecefFromLatLonAlt",
+    "MathUtils"
+  ]
+}

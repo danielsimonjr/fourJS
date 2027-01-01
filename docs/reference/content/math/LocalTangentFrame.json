@@ -1,0 +1,58 @@
+{
+  "usage": "new LocalTangentFrame(origin, ellipsoid = Wgs84Ellipsoid, handedness = \"right\", scale = 1)",
+  "definition": "`LocalTangentFrame` transforms points between Earth-centered, Earth-fixed (ECEF) coordinates and a fixed local East-Up-North/South tangent frame anchored at a geodetic `origin`.",
+  "otherImports": [
+    "import { LocalTangentFrame } from '@danielsimonjr/fourjs/math';",
+    "import { LocalTangentFrame } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Local axes align `+X` with east and `+Y` with geodetic up; north is `-Z` when `handedness` is `\"right\"` (default) and `+Z` when `handedness` is `\"left\"`.",
+    "Validates `ellipsoid` (`semiMajorAxis > 0` finite, `0 <= firstEccentricitySquared < 1`), `scale` (positive finite, scene units per ellipsoid unit), and finite `origin.{lat, lon, alt}`; invalid inputs throw `RangeError`.",
+    "Clamps `origin.lat` to `[-Math.PI / 2, Math.PI / 2]` and calls `noteConstruction()`. At the poles, `origin.lon` selects the east direction.",
+    "`toLocal(point, out)` subtracts the ECEF origin, rotates into the local frame, multiplies by `scale`, and returns `out`. `toEcef(point, out)` divides by `scale`, rotates back to ECEF, adds the ECEF origin, and returns `out`.",
+    "Both `toLocal` and `toEcef` allow `point` and `out` to alias the same object."
+  ],
+  "exampleImports": "import { Wgs84Ellipsoid, ecefFromLatLonAlt, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Transform an ECEF point 100 m directly above the origin into the right-handed local frame.",
+      "input": "const origin = { lat: 0, lon: 0, alt: 0 };\nconst frame = new LocalTangentFrame(origin);\nconst above = ecefFromLatLonAlt({ lat: 0, lon: 0, alt: 100 }, Wgs84Ellipsoid, new Vector3());\nconst local = frame.toLocal(above, new Vector3());\nassert.ok(local.distanceTo(new Vector3(0, 100, 0)) < 1e-9);\nconsole.log(local.toArray().map((c) => Number(c.toFixed(3))));",
+      "output": "[0,100,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compare right-handed (`north = -Z`) and left-handed (`north = +Z`) frames with a custom kilometer scale (`scale = 0.001`).",
+      "input": "const origin = { lat: 0, lon: 0, alt: 0 };\nconst rh = new LocalTangentFrame(origin, Wgs84Ellipsoid, 'right', 0.001);\nconst lh = new LocalTangentFrame(origin, Wgs84Ellipsoid, 'left', 0.001);\nconst northEcef = { x: Wgs84Ellipsoid.semiMajorAxis, y: 0, z: 1000 };\nconst rLoc = rh.toLocal(northEcef, new Vector3());\nconst lLoc = lh.toLocal(northEcef, new Vector3());\nassert.ok(rLoc.distanceTo(new Vector3(0, 0, -1)) < 1e-12);\nassert.ok(lLoc.distanceTo(new Vector3(0, 0, 1)) < 1e-12);\nconsole.log(rLoc.z, lLoc.z);",
+      "output": "-1 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`toEcef` inverts `toLocal`, and both methods support in-place aliasing (`point === out`).",
+      "input": "const frame = new LocalTangentFrame({ lat: 0.5, lon: -1.2, alt: 300 }, Wgs84Ellipsoid, 'right', 2);\nconst p = new Vector3(120, -45, 80);\nconst ecef = frame.toEcef(p.clone(), new Vector3());\nframe.toLocal(ecef, ecef);\nassert.ok(ecef.distanceTo(p) < 1e-9);\nconsole.log(ecef.toArray().map((c) => Number(c.toFixed(3))));",
+      "output": "[120,-45,80]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing a non-positive `scale` or non-finite origin coordinates throws `RangeError`.",
+      "input": "let e1 = '';\ntry { new LocalTangentFrame({ lat: 0, lon: 0, alt: 0 }, Wgs84Ellipsoid, 'right', 0); } catch (e) { e1 = e.name; }\nlet e2 = '';\ntry { new LocalTangentFrame({ lat: NaN, lon: 0, alt: 0 }); } catch (e) { e2 = e.name; }\nassert.equal(e1, 'RangeError');\nassert.equal(e2, 'RangeError');\nconsole.log(e1, e2);",
+      "output": "RangeError RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Wgs84Ellipsoid",
+    "ReferenceEllipsoid",
+    "LatLonAlt",
+    "ecefFromLatLonAlt",
+    "latLonAltFromEcef",
+    "constructionCount"
+  ],
+  "members": {
+    "toLocal": "Transforms an ECEF point into local East-Up-North/South scene coordinates, writing to `out` (aliasing allowed).",
+    "toEcef": "Transforms a local scene point back into ECEF coordinates in ellipsoid units, writing to `out` (aliasing allowed)."
+  }
+}

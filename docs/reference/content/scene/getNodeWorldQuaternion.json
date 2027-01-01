@@ -1,0 +1,46 @@
+{
+  "usage": "getNodeWorldQuaternion(node, out)",
+  "definition": "Writes the orientation obtained from the node’s resolved world matrix.",
+  "details": [
+    "The function resolves the world matrix and decomposes it with signed scale.",
+    "The destination is supplied by the caller and returned by the function.",
+    "The result comes from the world matrix and therefore includes any inherited rotation."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the orientation of a new node.",
+      "input": "import { Node, getNodeWorldQuaternion } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nconst out = node.rotation.clone();\nassert.equal(getNodeWorldQuaternion(node, out), out);\nassert.deepEqual(out.toArray(), [0, 0, 0, 1]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[0,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "An unchanged child inherits its parent’s rotation.",
+      "input": "import { Node, getNodeWorldQuaternion } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nparent.rotation.setFromAxisAngle(parent.position.clone().set(0, 0, 1), Math.PI / 2);\nconst world = getNodeWorldQuaternion(node, node.rotation.clone());\nconst vector = node.position.clone().set(1, 0, 0).applyQuaternion(world);\nassert.ok(Math.abs(vector.x) < 1e-12 && Math.abs(vector.y - 1) < 1e-12);\nassert.equal(vector.z, 0);\nconsole.log(JSON.stringify(vector.toArray().map((value) => Math.round(value) || 0)));",
+      "output": "[0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For an unparented node with positive axis scales, compare the world rotation with its authored rotation.",
+      "input": "import { Node, getNodeWorldQuaternion } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 2);\nnode.scale.set(2, 3, 4);\nconst world = getNodeWorldQuaternion(node, node.rotation.clone()).toArray();\nconst authored = node.rotation.toArray();\nworld.forEach((value, index) => assert.ok(Math.abs(value - authored[index]) < 1e-12));\nassert.ok(Math.abs(world[2] - Math.SQRT1_2) < 1e-12);\nconsole.log(world[2].toFixed(6));",
+      "output": "0.707107",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A collapsed scale axis gives the identity quaternion in the decomposition.",
+      "input": "import { Node, getNodeWorldQuaternion } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 2);\nnode.scale.set(0, 1, 1);\nconst out = getNodeWorldQuaternion(node, node.rotation.clone());\nassert.deepEqual(out.toArray(), [0, 0, 0, 1]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[0,0,0,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "getNodeWorldPosition",
+    "getNodeWorldScale",
+    "rotateNodeOnAxis",
+    "resolveWorldTransform"
+  ]
+}

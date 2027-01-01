@@ -1,0 +1,50 @@
+{
+  "usage": "angleToDisplay(radians, units)",
+  "definition": "`angleToDisplay(radians, units)` converts an engine angle from radians to the selected display unit.",
+  "otherImports": [
+    "import { angleToDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { angleToDisplay } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The `degree` selector divides the input by `Math.PI / 180`.",
+    "The `radian` selector returns the input directly.",
+    "Finite floating-point conversions can round. Use the conversion at a display or authoring boundary."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { angleFromDisplay, resolveUnitSystem, SI_UNITS } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Display a half turn in degrees.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = angleToDisplay(Math.PI, units);\nassert.deepEqual(result, 180);\nconsole.log(result);",
+      "output": "180",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Keep radians when using the SI defaults.",
+      "input": "const result = angleToDisplay(0.75, SI_UNITS);\nassert.deepEqual(result, 0.75);\nconsole.log(result);",
+      "output": "0.75",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Convert a value and apply the inverse conversion.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = angleFromDisplay(angleToDisplay(Math.PI, units), units);\nassert.deepEqual(result, Math.PI);\nconsole.log(result);",
+      "output": "3.141592653589793",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Preserve the sign of a negative value.",
+      "input": "const units = resolveUnitSystem({ angle: 'degree' });\nconst result = angleToDisplay(-Math.PI, units);\nassert.deepEqual(result, -180);\nconsole.log(result);",
+      "output": "-180",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "angleFromDisplay",
+    "AngleUnit",
+    "resolveUnitSystem",
+    "formatAngle"
+  ]
+}
