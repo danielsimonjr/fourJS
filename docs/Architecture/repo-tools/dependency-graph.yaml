@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4466
+  totalFiles: 4468
   totalModules: 6
-  totalExports: 14727
+  totalExports: 14741
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -43020,6 +43020,25 @@ modules:
             - EndOfLineSequence
             - Position
             - Range
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-shader-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CancellationTokenSource
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - Position
+            - SymbolKind
+            - TextModel
+            - analyzeShaderText
+            - formatShaderText
+            - registerShaderLanguageFeatures
           typeOnly: false
       exports: []
     packages/ui/tests/editor-text-model.test.ts:
@@ -126215,6 +126234,16 @@ modules:
             - ContentWidgetPositionPreference
             - OverlayWidgetPositionPreference
           typeOnly: false
+        - file: packages/ui/src/editor/language/shader-language-service.ts
+          imports:
+            - analyzeShaderText
+            - formatShaderText
+            - registerShaderLanguageFeatures
+            - ShaderAnalysisResult
+            - ShaderDialect
+            - ShaderLanguageFeaturesHandle
+            - ShaderLanguageFeaturesOptions
+          typeOnly: false
       exports:
         - SceneEditorSession
         - SceneEditorProject
@@ -126679,6 +126708,13 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+        - ShaderAnalysisResult
+        - ShaderDialect
+        - ShaderLanguageFeaturesHandle
+        - ShaderLanguageFeaturesOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -127888,6 +127924,65 @@ modules:
         - SemanticTokensEdits
         - SemanticLineToken
         - SemanticTokensController
+    packages/ui/src/editor/language/shader-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+            - IRange
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - FormattingOptions
+            - TextEdit
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - ShaderDialect
+        - ShaderAnalysisResult
+        - ShaderLanguageFeaturesOptions
+        - ShaderLanguageFeaturesHandle
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
     packages/ui/src/editor/language/snippets.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -131535,19 +131630,19 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4466
-  totalSourceFiles: 4466
+  totalTypeScriptFiles: 4468
+  totalSourceFiles: 4468
   totalModules: 6
-  totalLinesOfCode: 1160389
-  totalExports: 14727
+  totalLinesOfCode: 1161601
+  totalExports: 14741
   entryRoots: 108
-  reachableFiles: 1535
+  reachableFiles: 1536
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 23
-  totalTypeOnlyImports: 2229
+  totalTypeOnlyImports: 2232
   noImporterFileCount: 12
   unusedExportsCount: 193
   circularDepsTruncated: false
@@ -131556,12 +131651,12 @@ statistics:
   runtimeFilesInCycles: 0
   typeOnlyFilesInCycles: 27
   totalClasses: 876
-  totalInterfaces: 2015
-  totalFunctions: 3767
+  totalInterfaces: 2018
+  totalFunctions: 3770
   totalTypeGuards: 78
   totalEnums: 25
   totalConstants: 2089
-  totalReExports: 5335
+  totalReExports: 5342
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -131672,7 +131767,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1535
+  reachableCount: 1536
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

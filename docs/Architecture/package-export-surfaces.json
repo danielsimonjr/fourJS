@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "surfaces": {
     "packages/animation": [
       "ActionLoop",
@@ -4860,6 +4860,7 @@
       "ActionRegistry",
       "analyzeMarkdownText",
       "analyzePythonText",
+      "analyzeShaderText",
       "applyInsets",
       "applyWorkspaceEdit",
       "AriaLivePoliteness",
@@ -5069,6 +5070,7 @@
       "formatKeybinding",
       "formatLineNumber",
       "formatMarkdownText",
+      "formatShaderText",
       "FormattingOptions",
       "Gauge",
       "GaugeOptions",
@@ -5298,6 +5300,7 @@
       "registerAccessibilitySync",
       "registerMarkdownLanguageFeatures",
       "registerPythonLanguageFeatures",
+      "registerShaderLanguageFeatures",
       "removeAllMarkers",
       "RenameCommitResult",
       "RenameController",
@@ -5350,6 +5353,10 @@
       "setModelLanguage",
       "setModelMarkers",
       "setTheme",
+      "ShaderAnalysisResult",
+      "ShaderDialect",
+      "ShaderLanguageFeaturesHandle",
+      "ShaderLanguageFeaturesOptions",
       "SignatureHelp",
       "SignatureHelpContext",
       "SignatureHelpController",

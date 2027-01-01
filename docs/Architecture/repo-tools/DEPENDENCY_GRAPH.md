@@ -91,7 +91,7 @@ The codebase is organized into the following modules:
 - **packages/text**: 24 files
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
-- **packages/ui/editor**: 67 files
+- **packages/ui/editor**: 68 files
 - **packages/wasm-kernels**: 22 files
 - **unknown**: 1 file
 
@@ -31489,6 +31489,7 @@ The codebase is organized into the following modules:
 | `./model/uri-events.js`                   | `EndOfLinePreference, EndOfLineSequence, GlyphMarginLane, MarkerSeverity, MarkerTag, OverviewRulerLane, TrackedRangeStickiness`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Import                |
 | `./view/word-wrap.js`                     | `ScrollType`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Import                |
 | `./widgets/widget-managers.js`            | `ContentWidgetPositionPreference, OverlayWidgetPositionPreference`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Import                |
+| `./language/shader-language-service.js`   | `analyzeShaderText, formatShaderText, registerShaderLanguageFeatures, ShaderAnalysisResult, ShaderDialect, ShaderLanguageFeaturesHandle, ShaderLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 
 **Exports:**
 
@@ -31599,7 +31600,9 @@ The codebase is organized into the following modules:
   analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult,
   MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions, analyzePythonText,
   registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration,
-  PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions
+  PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions, analyzeShaderText, formatShaderText,
+  registerShaderLanguageFeatures, ShaderAnalysisResult, ShaderDialect, ShaderLanguageFeaturesHandle,
+  ShaderLanguageFeaturesOptions
   ```
 
 ---
@@ -32154,6 +32157,30 @@ The codebase is organized into the following modules:
 
 - Classes: `SemanticTokensController`
 - Interfaces: `SemanticTokensLegend`, `SemanticTokens`, `SemanticTokensEdit`, `SemanticTokensEdits`, `SemanticLineToken`
+
+---
+
+### `packages/ui/src/editor/language/shader-language-service.ts` - Pure TypeScript built-in WGSL & GLSL shader language service for
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                        | Type               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                          | Import             |
+| `../model/primitives.js`       | `Range, IPosition, IRange`                                                                     | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                   | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                             | Import             |
+| `./folding-indent.js`          | `FoldingRangeKind, FoldingRange`                                                               | Import             |
+| `./language-config.js`         | `FormattingOptions, TextEdit`                                                                  | Import (type-only) |
+| `./language-registry.js`       | `LanguageRegistry`                                                                             | Import (type-only) |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                                   | Import             |
+| `./provider-types.js`          | `CompletionItemInsertTextRule, CompletionItemKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `ShaderAnalysisResult`, `ShaderLanguageFeaturesOptions`, `ShaderLanguageFeaturesHandle`
+- Types: `ShaderDialect`
+- Functions: `analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`
 
 ---
 
@@ -33235,8 +33262,8 @@ The codebase is organized into the following modules:
 | `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
 | `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
 | `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                  | 55 files     | 0 files    |
-| `packages/ui/src/editor/model/uri-events`       | 1 file       | 53 files   |
+| `packages/ui/src/editor/index`                  | 56 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`       | 1 file       | 54 files   |
 | `packages/assets/src/model-package`             | 0 files      | 52 files   |
 | `packages/render/src/effect-pass`               | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
@@ -33245,10 +33272,10 @@ The codebase is organized into the following modules:
 | `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
 | `packages/math/src/index`                       | 44 files     | 0 files    |
 | `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
-| `packages/ui/src/editor/model/text-model-types` | 4 files      | 38 files   |
+| `packages/ui/src/editor/model/text-model-types` | 4 files      | 39 files   |
+| `packages/ui/src/editor/model/primitives`       | 0 files      | 41 files   |
 | `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`               | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/primitives`       | 0 files      | 40 files   |
 | `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
 | `packages/scene/src/index`                      | 36 files     | 0 files    |
 | `packages/animation/src/index`                  | 33 files     | 0 files    |
@@ -33697,7 +33724,7 @@ graph TD
         N289[index]
         N290[accessibility]
         N291[clipboard-ime]
-        N292[...57 more]
+        N292[...58 more]
     end
 
     subgraph Packages/wasm-kernels
@@ -33803,17 +33830,17 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4466    |
+| Total Source Files          | 4468    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1160389 |
-| Total Exports               | 14727   |
-| Total Re-exports            | 5335    |
+| Total Lines of Code         | 1161601 |
+| Total Exports               | 14741   |
+| Total Re-exports            | 5342    |
 | Total Classes               | 876     |
-| Total Interfaces            | 2015    |
-| Total Functions             | 3767    |
+| Total Interfaces            | 2018    |
+| Total Functions             | 3770    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2229    |
+| Type-only Imports           | 2232    |
 | Runtime Cyclic Components   | 0       |
 | Type-only Cyclic Components | 12      |
 | Files in Runtime Cycles     | 0       |
