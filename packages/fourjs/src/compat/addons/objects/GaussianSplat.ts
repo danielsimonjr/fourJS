@@ -12,6 +12,7 @@ interface StoredSplatSource {
   readonly colors: Uint8Array;
   readonly sphericalHarmonics?: Float32Array;
   readonly sphericalHarmonicsDegree?: number;
+  readonly colorSpace?: GaussianRasterSource["colorSpace"];
 }
 
 function extractRasterSource(geometry: BufferGeometry): GaussianRasterSource {
@@ -24,6 +25,7 @@ function extractRasterSource(geometry: BufferGeometry): GaussianRasterSource {
       colors: stored.colors,
       sphericalHarmonics: stored.sphericalHarmonics,
       sphericalHarmonicsDegree: stored.sphericalHarmonicsDegree,
+      colorSpace: stored.colorSpace,
     };
   }
   const posAttr = geometry.getAttribute("position");

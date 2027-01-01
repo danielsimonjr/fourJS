@@ -22,6 +22,8 @@ export interface GaussianSplatGeometryInput {
   readonly colors?: Uint8Array;
   readonly sphericalHarmonics?: Float32Array;
   readonly sphericalHarmonicsDegree?: number;
+  /** Display color space of the colors and harmonics. */
+  readonly colorSpace?: "lin_rec709_display" | "srgb_rec709_display";
 }
 
 /** Logistic sigmoid `1 / (1 + exp(-x))` used for splat opacity logits. */
@@ -193,6 +195,7 @@ export function createGaussianSplatGeometry(
     colors,
     sphericalHarmonics: input.sphericalHarmonics,
     sphericalHarmonicsDegree: input.sphericalHarmonicsDegree ?? 0,
+    colorSpace: input.colorSpace,
   };
   return geometry;
 }

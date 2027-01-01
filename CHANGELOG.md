@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Complete WebXR add-ons and glTF Gaussian splat loader extension
 
 - Add the remaining 9 `three/addons/webxr/*` routes (`OculusHandModel`, `OculusHandPointerModel`, `WebGLXRFallback`, `XRControllerModelFactory`, `XREstimatedLight`, `XRHandMeshModel`, `XRHandModelFactory`, `XRHandPrimitiveModel`, `XRPlanes`) and `three/addons/loaders/GLTFGaussianSplatLoaderExtension.js` backed by native `@fourjs/render` `GaussianSplatMesh`.
+- `GLTFGaussianSplatLoaderExtension` reads the `KHR_gaussian_splatting:*` attributes, returns a `GaussianSplat` and rejects incomplete primitives. It does not decode SPZ-compressed splats.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

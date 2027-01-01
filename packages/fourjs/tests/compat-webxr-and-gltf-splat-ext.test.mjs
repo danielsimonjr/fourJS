@@ -15,6 +15,8 @@ import { XRControllerModelFactory } from "../src/compat/addons/webxr/XRControlle
 import { XREstimatedLight } from "../src/compat/addons/webxr/XREstimatedLight.js";
 import { XRPlanes } from "../src/compat/addons/webxr/XRPlanes.js";
 import { setupWebGLXRFallback } from "../src/compat/addons/webxr/WebGLXRFallback.js";
+import { BufferAttribute } from "../src/compat/geometry.js";
+import { GaussianSplat } from "../src/compat/addons/objects/GaussianSplat.js";
 import { GLTFGaussianSplatLoaderExtension } from "../src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js";
 
 function makeMockHandController() {
@@ -267,114 +269,113 @@ describe("three/addons/webxr/* (remaining 9 routes)", () => {
 });
 
 describe("three/addons/loaders/GLTFGaussianSplatLoaderExtension", () => {
-  it("loads KHR_gaussian_splatting primitives into a Gaussian splat object", async () => {
-    const parser = {
-      json: {
-        meshes: [
-          {
-            name: "SplatCloud",
-            primitives: [
-              {
-                mode: 0,
-                extensions: { KHR_gaussian_splatting: {} },
-                attributes: {
-                  POSITION: 0,
-                  ROTATION: 1,
-                  SCALE: 2,
-                  COLOR_0: 3,
-                  OPACITY: 4,
-                },
-              },
-            ],
-          },
-          {
-            name: "PlainMesh",
-            primitives: [{ mode: 4, attributes: { POSITION: 0 } }],
-          },
-        ],
+  const KHR = "KHR_gaussian_splatting";
+  const attribute = (values, size) =>
+    new BufferAttribute(new Float32Array(values), size);
+  const splatPrimitive = (extra = {}, extension = {}) => ({
+    mode: 0,
+    extensions: {
+      [KHR]: {
+        kernel: "ellipse",
+        colorSpace: "srgb_rec709_display",
+        ...extension,
       },
-      getDependency: async (_type, index) => {
-        if (index === 0) {
-          return { array: new Float32Array([0, 0, 0, 1, 2, 3]), count: 2 };
-        }
-        if (index === 1) {
-          return {
-            array: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1]),
-            count: 2,
-          };
-        }
-        if (index === 2) {
-          return {
-            array: new Float32Array([0.1, 0.1, 0.1, 0.2, 0.2, 0.2]),
-            count: 2,
-          };
-        }
-        if (index === 3) {
-          return {
-            array: new Float32Array([1, 0, 0, 1, 0, 1, 0, 1]),
-            count: 2,
-          };
-        }
-        return { array: new Float32Array([0.9, 0.8]), count: 2 };
-      },
-    };
+    },
+    attributes: {
+      POSITION: 0,
+      [`${KHR}:SCALE`]: 1,
+      [`${KHR}:ROTATION`]: 2,
+      [`${KHR}:OPACITY`]: 3,
+      [`${KHR}:SH_DEGREE_0_COEF_0`]: 4,
+      ...extra,
+    },
+  });
+  const half = Math.SQRT1_2;
+  const accessors = [
+    attribute([0, 0, 0, 1, 2, 3], 3),
+    attribute([2, 1, 1, 1, 1, 1], 3),
+    // A quarter turn about Z moves the long axis from X to Y.
+    attribute([0, 0, half, half, 0, 0, 0, 1], 4),
+    attribute([1, 0.5], 1),
+    attribute([10, 0, -10, 0, 0, 0], 3),
+    attribute([1, 2, 3, 4, 5, 6], 3),
+    attribute([0], 1),
+  ];
+  const extensionFor = (...primitives) =>
+    new GLTFGaussianSplatLoaderExtension({
+      json: { meshes: [{ name: "Cloud", primitives }, { primitives }] },
+      getDependency: async (_type, index) => accessors[index],
+    });
 
-    const ext = new GLTFGaussianSplatLoaderExtension(parser);
-    expect(ext.name).toBe("KHR_gaussian_splatting");
+  it("decodes the attributes that KHR_gaussian_splatting defines", async () => {
+    const extension = extensionFor(splatPrimitive());
+    expect(extension.name).toBe(KHR);
+    const splat = await extension.loadMesh(0);
+    expect(splat).toBeInstanceOf(GaussianSplat);
+    expect(splat.name).toBe("Cloud");
+    expect((await extension.loadMesh(1)).name).toBe("mesh_1");
+    expect(splat.userData.gltfExtensions[KHR].kernel).toBe("ellipse");
 
-    const splatObj = await ext.loadMesh(0);
-    expect(splatObj).toBeInstanceOf(Object3D);
-    expect(splatObj.name).toBe("SplatCloud");
-    expect(splatObj.userData.gaussianSplatCount).toBe(2);
-    expect(splatObj.userData.gaussianSplatCloud).toBeTruthy();
-
-    const plain = await ext.loadMesh(1);
-    expect(plain).toBeNull();
-    expect(await ext.loadMesh(99)).toBeNull();
-
-    // Minimal KHR_spz_gaussian_splats_compression primitive (defaults for rot/scale/color/opacity/name), COLOR_0 without OPACITY, and missing POSITION
-    const minimalParser = {
-      json: {
-        meshes: [
-          {
-            primitives: [
-              {
-                extensions: { KHR_spz_gaussian_splats_compression: {} },
-                attributes: { POSITION: 0 },
-              },
-            ],
-          },
-          {
-            primitives: [
-              {
-                extensions: { KHR_gaussian_splatting: {} },
-                attributes: { POSITION: 0, COLOR_0: 1 },
-              },
-            ],
-          },
-          {
-            primitives: [
-              {
-                extensions: { KHR_gaussian_splatting: {} },
-                attributes: {},
-              },
-            ],
-          },
-        ],
-      },
-      getDependency: async (_t, idx) =>
-        idx === 0
-          ? { array: new Float32Array([0, 0, 0]), count: 1 }
-          : { array: new Float32Array([0.5, 0.5, 0.5, 0.5]), count: 1 },
-    };
-    const minExt = new GLTFGaussianSplatLoaderExtension(minimalParser);
-    const minSplat = await minExt.loadMesh(0);
-    expect(minSplat.name).toBe("GaussianSplat");
-    const colorOnlySplat = await minExt.loadMesh(1);
-    expect(colorOnlySplat.userData.gaussianSplatCount).toBe(1);
-    expect(await minExt.loadMesh(2)).toBeNull();
+    const { positions, covariances, colors, colorSpace } = splat.native.splats;
+    expect([...positions]).toEqual([0, 0, 0, 1, 2, 3]);
+    expect(covariances[0]).toBeCloseTo(1, 5);
+    expect(covariances[3]).toBeCloseTo(4, 5);
+    expect([...colors]).toEqual([255, 128, 0, 255, 128, 128, 128, 128]);
+    expect(colorSpace).toBe("srgb_rec709_display");
   });
 
+  it("keeps higher harmonics in coefficient order and groups primitives", async () => {
+    const first = Object.fromEntries(
+      [0, 1, 2].map((k) => [`${KHR}:SH_DEGREE_1_COEF_${k}`, 5]),
+    );
+    const group = await extensionFor(
+      splatPrimitive(first),
+      splatPrimitive(),
+    ).loadMesh(0);
+    expect(group.isGroup).toBe(true);
+    expect(group.children).toHaveLength(2);
+    const source = group.children[0].native.splats;
+    expect(source.sphericalHarmonicsDegree).toBe(1);
+    expect([...source.sphericalHarmonics.slice(0, 6)]).toEqual([
+      10, 0, -10, 1, 2, 3,
+    ]);
+  });
+
+  it("returns null without splats and rejects what it cannot decode", async () => {
+    const plain = { mode: 4, attributes: { POSITION: 0 } };
+    expect(await extensionFor(plain).loadMesh(0)).toBeNull();
+    expect(await extensionFor(plain).loadMesh(9)).toBeNull();
+    const compressed = {
+      mode: 0,
+      extensions: { KHR_spz_gaussian_splats_compression: {} },
+      attributes: { POSITION: 0 },
+    };
+    expect(await extensionFor(compressed).loadMesh(0)).toBeNull();
+
+    const rejects = (message, ...primitives) =>
+      expect(extensionFor(...primitives).loadMesh(0)).rejects.toThrow(message);
+    await rejects("cannot mix", splatPrimitive(), plain);
+    await rejects("POINTS", { ...splatPrimitive(), mode: 4 });
+    await rejects("kernel", splatPrimitive({}, { kernel: "box" }));
+    await rejects("projection", splatPrimitive({}, { projection: "ortho" }));
+    await rejects("sortingMethod", splatPrimitive({}, { sortingMethod: "z" }));
+    await rejects("colorSpace", splatPrimitive({}, { colorSpace: undefined }));
+    await rejects(
+      "ROTATION is required",
+      splatPrimitive({ [`${KHR}:ROTATION`]: undefined }),
+    );
+    await rejects(
+      "OPACITY does not",
+      splatPrimitive({ [`${KHR}:OPACITY`]: 6 }),
+    );
+    await rejects(
+      "SH_DEGREE_1_COEF_1 is required",
+      splatPrimitive({ [`${KHR}:SH_DEGREE_1_COEF_0`]: 5 }),
+    );
+  });
+});
+
+describe("WebXR add-on branches", () => {
   it("covers branch edge-cases in OculusHandPointerModel, XRControllerModelFactory, and XRPlanes", () => {
     // OculusHandPointerModel auto-create cursor, idempotent createPointer, unpinch hysteresis, default recursive, double dispose
     const hand = makeMockHandController();

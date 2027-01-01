@@ -1,10 +1,18 @@
-import { GaussianSplatMesh, type GaussianRasterSource } from "@fourjs/render";
-import { Object3D } from "../../object3d.js";
+import { Group, type Object3D } from "../../object3d.js";
+import { GaussianSplat } from "../objects/GaussianSplat.js";
+import {
+  createGaussianSplatGeometry,
+  sh0ToLinear,
+  writeColorBytes,
+} from "../utils/GaussianSplatUtils.js";
 
-/** Accessor-like numeric buffer returned by a glTF parser dependency lookup. */
-export interface GLTFAccessorBufferLike {
-  readonly array: ArrayLike<number>;
+const EXTENSION = "KHR_gaussian_splatting";
+
+/** Accessor returned by a glTF parser. Normalized integers read as floats. */
+export interface GLTFSplatAccessorLike {
   readonly count: number;
+  readonly itemSize: number;
+  getComponent(index: number, component: number): number;
 }
 
 /** glTF primitive definition inspected for `KHR_gaussian_splatting`. */
@@ -25,148 +33,165 @@ export interface GLTFSplatParserLike {
   getDependency(
     type: "accessor",
     index: number,
-  ): Promise<GLTFAccessorBufferLike>;
+  ): Promise<GLTFSplatAccessorLike>;
 }
 
-function buildCovariance(
-  qx: number,
-  qy: number,
-  qz: number,
-  qw: number,
-  sx: number,
-  sy: number,
-  sz: number,
-  out: Float32Array,
-  offset: number,
-): void {
-  const x2 = qx + qx;
-  const y2 = qy + qy;
-  const z2 = qz + qz;
-  const xx = qx * x2;
-  const xy = qx * y2;
-  const xz = qx * z2;
-  const yy = qy * y2;
-  const yz = qy * z2;
-  const zz = qz * z2;
-  const wx = qw * x2;
-  const wy = qw * y2;
-  const wz = qw * z2;
+interface SplatExtensionDef {
+  readonly kernel?: string;
+  readonly colorSpace?: string;
+  readonly projection?: string;
+  readonly sortingMethod?: string;
+}
 
-  const r00 = (1 - (yy + zz)) * sx;
-  const r01 = (xy - wz) * sy;
-  const r02 = (xz + wy) * sz;
-  const r10 = (xy + wz) * sx;
-  const r11 = (1 - (xx + zz)) * sy;
-  const r12 = (yz - wx) * sz;
-  const r20 = (xz - wy) * sx;
-  const r21 = (yz + wx) * sy;
-  const r22 = (1 - (xx + yy)) * sz;
+function fail(message: string): never {
+  throw new Error(`GLTFGaussianSplatLoaderExtension: ${message}`);
+}
 
-  out[offset] = r00 * r00 + r01 * r01 + r02 * r02;
-  out[offset + 1] = r00 * r10 + r01 * r11 + r02 * r12;
-  out[offset + 2] = r00 * r20 + r01 * r21 + r02 * r22;
-  out[offset + 3] = r10 * r10 + r11 * r11 + r12 * r12;
-  out[offset + 4] = r10 * r20 + r11 * r21 + r12 * r22;
-  out[offset + 5] = r20 * r20 + r21 * r21 + r22 * r22;
+function isSplat(primitive: GLTFSplatPrimitiveDef): boolean {
+  return primitive.extensions?.[EXTENSION] !== undefined;
+}
+
+/** Validates the extension object and returns the color space that it names. */
+function readColorSpace(
+  primitive: GLTFSplatPrimitiveDef,
+): "lin_rec709_display" | "srgb_rec709_display" {
+  const def = primitive.extensions?.[EXTENSION] as SplatExtensionDef;
+  if (primitive.mode !== 0)
+    fail("Gaussian splat primitives must use POINTS mode.");
+  if (def.kernel !== "ellipse") fail("Unsupported kernel.");
+  if ((def.projection ?? "perspective") !== "perspective")
+    fail("Unsupported projection.");
+  if ((def.sortingMethod ?? "cameraDistance") !== "cameraDistance")
+    fail("Unsupported sortingMethod.");
+  const { colorSpace } = def;
+  if (
+    colorSpace !== "lin_rec709_display" &&
+    colorSpace !== "srgb_rec709_display"
+  )
+    fail("colorSpace must be lin_rec709_display or srgb_rec709_display.");
+  return colorSpace;
+}
+
+/** The highest spherical harmonics degree that the attribute names contain. */
+function harmonicsDegree(primitive: GLTFSplatPrimitiveDef): number {
+  let degree = 0;
+  for (const name of Object.keys(primitive.attributes)) {
+    const match = /^KHR_gaussian_splatting:SH_DEGREE_([1-3])_COEF_/.exec(name);
+    if (match) degree = Math.max(degree, Number(match[1]));
+  }
+  return degree;
 }
 
 /**
- * `GLTFLoader` plugin implementing `KHR_gaussian_splatting` over native
- * `@fourjs/render` {@link GaussianSplatMesh}.
+ * `GLTFLoader` plugin implementing `KHR_gaussian_splatting` over
+ * {@link GaussianSplat}. It reads the attributes that the extension defines and
+ * rejects an incomplete primitive. It does not decode SPZ-compressed splats.
  */
 export class GLTFGaussianSplatLoaderExtension {
-  readonly name = "KHR_gaussian_splatting";
+  readonly name = EXTENSION;
   readonly parser: GLTFSplatParserLike;
 
   constructor(parser: GLTFSplatParserLike) {
     this.parser = parser;
   }
 
-  /** Decodes a glTF mesh containing a `KHR_gaussian_splatting` primitive, or returns `null`. */
+  /**
+   * Decodes a glTF mesh whose primitives all use `KHR_gaussian_splatting`.
+   * Returns one splat object, or a group when the mesh has several primitives.
+   * Returns `null` for a mesh without splats.
+   */
   async loadMesh(meshIndex: number): Promise<Object3D | null> {
-    const meshDef = this.parser.json.meshes?.[meshIndex];
-    const primitive = meshDef?.primitives?.find(
-      (p) =>
-        Boolean(p.extensions?.KHR_gaussian_splatting) ||
-        Boolean(p.extensions?.KHR_spz_gaussian_splats_compression),
-    );
-    if (!primitive) return null;
+    const mesh = this.parser.json.meshes?.[meshIndex];
+    const primitives = mesh?.primitives ?? [];
+    if (!primitives.some(isSplat)) return null;
+    if (!primitives.every(isSplat))
+      fail("A mesh cannot mix Gaussian splat and other primitives.");
+    const name = mesh?.name || `mesh_${String(meshIndex)}`;
+    const splats: GaussianSplat[] = [];
+    for (const primitive of primitives) {
+      const splat = await this.#loadPrimitive(primitive);
+      splat.name = name;
+      splats.push(splat);
+    }
+    if (splats.length === 1) return splats[0];
+    const group = new Group();
+    group.name = name;
+    group.add(...splats);
+    return group;
+  }
 
-    const posIndex = primitive.attributes.POSITION;
-    if (posIndex === undefined) return null;
-    const posAcc = await this.parser.getDependency("accessor", posIndex);
-    const count = posAcc.count;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count * 3; i++) positions[i] = posAcc.array[i] ?? 0;
+  async #loadPrimitive(
+    primitive: GLTFSplatPrimitiveDef,
+  ): Promise<GaussianSplat> {
+    const colorSpace = readColorSpace(primitive);
+    let count = -1;
+    /** Reads one required attribute as a flat float array. */
+    const read = async (
+      semantic: string,
+      itemSize: number,
+    ): Promise<Float32Array> => {
+      const index = primitive.attributes[semantic];
+      if (index === undefined) fail(`${semantic} is required.`);
+      const accessor = await this.parser.getDependency("accessor", index);
+      if (count < 0) count = accessor.count;
+      if (accessor.count !== count || accessor.itemSize !== itemSize)
+        fail(`${semantic} does not match POSITION or has the wrong type.`);
+      const values = new Float32Array(count * itemSize);
+      for (let i = 0; i < values.length; i++)
+        values[i] = accessor.getComponent(
+          Math.floor(i / itemSize),
+          i % itemSize,
+        );
+      return values;
+    };
 
-    const rotAcc =
-      primitive.attributes.ROTATION !== undefined
-        ? await this.parser.getDependency(
-            "accessor",
-            primitive.attributes.ROTATION,
-          )
-        : null;
-    const scaleAcc =
-      primitive.attributes.SCALE !== undefined
-        ? await this.parser.getDependency(
-            "accessor",
-            primitive.attributes.SCALE,
-          )
-        : null;
-    const colorAcc =
-      primitive.attributes.COLOR_0 !== undefined
-        ? await this.parser.getDependency(
-            "accessor",
-            primitive.attributes.COLOR_0,
-          )
-        : null;
-    const opacityAcc =
-      primitive.attributes.OPACITY !== undefined
-        ? await this.parser.getDependency(
-            "accessor",
-            primitive.attributes.OPACITY,
-          )
-        : null;
+    const positions = await read("POSITION", 3);
+    const scales = await read(`${EXTENSION}:SCALE`, 3);
+    const rotations = await read(`${EXTENSION}:ROTATION`, 4);
+    const opacity = await read(`${EXTENSION}:OPACITY`, 1);
+    const degree = harmonicsDegree(primitive);
+    const terms = (degree + 1) ** 2;
+    const harmonics = new Float32Array(count * terms * 3);
+    for (let l = 0; l <= degree; l++)
+      for (let k = 0; k <= 2 * l; k++) {
+        const semantic = `${EXTENSION}:SH_DEGREE_${String(l)}_COEF_${String(k)}`;
+        const values = await read(semantic, 3);
+        const term = l * l + k;
+        for (let i = 0; i < count; i++)
+          harmonics.set(
+            values.subarray(i * 3, i * 3 + 3),
+            (i * terms + term) * 3,
+          );
+      }
 
-    const covariances = new Float32Array(count * 6);
     const colors = new Uint8Array(count * 4);
     for (let i = 0; i < count; i++) {
-      const qx = rotAcc ? (rotAcc.array[i * 4] ?? 0) : 0;
-      const qy = rotAcc ? (rotAcc.array[i * 4 + 1] ?? 0) : 0;
-      const qz = rotAcc ? (rotAcc.array[i * 4 + 2] ?? 0) : 0;
-      const qw = rotAcc ? (rotAcc.array[i * 4 + 3] ?? 1) : 1;
-      const sx = scaleAcc ? (scaleAcc.array[i * 3] ?? 0.05) : 0.05;
-      const sy = scaleAcc ? (scaleAcc.array[i * 3 + 1] ?? 0.05) : 0.05;
-      const sz = scaleAcc ? (scaleAcc.array[i * 3 + 2] ?? 0.05) : 0.05;
-      buildCovariance(qx, qy, qz, qw, sx, sy, sz, covariances, i * 6);
-
-      const r = colorAcc ? (colorAcc.array[i * 4] ?? 1) : 1;
-      const g = colorAcc ? (colorAcc.array[i * 4 + 1] ?? 1) : 1;
-      const b = colorAcc ? (colorAcc.array[i * 4 + 2] ?? 1) : 1;
-      const a = opacityAcc
-        ? (opacityAcc.array[i] ?? 1)
-        : colorAcc
-          ? (colorAcc.array[i * 4 + 3] ?? 1)
-          : 1;
-      colors[i * 4] = Math.max(0, Math.min(255, Math.round(r * 255)));
-      colors[i * 4 + 1] = Math.max(0, Math.min(255, Math.round(g * 255)));
-      colors[i * 4 + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
-      colors[i * 4 + 3] = Math.max(0, Math.min(255, Math.round(a * 255)));
+      const base = i * terms * 3;
+      writeColorBytes(
+        colors,
+        i,
+        sh0ToLinear(harmonics[base]),
+        sh0ToLinear(harmonics[base + 1]),
+        sh0ToLinear(harmonics[base + 2]),
+        opacity[i],
+      );
     }
-
-    const source: GaussianRasterSource = {
-      sortingMethod: "cameraDistance",
-      positions,
-      covariances,
-      colors,
-      colorSpace: "srgb_rec709_display",
+    const splat = new GaussianSplat(
+      createGaussianSplatGeometry({
+        positions,
+        scales,
+        rotations,
+        colors,
+        colorSpace,
+        sphericalHarmonics: harmonics,
+        sphericalHarmonicsDegree: degree,
+      }),
+    );
+    splat.userData.gltfExtensions = {
+      [EXTENSION]: {
+        ...(primitive.extensions?.[EXTENSION] as SplatExtensionDef),
+      },
     };
-    const nativeMesh = new GaussianSplatMesh(source);
-    const holder = new Object3D();
-    holder.name = meshDef?.name ?? "GaussianSplat";
-    holder.native.add(nativeMesh);
-    holder.userData.gaussianSplatCount = count;
-    holder.userData.gaussianSplatCloud = nativeMesh;
-    return holder;
+    return splat;
   }
 }
