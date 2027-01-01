@@ -170,6 +170,30 @@ describe("@fourjs/ui/editor built-in JSON language service", () => {
     expect(formatJsonText('{"broken": }')).toBeNull();
   });
 
+  it("formats without changing any number, string, key order or duplicate key", () => {
+    expect(formatJsonText('{"id":9007199254740993}')).toBe(
+      '{\n  "id": 9007199254740993\n}',
+    );
+    const values = [
+      "0.1000000000000000055",
+      "1.0",
+      "1E3",
+      "-0",
+      '"\\u0041\\/ {[,:]}"',
+      '"a\u2028b"',
+      "{}",
+      "[]",
+    ];
+    expect(formatJsonText(`[${values.join(" , ")}]`)).toBe(
+      `[\n  ${values.join(",\n  ")}\n]`,
+    );
+    expect(formatJsonText('{"b":1,"2":2,"1":3,"b":4,"__proto__":5}')).toBe(
+      '{\n  "b": 1,\n  "2": 2,\n  "1": 3,\n  "b": 4,\n  "__proto__": 5\n}',
+    );
+    expect(formatJsonText(' "text" ')).toBe('"text"');
+    expect(formatJsonText("[1]", { tabSize: Infinity })).toBe("[\n  1\n]");
+  });
+
   it("registers live markers, formatting, symbols, completions, and hover on LanguageRegistry and cleans up on dispose", async () => {
     const registry = new LanguageRegistry();
     const models = new ModelRegistry();

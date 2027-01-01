@@ -826,6 +826,37 @@ export function analyzeJsonText(
 }
 
 /**
+ * Lays out valid JSON text again. Only whitespace between tokens changes: each
+ * number, string and key keeps its source text, so no value loses precision.
+ */
+function layoutJson(text: string, indent: string): string {
+  const tokens =
+    text.match(/"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:"]+/g) ?? [];
+  const parts: string[] = [];
+  let depth = 0;
+  const breakLine = () => parts.push("\n", indent.repeat(depth));
+  for (const [index, token] of tokens.entries()) {
+    const next = tokens[index + 1];
+    if (token === "{" || token === "[") {
+      parts.push(token);
+      depth++;
+      if (next !== "}" && next !== "]") breakLine();
+    } else if (token === "}" || token === "]") {
+      depth--;
+      const previous = tokens[index - 1];
+      if (previous !== "{" && previous !== "[") breakLine();
+      parts.push(token);
+    } else if (token === ",") {
+      parts.push(token);
+      breakLine();
+    } else {
+      parts.push(token === ":" ? ": " : token);
+    }
+  }
+  return parts.join("");
+}
+
+/**
  * Formats valid JSON text using the requested indentation. Returns `null` when
  * the input has JSON syntax errors so malformed documents are not altered.
  */
@@ -835,9 +866,12 @@ export function formatJsonText(
 ): string | null {
   const res = analyzeJsonText(text);
   if (!res.valid) return null;
-  const tabSize = Math.max(1, Math.floor(options.tabSize ?? 2));
+  const requested = options.tabSize ?? 2;
+  const tabSize = Number.isFinite(requested)
+    ? Math.min(10, Math.max(1, Math.floor(requested)))
+    : 2;
   const indent = options.insertSpaces === false ? "\t" : " ".repeat(tabSize);
-  return JSON.stringify(res.value, null, indent);
+  return layoutJson(text, indent);
 }
 
 function rangeContains(range: IRange, line: number, col: number): boolean {
