@@ -333,7 +333,7 @@ export class ColorPicker extends UIWidget {
   }
 
   /** Hue, saturation, value and opacity as one snapshot. */
-  get state(): ColorPickerState {
+  get colorState(): ColorPickerState {
     return {
       hue: this.hue,
       saturation: this.saturation,
@@ -369,7 +369,7 @@ export class ColorPicker extends UIWidget {
     const nextV = clamp01(value);
     const nextA = clamp01(alpha);
     const prevHex = this.packedHex;
-    const previous = this.state;
+    const previous = this.colorState;
     const changed =
       nextH !== this.#hsv[0] ||
       nextS !== this.#hsv[1] ||
@@ -391,7 +391,7 @@ export class ColorPicker extends UIWidget {
     requireFinite("ColorPicker", "b", b);
     requireFinite("ColorPicker", "alpha", alpha);
     const prevHex = this.packedHex;
-    const previous = this.state;
+    const previous = this.colorState;
     const nextR = clamp01(r);
     const nextG = clamp01(g);
     const nextB = clamp01(b);
@@ -413,7 +413,7 @@ export class ColorPicker extends UIWidget {
   /** Updates the color from a `#rrggbb` / CSS string or packed 24-bit hex integer. */
   setHex(hex: string | number): void {
     const prevHex = this.packedHex;
-    const previous = this.state;
+    const previous = this.colorState;
     const [r, g, b] = this.#rgb;
     this.#applyHex(hex);
     const { hue, saturation, value } = this;
@@ -478,7 +478,7 @@ export class ColorPicker extends UIWidget {
         current,
       });
     }
-    this.#onColorChange?.(this.state, previous);
+    this.#onColorChange?.(this.colorState, previous);
   }
 
   #handleKey(event: SceneKeyEvent): void {
