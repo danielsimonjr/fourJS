@@ -91,7 +91,7 @@ The codebase is organized into the following modules:
 - **packages/text**: 24 files
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
-- **packages/ui/editor**: 68 files
+- **packages/ui/editor**: 72 files
 - **packages/wasm-kernels**: 22 files
 - **unknown**: 1 file
 
@@ -31194,7 +31194,7 @@ The codebase is organized into the following modules:
 | `./model/primitives.js`               | `Position, Range`                          | Import (type-only) |
 | `./model/text-model-types.js`         | `ITextModel`                               | Import (type-only) |
 | `./model/uri-events.js`               | `EditorDisposable`                         | Import (type-only) |
-| `./view/dom-renderer.js`              | `EditorDOMRenderer`                        | Import (type-only) |
+| `./view/dom-renderer.js`              | `EditorDOMElementLike, EditorDOMRenderer`  | Import (type-only) |
 | `./widgets/context-menu.js`           | `ContextMenuController`                    | Import (type-only) |
 | `./widgets/editor-widgets-host.js`    | `EditorWidgetsHostCallbacks`               | Import (type-only) |
 | `./widgets/navigation-controllers.js` | `CommandPaletteController, PeekResultItem` | Import (type-only) |
@@ -31477,6 +31477,10 @@ The codebase is organized into the following modules:
 | `./code-editor.js`                        | `CodeEditor, createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Re-export             |
 | `./diff-editor-helpers.js`                | `DiffInlineDeletedZoneData, DiffSpacerZoneData, IDiffEditorHideUnchangedRegionsOptions, IDiffEditorModel, IDiffEditorOptions, IDiffEditorViewState, IDiffUpdateEvent, IStandaloneDiffEditor, IStandaloneDiffEditorConstructionOptions, ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Re-export (type-only) |
 | `./diff-editor.js`                        | `DiffEditor, createDiffEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Re-export             |
+| `./language/json-language-service.js`     | `analyzeJsonText, formatJsonText, registerJsonLanguageFeatures, JsonAnalysisOptions, JsonFormatOptions, JsonLanguageServiceOptions, JsonSchemaNode, JsonValidationResult, JsonValueType`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Re-export             |
+| `./language/css-language-service.js`      | `analyzeCssText, formatCssText, registerCssLanguageFeatures, CssAnalysisResult, CssFormatOptions, CssLanguageServiceOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Re-export             |
+| `./language/html-language-service.js`     | `analyzeHtmlText, formatHtmlText, registerHtmlLanguageFeatures, HtmlAnalysisResult, HtmlFormatOptions, HtmlLanguageServiceOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Re-export             |
+| `./language/js-language-service.js`       | `analyzeJsText, registerJsLanguageFeatures, JsAnalysisResult, JsLanguageServiceOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./language/markdown-language-service.js` | `analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult, MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export             |
 | `./language/python-language-service.js`   | `analyzePythonText, registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration, PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
 | `./code-editor.js`                        | `createEditor`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Import                |
@@ -31597,8 +31601,14 @@ The codebase is organized into the following modules:
   IDiffEditorHideUnchangedRegionsOptions, IDiffEditorModel, IDiffEditorOptions, IDiffEditorViewState,
   IDiffUpdateEvent, IStandaloneDiffEditor, IStandaloneDiffEditorConstructionOptions,
   ResolvedDiffEditorOptions, ResolvedHideUnchangedRegionsOptions, DiffEditor, createDiffEditor,
-  analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult,
-  MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions, analyzePythonText,
+  analyzeJsonText, formatJsonText, registerJsonLanguageFeatures, JsonAnalysisOptions,
+  JsonFormatOptions, JsonLanguageServiceOptions, JsonSchemaNode, JsonValidationResult, JsonValueType,
+  analyzeCssText, formatCssText, registerCssLanguageFeatures, CssAnalysisResult, CssFormatOptions,
+  CssLanguageServiceOptions, analyzeHtmlText, formatHtmlText, registerHtmlLanguageFeatures,
+  HtmlAnalysisResult, HtmlFormatOptions, HtmlLanguageServiceOptions, analyzeJsText,
+  registerJsLanguageFeatures, JsAnalysisResult, JsLanguageServiceOptions, analyzeMarkdownText,
+  formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult, MarkdownHeading,
+  MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions, analyzePythonText,
   registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration,
   PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions, analyzeShaderText, formatShaderText,
   registerShaderLanguageFeatures, ShaderAnalysisResult, ShaderDialect, ShaderLanguageFeaturesHandle,
@@ -31898,6 +31908,28 @@ The codebase is organized into the following modules:
 
 ---
 
+### `packages/ui/src/editor/language/css-language-service.ts` - Built-in pure-TypeScript CSS language service for `@fourjs/ui/editor`.
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                               | Type               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                                 | Import             |
+| `../model/model-registry.js`   | `getDefaultModelRegistry, ModelRegistry`                                                              | Import             |
+| `../model/primitives.js`       | `Range, IRange`                                                                                       | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                          | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                                    | Import             |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                                          | Import             |
+| `./language-registry.js`       | `LanguageRegistry`                                                                                    | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemKind, SymbolKind, ColorInformation, ColorPresentation, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `CssFormatOptions`, `CssAnalysisResult`, `CssLanguageServiceOptions`
+- Functions: `analyzeCssText`, `formatCssText`, `registerCssLanguageFeatures`
+
+---
+
 ### `packages/ui/src/editor/language/folding-indent.ts` - Code folding data types, marker defaults, and O(N) indent/comment/marker
 
 **Internal Dependencies:**
@@ -31932,6 +31964,75 @@ The codebase is organized into the following modules:
 **Exports:**
 
 - Classes: `FoldingController`
+
+---
+
+### `packages/ui/src/editor/language/html-language-service.ts` - Built-in pure-TypeScript HTML5 language service for `@fourjs/ui/editor`.
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                 | Type               |
+| ------------------------------ | --------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                   | Import             |
+| `../model/model-registry.js`   | `getDefaultModelRegistry, ModelRegistry`                                                | Import             |
+| `../model/primitives.js`       | `Range, IRange`                                                                         | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                            | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                      | Import             |
+| `./folding-indent.js`          | `FoldingRange`                                                                          | Import (type-only) |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                            | Import             |
+| `./language-registry.js`       | `LanguageRegistry`                                                                      | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemKind, DocumentHighlightKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `HtmlFormatOptions`, `HtmlAnalysisResult`, `HtmlLanguageServiceOptions`
+- Functions: `analyzeHtmlText`, `formatHtmlText`, `registerHtmlLanguageFeatures`
+
+---
+
+### `packages/ui/src/editor/language/js-language-service.ts` - Built-in pure-TypeScript JavaScript/TypeScript language service for `@fourjs/ui/editor`.
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                 | Type               |
+| ------------------------------ | --------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                   | Import             |
+| `../model/model-registry.js`   | `getDefaultModelRegistry, ModelRegistry`                                                | Import             |
+| `../model/primitives.js`       | `Range, IRange`                                                                         | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                            | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                      | Import             |
+| `./folding-indent.js`          | `FoldingRangeKind, FoldingRange`                                                        | Import             |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                            | Import             |
+| `./language-registry.js`       | `LanguageRegistry`                                                                      | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemKind, DocumentHighlightKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `JsAnalysisResult`, `JsLanguageServiceOptions`
+- Functions: `analyzeJsText`, `registerJsLanguageFeatures`
+
+---
+
+### `packages/ui/src/editor/language/json-language-service.ts` - Built-in pure-TypeScript JSON language service for `@fourjs/ui/editor`.
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                        | Type               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                          | Import             |
+| `../model/model-registry.js`   | `getDefaultModelRegistry, ModelRegistry`                                                       | Import             |
+| `../model/primitives.js`       | `Range, IRange`                                                                                | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                   | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                             | Import             |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                                   | Import             |
+| `./language-registry.js`       | `LanguageRegistry`                                                                             | Import (type-only) |
+| `./provider-types.js`          | `CompletionItemInsertTextRule, CompletionItemKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `JsonSchemaNode`, `JsonAnalysisOptions`, `JsonValidationResult`, `JsonFormatOptions`, `JsonLanguageServiceOptions`
+- Types: `JsonValueType`
+- Functions: `analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`
 
 ---
 
@@ -33250,48 +33351,48 @@ The codebase is organized into the following modules:
 
 ### File Import/Export Matrix
 
-| File                                            | Imports From | Exports To |
-| ----------------------------------------------- | ------------ | ---------- |
-| `packages/render/src/index`                     | 175 files    | 0 files    |
-| `packages/assets/src/index`                     | 101 files    | 0 files    |
-| `packages/geometry/src/index`                   | 97 files     | 0 files    |
-| `packages/materials/src/index`                  | 85 files     | 0 files    |
-| `packages/geometry/src/buffer-geometry`         | 4 files      | 70 files   |
-| `packages/materials/src/node-material-builder`  | 5 files      | 59 files   |
-| `packages/render/src/render-target`             | 3 files      | 60 files   |
-| `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
-| `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
-| `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                  | 56 files     | 0 files    |
-| `packages/ui/src/editor/model/uri-events`       | 1 file       | 54 files   |
-| `packages/assets/src/model-package`             | 0 files      | 52 files   |
-| `packages/render/src/effect-pass`               | 3 files      | 47 files   |
-| `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
-| `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/render-webgpu/src/webgpu-renderer`    | 36 files     | 12 files   |
-| `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
-| `packages/math/src/index`                       | 44 files     | 0 files    |
-| `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
-| `packages/ui/src/editor/model/text-model-types` | 4 files      | 39 files   |
-| `packages/ui/src/editor/model/primitives`       | 0 files      | 41 files   |
-| `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
-| `packages/render-webgl/src/index`               | 40 files     | 0 files    |
-| `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
-| `packages/scene/src/index`                      | 36 files     | 0 files    |
-| `packages/animation/src/index`                  | 33 files     | 0 files    |
-| `packages/render/src/renderer`                  | 7 files      | 26 files   |
-| `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
-| `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
-| `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
-| `packages/math/src/vector3`                     | 5 files      | 24 files   |
-| `packages/motion/src/index`                     | 29 files     | 0 files    |
-| `packages/geometry/src/primitives-3d`           | 8 files      | 19 files   |
-| `packages/fourjs/src/compat/three`              | 24 files     | 1 file     |
-| `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
-| `packages/physics/src/index`                    | 25 files     | 0 files    |
-| `packages/fourjs/src/compat/geometry`           | 7 files      | 17 files   |
-| `packages/fourjs/src/compat/math`               | 0 files      | 24 files   |
-| `packages/physics/src/world`                    | 18 files     | 6 files    |
+| File                                                | Imports From | Exports To |
+| --------------------------------------------------- | ------------ | ---------- |
+| `packages/render/src/index`                         | 175 files    | 0 files    |
+| `packages/assets/src/index`                         | 101 files    | 0 files    |
+| `packages/geometry/src/index`                       | 97 files     | 0 files    |
+| `packages/materials/src/index`                      | 85 files     | 0 files    |
+| `packages/geometry/src/buffer-geometry`             | 4 files      | 70 files   |
+| `packages/materials/src/node-material-builder`      | 5 files      | 59 files   |
+| `packages/render/src/render-target`                 | 3 files      | 60 files   |
+| `packages/ui/src/editor/index`                      | 60 files     | 0 files    |
+| `packages/render-webgl/src/gl-program`              | 7 files      | 52 files   |
+| `packages/ui/src/editor/model/uri-events`           | 1 file       | 58 files   |
+| `packages/assets/src/asset-manager`                 | 5 files      | 53 files   |
+| `packages/render/src/texture`                       | 3 files      | 53 files   |
+| `packages/assets/src/model-package`                 | 0 files      | 52 files   |
+| `packages/render/src/effect-pass`                   | 3 files      | 47 files   |
+| `packages/render-webgpu/src/index`                  | 50 files     | 0 files    |
+| `packages/render-webgpu/src/webgpu-device`          | 0 files      | 48 files   |
+| `packages/render-webgpu/src/webgpu-renderer`        | 36 files     | 12 files   |
+| `packages/ui/src/editor/model/text-model-types`     | 4 files      | 43 files   |
+| `packages/ui/src/editor/model/primitives`           | 0 files      | 45 files   |
+| `packages/assets/src/bounded-body`                  | 0 files      | 44 files   |
+| `packages/math/src/index`                           | 44 files     | 0 files    |
+| `packages/ui/src/editor/code-editor`                | 40 files     | 3 files    |
+| `packages/assets/src/mesh-loader-support`           | 2 files      | 38 files   |
+| `packages/render-webgl/src/index`                   | 40 files     | 0 files    |
+| `packages/render-webgl/src/webgl-renderer`          | 27 files     | 11 files   |
+| `packages/scene/src/index`                          | 36 files     | 0 files    |
+| `packages/animation/src/index`                      | 33 files     | 0 files    |
+| `packages/render/src/renderer`                      | 7 files      | 26 files   |
+| `packages/ui/src/editor/code-editor-session`        | 29 files     | 2 files    |
+| `packages/fourjs/src/exports/importers`             | 28 files     | 1 file     |
+| `packages/geometry/src/primitive-support`           | 0 files      | 29 files   |
+| `packages/math/src/vector3`                         | 5 files      | 24 files   |
+| `packages/motion/src/index`                         | 29 files     | 0 files    |
+| `packages/geometry/src/primitives-3d`               | 8 files      | 19 files   |
+| `packages/ui/src/editor/language/language-registry` | 10 files     | 16 files   |
+| `packages/fourjs/src/compat/three`                  | 24 files     | 1 file     |
+| `packages/materials/src/shader-graph`               | 1 file       | 24 files   |
+| `packages/physics/src/index`                        | 25 files     | 0 files    |
+| `packages/fourjs/src/compat/geometry`               | 7 files      | 17 files   |
+| `packages/fourjs/src/compat/math`                   | 0 files      | 24 files   |
 
 ---
 
@@ -33299,15 +33400,17 @@ The codebase is organized into the following modules:
 
 ## Circular Dependency Analysis
 
-**12 cyclic components detected** (strongly connected components of the import graph):
+**13 cyclic components detected** (strongly connected components of the import graph):
 
 - **Runtime components**: 0 (0 files; require attention)
-- **Type-only components**: 12 (27 files; a type-only import closes each cycle)
+- **Type-only components**: 13 (29 files; a type-only import closes each cycle)
 
 ### Type-Only Cyclic Components
 
 Each component needs a type-only import to close its cycle. Type imports are erased at runtime. Each line shows the shortest cycle through the first member:
 
+- examples/editor/material-options.ts -> examples/editor/texture-uv.ts -> examples/editor/material-options.ts
+  - Members (2): `examples/editor/material-options.ts`, `examples/editor/texture-uv.ts`
 - packages/animation/src/controller.ts -> packages/animation/src/when.ts -> packages/animation/src/controller.ts
   - Members (2): `packages/animation/src/controller.ts`, `packages/animation/src/when.ts`
 - packages/fourjs/src/compat/file-loader.ts -> packages/fourjs/src/compat/loading-manager.ts -> packages/fourjs/src/compat/file-loader.ts
@@ -33326,9 +33429,7 @@ Each component needs a type-only import to close its cycle. Type imports are era
   - Members (2): `packages/render/src/batch.ts`, `packages/render/src/render-list.ts`
 - packages/render/src/gpu-readback.ts -> packages/render/src/raster.ts -> packages/render/src/gpu-readback.ts
   - Members (2): `packages/render/src/gpu-readback.ts`, `packages/render/src/raster.ts`
-- packages/render/src/picking.ts -> packages/render/src/renderer.ts -> packages/render/src/picking.ts
-  - Members (2): `packages/render/src/picking.ts`, `packages/render/src/renderer.ts`
-- ... and 2 more
+- ... and 3 more
 
 ---
 
@@ -33724,7 +33825,7 @@ graph TD
         N289[index]
         N290[accessibility]
         N291[clipboard-ime]
-        N292[...58 more]
+        N292[...62 more]
     end
 
     subgraph Packages/wasm-kernels
@@ -33830,21 +33931,21 @@ graph TD
 
 | Category                    | Count   |
 | --------------------------- | ------- |
-| Total Source Files          | 4468    |
+| Total Source Files          | 4501    |
 | Subsystems                  | 34      |
-| Total Lines of Code         | 1161601 |
-| Total Exports               | 14741   |
-| Total Re-exports            | 5342    |
-| Total Classes               | 876     |
-| Total Interfaces            | 2018    |
-| Total Functions             | 3770    |
+| Total Lines of Code         | 1183408 |
+| Total Exports               | 14880   |
+| Total Re-exports            | 5367    |
+| Total Classes               | 877     |
+| Total Interfaces            | 2035    |
+| Total Functions             | 3851    |
 | Total Type Guards           | 78      |
 | Total Enums                 | 25      |
-| Type-only Imports           | 2232    |
+| Type-only Imports           | 2266    |
 | Runtime Cyclic Components   | 0       |
-| Type-only Cyclic Components | 12      |
+| Type-only Cyclic Components | 13      |
 | Files in Runtime Cycles     | 0       |
-| Files in Type-only Cycles   | 27      |
+| Files in Type-only Cycles   | 29      |
 
 ---
 
