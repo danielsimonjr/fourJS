@@ -45,7 +45,7 @@ export interface SnippetExpansionContext {
   readonly lineNumber?: number;
   readonly column?: number;
   readonly lineComment?: string;
-  /** Optional explicit clock instant for deterministic `$CURRENT_*` variables. */
+  /** Instant for the `$CURRENT_*` variables, in UTC. Without it they are undefined. */
   readonly now?: Date;
   readonly extraVariables?: Readonly<Record<string, string>>;
 }
@@ -86,7 +86,7 @@ export function expandUserSnippet(
   snippet: UserSnippetDefinition,
   context: SnippetExpansionContext = {},
 ): ParsedSnippet {
-  const now = context.now ?? new Date(0);
+  const { now } = context;
   const { filename, filenameBase, directory } = splitFilePath(
     context.filePath ?? "untitled",
   );
@@ -99,13 +99,15 @@ export function expandUserSnippet(
     TM_CURRENT_LINE: context.currentLine ?? "",
     TM_LINE_NUMBER: String(context.lineNumber ?? 1),
     LINE_COMMENT: context.lineComment ?? "//",
-    CURRENT_YEAR: String(now.getUTCFullYear()),
-    CURRENT_YEAR_SHORT: String(now.getUTCFullYear()).slice(-2),
-    CURRENT_MONTH: pad2(now.getUTCMonth() + 1),
-    CURRENT_DATE: pad2(now.getUTCDate()),
-    CURRENT_HOUR: pad2(now.getUTCHours()),
-    CURRENT_MINUTE: pad2(now.getUTCMinutes()),
-    CURRENT_SECOND: pad2(now.getUTCSeconds()),
+    ...(now && {
+      CURRENT_YEAR: String(now.getUTCFullYear()),
+      CURRENT_YEAR_SHORT: String(now.getUTCFullYear()).slice(-2),
+      CURRENT_MONTH: pad2(now.getUTCMonth() + 1),
+      CURRENT_DATE: pad2(now.getUTCDate()),
+      CURRENT_HOUR: pad2(now.getUTCHours()),
+      CURRENT_MINUTE: pad2(now.getUTCMinutes()),
+      CURRENT_SECOND: pad2(now.getUTCSeconds()),
+    }),
     ...(context.extraVariables ?? {}),
   };
   return parseSnippet(
@@ -210,9 +212,13 @@ export class SnippetLibrary {
           `Snippet '${name}' requires string/string[] prefix and body.`,
         );
       }
+      const prefix = r.prefix as string | readonly string[];
+      if (name.trim().length === 0 || normalizePrefixes(prefix).length === 0) {
+        throw new Error(`Snippet '${name}' requires a name and a prefix.`);
+      }
       validated.push({
         name,
-        prefix: r.prefix as string | readonly string[],
+        prefix,
         body: r.body as string | readonly string[],
         ...(typeof r.description === "string"
           ? { description: r.description }

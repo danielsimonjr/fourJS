@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — Editor macros, user snippet library, and INI language service in `@fourjs/ui/editor`
 
 - Add deterministic `EditorMacroRecorder` and `EditorMacroRegistry` (JSON serialization, bounded step replay), VS Code-compatible `SnippetLibrary` and `expandUserSnippet`, and a pure TypeScript INI/`.env`/`.properties` Monarch grammar and language service (`analyzeIniText`, `formatIniText`, `registerIniLanguage`, `registerIniLanguageFeatures`) to `@fourjs/ui/editor`.
+- The INI formatter keeps section names, header comments, continuation lines and line endings, and adds no spaces around `=` in `.env` files. A macro or snippet import with a malformed entry changes nothing. Macro replay requires finite limits.
 
 ### 2026-12-31 — Relative tolerance for sRGB reference comparisons
 

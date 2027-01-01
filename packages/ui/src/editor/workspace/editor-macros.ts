@@ -286,7 +286,8 @@ export class EditorMacroRegistry {
 
   /**
    * Parses and registers macros from untrusted JSON produced by {@link toJson}.
-   * Throws an `Error` if the payload is malformed or contains invalid steps.
+   * Throws an `Error` if the payload is malformed or contains invalid steps, and
+   * then registers no macro.
    */
   fromJson(json: string): number {
     let parsed: unknown;
@@ -298,7 +299,7 @@ export class EditorMacroRegistry {
     if (!Array.isArray(parsed)) {
       throw new Error("Expected a JSON array of macro definitions.");
     }
-    let count = 0;
+    const macros: EditorMacroDefinition[] = [];
     for (const item of parsed) {
       if (typeof item !== "object" || item === null) {
         throw new Error("Invalid macro entry in JSON payload.");
@@ -314,19 +315,16 @@ export class EditorMacroRegistry {
       }
       const description =
         typeof record.description === "string" ? record.description : undefined;
-      this.register({
-        name: record.name,
-        description,
-        steps: record.steps,
-      });
-      count++;
+      macros.push({ name: record.name, description, steps: record.steps });
     }
-    return count;
+    for (const macro of macros) this.register(macro);
+    return macros.length;
   }
 
   /**
    * Replays a registered macro (by name) or inline {@link EditorMacroDefinition}
    * against `target`, enforcing `maxSteps` to prevent runaway execution.
+   * Throws a `RangeError` when `count` or `maxSteps` is not finite.
    */
   replay(
     macroOrName: string | EditorMacroDefinition,
@@ -343,11 +341,14 @@ export class EditorMacroRegistry {
     } else {
       macro = macroOrName;
     }
-    const count = Math.max(0, Math.floor(options.count ?? 1));
-    const maxSteps = Math.max(
-      1,
-      Math.floor(options.maxSteps ?? DEFAULT_MAX_MACRO_REPLAY_STEPS),
-    );
+    const requestedCount = options.count ?? 1;
+    const requestedSteps = options.maxSteps ?? DEFAULT_MAX_MACRO_REPLAY_STEPS;
+    if (!Number.isFinite(requestedCount) || !Number.isFinite(requestedSteps)) {
+      throw new RangeError("Macro replay count and maxSteps must be finite.");
+    }
+    const count =
+      macro.steps.length === 0 ? 0 : Math.max(0, Math.floor(requestedCount));
+    const maxSteps = Math.max(1, Math.floor(requestedSteps));
     const source = options.source ?? `macro:${macro.name}`;
 
     let executedSteps = 0;

@@ -451,8 +451,9 @@ export function analyzeIniText(text: string): IniAnalysisResult {
 /**
  * Formats an INI / `.env` / `.properties` document: trims trailing whitespace,
  * collapses runs of blank lines, normalizes section headers `[name]`, and
- * standardizes key-value separator spacing while preserving comments and quoted
- * values.
+ * standardizes key-value separator spacing while preserving comments, quoted
+ * values, the line ending and a final newline. The line after a trailing
+ * backslash continues a value, so it stays as written.
  */
 export function formatIniText(
   text: string,
@@ -462,11 +463,22 @@ export function formatIniText(
   const separator = options.separator ?? "=";
   const sepText = spaces ? ` ${separator} ` : separator;
   const lines = text.split(/\r?\n/);
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const out: string[] = [];
   let prevBlank = false;
+  let continued = false;
 
   for (const raw of lines) {
     const trimmed = raw.trim();
+    const isContinuation: boolean = continued;
+    continued =
+      /(?:^|[^\\])(?:\\\\)*\\$/.test(raw) &&
+      (isContinuation || !/^[;#[]/.test(trimmed));
+    if (isContinuation) {
+      out.push(raw);
+      prevBlank = false;
+      continue;
+    }
     if (trimmed.length === 0) {
       if (out.length > 0 && !prevBlank) {
         out.push("");
@@ -481,9 +493,13 @@ export function formatIniText(
       continue;
     }
 
-    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-      const inner = trimmed.slice(1, -1).trim();
-      out.push(`[${inner}]`);
+    if (trimmed.startsWith("[")) {
+      const close = trimmed.indexOf("]");
+      out.push(
+        close === -1
+          ? trimmed
+          : `[${trimmed.slice(1, close).trim()}] ${trimmed.slice(close + 1).trim()}`.trimEnd(),
+      );
       continue;
     }
 
@@ -508,7 +524,9 @@ export function formatIniText(
     out.pop();
   }
 
-  return out.join("\n");
+  if (out.length > 0 && text.slice(text.trimEnd().length).includes("\n"))
+    out.push("");
+  return out.join(eol);
 }
 
 /**
@@ -663,7 +681,11 @@ export function registerIniLanguageFeatures(
       registry.registerDocumentFormattingEditProvider(languageId, {
         provideDocumentFormattingEdits(model): TextEdit[] {
           const original = model.getValue();
-          const formatted = formatIniText(original);
+          // A shell rejects spaces around "=" in a .env file.
+          const isEnv = /\.env(?:\.[^/]*)?$/.test(model.uri.path);
+          const formatted = formatIniText(original, {
+            spacesAroundSeparator: !isEnv,
+          });
           if (formatted === original) return [];
           const lastLine = model.getLineCount();
           const lastCol = model.getLineMaxColumn(lastLine);

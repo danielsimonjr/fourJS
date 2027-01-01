@@ -15,6 +15,7 @@ import {
   Selection,
   SnippetLibrary,
   TextModel,
+  Uri,
   analyzeIniText,
   expandUserSnippet,
   formatIniText,
@@ -111,6 +112,43 @@ describe("@fourjs/ui/editor INI / .env language service", () => {
       spacesAroundSeparator: false,
     });
     expect(compact).toBe("a=1\nb=2\nempty=\nrawline");
+  });
+
+  it("keeps section names, comments, continuations and line endings", () => {
+    // Each line is already formatted, so no character may change.
+    for (const text of [
+      "[a=b] ; see http://x",
+      "[a] # k=v",
+      "[unclosed: name",
+      "path = one,\\\n  two:three=4\nnext = 1",
+      "a = 1\r\nb = 2\r\n",
+      "a = 1\n",
+    ]) {
+      expect(formatIniText(text)).toBe(text);
+    }
+    expect(formatIniText("[ a ]   ; note")).toBe("[a] ; note");
+    expect(formatIniText("a=1\r\n\r\n\r\n")).toBe("a = 1\r\n");
+  });
+
+  it.each([
+    ["file:///app/.env", "A=1\nB=2"],
+    ["file:///app/.env.local", "A=1\nB=2"],
+    ["file:///app/prod.env", "A=1\nB=2"],
+    ["file:///app/env.ini", "A = 1\nB = 2"],
+  ])("formats %s for its reader", async (uri, expected) => {
+    const registry = new LanguageRegistry();
+    const handle = registerIniLanguageFeatures(registry, {
+      markerService: new MarkerService(),
+    });
+    const model = new TextModel("A=1\nB = 2", "ini", Uri.parse(uri));
+    const edits = await registry.provideDocumentFormattingEdits(
+      model,
+      { tabSize: 2, insertSpaces: true },
+      token,
+    );
+    expect(edits[0]?.text).toBe(expected);
+    handle.dispose();
+    model.dispose();
   });
 
   it("registers INI Monarch language, providers, and live diagnostics", async () => {
@@ -385,6 +423,61 @@ describe("@fourjs/ui/editor Macro Recorder and Registry", () => {
     expect(inlineRes.executedSteps).toBe(0);
 
     model.dispose();
+  });
+});
+
+describe("@fourjs/ui/editor macro and snippet safety", () => {
+  const idle = {} as EditorMacroReplayTarget;
+
+  it("registers no macro when one entry of an import is malformed", () => {
+    const registry = new EditorMacroRegistry();
+    const payload = JSON.stringify([{ name: "ok", steps: [] }, { name: "" }]);
+    expect(() => registry.fromJson(payload)).toThrow(/Malformed/);
+    expect(registry.list()).toEqual([]);
+  });
+
+  it("rejects replay limits that do not bound the replay", () => {
+    const registry = new EditorMacroRegistry();
+    const macro = { name: "empty", steps: [] };
+    for (const options of [
+      { maxSteps: Number.NaN },
+      { maxSteps: Infinity },
+      { count: Infinity },
+      { count: Number.NaN },
+    ]) {
+      expect(() => registry.replay(macro, idle, options)).toThrow(RangeError);
+    }
+  });
+
+  it("does not iterate a macro that has no steps", () => {
+    const registry = new EditorMacroRegistry();
+    const result = registry.replay({ name: "empty", steps: [] }, idle, {
+      count: Number.MAX_SAFE_INTEGER,
+    });
+    expect(result).toEqual({
+      macroName: "empty",
+      iterations: 0,
+      executedSteps: 0,
+      truncated: false,
+    });
+  });
+
+  it("adds no snippet when one entry of an import has no usable prefix", () => {
+    const library = new SnippetLibrary();
+    const payload = JSON.stringify({
+      Good: { prefix: "g", body: "g" },
+      Blank: { prefix: ["  "], body: "b" },
+    });
+    expect(() => library.addFromJson("typescript", payload)).toThrow(/Blank/);
+    expect(library.getSnippets("typescript")).toEqual([]);
+  });
+
+  it("gives no date to a snippet that is expanded without a clock", () => {
+    const body = "${CURRENT_YEAR:no clock}";
+    const snippet = { name: "Year", prefix: "y", body };
+    expect(expandUserSnippet(snippet).text).toBe("no clock");
+    const now = new Date(Date.UTC(2026, 11, 31));
+    expect(expandUserSnippet(snippet, { now }).text).toBe("2026");
   });
 });
 
