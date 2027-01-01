@@ -1,0 +1,50 @@
+{
+  "usage": "packRgbHex(rgb, space = \"srgb\", management = defaults)",
+  "definition": "`packRgbHex(rgb, space?, management?)` converts a working RGB tuple into `space` (default `\"srgb\"`), clamps each channel to `[0, 1]`, rounds to 8-bit bytes, and returns a packed 24-bit integer `0xRRGGBB`.",
+  "otherImports": [
+    "import { packRgbHex } from 'fourJS/math';",
+    "import { packRgbHex } from '@fourjs/math';"
+  ],
+  "details": [
+    "Copies `[...rgb]` before calling `management.workingToColorSpace(..., space)`, so the caller's input `rgb` tuple is never mutated.",
+    "Clamps each encoded channel to `[0, 1]`, multiplies by 255 with `Math.round`, and packs `(r << 16) | (g << 8) | b` into an integer in `0x000000..0xffffff`.",
+    "With default `space = \"srgb\"` and default `ColorManagement`, linear working values are sRGB-encoded before packing."
+  ],
+  "exampleImports": "import { ColorManagement } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Pack linear RGB tuples into 24-bit sRGB hex integers.",
+      "input": "const white = packRgbHex([1, 1, 1]);\nconst mid = packRgbHex([0.214041, 0.214041, 0.214041]);\nassert.equal(white, 0xffffff);\nassert.equal(mid, 0x808080);\nconsole.log(white.toString(16), mid.toString(16));",
+      "output": "ffffff 808080",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Pack raw linear values without sRGB transfer encoding by setting `space = \"linear\"`.",
+      "input": "const linHex = packRgbHex([1, 0.5, 0], 'linear');\nassert.equal(linHex, 0xff8000);\nconsole.log(linHex.toString(16));",
+      "output": "ff8000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`packRgbHex` does not mutate its input tuple.",
+      "input": "const src = [0.25, 0.5, 0.75];\nconst hex = packRgbHex(src);\nassert.deepEqual(src, [0.25, 0.5, 0.75]);\nassert.equal(hex, 0x89bce1);\nconsole.log(src, hex.toString(16));",
+      "output": "[0.25,0.5,0.75] 89bce1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Out-of-range HDR or negative channels are clamped to `[0, 1]` before packing.",
+      "input": "const clamped = packRgbHex([2.5, -0.5, 0]);\nassert.equal(clamped, 0xff0000);\nconsole.log(clamped.toString(16).padStart(6, '0'));",
+      "output": "ff0000",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "unpackRgbHex",
+    "formatRgbStyle",
+    "ColorManagement",
+    "ColorRGB"
+  ]
+}

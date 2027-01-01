@@ -1,0 +1,50 @@
+{
+  "usage": "hsvToRGB(hsv, out)",
+  "definition": "`hsvToRGB([h, s, v], out)` converts a `ColorHSV` tuple (hue in turns, saturation, value) into normalized RGB written into `out`, and returns `out`.",
+  "otherImports": [
+    "import { hsvToRGB } from 'fourJS/math';",
+    "import { hsvToRGB } from '@fourjs/math';"
+  ],
+  "details": [
+    "Wraps hue modulo 1 turn via `h - Math.floor(h)` (so negative hues and hues `>= 1` wrap periodically) and clamps both `s` and `v` to `[0, 1]`.",
+    "Writes `[r, g, b]` in `[0, 1]` into `out` and returns `out` without allocating.",
+    "Because the input tuple is destructured in the parameter list before `out` is mutated, in-place conversion (`hsvToRGB(buf, buf)`) is safe."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert the three primary hues at full saturation and value to RGB.",
+      "input": "const red = hsvToRGB([0, 1, 1], [0, 0, 0]);\nconst green = hsvToRGB([1 / 3, 1, 1], [0, 0, 0]);\nconst blue = hsvToRGB([2 / 3, 1, 1], [0, 0, 0]);\nassert.deepEqual(red, [1, 0, 0]);\nassert.deepEqual(green, [0, 1, 0]);\nassert.deepEqual(blue, [0, 0, 1]);\nconsole.log(red, green, blue);",
+      "output": "[1,0,0] [0,1,0] [0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Negative hues wrap modulo 1 turn, and saturation/value outside `[0, 1]` clamp to `[0, 1]`.",
+      "input": "const wrapped = hsvToRGB([-1 / 3, 2, 1.5], [0, 0, 0]);\nassert.deepEqual(wrapped, [0, 0, 1]);\nconsole.log(wrapped);",
+      "output": "[0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In-place conversion (`out === input`) gives the same result as writing to a separate tuple.",
+      "input": "const buf = [1 / 6, 1, 0.5];\nconst ret = hsvToRGB(buf, buf);\nassert.equal(ret, buf);\nassert.deepEqual(buf, [0.5, 0.5, 0]);\nconsole.log(buf);",
+      "output": "[0.5,0.5,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Hue is measured in turns rather than degrees; integer degree values like `120` or `240` wrap to hue 0 (red).",
+      "input": "const r1 = hsvToRGB([120, 1, 1], [0, 0, 0]);\nconst r2 = hsvToRGB([240, 1, 1], [0, 0, 0]);\nassert.deepEqual(r1, [1, 0, 0]);\nassert.deepEqual(r2, [1, 0, 0]);\nconsole.log(r1, r2);",
+      "output": "[1,0,0] [1,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "rgbToHSV",
+    "ColorHSV",
+    "hslToRGB",
+    "ColorRGB"
+  ]
+}

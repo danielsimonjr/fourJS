@@ -1,0 +1,49 @@
+{
+  "usage": "kelvinToLinearRGB(kelvin, out = [0, 0, 0])",
+  "definition": "`kelvinToLinearRGB(kelvin, out?)` approximates the linear sRGB color of a blackbody light source at correlated color temperature `kelvin` (clamped to 1000-40000 K), writes it into `out`, and returns `out`.",
+  "otherImports": [
+    "import { kelvinToLinearRGB } from 'fourJS/math';",
+    "import { kelvinToLinearRGB } from '@fourjs/math';"
+  ],
+  "details": [
+    "Clamps `kelvin` to `[1000, 40000]`, sets `t = clamped / 100`, computes Tanner Helland's logarithmic and power fits in 8-bit sRGB `[0, 255]`, divides by 255, and decodes to linear light via `srgbToLinearRGB(out, out)`.",
+    "For `kelvin <= 6600` (`t <= 66`), the red channel is saturated at 1. For `kelvin >= 6600` (`t >= 66`), the blue channel is saturated at 1. For `kelvin <= 1900` (`t <= 19`), the blue channel is 0.",
+    "Every output component lies in `[0, 1]` for finite inputs.",
+    "If `out` is omitted, a new `[0, 0, 0]` tuple is allocated. Pass a reusable `ColorRGB` tuple to avoid allocation."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute linear RGB for warm candlelight (1900 K), neutral daylight (6600 K), and cool sky (12000 K).",
+      "input": "const warm = kelvinToLinearRGB(1900);\nconst mid = kelvinToLinearRGB(6600);\nconst cool = kelvinToLinearRGB(12000);\nassert.equal(warm[0], 1);\nassert.equal(warm[2], 0);\nassert.equal(mid[0], 1);\nassert.equal(mid[2], 1);\nassert.equal(cool[2], 1);\nassert.ok(cool[0] < cool[1] && cool[1] < cool[2]);\nassert.ok([1,0.2299,0].every((v, i) => Math.abs(warm[i] - v) < 1e-4));\nassert.ok([0.5216,0.6548,1].every((v, i) => Math.abs(cool[i] - v) < 1e-4));\nconsole.log(warm.map((c) => c.toFixed(4)), mid.map((c) => c.toFixed(4)), cool.map((c) => c.toFixed(4)));",
+      "output": "[\"1.0000\",\"0.2299\",\"0.0000\"] [\"1.0000\",\"1.0000\",\"1.0000\"] [\"0.5216\",\"0.6548\",\"1.0000\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write into a caller-owned `ColorRGB` tuple without allocating.",
+      "input": "const out = [0, 0, 0];\nconst ret = kelvinToLinearRGB(3000, out);\nassert.equal(ret, out);\nassert.equal(out[0], 1);\nassert.ok(out[1] > out[2] && out[2] > 0);\nassert.ok([1,0.4408,0.1557].every((v, i) => Math.abs(out[i] - v) < 1e-4));\nconsole.log(out.map((c) => c.toFixed(4)));",
+      "output": "[\"1.0000\",\"0.4408\",\"0.1557\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Values below 1000 K clamp to 1000 K and values above 40000 K clamp to 40000 K.",
+      "input": "const low1 = kelvinToLinearRGB(200);\nconst low2 = kelvinToLinearRGB(1000);\nconst high1 = kelvinToLinearRGB(80000);\nconst high2 = kelvinToLinearRGB(40000);\nassert.deepEqual(low1, low2);\nassert.deepEqual(high1, high2);\nassert.ok(Math.abs(low1[1] - 0.0577) < 1e-4);\nassert.ok(Math.abs(high1[0] - 0.3125) < 1e-4);\nconsole.log(low1[1].toFixed(4), high1[0].toFixed(4));",
+      "output": "0.0577 0.3125",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing `NaN` propagates `NaN` through the clamp and formulas to every output channel.",
+      "input": "const d66 = kelvinToLinearRGB(6600);\nconst nan = kelvinToLinearRGB(NaN);\nassert.deepEqual(d66, [1, 1, 1]);\nassert.ok(nan.every((c) => Number.isNaN(c)));\nconsole.log(d66, nan.every((c) => Number.isNaN(c)));",
+      "output": "[1,1,1] true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ColorRGB",
+    "srgbToLinearRGB"
+  ]
+}

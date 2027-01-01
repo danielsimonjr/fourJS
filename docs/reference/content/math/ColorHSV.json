@@ -1,0 +1,52 @@
+{
+  "usage": "[hue, saturation, value]",
+  "definition": "`ColorHSV` is a mutable three-element tuple holding hue in turns, saturation, and value in the input RGB space.",
+  "otherImports": [
+    "import type { ColorHSV } from 'fourJS/math';",
+    "import type { ColorHSV } from '@fourjs/math';"
+  ],
+  "details": [
+    "The type is `[hue: number, saturation: number, value: number]` and exists only at compile time.",
+    "Hue is measured in turns (not degrees or radians): `0` is red, `1/3` is green, `2/3` is blue, and `1` wraps back to red.",
+    "`hsvToRGB` reads a `Readonly<ColorHSV>`, wrapping hue modulo 1 turn and clamping saturation and value to `[0, 1]`.",
+    "`rgbToHSV` writes a `ColorHSV` with hue in turns in `[0, 1]` (normally below 1, but floating-point rounding can yield exactly 1 for a hue just below red; 0 for grayscale colors), saturation in `[0, 1]` for nonnegative RGB, and value equal to `Math.max(r, g, b)`.",
+    "HSV is a coordinate reparameterization of the supplied RGB channels, not an independent color space."
+  ],
+  "exampleImports": "import { hsvToRGB, rgbToHSV } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert a `ColorHSV` tuple for pure cyan (`hue = 0.5` turns) to RGB and back.",
+      "input": "const cyanHsv = [0.5, 1, 1];\nconst rgb = hsvToRGB(cyanHsv, [0, 0, 0]);\nconst back = rgbToHSV(rgb, [0, 0, 0]);\nassert.deepEqual(rgb, [0, 1, 1]);\nassert.deepEqual(back, [0.5, 1, 1]);\nconsole.log(rgb, back);",
+      "output": "[0,1,1] [0.5,1,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert hue from degrees to turns by dividing by 360.",
+      "input": "const rgb = hsvToRGB([240 / 360, 1, 0.5], [0, 0, 0]);\nassert.ok(Math.abs(rgb[0]) < 1e-12 && Math.abs(rgb[1]) < 1e-12 && Math.abs(rgb[2] - 0.5) < 1e-12);\nconsole.log(rgb.map((c) => c.toFixed(4)));",
+      "output": "[\"0.0000\",\"0.0000\",\"0.5000\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In HSV, `value` equals the maximum RGB channel, unlike HSL where `lightness` is the average of the max and min channels.",
+      "input": "import { rgbToHSL } from '@danielsimonjr/fourjs/math';\nconst rgb = [1, 0, 0];\nconst hsv = rgbToHSV(rgb, [0, 0, 0]);\nconst hsl = rgbToHSL(rgb, [0, 0, 0]);\nassert.equal(hsv[2], 1);\nassert.equal(hsl[2], 0.5);\nconsole.log(hsv[2], hsl[2]);",
+      "output": "1 0.5",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Any grayscale color (`r === g === b`) has zero chroma, so round-tripping through RGB resets its hue to 0.",
+      "input": "const rgb = hsvToRGB([0.75, 0, 0.4], [0, 0, 0]);\nconst back = rgbToHSV(rgb, [0, 0, 0]);\nassert.deepEqual(back, [0, 0, 0.4]);\nconsole.log(back);",
+      "output": "[0,0,0.4]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "hsvToRGB",
+    "rgbToHSV",
+    "ColorHSL",
+    "ColorRGB"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "usage": "rgbLuminance(source, space = \"linear\")",
+  "definition": "`rgbLuminance(source, space?)` returns the CIE Y relative luminance of an RGB tuple in `space` (default `\"linear\"`), with diffuse D65 white `[1, 1, 1]` equal to 1.",
+  "otherImports": [
+    "import { rgbLuminance } from 'fourJS/math';",
+    "import { rgbLuminance } from '@fourjs/math';"
+  ],
+  "details": [
+    "Uses the second row of the D65 RGB-to-XYZ matrix for the space's primaries: `[0.212639, 0.7151687, 0.0721923]` for sRGB/linear, `[0.2289746, 0.6917385, 0.0792869]` for Display P3, and `[0.2627002, 0.6779981, 0.0593017]` for Rec. 2020.",
+    "When `space` is `\"srgb\"` or `\"display-p3\"`, decodes each component with `srgbToLinear` before taking the dot product.",
+    "Does not clamp inputs and allocates no objects."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute relative luminance of linear sRGB primaries and white.",
+      "input": "const r = rgbLuminance([1, 0, 0]);\nconst g = rgbLuminance([0, 1, 0]);\nconst b = rgbLuminance([0, 0, 1]);\nconst w = rgbLuminance([1, 1, 1]);\nassert.ok(Math.abs(r - 0.212639) < 1e-7);\nassert.ok(Math.abs(g - 0.7151687) < 1e-7);\nassert.ok(Math.abs(b - 0.0721923) < 1e-7);\nassert.ok(Math.abs(w - 1) < 1e-7);\nconsole.log(r.toFixed(6), g.toFixed(6), b.toFixed(6), w.toFixed(6));",
+      "output": "0.212639 0.715169 0.072192 1.000000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Evaluate luminance for encoded `\"srgb\"` and wide-gamut `\"rec2020-linear\"` inputs.",
+      "input": "const srgbMid = rgbLuminance([0.5, 0.5, 0.5], 'srgb');\nconst rec2020Red = rgbLuminance([1, 0, 0], 'rec2020-linear');\nassert.ok(Math.abs(srgbMid - 0.21404114) < 1e-6);\nassert.ok(Math.abs(rec2020Red - 0.2627002) < 1e-7);\nconsole.log(srgbMid.toFixed(6), rec2020Red.toFixed(6));",
+      "output": "0.214041 0.262700",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`rgbLuminance` is invariant under `convertRgbColor` across any pair of `RgbColorSpace` encodings.",
+      "input": "import { convertRgbColor } from '@danielsimonjr/fourjs/math';\nconst color = [0.6, 0.4, 0.9];\nconst inP3 = convertRgbColor(color, 'srgb', 'display-p3');\nconst y1 = rgbLuminance(color, 'srgb');\nconst y2 = rgbLuminance(inP3, 'display-p3');\nassert.ok(Math.abs(y1 - y2) < 1e-6);\nassert.ok(Math.abs(y1 - 0.219604) < 1e-6);\nconsole.log(y1.toFixed(6), y2.toFixed(6));",
+      "output": "0.219604 0.219604",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing sRGB-encoded values with the default `\"linear\"` space overstates mid-tone luminance because the transfer function is not decoded.",
+      "input": "const asLinear = rgbLuminance([0.5, 0.5, 0.5]);\nconst asSrgb = rgbLuminance([0.5, 0.5, 0.5], 'srgb');\nassert.ok(Math.abs(asLinear - 0.5) < 1e-7);\nassert.ok(Math.abs(asSrgb - 0.214041) < 1e-6);\nconsole.log(asLinear.toFixed(4), asSrgb.toFixed(4));",
+      "output": "0.5000 0.2140",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "RgbColorSpace",
+    "convertRgbColor",
+    "srgbToLinear"
+  ]
+}

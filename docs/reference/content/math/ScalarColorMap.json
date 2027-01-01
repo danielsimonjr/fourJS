@@ -1,0 +1,64 @@
+{
+  "usage": "new ScalarColorMap(palette = \"rainbow\", intervals = 32)",
+  "definition": "`ScalarColorMap` builds a quantized linear-RGB lookup table over a clamped scalar domain `[min, max]` for false-color sampling and RGBA legend generation.",
+  "otherImports": [
+    "import { ScalarColorMap } from 'fourJS/math';",
+    "import { ScalarColorMap } from '@fourjs/math';"
+  ],
+  "details": [
+    "Constructs a lookup table with `intervals + 1` inclusive color entries (default `palette = \"rainbow\"`, `intervals = 32`) over default domain `[0, 1]`. `intervals` must be a positive safe integer (`>= 1`); otherwise throws `RangeError`.",
+    "Built-in named palettes are `\"rainbow\"`, `\"cooltowarm\"`, `\"blackbody\"`, and `\"grayscale\"`. An unknown palette name falls back to `\"rainbow\"`. Custom named palettes can be registered with `ScalarColorMap.registerPalette(name, stops)`.",
+    "`setRange(min, max)`, `setMin(min)`, and `setMax(max)` require finite `min < max` (else `RangeError`). `setPalette` rebuilds the table while retaining `[min, max]`.",
+    "`sample(value, out)` throws `RangeError(\"Cannot map NaN.\")` on `NaN`, clamps `value` to `[min, max]`, normalizes without overflow even when `max - min === Infinity`, selects the nearest entry `Math.round(t * intervals)`, writes linear RGB to `out`, and returns `out`.",
+    "`legend()` returns a new opaque `Uint8Array` of length `(intervals + 1) * 4` ordered from maximum (row 0) to minimum (row `intervals`).",
+    "`writeCanvasLegend(out?)` fills a `Uint8ClampedArray` of `intervals * 4` bytes, stepping downward from `1 - 1 / intervals` by repeated subtraction of `1 / intervals` (the maximum endpoint is excluded). For some interval counts (for example 9) rounding skips the final row, which keeps its previous bytes (zero in a fresh array). Throws `RangeError` if a supplied `out` does not have length `intervals * 4`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Map scalar temperatures in `[0, 100]` to linear RGB using a custom two-stop palette.",
+      "input": "const map = new ScalarColorMap([[0, 0x0000ff], [1, 0xff0000]], 10).setRange(0, 100);\nconst low = map.sample(0, [0, 0, 0]);\nconst mid = map.sample(50, [0, 0, 0]);\nconst high = map.sample(100, [0, 0, 0]);\nassert.deepEqual(low, [0, 0, 1]);\nassert.deepEqual(mid, [0.5, 0, 0.5]);\nassert.deepEqual(high, [1, 0, 0]);\nconsole.log(low, mid, high);",
+      "output": "[0,0,1] [0.5,0,0.5] [1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Generate an opaque RGBA8 legend (`intervals + 1` rows) and a canvas legend (`intervals` rows).",
+      "input": "const map = new ScalarColorMap([[0, 0x000000], [1, 0xffffff]], 4);\nconst leg = map.legend();\nconst canvasLeg = map.writeCanvasLegend();\nassert.equal(leg.length, 5 * 4);\nassert.deepEqual(Array.from(leg.slice(0, 4)), [255, 255, 255, 255]);\nassert.deepEqual(Array.from(leg.slice(16, 20)), [0, 0, 0, 255]);\nassert.equal(canvasLeg.length, 4 * 4);\nassert.deepEqual(Array.from(canvasLeg.slice(0, 4)), [191, 191, 191, 255]);\nconsole.log(leg.length, canvasLeg.length, Array.from(canvasLeg.slice(0, 4)));",
+      "output": "20 16 [191,191,191,255]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`copy(source)` copies palette, interval count, and domain, and subsequent `setPalette` calls on either table stay independent.",
+      "input": "const a = new ScalarColorMap([[0, 0x000000], [1, 0xffffff]], 4).setRange(10, 20);\nconst b = new ScalarColorMap().copy(a);\na.setPalette([[0, 0xff0000], [1, 0x00ff00]], 2);\nconst fromB = b.sample(15, [0, 0, 0]);\nassert.equal(b.intervals, 4);\nassert.deepEqual(fromB, [0.5, 0.5, 0.5]);\nconsole.log(b.intervals, fromB);",
+      "output": "4 [0.5,0.5,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`sample(NaN, out)` throws `RangeError`, `writeCanvasLegend` throws `RangeError` if `out.length !== intervals * 4`, and with 9 intervals it leaves the final row of a fresh strip zero-filled.",
+      "input": "const map = new ScalarColorMap('grayscale', 4);\nlet e1 = '';\ntry { map.sample(NaN, [0, 0, 0]); } catch (e) { e1 = e.name; }\nlet e2 = '';\ntry { map.writeCanvasLegend(new Uint8ClampedArray(20)); } catch (e) { e2 = e.name; }\nassert.equal(e1, 'RangeError');\nassert.equal(e2, 'RangeError');\nconst strip = new ScalarColorMap('grayscale', 9).writeCanvasLegend();\nassert.equal(strip.length, 9 * 4);\nassert.deepEqual(Array.from(strip.slice(-4)), [0, 0, 0, 0]);\nconsole.log(e1, e2);",
+      "output": "RangeError RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ScalarColorPalette",
+    "ScalarColorStop",
+    "ColorRGB"
+  ],
+  "members": {
+    "intervals": "Read-only getter returning the number of intervals between the inclusive lookup endpoints.",
+    "registerPalette": "Static method validating and registering or replacing a global named palette.",
+    "setPalette": "Rebuilds the lookup table for `palette` and `intervals` while keeping the current `[min, max]` domain.",
+    "copy": "Copies palette, interval count, and domain from `source` and returns `this`.",
+    "setMin": "Sets the lower bound of the clamped scalar domain (`min < max`) and returns `this`.",
+    "setMax": "Sets the upper bound of the clamped scalar domain (`min < max`) and returns `this`.",
+    "setRange": "Sets both finite bounds of the clamped scalar domain (`min < max`) and returns `this`.",
+    "sample": "Clamps `value` into `[min, max]`, writes the nearest linear RGB table entry to `out`, and returns `out`.",
+    "legend": "Returns an opaque `Uint8Array` of `(intervals + 1) * 4` RGBA bytes with the maximum at row 0.",
+    "writeCanvasLegend": "Fills up to `intervals` RGBA rows of an optional `Uint8ClampedArray` of length `intervals * 4`; rounding can leave the final row unwritten."
+  }
+}

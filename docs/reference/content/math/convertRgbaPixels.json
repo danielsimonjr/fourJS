@@ -1,0 +1,50 @@
+{
+  "usage": "convertRgbaPixels(management, source, from, to, output)",
+  "definition": "`convertRgbaPixels(management, source, from, to, output)` converts packed straight-alpha RGBA pixels from color space `from` to `to` using `management`, writing into `output` and returning `output`.",
+  "otherImports": [
+    "import { convertRgbaPixels } from 'fourJS/math';",
+    "import { convertRgbaPixels } from '@fourjs/math';"
+  ],
+  "details": [
+    "Requires `source.length % 4 === 0` and `source.length === output.length`; otherwise throws `RangeError(\"Expected equally sized buffers containing complete RGBA pixels.\")`.",
+    "Byte buffers (`BYTES_PER_ELEMENT === 1`: `Uint8Array`, `Uint8ClampedArray`) are decoded by dividing by 255 and encoded via `Math.round(255 * Math.min(1, Math.max(0, channel)))`. Float buffers (`Float32Array`, `Float64Array`) pass unscaled unclamped values.",
+    "Converts each pixel's `[R, G, B]` through `management.convert(rgb, from, to)` and preserves straight alpha (converted only between byte `[0..255]` and float `[0..1]` storage precision).",
+    "Supports in-place conversion (`source === output`) without extra copying, and handles partially overlapping views on the same `ArrayBuffer` safely by snapshotting `source.slice()` when byte layouts differ."
+  ],
+  "exampleImports": "import { ColorManagement } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert two sRGB byte pixels into linear floating-point RGBA.",
+      "input": "const cm = new ColorManagement();\nconst src = new Uint8Array([255, 255, 255, 255, 0, 128, 0, 128]);\nconst out = convertRgbaPixels(cm, src, 'srgb', 'linear', new Float32Array(8));\nassert.deepEqual(Array.from(out.slice(0, 4)), [1, 1, 1, 1]);\nassert.ok(Math.abs(out[5] - 0.21586) < 1e-3);\nassert.ok(Math.abs(out[7] - 128 / 255) < 1e-6);\nconsole.log(out[5].toFixed(4), out[7].toFixed(4));",
+      "output": "0.2159 0.5020",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert a `Float32Array` into a `Uint8Array` view that overlaps it on the same `ArrayBuffer`, then convert that byte view in place.",
+      "input": "const cm = new ColorManagement();\nconst raw = new ArrayBuffer(32);\nconst f32 = new Float32Array(raw, 0, 4);\nf32.set([1, 0.25, 0, 0.75]);\nconst u8 = new Uint8Array(raw, 0, 4);\nconvertRgbaPixels(cm, f32, 'linear', 'srgb', u8);\nassert.deepEqual(Array.from(u8), [255, 137, 0, 191]);\nconst same = convertRgbaPixels(cm, u8, 'srgb', 'srgb', u8);\nassert.equal(same, u8);\nassert.deepEqual(Array.from(u8), [255, 137, 0, 191]);\nconst bytes = new Uint8Array([255, 128, 0, 128]);\nconvertRgbaPixels(cm, bytes, 'srgb', 'linear', bytes);\nassert.deepEqual(Array.from(bytes), [255, 55, 0, 128]);\nconsole.log(Array.from(u8));",
+      "output": "[255,137,0,191]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When `management.enabled` is `false`, `convertRgbaPixels` leaves RGB numeric values unchanged while still converting between float and byte storage.",
+      "input": "const cm = new ColorManagement();\ncm.enabled = false;\nconst src = new Float32Array([0.5, 0.25, 0, 1]);\nconst dst = convertRgbaPixels(cm, src, 'linear', 'srgb', new Float32Array(4));\nassert.deepEqual(Array.from(dst), [0.5, 0.25, 0, 1]);\nconsole.log(Array.from(dst));",
+      "output": "[0.5,0.25,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Mismatched buffer lengths throw `RangeError`. An unknown color space name also throws `RangeError` when `management.convert` performs a conversion (`enabled` is `true` and `from` differs from `to`).",
+      "input": "const cm = new ColorManagement();\nlet e1 = '';\ntry { convertRgbaPixels(cm, new Uint8Array(4), 'srgb', 'linear', new Uint8Array(8)); } catch (e) { e1 = e.name; }\nlet e2 = '';\ntry { convertRgbaPixels(cm, new Uint8Array(4), 'nope', 'linear', new Uint8Array(4)); } catch (e) { e2 = e.name; }\nassert.equal(e1, 'RangeError');\nassert.equal(e2, 'RangeError');\nconsole.log(e1, e2);",
+      "output": "RangeError RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "RgbaPixelBuffer",
+    "ColorManagement",
+    "RgbSpaceDefinition"
+  ]
+}

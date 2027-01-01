@@ -1,0 +1,50 @@
+{
+  "usage": "{ readonly primaries; readonly whitePoint; readonly transfer; readonly toXYZ; readonly fromXYZ; readonly luminanceCoefficients; ... }",
+  "definition": "`RgbSpaceDefinition` is the interface describing an RGB color space's primaries, white point, transfer function, row-major XYZ conversion matrices, and luminance weights for `ColorManagement`.",
+  "otherImports": [
+    "import type { RgbSpaceDefinition } from 'fourJS/math';",
+    "import type { RgbSpaceDefinition } from '@fourjs/math';"
+  ],
+  "details": [
+    "The interface exists only at compile time and requires `primaries` (6 CIE xy numbers `[rx, ry, gx, gy, bx, by]`), `whitePoint` (`[wx, wy]`), `transfer` (`\"linear\" | \"srgb\"`), row-major 3x3 `toXYZ` and `fromXYZ` tuples (9 numbers each), and `luminanceCoefficients` (`[red, green, blue]`).",
+    "Optional metadata fields are `drawingBufferColorSpace?: string`, `unpackColorSpace?: string`, and `toneMappingMode?: \"standard\" | \"extended\"`.",
+    "`ColorManagement.getSpace(name)` returns an `RgbSpaceDefinition`, and `ColorManagement.define(spaces)` registers new or replacement definitions.",
+    "A space registered as the active `workingColorSpace` must have `transfer: \"linear\"`; attempting to redefine the working space with `transfer: \"srgb\"` throws `RangeError`."
+  ],
+  "exampleImports": "import { ColorManagement } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect the built-in `\"linear\"` `RgbSpaceDefinition` returned by `ColorManagement.getSpace`.",
+      "input": "const cm = new ColorManagement();\nconst def = cm.getSpace('linear');\nassert.equal(def.transfer, 'linear');\nassert.equal(def.primaries.length, 6);\nassert.equal(def.toXYZ.length, 9);\nassert.deepEqual(def.whitePoint, [0.3127, 0.329]);\nassert.deepEqual(def.luminanceCoefficients, [0.2126, 0.7152, 0.0722]);\nconsole.log(def.transfer, def.whitePoint, def.luminanceCoefficients);",
+      "output": "linear [0.3127,0.329] [0.2126,0.7152,0.0722]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Register a custom `RgbSpaceDefinition` with `ColorManagement.define` and convert from it.",
+      "input": "const cm = new ColorManagement();\nconst base = cm.getSpace('display-p3-linear');\ncm.define({ 'custom-p3': { ...base, toneMappingMode: 'extended' } });\nconst mode = cm.getToneMappingMode('custom-p3');\nconst rgb = cm.convert([1, 0, 0], 'custom-p3', 'linear');\nassert.equal(mode, 'extended');\nassert.ok(rgb[0] > 1.2 && rgb[1] < 0);\nassert.ok([1.2249,-0.0421,-0.0196].every((v, i) => Math.abs(rgb[i] - v) < 1e-4));\nconsole.log(mode, rgb.map((c) => c.toFixed(4)));",
+      "output": "extended [\"1.2249\",\"-0.0421\",\"-0.0196\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For built-in spaces, `toXYZ` and `fromXYZ` are approximate matrix inverses whose product is the 3x3 identity.",
+      "input": "const cm = new ColorManagement();\nconst { toXYZ: a, fromXYZ: b } = cm.getSpace('linear');\nconst diag0 = a[0] * b[0] + a[1] * b[3] + a[2] * b[6];\nconst off01 = a[0] * b[1] + a[1] * b[4] + a[2] * b[7];\nassert.ok(Math.abs(diag0 - 1) < 1e-6);\nassert.ok(Math.abs(off01) < 1e-6);\nconsole.log(diag0.toFixed(6), off01.toFixed(6));",
+      "output": "1.000000 -0.000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Redefining the active `workingColorSpace` with `transfer: \"srgb\"` throws `RangeError`.",
+      "input": "const cm = new ColorManagement();\nconst srgb = cm.getSpace('srgb');\nlet err = '';\ntry { cm.define({ linear: srgb }); } catch (e) { err = e.name; }\nassert.equal(err, 'RangeError');\nconsole.log(err);",
+      "output": "RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ColorManagement",
+    "RgbColorSpace",
+    "convertRgbaPixels"
+  ]
+}
