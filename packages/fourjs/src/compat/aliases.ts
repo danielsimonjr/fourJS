@@ -37,6 +37,33 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/utils/MeshletGeometryUtils.js":
       prefix + "addons/utils/MeshletGeometryUtils.js",
     "three/addons/utils/UVsDebug.js": prefix + "addons/utils/UVsDebug.js",
+    "three/addons/transpiler/AST.js": prefix + "addons/transpiler/AST.js",
+    "three/addons/transpiler/GLSLDecoder.js":
+      prefix + "addons/transpiler/GLSLDecoder.js",
+    "three/addons/transpiler/Linker.js": prefix + "addons/transpiler/Linker.js",
+    "three/addons/transpiler/ShaderToyDecoder.js":
+      prefix + "addons/transpiler/ShaderToyDecoder.js",
+    "three/addons/transpiler/TSLEncoder.js":
+      prefix + "addons/transpiler/TSLEncoder.js",
+    "three/addons/transpiler/Transpiler.js":
+      prefix + "addons/transpiler/Transpiler.js",
+    "three/addons/transpiler/TranspilerUtils.js":
+      prefix + "addons/transpiler/TranspilerUtils.js",
+    "three/addons/transpiler/WGSLEncoder.js":
+      prefix + "addons/transpiler/WGSLEncoder.js",
+    "three/addons/loaders/TTFLoader.js": prefix + "addons/loaders/TTFLoader.js",
+    "three/addons/objects/GaussianSplat.js":
+      prefix + "addons/objects/GaussianSplat.js",
+    "three/addons/utils/GaussianSplatUtils.js":
+      prefix + "addons/utils/GaussianSplatUtils.js",
+    "three/addons/renderers/Projector.js":
+      prefix + "addons/renderers/Projector.js",
+    "three/addons/renderers/SVGRenderer.js":
+      prefix + "addons/renderers/SVGRenderer.js",
+    "three/addons/webxr/VRButton.js": prefix + "addons/webxr/VRButton.js",
+    "three/addons/webxr/ARButton.js": prefix + "addons/webxr/ARButton.js",
+    "three/addons/webxr/XRButton.js": prefix + "addons/webxr/XRButton.js",
+    "three/addons/webxr/Text2D.js": prefix + "addons/webxr/Text2D.js",
     "three/addons/tsl/display/AfterImageNode.js":
       prefix + "addons/tsl/display/AfterImageNode.js",
     "three/addons/tsl/display/BilateralBlurNode.js":
