@@ -1,5 +1,8 @@
+import type { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import type { Node } from "@fourjs/scene";
 import { TileCreasedNormalsPlugin as NativeTileCreasedNormalsPlugin } from "../../../tile-creased-normals.js";
+import { BufferGeometry } from "../../geometry.js";
+import { Mesh } from "../../mesh.js";
 import type { Object3D } from "../../object3d.js";
 
 /** Options accepted by {@link TileCreasedNormalsPlugin}. */
@@ -27,8 +30,27 @@ export class TileCreasedNormalsPlugin {
 
   /** Replaces triangle meshes under `root` with non-indexed crease-normal geometries. */
   async processTileModel(root: Object3D | Node): Promise<void> {
-    const target = "native" in root ? root.native : root;
-    await this.#native.processTileModel(target);
+    if (!("native" in root)) {
+      await this.#native.processTileModel(root);
+      return;
+    }
+    const meshes: Mesh[] = [];
+    root.traverse((child) => {
+      if (!(child instanceof Mesh)) return;
+      child.syncResources();
+      meshes.push(child as Mesh);
+    });
+    const sources = meshes.map((mesh) => mesh.native.geometry);
+    await this.#native.processTileModel(root.native);
+    // A mesh draws the geometry of its wrapper, so give it the new one.
+    const wrappers = new Map<NativeGeometry, BufferGeometry>();
+    meshes.forEach((mesh, i) => {
+      const next = mesh.native.geometry;
+      if (next === sources[i]) return;
+      let wrapper = wrappers.get(next);
+      if (!wrapper) wrappers.set(next, (wrapper = new BufferGeometry(next)));
+      mesh.geometry = wrapper;
+    });
   }
 
   /** Terminates the backing worker pool and rejects pending jobs. */

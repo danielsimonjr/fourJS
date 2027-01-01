@@ -1,10 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { resolveObjectURL } from "node:buffer";
+import { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
+import { LiveWoodMaterial } from "@fourjs/render";
+import { MorphWeights } from "@fourjs/scene";
+import { describe, expect, it, vi } from "vitest";
 import {
   BoxGeometry,
+  BufferGeometry,
   DataTexture,
   Mesh,
   MeshBasicMaterial,
+  RedFormat,
   RGBAFormat,
+  RGFormat,
   Scene,
 } from "../src/compat/three.js";
 import { Volume } from "../src/compat/addons/misc/Volume.js";
@@ -161,7 +168,9 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
     blendMesh.stopAnimation("walk");
 
     // Missing animation no-ops
-    animMesh.playAnimation("nonexistent", 10);
+    expect(() => animMesh.playAnimation("nonexistent", 10)).toThrow(
+      /nonexistent/,
+    );
     animMesh.updateAnimation(0.05);
     blendMesh.playAnimation("nonexistent");
     blendMesh.setAnimationWeight("nonexistent", 0.5);
@@ -191,7 +200,7 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
     expect(preset.darkGrainColor).toBe("#311e13");
     expect(preset.clearcoat).toBeGreaterThan(0);
     expect(GetWoodPreset("maple", "raw").clearcoat).toBe(0);
-    expect(GetWoodPreset("cherry", "matte").roughness).toBeGreaterThan(0.5);
+    expect(GetWoodPreset("cherry", "matte").clearcoatRoughness).toBe(1);
     expect(GetWoodPreset("pine", "semigloss").clearcoat).toBeGreaterThan(0);
 
     const wood = WoodNodeMaterial.fromPreset("white_oak", "semigloss");
@@ -285,5 +294,197 @@ describe("compat Volume, VolumeSlice, Morph meshes, WoodNodeMaterial, LDraw, Til
     resized.dispose();
     gpuOut.dispose();
     src.dispose();
+  });
+
+  const morphGeometry = (names) => {
+    const stream = (y) => new Float32Array([0, y, 0, 1, y, 0, 0, y, 1]);
+    const geometry = new BufferGeometry(
+      new NativeGeometry({
+        positions: stream(0),
+        positions1: stream(1),
+        extraMorphTargets: [2, 3, 4].map((y) => ({ positions: stream(y) })),
+      }),
+    );
+    geometry.userData.morphTargetNames = names;
+    return geometry;
+  };
+  const clips = ["walk_0", "walk_1", "run_0", "run_1"];
+
+  it("plays morph clips on the weights that the renderer reads", () => {
+    const anim = new MorphAnimMesh(morphGeometry(clips));
+    const weights = anim.native.getComponent(MorphWeights).weights;
+    expect(anim.morphTargetInfluences).toBe(weights);
+    expect(anim.morphTargetDictionary.run_1).toBe(3);
+
+    weights[0] = 0.25;
+    anim.playAnimation("walk", 10);
+    anim.updateAnimation(0.02);
+    expect(weights[0]).toBe(1);
+    anim.playAnimation("run", 10);
+    anim.updateAnimation(0.02);
+    expect([...weights]).toEqual([0.25, 0, 1, 0]);
+    expect(() => anim.playAnimation("run", 0)).toThrow(RangeError);
+
+    const copy = anim.clone();
+    expect([...copy.morphTargetInfluences]).toEqual([0.25, 0, 0, 0]);
+    expect(copy.native.getComponent(MorphWeights).weights).toBe(
+      copy.morphTargetInfluences,
+    );
+    copy.updateAnimation(0.06);
+    expect([...copy.morphTargetInfluences]).toEqual([0.25, 0, 0, 0]);
+    expect(() => (anim.morphTargetInfluences = [1])).toThrow(RangeError);
+
+    const blend = new MorphBlendMesh(morphGeometry(clips));
+    blend.autoCreateAnimations(10);
+    blend.playAnimation("run");
+    blend.update(0.02);
+    expect(blend.native.getComponent(MorphWeights).weights[2]).toBe(1);
+
+    const unnamed = new MorphBlendMesh(morphGeometry());
+    expect(unnamed.morphTargetDictionary).toEqual({ 0: 0, 1: 1, 2: 2, 3: 3 });
+  });
+
+  it("draws the wood grain and applies grain changes", () => {
+    const wood = new WoodNodeMaterial({
+      genus: "walnut",
+      finish: "gloss",
+      ringThickness: 0.05,
+      name: "desk",
+    });
+    const live = wood.native;
+    expect(live).toBeInstanceOf(LiveWoodMaterial);
+    expect(live.blendMode).toBe("source-over");
+    expect([wood.clearcoat, wood.clearcoatRoughness]).toEqual([1, 0.1]);
+    expect(wood.woodParameters.ringThickness).toBe(0.05);
+
+    wood.clearcoat = 0.5;
+    const before = live.map.data.slice();
+    const color = wood.sampleColor(0.2, 0.3, 0.4);
+    expect(wood.setGrain({ lightGrainColor: "#00ff00" })).toBe(wood);
+    expect(live.map.data).not.toEqual(before);
+    expect(wood.sampleColor(0.2, 0.3, 0.4)).not.toEqual(color);
+    expect(wood.woodParameters.ringThickness).toBe(0.05);
+    expect(wood.clearcoat).toBe(0.5);
+
+    const copy = wood.clone();
+    expect(copy).toBeInstanceOf(WoodNodeMaterial);
+    expect(copy.native).not.toBe(live);
+    expect(copy.native.map.data).toEqual(live.map.data);
+    expect([copy.genus, copy.finish, copy.name, copy.clearcoat]).toEqual([
+      "walnut",
+      "gloss",
+      "desk",
+      0.5,
+    ]);
+    expect(wood.map).toBeNull();
+    expect(() => {
+      wood.map = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat);
+    }).toThrow(/grain/);
+    copy.dispose();
+    wood.dispose();
+  });
+
+  it("keeps creased tile geometry on the compatibility meshes", async () => {
+    // Runs the worker script of the plugin in this thread.
+    vi.stubGlobal(
+      "Worker",
+      class extends EventTarget {
+        #source;
+        constructor(url) {
+          super();
+          this.#source = resolveObjectURL(url).text();
+        }
+        async postMessage(data) {
+          const script = await this.#source;
+          const reply = (result) => {
+            const event = new MessageEvent("message", { data: result });
+            this.onmessage?.(event);
+            this.dispatchEvent(event);
+          };
+          const handler = new Function(
+            "postMessage",
+            `let onmessage; ${script}; return onmessage;`,
+          )(reply);
+          handler({ data });
+        }
+        terminate() {}
+      },
+    );
+    const plugin = new TileCreasedNormalsPlugin();
+    try {
+      const shared = new BoxGeometry(1, 1, 1);
+      const scene = new Scene();
+      const a = new Mesh(shared, new MeshBasicMaterial());
+      const b = new Mesh(shared, new MeshBasicMaterial());
+      scene.add(a, b);
+      await plugin.processTileModel(scene);
+      const creased = a.native.geometry;
+      expect(creased).not.toBe(shared.native);
+      expect(a.geometry).not.toBe(shared);
+      expect(b.geometry).toBe(a.geometry);
+      a.syncResources();
+      expect(a.native.geometry).toBe(creased);
+      expect(a.geometry.getAttribute("normal").count).toBe(36);
+
+      const native = new Mesh(new BoxGeometry(1, 1, 1)).native;
+      const original = native.geometry;
+      await plugin.processTileModel(native);
+      expect(native.geometry).not.toBe(original);
+    } finally {
+      plugin.dispose();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("reads every r187 scalar type name and rejects 64-bit integers", () => {
+    for (const [type, values] of [
+      ["int8", new Int8Array([-1, 2, 3])],
+      ["signed char", new Int8Array([-1])],
+      ["uchar", new Uint8Array([200])],
+      ["short", new Int16Array([-300])],
+      ["ushort", new Uint16Array([60000])],
+      ["int32", new Int32Array([-70000, 2])],
+      ["uint32", new Uint32Array([4000000000, 2])],
+      ["Float32", new Float32Array([1.5])],
+      [undefined, new Float32Array([1.5])],
+      ["double", new Float64Array([0.1])],
+    ]) {
+      const volume = new Volume(values.length, 1, 1, type, values.buffer);
+      expect([...volume.data], type).toEqual([...values]);
+    }
+    expect(() => new Volume(1, 1, 1, "int64", new ArrayBuffer(8))).toThrow(
+      /int64/,
+    );
+  });
+
+  it("expands red and red-green textures and keeps their row order", async () => {
+    const red = new DataTexture(new Uint8Array([10, 20]), 1, 2, RedFormat);
+    const redGreen = new DataTexture(
+      new Uint8Array([10, 20, 30, 40]),
+      1,
+      2,
+      RGFormat,
+    );
+    const top = [10, 0, 0, 255];
+    const bottom = [20, 0, 0, 255];
+    expect([...decompressWebGL(red).native.data]).toEqual([...top, ...bottom]);
+    expect([...decompressWebGL(redGreen).native.data]).toEqual([
+      10, 20, 0, 255, 30, 40, 0, 255,
+    ]);
+    for (const flipY of [false, true]) {
+      const source = new DataTexture(
+        new Uint8Array([...top, ...bottom]),
+        1,
+        2,
+        RGBAFormat,
+      );
+      source.flipY = flipY;
+      source.needsUpdate = true;
+      expect(decompressWebGL(source).native.data).toEqual(source.native.data);
+    }
+    const disposed = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat);
+    disposed.dispose();
+    const pending = decompressWebGPU(disposed);
+    await expect(pending).rejects.toThrow(/disposed/);
   });
 });

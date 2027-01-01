@@ -5,10 +5,11 @@ import { decompress as decompressSync } from "./WebGLTextureUtils.js";
  * Asynchronously produces an uncompressed RGBA8 {@link DataTexture} for WebGPU
  * workflows, optionally downscaling to fit within `maxTextureSize`.
  */
-export function decompress(
+export async function decompress(
   texture: Texture,
   maxTextureSize = Infinity,
   renderer?: unknown,
 ): Promise<DataTexture> {
-  return Promise.resolve(decompressSync(texture, maxTextureSize, renderer));
+  // An async function turns a validation error into a rejection.
+  return decompressSync(texture, maxTextureSize, renderer);
 }

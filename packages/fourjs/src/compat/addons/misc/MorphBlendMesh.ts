@@ -1,43 +1,27 @@
 import { MorphBlendPlayback } from "../../../morph-playback.js";
 import type { BufferGeometry } from "../../geometry.js";
-import { Mesh, type MeshSurface } from "../../mesh.js";
+import type { MeshSurface } from "../../mesh.js";
+import { MorphMesh } from "./morph-mesh.js";
 
 /** Mesh with multi-clip weighted morph animation backed by native {@link MorphBlendPlayback}. */
 export class MorphBlendMesh<
   G extends BufferGeometry = BufferGeometry,
   M extends MeshSurface = MeshSurface,
-> extends Mesh<G, M> {
+> extends MorphMesh<G, M> {
   override type = "MorphBlendMesh";
-  morphTargetInfluences: number[] = [];
-  morphTargetDictionary: Record<string, number> = {};
   #playback?: MorphBlendPlayback;
-  #buffer?: Float32Array;
 
-  constructor(geometry?: G, material?: M) {
-    super(geometry, material);
-  }
-
+  /** The playback of the current weights. New weights discard its clips. */
   #ensurePlayback(): MorphBlendPlayback {
-    const count = Math.max(1, this.morphTargetInfluences.length);
-    if (!this.#playback || !this.#buffer || this.#buffer.length !== count) {
-      this.#buffer = new Float32Array(count);
-      for (let i = 0; i < this.morphTargetInfluences.length; i++) {
-        this.#buffer[i] = this.morphTargetInfluences[i];
-      }
-      this.#playback = new MorphBlendPlayback({ weights: this.#buffer });
-    }
+    const weights = this.morphTargetInfluences;
+    if (this.#playback?.target.weights !== weights)
+      this.#playback = new MorphBlendPlayback({ weights });
     return this.#playback;
   }
 
   /** Automatically groups morph target names by alphabetic prefix at `fps`. */
   autoCreateAnimations(fps: number): void {
-    const playback = this.#ensurePlayback();
-    const names = Array.isArray(this.geometry.userData.morphTargetNames)
-      ? (this.geometry.userData.morphTargetNames as unknown[]).map(String)
-      : Object.entries(this.morphTargetDictionary)
-          .sort((a, b) => a[1] - b[1])
-          .map(([name]) => name);
-    playback.autoCreateAnimations(names, fps);
+    this.#ensurePlayback().autoCreateAnimations(this.targetNames, fps);
   }
 
   /** Defines a named morph clip over `[start, end]` at `fps` frames per second. */
@@ -106,13 +90,8 @@ export class MorphBlendMesh<
     if (action) action.direction = -1;
   }
 
-  /** Advances all active morph clips by `delta` seconds and syncs `morphTargetInfluences`. */
+  /** Advances all active morph clips by `delta` seconds and updates `morphTargetInfluences`. */
   update(delta: number): void {
-    const playback = this.#ensurePlayback();
-    playback.update(delta);
-    const buffer = this.#buffer!;
-    for (let i = 0; i < this.morphTargetInfluences.length; i++) {
-      this.morphTargetInfluences[i] = buffer[i];
-    }
+    this.#ensurePlayback().update(delta);
   }
 }

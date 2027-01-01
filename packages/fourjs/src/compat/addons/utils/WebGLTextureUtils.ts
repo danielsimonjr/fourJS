@@ -25,11 +25,26 @@ export function decompress(
   );
 
   let rgba: Uint8Array;
+  let flipY = texture.flipY;
+  const texels = srcWidth * srcHeight;
+  const channels =
+    nativeData instanceof Uint8Array ? nativeData.length / texels : 0;
   if (
     nativeData instanceof Uint8Array &&
-    nativeData.length >= srcWidth * srcHeight * 4
+    (channels === 1 || channels === 2 || channels >= 4)
   ) {
-    rgba = nativeData.slice(0, srcWidth * srcHeight * 4);
+    // The native rows already have the flip of the source applied.
+    flipY = false;
+    if (channels >= 4) rgba = nativeData.slice(0, texels * 4);
+    else {
+      // Red and red-green textures read as zero in the missing channels.
+      rgba = new Uint8Array(texels * 4);
+      for (let i = 0; i < texels; i++) {
+        rgba[i * 4] = nativeData[i * channels];
+        if (channels === 2) rgba[i * 4 + 1] = nativeData[i * 2 + 1];
+        rgba[i * 4 + 3] = 255;
+      }
+    }
   } else if (image.data && image.data.length >= srcWidth * srcHeight * 4) {
     rgba = new Uint8Array(srcWidth * srcHeight * 4);
     for (let i = 0; i < rgba.length; i++) {
@@ -57,7 +72,7 @@ export function decompress(
   out.wrapT = texture.wrapT;
   out.minFilter = texture.minFilter;
   out.magFilter = texture.magFilter;
-  out.flipY = texture.flipY;
+  out.flipY = flipY;
   out.needsUpdate = true;
   return out;
 }

@@ -1,22 +1,18 @@
 import { advanceMorphActions, morphActions } from "../../../morph-playback.js";
 import type { BufferGeometry } from "../../geometry.js";
-import { Mesh, type MeshSurface } from "../../mesh.js";
+import type { MeshSurface } from "../../mesh.js";
+import { MorphMesh } from "./morph-mesh.js";
 
 /** Mesh with single-clip frame-range morph target animation playback. */
 export class MorphAnimMesh<
   G extends BufferGeometry = BufferGeometry,
   M extends MeshSurface = MeshSurface,
-> extends Mesh<G, M> {
+> extends MorphMesh<G, M> {
   override type = "MorphAnimMesh";
-  morphTargetInfluences: number[] = [];
-  morphTargetDictionary: Record<string, number> = {};
   direction: 1 | -1 = 1;
   #activeClip: ReturnType<typeof morphActions> = new Map();
-  #fps = 1;
-
-  constructor(geometry?: G, material?: M) {
-    super(geometry, material);
-  }
+  /** The weights of the active clip's targets before it started. */
+  #before = new Map<number, number>();
 
   /** Reverses morph playback direction. */
   setDirectionBackward(): void {
@@ -34,52 +30,51 @@ export class MorphAnimMesh<
     }
   }
 
-  /** Starts looping a named morph frame sequence at `fps` frames per second. */
+  /**
+   * Starts looping a named morph frame sequence at `fps` frames per second. It
+   * stops the previous sequence and restores the weights that the sequence
+   * changed. Throws an `Error` for an unknown name.
+   */
   playAnimation(label: string, fps: number): void {
-    const names = this.#resolveTargetNames();
-    const all = morphActions(names);
-    const chosen = all.get(label);
-    this.#activeClip = new Map();
-    if (!chosen) return;
-    this.#fps = Math.max(1e-6, fps);
-    chosen.playing = true;
-    chosen.weight = 1;
-    chosen.direction = this.direction;
-    chosen.time = 0;
-    chosen.current = chosen.start;
-    chosen.last = chosen.start;
-    chosen.duration = (chosen.end - chosen.start) / this.#fps;
-    this.#activeClip.set(label, chosen);
+    this.#stop();
+    const clip = morphActions(this.targetNames).get(label);
+    if (!clip)
+      throw new Error(`MorphAnimMesh: animation "${label}" is not defined.`);
+    if (!(fps > 0 && Number.isFinite(fps)))
+      throw new RangeError("Expected a finite positive frame rate.");
+    for (let i = clip.start; i <= clip.end; i++) {
+      this.#before.set(i, this.morphTargetInfluences[i]);
+      this.morphTargetInfluences[i] = 0;
+    }
+    clip.playing = true;
+    clip.weight = 1;
+    clip.direction = this.direction;
+    clip.current = clip.start;
+    clip.last = clip.start;
+    clip.duration = (clip.end - clip.start) / fps;
+    this.#activeClip.set(label, clip);
+  }
+
+  #stop(): void {
+    for (const [index, weight] of this.#before)
+      this.morphTargetInfluences[index] = weight;
+    this.#before.clear();
+    this.#activeClip.clear();
   }
 
   /** Advances the active morph clip by `delta` seconds and updates `morphTargetInfluences`. */
   updateAnimation(delta: number): void {
-    if (this.#activeClip.size === 0 || this.morphTargetInfluences.length === 0)
-      return;
-    const weights = Float32Array.from(this.morphTargetInfluences);
-    advanceMorphActions(this.#activeClip, weights, delta, this.#fps);
-    for (let i = 0; i < weights.length; i++) {
-      this.morphTargetInfluences[i] = weights[i];
-    }
+    advanceMorphActions(this.#activeClip, this.morphTargetInfluences, delta, 1);
   }
 
-  /** Copies transform, geometry, material, and morph animation state from `source`. */
+  /**
+   * Copies the transform, geometry, material, weights and direction from
+   * `source`. As in r187, the copy does not play an animation.
+   */
   override copy(source: MorphAnimMesh<G, M>, recursive = true): this {
+    this.#stop();
     super.copy(source, recursive);
     this.direction = source.direction;
-    this.morphTargetInfluences = source.morphTargetInfluences.slice();
-    this.morphTargetDictionary = { ...source.morphTargetDictionary };
     return this;
-  }
-
-  #resolveTargetNames(): string[] {
-    const fromUserData = this.geometry.userData.morphTargetNames;
-    if (Array.isArray(fromUserData)) {
-      return fromUserData.map(String);
-    }
-    const entries = Object.entries(this.morphTargetDictionary).sort(
-      (a, b) => a[1] - b[1],
-    );
-    return entries.map(([name]) => name);
   }
 }

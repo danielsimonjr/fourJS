@@ -177,20 +177,52 @@ export class Volume {
   }
 }
 
+/** Views `buffer` as the scalar type that an r187 type name selects. */
 function createTypedData(
   type: string | undefined,
   buffer: ArrayBuffer,
 ): ArrayLike<number> & { [index: number]: number } {
-  switch (type) {
+  switch (type?.toLowerCase()) {
     case "uint8":
+    case "uchar":
+    case "unsigned char":
+    case "uint8_t":
       return new Uint8Array(buffer);
+    case "int8":
+    case "signed char":
+    case "int8_t":
+      return new Int8Array(buffer);
     case "int16":
+    case "short":
+    case "short int":
+    case "signed short":
+    case "signed short int":
+    case "int16_t":
       return new Int16Array(buffer);
     case "uint16":
+    case "ushort":
+    case "unsigned short":
+    case "unsigned short int":
+    case "uint16_t":
       return new Uint16Array(buffer);
+    case "int32":
+    case "int":
+    case "signed int":
+    case "int32_t":
+      return new Int32Array(buffer);
+    case "uint32":
+    case "uint":
+    case "unsigned int":
+    case "uint32_t":
+      return new Uint32Array(buffer);
+    case undefined:
+    case "float32":
+    case "float":
+      return new Float32Array(buffer);
     case "float64":
+    case "double":
       return new Float64Array(buffer);
     default:
-      return new Float32Array(buffer);
+      throw new Error(`Volume: type "${String(type)}" is not supported.`);
   }
 }

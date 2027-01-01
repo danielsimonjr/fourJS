@@ -5,6 +5,7 @@ import {
   type WoodSpecies,
 } from "@fourjs/materials";
 import type { ColorRGB } from "@fourjs/math";
+import { LiveWoodMaterial } from "@fourjs/render";
 import {
   MeshPhysicalMaterial,
   type MeshPhysicalMaterialParameters,
@@ -39,77 +40,134 @@ export const Finishes: readonly WoodFinish[] = Object.freeze([
 export type WoodPresetParameters = WoodParameters & {
   readonly genus: WoodSpecies;
   readonly finish: WoodFinish;
-  readonly roughness: number;
   readonly clearcoat: number;
   readonly clearcoatRoughness: number;
 };
 
+/** The r187 clearcoat of each finish. */
 const FINISH_SURFACE: Readonly<
-  Record<
-    WoodFinish,
-    { roughness: number; clearcoat: number; clearcoatRoughness: number }
-  >
+  Record<WoodFinish, { clearcoat: number; clearcoatRoughness: number }>
 > = {
-  raw: { roughness: 0.85, clearcoat: 0, clearcoatRoughness: 0.8 },
-  matte: { roughness: 0.65, clearcoat: 0.15, clearcoatRoughness: 0.45 },
-  semigloss: { roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.25 },
-  gloss: { roughness: 0.2, clearcoat: 0.9, clearcoatRoughness: 0.1 },
+  raw: { clearcoat: 0, clearcoatRoughness: 0 },
+  matte: { clearcoat: 1, clearcoatRoughness: 1 },
+  semigloss: { clearcoat: 1, clearcoatRoughness: 0.4 },
+  gloss: { clearcoat: 1, clearcoatRoughness: 0.1 },
 };
 
-/** Returns the combined r187 species grain preset and finish roughness/clearcoat settings. */
+/** Returns the r187 grain preset of a species and the clearcoat of a finish. */
 export function GetWoodPreset(
   genus: WoodSpecies = "teak",
   finish: WoodFinish = "raw",
 ): WoodPresetParameters {
-  const species = woodPresets[genus] ?? woodPresets.teak;
-  const surface = FINISH_SURFACE[finish] ?? FINISH_SURFACE.raw;
   return {
-    ...species,
+    ...(woodPresets[genus] ?? woodPresets.teak),
     genus,
     finish,
-    ...surface,
+    ...(FINISH_SURFACE[finish] ?? FINISH_SURFACE.raw),
   };
 }
 
 /** Constructor options for {@link WoodNodeMaterial}. */
-export type WoodNodeMaterialParameters = MeshPhysicalMaterialParameters &
+export type WoodNodeMaterialParameters = Omit<
+  MeshPhysicalMaterialParameters,
+  "map"
+> &
   Partial<WoodParameters> & {
     genus?: WoodSpecies;
     finish?: WoodFinish;
   };
 
-/** Procedural wood physical material backed by native `@fourjs/materials` wood grain presets and sampler. */
+const grainKeys = Object.keys(woodPresets.teak) as (keyof WoodParameters)[];
+
+/** The grain parameters that `source` sets. */
+function pickGrain(source: Partial<WoodParameters>): Partial<WoodParameters> {
+  return Object.fromEntries(
+    grainKeys
+      .filter((key) => source[key] !== undefined)
+      .map((key) => [key, source[key]]),
+  );
+}
+
+/**
+ * Procedural wood physical material. The native {@link LiveWoodMaterial}
+ * evaluates the grain for each visible fragment. {@link setGrain} changes the
+ * grain of a material that is already in use.
+ */
 export class WoodNodeMaterial extends MeshPhysicalMaterial {
   static readonly type = "WoodNodeMaterial";
   readonly isWoodNodeMaterial = true;
   readonly genus: WoodSpecies;
   readonly finish: WoodFinish;
-  readonly woodParameters: WoodParameters;
-  readonly #sampler: (
-    x: number,
-    y: number,
-    z: number,
-    viewDistance: number,
-    out: ColorRGB,
-  ) => ColorRGB;
+  readonly #live: LiveWoodMaterial;
+  #grain: WoodParameters;
+  #sampler: ReturnType<typeof createWoodSampler>;
 
   constructor(parameters: WoodNodeMaterialParameters = {}) {
-    const genus = parameters.genus ?? "teak";
-    const finish = parameters.finish ?? "raw";
+    const { genus = "teak", finish = "raw" } = parameters;
     const preset = GetWoodPreset(genus, finish);
-    super({
-      color: preset.lightGrainColor,
-      roughness: parameters.roughness ?? preset.roughness,
-      metalness: parameters.metalness ?? 0,
-      clearcoat: parameters.clearcoat ?? preset.clearcoat,
-      clearcoatRoughness:
-        parameters.clearcoatRoughness ?? preset.clearcoatRoughness,
-      ...parameters,
+    const grain = { ...woodPresets[genus], ...pickGrain(parameters) };
+    const live = new LiveWoodMaterial({
+      species: genus,
+      finish,
+      parameters: grain,
     });
+    live.blendMode = "source-over";
+    super(
+      {
+        clearcoat: preset.clearcoat,
+        clearcoatRoughness: preset.clearcoatRoughness,
+        roughness: 1,
+        metalness: 0,
+        ...parameters,
+      },
+      live,
+    );
+    this.#live = live;
     this.genus = genus;
     this.finish = finish;
-    this.woodParameters = { ...woodPresets[genus], ...parameters };
-    this.#sampler = createWoodSampler(genus, this.woodParameters);
+    this.#grain = grain;
+    this.#sampler = createWoodSampler(genus, grain);
+  }
+
+  /** The grain parameters in use. Call {@link setGrain} to change them. */
+  get woodParameters(): Readonly<WoodParameters> {
+    return this.#grain;
+  }
+
+  /** The grain occupies the color map, so this material accepts no other map. */
+  override get map(): null {
+    return null;
+  }
+  override set map(value: MeshPhysicalMaterial["map"]) {
+    if (value !== null)
+      throw new Error("WoodNodeMaterial draws its grain and accepts no map.");
+  }
+
+  /** Changes grain parameters. Parameters that `parameters` omits keep their values. */
+  setGrain(parameters: Partial<WoodParameters>): this {
+    const grain = { ...this.#grain, ...pickGrain(parameters) };
+    const { clearcoat, clearcoatRoughness } = this;
+    this.#live.setGrain({
+      species: this.genus,
+      finish: this.finish,
+      parameters: grain,
+    });
+    // The native call also resets the coat to the finish.
+    this.clearcoat = clearcoat;
+    this.clearcoatRoughness = clearcoatRoughness;
+    this.#grain = grain;
+    this.#sampler = createWoodSampler(this.genus, grain);
+    return this;
+  }
+
+  override clone(): WoodNodeMaterial {
+    const copy = new WoodNodeMaterial({
+      ...this.#grain,
+      genus: this.genus,
+      finish: this.finish,
+    });
+    copy.copy(this);
+    return copy;
   }
 
   /** Creates a {@link WoodNodeMaterial} configured from a named wood species and surface finish. */
