@@ -1,42 +1,147 @@
 {
-  "usage": "new Euler(x, y, z, order)",
-  "definition": "Stores three rotation angles in radians and their intrinsic axis order.",
+  "usage": "new Euler(x = 0, y = 0, z = 0, order = \"XYZ\")",
+  "definition": "`Euler` is a mutable set of three intrinsic rotation angles, `x`, `y` and `z`, in radians, with the axis order in which they apply.",
   "details": [
-    "The default order is XYZ and all three angles default to zero.",
-    "`setFromQuaternion` expects a normalized quaternion.",
-    "`reorder` preserves the represented orientation and discards whole revolutions.",
-    "`setFromRotationMatrix` sets the last axis angle to zero at gimbal lock."
+    "The rotations are intrinsic: each one is about an axis of the already rotated frame, in the order of the letters in `order`. For `\"XYZ\"` the rotation is the quaternion product X * Y * Z.",
+    "`x` is always the angle about X, `y` about Y and `z` about Z. `order` changes only the sequence.",
+    "The world is right-handed with +Y up. A positive angle is counter-clockwise when you look down the axis toward the origin.",
+    "`Euler` does not store a quaternion. `Quaternion.setFromEuler(euler)` converts it, and the components of the result are in (x, y, z, w) order.",
+    "`setFromRotationMatrix(m, order)` reads a pure rotation from the upper-left 3x3 part. `setFromQuaternion(q, order)` reads a unit quaternion. Both give a middle angle from -π/2 to π/2 and outer angles from -π to π.",
+    "At gimbal lock, when the absolute sine of the middle angle is 0.9999999 or more, these methods set the last angle to 0. Near gimbal lock this can change the orientation by up to about 0.001 rad.",
+    "`reorder(order)` changes the order and the angles, and keeps the orientation within rounding error, except near gimbal lock. It discards whole revolutions.",
+    "The methods that take an optional order keep the current order when you omit it.",
+    "`equals` compares the angles and the order exactly. It does not compare orientations.",
+    "The class has no `onChanged` hook."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { Euler, Quaternion, Vector3, Matrix4 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Turn the forward direction -Z by a heading about +Y and then a pitch about the turned X axis.",
+      "input": "const euler = new Euler(Math.PI / 6, Math.PI / 2, 0, 'YXZ');\nconst q = new Quaternion().setFromEuler(euler);\nconst forward = new Vector3(0, 0, -1).applyQuaternion(q);\nconsole.log(forward.x.toFixed(3), forward.y.toFixed(3));\nassert.ok(forward.equalsApprox(new Vector3(-Math.cos(Math.PI / 6), 0.5, 0)));\nassert.equal(forward.x.toFixed(3), '-0.866');",
+      "output": "-0.866 0.500",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Read the angles of a quaternion.",
+      "input": "const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 3);\nconst euler = new Euler().setFromQuaternion(q);\nconst degrees = [euler.x, euler.y, euler.z].map((r) => Math.round((r * 180) / Math.PI) + 0);\nconsole.log(degrees, euler.order);\nassert.deepEqual(degrees, [0, 60, 0]);\nassert.equal(euler.order, 'XYZ');",
+      "output": "[ 0, 60, 0 ] XYZ",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the angles of a rotation matrix in a selected order.",
+      "input": "const m = new Matrix4().makeRotationFromEuler({ x: 0.1, y: 0.2, z: 0.3, order: 'ZYX' });\nconst euler = new Euler().setFromRotationMatrix(m, 'ZYX');\nconsole.log(euler.x.toFixed(3), euler.y.toFixed(3), euler.z.toFixed(3), euler.order);\nassert.ok(Math.abs(euler.x - 0.1) < 1e-12 && Math.abs(euler.y - 0.2) < 1e-12 && Math.abs(euler.z - 0.3) < 1e-12);\nassert.equal(euler.order, 'ZYX');",
+      "output": "0.100 0.200 0.300 ZYX",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert to an array and back. Without the fourth element the order does not change.",
+      "input": "const values = new Euler(0.1, 0.2, 0.3, 'ZXY').toArray();\nconst copy = new Euler().fromArray(values);\nconst kept = new Euler(0, 0, 0, 'YXZ').fromArray([1, 2, 3]);\nconsole.log(values, copy.order, kept.order);\nassert.deepEqual(values, [0.1, 0.2, 0.3, 'ZXY']);\nassert.equal(copy.order, 'ZXY');\nassert.equal(kept.order, 'YXZ');",
+      "output": "[ 0.1, 0.2, 0.3, 'ZXY' ] ZXY YXZ",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The order of the letters is the order of the factors in the quaternion product.",
+      "input": "const x = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), 0.3);\nconst y = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4);\nconst z = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.5);\nconst product = x.clone().multiply(y).multiply(z);\nconst converted = new Quaternion().setFromEuler(new Euler(0.3, 0.4, 0.5, 'XYZ'));\nconst same = converted.equalsApprox(product, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A quarter turn about +X is the quaternion `(sin(π/4), 0, 0, cos(π/4))` in (x, y, z, w) order, and it takes +Y to +Z.",
+      "input": "const q = new Quaternion().setFromEuler(new Euler(Math.PI / 2, 0, 0));\nconst turned = new Vector3(0, 1, 0).applyQuaternion(q);\nconsole.log(q.toArray().map((c) => c.toFixed(4)).join(' '));\nassert.ok(Math.abs(q.x - Math.sin(Math.PI / 4)) < 1e-12 && Math.abs(q.w - Math.cos(Math.PI / 4)) < 1e-12);\nassert.ok(q.y === 0 && q.z === 0);\nassert.ok(turned.equalsApprox(new Vector3(0, 0, 1)));",
+      "output": "0.7071 0.0000 0.0000 0.7071",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Change the order and calculate new angles for the same orientation away from gimbal lock.",
+      "input": "const a = new Euler(0.3, 0.4, 0.5, 'XYZ');\nconst b = a.clone().reorder('ZYX');\nconst same = new Quaternion().setFromEuler(a).equalsApprox(new Quaternion().setFromEuler(b), 1e-12);\nconsole.log(b.x.toFixed(3), b.y.toFixed(3), b.z.toFixed(3), same);\nassert.equal(same, true);\nassert.deepEqual([b.x, b.y, b.z].map((v) => v.toFixed(3)), ['0.462', '0.186', '0.605']);\nassert.ok(Math.abs(b.x - a.x) > 0.1);",
+      "output": "0.462 0.186 0.605 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "At exact gimbal lock, the last angle becomes 0. The first angle accounts for the rotation that the two outer angles represent together.",
+      "input": "const input = new Euler(0.3, Math.PI / 2, 0.4, 'XYZ');\nconst q = new Quaternion().setFromEuler(input);\nconst output = new Euler().setFromQuaternion(q);\nconst same = new Quaternion().setFromEuler(output).equalsApprox(q);\nconsole.log(output.x.toFixed(3), output.z, same);\nassert.ok(Math.abs(output.x - 0.7) < 1e-6);\nassert.equal(output.z, 0);\nassert.equal(same, true);",
+      "output": "0.700 0 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`equals` compares numbers, not orientations. Two sets of angles can describe the same rotation.",
+      "input": "const a = new Euler(0, 0, 0);\nconst b = new Euler(2 * Math.PI, 0, 0);\nconst equal = a.equals(b);\nconst sameRotation = new Quaternion().setFromEuler(a).equalsApprox(new Quaternion().setFromEuler(b));\nconsole.log(equal, sameRotation);\nassert.equal(equal, false);\nassert.equal(sameRotation, true);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`reorder` and the read methods do not keep whole revolutions.",
+      "input": "const euler = new Euler(0, 0, 2 * Math.PI + 0.5).reorder('ZYX');\nconsole.log(euler.z.toFixed(3));\nassert.ok(Math.abs(euler.z - 0.5) < 1e-9);",
+      "output": "0.500",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A write to `order` keeps the angles and can change the orientation. Use `reorder` to calculate the angles in a different order.",
+      "input": "const euler = new Euler(0.3, 0.4, 0.5, 'XYZ');\nconst before = new Quaternion().setFromEuler(euler);\neuler.order = 'ZYX';\nconst same = new Quaternion().setFromEuler(euler).equalsApprox(before);\nconsole.log(same);\nassert.equal(same, false);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Read the components and order of the default rotation.",
-      "input": "import { Euler } from '@danielsimonjr/fourjs/math';\nconst angles = new Euler().toArray();\nassert.deepEqual(angles, [0, 0, 0, \"XYZ\"]);\nconsole.log(JSON.stringify(angles));",
+      "input": "const angles = new Euler().toArray();\nassert.deepEqual(angles, [0, 0, 0, \"XYZ\"]);\nconsole.log(JSON.stringify(angles));",
       "output": "[0,0,0,\"XYZ\"]",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Extract a quarter turn about x from a unit quaternion.",
-      "input": "import { Euler, Quaternion, Vector3 } from '@danielsimonjr/fourjs/math';\nconst rotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);\nconst angles = new Euler().setFromQuaternion(rotation);\nassert.ok(Math.abs(angles.x - Math.PI / 2) < 1e-12);\nassert.ok(Math.abs(angles.y) < 1e-12 && Math.abs(angles.z) < 1e-12);\nconsole.log((angles.x / (2 * Math.PI)).toFixed(2));",
+      "input": "const rotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);\nconst angles = new Euler().setFromQuaternion(rotation);\nassert.ok(Math.abs(angles.x - Math.PI / 2) < 1e-12);\nassert.ok(Math.abs(angles.y) < 1e-12 && Math.abs(angles.z) < 1e-12);\nconsole.log((angles.x / (2 * Math.PI)).toFixed(2));",
       "output": "0.25",
       "executed": true
     },
     {
       "section": "Properties and Relations",
-      "description": "Changing the order preserves the represented orientation.",
-      "input": "import { Euler, Quaternion } from '@danielsimonjr/fourjs/math';\nconst angles = new Euler(0.1, 0.2, 0.3, \"XYZ\");\nconst before = new Quaternion().setFromEuler(angles);\nangles.reorder(\"ZYX\");\nconst after = new Quaternion().setFromEuler(angles);\nassert.equal(angles.order, \"ZYX\");\nconst agreement = Math.abs(before.toArray().reduce((sum, value, index) => sum + value * after.toArray()[index], 0));\nassert.ok(Math.abs(agreement - 1) < 1e-12);\nconsole.log(agreement.toFixed(6));",
+      "description": "Compare the orientation before and after changing the order away from gimbal lock.",
+      "input": "const angles = new Euler(0.1, 0.2, 0.3, \"XYZ\");\nconst before = new Quaternion().setFromEuler(angles);\nangles.reorder(\"ZYX\");\nconst after = new Quaternion().setFromEuler(angles);\nassert.equal(angles.order, \"ZYX\");\nconst agreement = Math.abs(before.toArray().reduce((sum, value, index) => sum + value * after.toArray()[index], 0));\nassert.ok(Math.abs(agreement - 1) < 1e-12);\nconsole.log(agreement.toFixed(6));",
       "output": "1.000000",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "Reordering discards an extra full turn.",
-      "input": "import { Euler } from '@danielsimonjr/fourjs/math';\nconst angles = new Euler(2 * Math.PI, 0, 0).reorder(\"ZYX\");\nassert.ok(Math.abs(angles.x) < 1e-12);\nconsole.log(Math.abs(angles.x).toFixed(6));",
+      "input": "const angles = new Euler(2 * Math.PI, 0, 0).reorder(\"ZYX\");\nassert.ok(Math.abs(angles.x) < 1e-12);\nconsole.log(Math.abs(angles.x).toFixed(6));",
       "output": "0.000000",
       "executed": true
     }
   ],
-  "seeAlso": ["EulerOrder", "Quaternion", "Matrix4"]
+  "seeAlso": [
+    "EulerOrder",
+    "Quaternion",
+    "Matrix4",
+    "setQuaternionFromProperEuler",
+    "ProperEulerOrder"
+  ],
+  "members": {
+    "x": "The angle about the X axis in radians. The constructor defaults it to 0.",
+    "y": "The angle about the Y axis in radians. The constructor defaults it to 0.",
+    "z": "The angle about the Z axis in radians. The constructor defaults it to 0.",
+    "order": "The intrinsic axis order. The constructor defaults it to `\"XYZ\"`. A direct write can change the orientation. Use `reorder` to calculate the angles in a different order.",
+    "set": "Sets the three angles. Without the fourth argument the order does not change.",
+    "copy": "Copies the angles and the order.",
+    "clone": "Returns a new object with the same angles and order, made with the constructor of the receiver.",
+    "equals": "Returns true when the three angles and the order are exactly equal.",
+    "setFromRotationMatrix": "Reads the angles from the pure rotation in the upper-left 3x3 part of a matrix. At gimbal lock the last angle is 0.",
+    "setFromQuaternion": "Reads the angles from a unit quaternion.",
+    "reorder": "Changes the order and calculates new angles for the same orientation, except near gimbal lock. Whole revolutions are lost.",
+    "setFromVector3": "Reads the three angles from the components of a vector.",
+    "fromArray": "Reads `[x, y, z, order]`. Without the fourth element the order does not change.",
+    "toArray": "Writes `x`, `y`, `z` and `order` to an array at `offset`, or to a new array, and returns that array."
+  }
 }

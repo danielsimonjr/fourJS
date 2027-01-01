@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — Complete math reference pages
+
+- Restore the full text of 39 math pages in the API reference, such as `Matrix4`, `Quaternion` and `Vector3`. They hold 529 verified examples.
+- Correct statements on those pages that did not match the source.
+
 ### 2027-01-01 — API reference
 
 - The website has a new API reference at `/reference/`, in the style of the MathTS reference. It has a page for each of the 4,709 exports of the packages, with the import line, the complete types and the public members. `repo-tools api` builds it from the source on each deploy. The TypeDoc pages stay at `/api/`.
