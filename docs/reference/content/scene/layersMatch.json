@@ -1,0 +1,48 @@
+{
+  "usage": "layersMatch(a, b)",
+  "definition": "Return whether the two layer masks share any set bit.",
+  "otherImports": [
+    "import { layersMatch } from 'fourJS/scene';",
+    "import { layersMatch } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The function compares the bitwise AND of the masks with zero.",
+    "The result does not depend on the argument order."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { layerMask, NO_LAYERS, ALL_LAYERS } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Check two masks that share a bit.",
+      "input": "const result = layersMatch(3, 2);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check two single-layer masks with different bits.",
+      "input": "const result = layersMatch(layerMask('default'), layerMask('overlay'));\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reverse the arguments.",
+      "input": "const result = [layersMatch(3, 2), layersMatch(2, 3)];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Zero overlaps no mask, including the all-bits mask.",
+      "input": "const result = layersMatch(NO_LAYERS, ALL_LAYERS);\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "layerMask",
+    "NO_LAYERS",
+    "assertLayerMask"
+  ]
+}

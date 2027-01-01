@@ -1,0 +1,48 @@
+{
+  "usage": "layerIndex(name)",
+  "definition": "Return the registered index of a layer name or `undefined` if the name has no registration.",
+  "otherImports": [
+    "import { layerIndex } from 'fourJS/scene';",
+    "import { layerIndex } from '@fourjs/scene';"
+  ],
+  "details": [
+    "A lookup reads the registry without adding entries.",
+    "The name lookup uses the exact registered string."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { defineLayer, DEFAULT_LAYER_NAME } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Look up the default layer.",
+      "input": "const result = layerIndex(DEFAULT_LAYER_NAME);\nassert.deepEqual(result, 0);\nconsole.log(result);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Look up two registered layers.",
+      "input": "defineLayer('overlay');\ndefineLayer('debug');\nconst result = [layerIndex('overlay'), layerIndex('debug')];\nassert.deepEqual(result, [1,2]);\nconsole.log(result);",
+      "output": "[1,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The lookup returns the same index that registration returned.",
+      "input": "const index = defineLayer('overlay');\nconst result = layerIndex('overlay') === index;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Use the same letter case as the registered name.",
+      "input": "defineLayer('overlay');\nconst result = layerIndex('Overlay') === undefined;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "defineLayer",
+    "layerName",
+    "DEFAULT_LAYER"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "usage": "layerMask(...layerNamesToSet)",
+  "definition": "Return the unsigned mask with a bit set for each supplied layer name. The function registers new names in the order supplied.",
+  "otherImports": [
+    "import { layerMask } from 'fourJS/scene';",
+    "import { layerMask } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The mask is zero when no names are supplied.",
+    "Repeated names set the same bit. Even bit 31 returns a value in the unsigned range.",
+    "Each name is registered before the next is processed. If a later name raises an error, earlier registrations remain in the registry."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { layerMaskNames } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Set the default layer bit.",
+      "input": "const result = layerMask('default');\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Combine the default layer with a new layer.",
+      "input": "const result = layerMask('default', 'overlay');\nassert.deepEqual(result, 3);\nconsole.log(result);",
+      "output": "3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Resolve selected bits back to their registered names.",
+      "input": "const result = layerMaskNames(layerMask('overlay', 'default'));\nassert.deepEqual(result, [\"default\",\"overlay\"]);\nconsole.log(result);",
+      "output": "[\"default\",\"overlay\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An empty name raises an error.",
+      "input": "assert.throws(() => layerMask(''), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "layerMaskNames",
+    "defineLayer",
+    "layersMatch"
+  ]
+}

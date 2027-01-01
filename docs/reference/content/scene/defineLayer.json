@@ -1,0 +1,48 @@
+{
+  "usage": "defineLayer(name)",
+  "definition": "Assign the next free layer index to a new name, or return the index already assigned to the name.",
+  "otherImports": [
+    "import { defineLayer } from 'fourJS/scene';",
+    "import { defineLayer } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The registry starts with `\"default\"` at index `0`. New names take indices in registration order.",
+    "The function throws `FourError` for an empty string or if all layer indices are in use and the name is new."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { layerName, layerIndex, resetLayers } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Register a layer after the default layer.",
+      "input": "const result = defineLayer('overlay');\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Separate names get consecutive indices.",
+      "input": "const result = [defineLayer('overlay'), defineLayer('debug')];\nassert.deepEqual(result, [1,2]);\nconsole.log(result);",
+      "output": "[1,2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Look up the name at the assigned index.",
+      "input": "const result = layerName(defineLayer('overlay'));\nassert.deepEqual(result, \"overlay\");\nconsole.log(result);",
+      "output": "overlay",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject an empty name.",
+      "input": "assert.throws(() => defineLayer(''), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "layerName",
+    "layerIndex",
+    "layerMask"
+  ]
+}

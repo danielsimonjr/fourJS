@@ -1,0 +1,49 @@
+{
+  "usage": "{ id, camera, x, y, width, height, normalized?, cameraIndex?, cullingFrustum?, clearColor?, clearDepth?, layerMask? }",
+  "definition": "Describe the camera and rectangular target region for a view.",
+  "otherImports": [
+    "import type { Viewport } from 'fourJS/scene';",
+    "import type { Viewport } from '@fourjs/scene';"
+  ],
+  "details": [
+    "Give each view an ID that is unique within the render call.",
+    "Measure `x` from the left and `y` from the bottom. Omit `normalized` for pixel units. Set `normalized` to `true` to use surface fractions.",
+    "The optional `clearColor` is a linear-light RGBA tuple with straight alpha."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PerspectiveCamera, createFullscreenViewport } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a viewport in pixel units.",
+      "input": "const viewport = { id: 'detail', camera: new PerspectiveCamera(), x: 8, y: 16, width: 320, height: 180 };\nconst result = [viewport.x, viewport.y, viewport.width, viewport.height, viewport.normalized ?? false];\nassert.deepEqual(result, [8, 16, 320, 180, false]);\nconsole.log(result);",
+      "output": "[8,16,320,180,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use fractions for the upper half of a surface.",
+      "input": "const viewport = { ...createFullscreenViewport(new PerspectiveCamera()), y: 0.5, height: 0.5 };\nconst result = [viewport.y, viewport.height, viewport.normalized];\nassert.deepEqual(result, [0.5, 0.5, true]);\nconsole.log(result);",
+      "output": "[0.5,0.5,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Create the full-surface form with `createFullscreenViewport`.",
+      "input": "const camera = new PerspectiveCamera();\nconst view = createFullscreenViewport(camera);\nconst result = [view.camera === camera, view.normalized];\nassert.deepEqual(result, [true, true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Provide distinct IDs for two views of the same camera.",
+      "input": "const camera = new PerspectiveCamera();\nconst first = createFullscreenViewport(camera, 'main');\nconst second = createFullscreenViewport(camera, 'preview');\nconst result = first.id !== second.id;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "createFullscreenViewport",
+    "createStereoViewports",
+    "PerspectiveCamera"
+  ]
+}

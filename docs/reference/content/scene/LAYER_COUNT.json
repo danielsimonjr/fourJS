@@ -1,0 +1,48 @@
+{
+  "usage": "LAYER_COUNT",
+  "definition": "The maximum number of distinct layers in the registry.",
+  "otherImports": [
+    "import { LAYER_COUNT } from 'fourJS/scene';",
+    "import { LAYER_COUNT } from '@fourjs/scene';"
+  ],
+  "details": [
+    "Each layer uses one bit of a 32-bit mask. The default layer uses the first bit.",
+    "After the registry reaches `LAYER_COUNT`, adding a new name throws `FourError`. Existing names still resolve to their assigned indices."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { defineLayer, layerMask, layerNames, resetLayers } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the maximum number of layers.",
+      "input": "const result = LAYER_COUNT;\nassert.deepEqual(result, 32);\nconsole.log(result);",
+      "output": "32",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Fill the registry including the reserved default slot.",
+      "input": "resetLayers();\nfor (let index = 1; index < LAYER_COUNT; index++) defineLayer('slot-' + index);\nconst result = layerNames().length;\nassert.deepEqual(result, 32);\nconsole.log(result);",
+      "output": "32",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Set the bit for the last available layer.",
+      "input": "resetLayers();\nfor (let index = 1; index < LAYER_COUNT - 1; index++) defineLayer('slot-' + index);\nconst result = layerMask('last');\nassert.deepEqual(result, 2147483648);\nconsole.log(result);",
+      "output": "2147483648",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Adding one more name to a full registry raises an error.",
+      "input": "resetLayers();\nfor (let index = 1; index < LAYER_COUNT; index++) defineLayer('slot-' + index);\nassert.throws(() => defineLayer('overflow'), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Registry full');",
+      "output": "Registry full",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LayerMask",
+    "defineLayer",
+    "ALL_LAYERS"
+  ]
+}

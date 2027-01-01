@@ -1,0 +1,48 @@
+{
+  "usage": "{ layers, children }",
+  "definition": "The structural interface for a node whose layer mask can be changed as part of a tree.",
+  "otherImports": [
+    "import type { LayeredNode } from 'fourJS/scene';",
+    "import type { LayeredNode } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The `layers` field accepts a layer mask. The `children` field is a read-only array of objects with the same interface.",
+    "`applyLayers` uses this interface to update both the root and its descendants."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { applyLayers, DEFAULT_LAYER_MASK } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a node with no children.",
+      "input": "const root = { layers: DEFAULT_LAYER_MASK, children: [] };\nconst result = root.layers;\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Describe a parent with one child.",
+      "input": "const child = { layers: 1, children: [] };\nconst root = { layers: 1, children: [child] };\nconst result = root.children.length;\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Apply a mask to the root and its child.",
+      "input": "const child = { layers: 1, children: [] };\nconst root = { layers: 1, children: [child] };\napplyLayers(root, 2);\nconst result = [root.layers, child.layers];\nassert.deepEqual(result, [2,2]);\nconsole.log(result);",
+      "output": "[2,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A fractional mask is rejected before a node is updated.",
+      "input": "const root = { layers: 1, children: [] };\nassert.throws(() => applyLayers(root, 0.5), { code: 'INVALID_SCENE_GRAPH' });\nassert.equal(root.layers, 1);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "applyLayers",
+    "LayerMask",
+    "Node"
+  ]
+}

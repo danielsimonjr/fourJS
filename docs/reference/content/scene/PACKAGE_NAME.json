@@ -1,0 +1,49 @@
+{
+  "usage": "PACKAGE_NAME",
+  "definition": "The identifier of the scene package for the current build.",
+  "otherImports": [
+    "import { PACKAGE_NAME } from 'fourJS/scene';",
+    "import { PACKAGE_NAME } from '@fourjs/scene';"
+  ],
+  "details": [
+    "In the workspace build, the identifier is `\"@fourjs/scene\"`.",
+    "Release staging rewrites the identifier to `\"@danielsimonjr/fourjs-scene\"`.",
+    "The umbrella entry `@danielsimonjr/fourjs/scene` re-exports the scene package's value."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Recognize the scene package identifier in either build.",
+      "input": "const scenePackageNames = ['@fourjs/scene', '@danielsimonjr/fourjs-scene'];\nassert.ok(scenePackageNames.includes(PACKAGE_NAME));\nconsole.log('Scene package identifier');",
+      "output": "Scene package identifier",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the package suffix in either build.",
+      "input": "const suffix = PACKAGE_NAME.split(/[/-]/).at(-1);\nassert.equal(suffix, 'scene');\nconsole.log(suffix);",
+      "output": "scene",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Map the workspace name to the name used in the published release.",
+      "input": "const publishedName = PACKAGE_NAME.replace(/^@fourjs\\//, '@danielsimonjr/fourjs-');\nassert.equal(publishedName, '@danielsimonjr/fourjs-scene');\nconsole.log(publishedName);",
+      "output": "@danielsimonjr/fourjs-scene",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The exported identifier differs from the umbrella import specifier.",
+      "input": "assert.notEqual(PACKAGE_NAME, '@danielsimonjr/fourjs/scene');\nconsole.log('Distinct import specifier');",
+      "output": "Distinct import specifier",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Scene",
+    "Node",
+    "Transform"
+  ]
+}

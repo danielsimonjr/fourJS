@@ -1,0 +1,48 @@
+{
+  "usage": "number",
+  "definition": "A number that represents a 32-bit set of scene layers.",
+  "otherImports": [
+    "import type { LayerMask } from 'fourJS/scene';",
+    "import type { LayerMask } from '@fourjs/scene';"
+  ],
+  "details": [
+    "Each registered layer occupies one bit.",
+    "Use `isLayerMask` to validate the signed and unsigned integer representations."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { layerMask, layersMatch, isLayerMask, ALL_LAYERS } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Construct a mask for the default layer.",
+      "input": "const result = layerMask('default');\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Construct a mask for two layers.",
+      "input": "const result = layerMask('default', 'overlay');\nassert.deepEqual(result, 3);\nconsole.log(result);",
+      "output": "3",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check for a shared bit between two masks.",
+      "input": "const result = layersMatch(3, 2);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The numeric type alone does not validate a fractional value.",
+      "input": "const result = isLayerMask(ALL_LAYERS + 0.5);\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "layerMask",
+    "layersMatch",
+    "isLayerMask"
+  ]
+}

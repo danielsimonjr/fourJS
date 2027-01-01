@@ -1,0 +1,48 @@
+{
+  "usage": "layerMaskNames(mask)",
+  "definition": "Return the registered names whose bits are set in the mask, in ascending index order.",
+  "otherImports": [
+    "import { layerMaskNames } from 'fourJS/scene';",
+    "import { layerMaskNames } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The function visits only current registry entries. Bits with no registered name do not appear in the result.",
+    "The function creates a new array for the result."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { layerMask, ALL_LAYERS, NO_LAYERS } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the registered name in the default mask.",
+      "input": "const result = layerMaskNames(1);\nassert.deepEqual(result, [\"default\"]);\nconsole.log(result);",
+      "output": "[\"default\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the names in index order, even when mask arguments use another order.",
+      "input": "const result = layerMaskNames(layerMask('overlay', 'default'));\nassert.deepEqual(result, [\"default\",\"overlay\"]);\nconsole.log(result);",
+      "output": "[\"default\",\"overlay\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The zero mask returns an empty array.",
+      "input": "const result = layerMaskNames(NO_LAYERS);\nassert.deepEqual(result, []);\nconsole.log(result);",
+      "output": "[]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The all-bits mask only yields names present in the registry.",
+      "input": "const result = layerMaskNames(ALL_LAYERS);\nassert.deepEqual(result, [\"default\"]);\nconsole.log(result);",
+      "output": "[\"default\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "layerMask",
+    "layerNames",
+    "ALL_LAYERS"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "usage": "createStereoViewports(rig, prefix?)",
+  "definition": "Create side-by-side normalized viewports for the left and right eyes of a stereo camera rig.",
+  "otherImports": [
+    "import { createStereoViewports } from 'fourJS/scene';",
+    "import { createStereoViewports } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The left rectangle starts at `x = 0`. The right starts at `x = 0.5`. Both have width `0.5`, bottom edge `0`, and height `1`.",
+    "The first view uses `rig.left` and the second uses `rig.right`. The default ID prefix is `\"stereo\"`.",
+    "The function reads the eye cameras already in the rig. Call `rig.update(camera)` to update their projections after changes to the source camera."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { StereoCamera } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read each half-surface rectangle.",
+      "input": "const result = createStereoViewports(new StereoCamera()).map(({ x, y, width, height }) => [x, y, width, height]);\nassert.deepEqual(result, [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]]);\nconsole.log(result);",
+      "output": "[[0,0,0.5,1],[0.5,0,0.5,1]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set the ID prefix.",
+      "input": "const result = createStereoViewports(new StereoCamera(), \"preview\").map(view => view.id);\nassert.deepEqual(result, [\"preview-left\", \"preview-right\"]);\nconsole.log(result);",
+      "output": "[\"preview-left\",\"preview-right\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that the viewports refer to the rig's two eyes.",
+      "input": "const rig = new StereoCamera();\nconst [left, right] = createStereoViewports(rig);\nconst result = [left.camera === rig.left, right.camera === rig.right];\nassert.deepEqual(result, [true, true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Give separate rigs distinct prefixes when their views share a render call.",
+      "input": "const result = new Set([...createStereoViewports(new StereoCamera(), \"a\"), ...createStereoViewports(new StereoCamera(), \"b\")].map(view => view.id)).size;\nassert.deepEqual(result, 4);\nconsole.log(result);",
+      "output": "4",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Viewport",
+    "StereoCamera",
+    "createFullscreenViewport"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "usage": "DEFAULT_LAYER_MASK",
+  "definition": "The mask with only the default layer bit set.",
+  "otherImports": [
+    "import { DEFAULT_LAYER_MASK } from 'fourJS/scene';",
+    "import { DEFAULT_LAYER_MASK } from '@fourjs/scene';"
+  ],
+  "details": [
+    "The mask equals `1`, the bit at index `DEFAULT_LAYER`.",
+    "`layerMask(DEFAULT_LAYER_NAME)` yields the same mask when the registry contains its initial entries."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { DEFAULT_LAYER, DEFAULT_LAYER_NAME, layerMask, layersMatch, NO_LAYERS } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default mask.",
+      "input": "const result = DEFAULT_LAYER_MASK;\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check that the default layer name resolves to this mask.",
+      "input": "const result = layerMask(DEFAULT_LAYER_NAME) === DEFAULT_LAYER_MASK;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Derive the mask from the default layer index.",
+      "input": "const result = [1 << DEFAULT_LAYER, DEFAULT_LAYER_MASK];\nassert.deepEqual(result, [1, 1]);\nconsole.log(result);",
+      "output": "[1,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A zero mask does not match the default layer.",
+      "input": "const result = layersMatch(DEFAULT_LAYER_MASK, NO_LAYERS);\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "DEFAULT_LAYER",
+    "DEFAULT_LAYER_NAME",
+    "layerMask"
+  ]
+}
