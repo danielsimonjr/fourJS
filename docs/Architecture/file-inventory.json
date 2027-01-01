@@ -1,9 +1,9 @@
 {
-  "generated": "2026-12-31",
-  "totalFiles": 3592,
+  "generated": "2027-01-01",
+  "totalFiles": 3601,
   "byDisposition": {
     "reachable": 1423,
-    "build-entry": 117,
+    "build-entry": 126,
     "test-only": 4,
     "orphan": 0,
     "test": 1879,
@@ -15,7 +15,7 @@
     "tools": 6,
     "examples": 144,
     "config": 19,
-    "src": 1544,
+    "src": 1553,
     "tests": 1879
   },
   "byPackage": {
@@ -24,7 +24,7 @@
     "@fourjs/assets": 360,
     "@fourjs/core": 43,
     "@fourjs/diagnostics": 32,
-    "fourJS": 522,
+    "fourJS": 531,
     "@fourjs/geometry": 204,
     "@fourjs/input": 50,
     "@fourjs/materials": 178,
@@ -4435,7 +4435,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 504
+      "loc": 505
     },
     {
       "file": "packages/core/tests/radix-sort.test.ts",
@@ -5159,6 +5159,13 @@
       "loc": 25
     },
     {
+      "file": "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 53
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/loaders/XYZLoader.ts",
       "package": "fourJS",
       "area": "src",
@@ -5187,6 +5194,13 @@
       "loc": 278
     },
     {
+      "file": "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 134
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts",
       "package": "fourJS",
       "area": "src",
@@ -5199,6 +5213,20 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 70
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 197
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 207
     },
     {
       "file": "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
@@ -5264,6 +5292,13 @@
       "loc": 294
     },
     {
+      "file": "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 199
+    },
+    {
       "file": "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
       "package": "fourJS",
       "area": "src",
@@ -5285,11 +5320,39 @@
       "loc": 81
     },
     {
+      "file": "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 96
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 73
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 154
+    },
+    {
+      "file": "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
+      "package": "fourJS",
+      "area": "src",
+      "disposition": "build-entry",
+      "loc": 98
+    },
+    {
       "file": "packages/fourjs/src/compat/aliases.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 89
+      "loc": 102
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -11799,7 +11862,7 @@
       "package": "@fourjs/math",
       "area": "tests",
       "disposition": "test",
-      "loc": 138
+      "loc": 140
     },
     {
       "file": "packages/math/tests/color.test.ts",
@@ -18631,7 +18694,7 @@
       "package": "@fourjs/text",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 1551
+      "loc": 1605
     },
     {
       "file": "packages/text/src/sdf-atlas.ts",
