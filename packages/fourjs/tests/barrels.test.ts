@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { registerHooks, stripTypeScriptTypes } from "node:module";
 import { fileURLToPath } from "node:url";
 import { constants, Script } from "node:vm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { threeAliases } from "../src/compat/aliases.js";
 
 // Vitest's V8 coverage needs its own transform for every source import.
@@ -25,12 +25,15 @@ const transformTypeScript =
       options: { mode: "transform"; sourceMap: boolean; sourceUrl: string },
     ) => string);
 
+/** Import a built file through Node, without Vitest's transform. */
+const importNative = new Script("(specifier) => import(specifier)", {
+  filename: fileURLToPath(import.meta.url),
+  importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+}).runInThisContext() as (specifier: string) => Promise<object>;
+
 // Keep both plain imports in Node so they share the same dependency cache.
 const importBarrel = useNativeImports
-  ? (new Script("(specifier) => import(specifier)", {
-      filename: fileURLToPath(import.meta.url),
-      importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
-    }).runInThisContext() as (specifier: string) => Promise<object>)
+  ? importNative
   : (specifier: string) => import(/* @vite-ignore */ specifier);
 const sourceRoot = new URL("../src/", import.meta.url).href;
 
@@ -124,19 +127,10 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
     const previous = scope.onmessage;
     try {
       scope.onmessage = null;
-      if (useNativeImports) {
-        // No earlier test imports this module, so Node runs it here. A module
-        // reset would load the whole graph again through Vitest's transform.
-        const entry =
-          manifest.exports["./compat/addons/offscreen/offscreen.js"];
-        await importBarrel(new URL("../" + entry.import, import.meta.url).href);
-      } else {
-        vi.resetModules();
-        await import(
-          /* @vite-ignore */ manifest.name +
-            "/compat/addons/offscreen/offscreen.js"
-        );
-      }
+      // No earlier test imports this module, so Node runs it here. A module
+      // reset would load the whole graph again through Vitest's transform.
+      const entry = manifest.exports["./compat/addons/offscreen/offscreen.js"];
+      await importNative(new URL("../" + entry.import, import.meta.url).href);
       expect(typeof scope.onmessage).toBe("function");
     } finally {
       if (had) scope.onmessage = previous;
