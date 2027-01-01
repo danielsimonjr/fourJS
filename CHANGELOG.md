@@ -17,6 +17,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
 
+### 2027-01-01 — Rhino test coverage
+
+- Run the Rhino legacy damaged-field checks separately for each archive.
+
 ### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
 
 - Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers. The formatter ignores braces inside block comments.
