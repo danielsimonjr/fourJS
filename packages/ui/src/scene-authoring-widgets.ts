@@ -8,7 +8,17 @@
 import type { SceneKeyEvent } from "@fourjs/input";
 
 import { requireFinite, requireNonNegative, resolveValue } from "./numbers.js";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  type UIWidgetOptions,
+  type WidgetAccessibilityValue,
+} from "./widget.js";
+
+/** Marks a key as used, so that no ancestor and no browser default acts on it. */
+function consume(event: SceneKeyEvent): void {
+  event.stopPropagation();
+  event.preventDefault();
+}
 
 /** Construction options for {@link VectorInput}. */
 export interface VectorInputOptions extends UIWidgetOptions {
@@ -49,6 +59,7 @@ function clampSnapComponent(
   if (step > 0) {
     const anchor = Number.isFinite(min) ? min : 0;
     resolved = anchor + Math.round((resolved - anchor) / step) * step;
+    if (resolved > max) resolved -= step;
   }
   return resolved;
 }
@@ -168,8 +179,16 @@ export class VectorInput extends UIWidget {
     this.#commit(resolved);
   }
 
-  /** Updates a single component (or scales all components when {@link linked} is true). */
+  /**
+   * Updates a single component. When {@link linked} is true, it scales every
+   * component by the same factor, and the bounds of all components limit that
+   * factor. Each result then snaps to `step`.
+   */
   setComponent(index: number, nextValue: number): void {
+    this.#setComponent(index, nextValue, this.step);
+  }
+
+  #setComponent(index: number, nextValue: number, step: number): void {
     if (!Number.isInteger(index) || index < 0 || index >= this.#values.length) {
       throw new RangeError("VectorInput: component index out of range.");
     }
@@ -177,19 +196,25 @@ export class VectorInput extends UIWidget {
       requireFinite("VectorInput", "value", nextValue),
       this.min,
       this.max,
-      this.step,
+      step,
     );
     const updated = [...this.#values];
     if (this.linked) {
       const old = this.#values[index];
       if (Math.abs(old) > 1e-9) {
-        const factor = target / old;
+        let factor = target / old;
+        for (const v of this.#values) {
+          if (v === 0) continue;
+          const a = this.min / v;
+          const b = this.max / v;
+          factor = clampRange(factor, Math.min(a, b), Math.max(a, b));
+        }
         for (let i = 0; i < updated.length; i++) {
           updated[i] = clampSnapComponent(
             this.#values[i] * factor,
             this.min,
             this.max,
-            this.step,
+            step,
           );
         }
       } else {
@@ -239,48 +264,54 @@ export class VectorInput extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    // A key of a child control bubbles up to this widget.
+    if (event.target !== this) return;
     if (this.disabled || !this.enabled || this.disposed) return;
     const base = this.step > 0 ? this.step : 0.1;
     const { shift, alt } = event.modifiers;
     const mult = shift ? 10 : alt ? 0.1 : 1;
     const delta = base * mult;
+    // Alt moves on a grid that is ten times finer.
+    const step = alt && !shift ? this.step * 0.1 : this.step;
     if (event.key === "ArrowLeft") {
       this.#activeIndex =
         (this.#activeIndex - 1 + this.#values.length) % this.#values.length;
-      event.stopPropagation();
+      consume(event);
       this.notifyContentChange();
       return;
     }
     if (event.key === "ArrowRight") {
       this.#activeIndex = (this.#activeIndex + 1) % this.#values.length;
-      event.stopPropagation();
+      consume(event);
       this.notifyContentChange();
       return;
     }
     if (event.key === "ArrowUp") {
-      this.setComponent(
+      this.#setComponent(
         this.#activeIndex,
         this.#values[this.#activeIndex] + delta,
+        step,
       );
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "ArrowDown") {
-      this.setComponent(
+      this.#setComponent(
         this.#activeIndex,
         this.#values[this.#activeIndex] - delta,
+        step,
       );
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "Home" && Number.isFinite(this.min)) {
       this.setComponent(this.#activeIndex, this.min);
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "End" && Number.isFinite(this.max)) {
       this.setComponent(this.#activeIndex, this.max);
-      event.stopPropagation();
+      consume(event);
     }
   }
 }
@@ -449,6 +480,7 @@ export class CurveEditorWidget extends UIWidget {
   /** Removes an interior control point (endpoints stay pinned when only 2 remain). */
   removePoint(index: number): boolean {
     if (
+      !Number.isInteger(index) ||
       this.#points.length <= 2 ||
       index <= 0 ||
       index >= this.#points.length - 1
@@ -456,10 +488,8 @@ export class CurveEditorWidget extends UIWidget {
       return false;
     }
     this.#points.splice(index, 1);
-    this.#selectedIndex = Math.min(
-      this.#selectedIndex,
-      this.#points.length - 1,
-    );
+    // Keep the same point selected when an earlier one goes away.
+    if (index < this.#selectedIndex) this.#selectedIndex--;
     this.#emitChange();
     return true;
   }
@@ -470,15 +500,22 @@ export class CurveEditorWidget extends UIWidget {
       throw new RangeError("CurveEditorWidget: point index out of range.");
     }
     const pt = this.#points[index];
-    const eps = (this.domainX[1] - this.domainX[0]) * 1e-4;
     if (index === 0) {
       pt.x = this.domainX[0];
     } else if (index === this.#points.length - 1) {
       pt.x = this.domainX[1];
     } else {
-      const lo = this.#points[index - 1].x + eps;
-      const hi = this.#points[index + 1].x - eps;
-      pt.x = clampRange(requireFinite("CurveEditorWidget", "x", x), lo, hi);
+      const before = this.#points[index - 1].x;
+      const after = this.#points[index + 1].x;
+      const gap = Math.min(
+        (this.domainX[1] - this.domainX[0]) * 1e-4,
+        (after - before) / 2,
+      );
+      pt.x = clampRange(
+        requireFinite("CurveEditorWidget", "x", x),
+        before + gap,
+        after - gap,
+      );
     }
     pt.y = clampRange(
       requireFinite("CurveEditorWidget", "y", y),
@@ -504,7 +541,8 @@ export class CurveEditorWidget extends UIWidget {
     const last = pts[pts.length - 1];
     if (x >= last.x) return last.y;
     let i = 0;
-    while (i + 1 < pts.length && pts[i + 1].x < x) i++;
+    // At a key, the segment that starts there applies.
+    while (pts[i + 1].x <= x) i++;
     const a = pts[i];
     const b = pts[i + 1];
     if (a.mode === "step") return a.y;
@@ -556,6 +594,8 @@ export class CurveEditorWidget extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    // A key of a child control bubbles up to this widget.
+    if (event.target !== this) return;
     if (this.disabled || !this.enabled || this.disposed) return;
     const pt = this.#points[this.#selectedIndex];
     const { shift, alt } = event.modifiers;
@@ -566,37 +606,37 @@ export class CurveEditorWidget extends UIWidget {
       this.selectPoint(
         (this.#selectedIndex - 1 + this.#points.length) % this.#points.length,
       );
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "]") {
       this.selectPoint((this.#selectedIndex + 1) % this.#points.length);
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "ArrowLeft") {
       this.movePoint(this.#selectedIndex, pt.x - stepX, pt.y);
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "ArrowRight") {
       this.movePoint(this.#selectedIndex, pt.x + stepX, pt.y);
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "ArrowUp") {
       this.movePoint(this.#selectedIndex, pt.x, pt.y + stepY);
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "ArrowDown") {
       this.movePoint(this.#selectedIndex, pt.x, pt.y - stepY);
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "Delete" || event.key === "Backspace") {
       this.removePoint(this.#selectedIndex);
-      event.stopPropagation();
+      consume(event);
     }
   }
 }
@@ -690,18 +730,36 @@ export class SplitPane extends UIWidget {
 
   set ratio(next: number) {
     const clamped = clampRange(requireFinite("SplitPane", "ratio", next), 0, 1);
-    if (clamped === this.#ratio) return;
+    if (clamped === this.#ratio && this.#collapsed === "none") return;
     const previous = this.#ratio;
     this.#ratio = clamped;
     this.#collapsed = "none";
     this.notifyContentChange();
-    if (this.listenerCount("uivaluechange") > 0) {
+    if (clamped !== previous && this.listenerCount("uivaluechange") > 0) {
       this.emit("uivaluechange", {
         widget: this,
         previous,
         current: clamped,
       });
     }
+  }
+
+  /** The size of the first pane in percent, and the axis of the divider line. */
+  override get accessibilityValue(): WidgetAccessibilityValue {
+    const ratio =
+      this.#collapsed === "first"
+        ? 0
+        : this.#collapsed === "second"
+          ? 1
+          : this.#ratio;
+    return {
+      min: 0,
+      max: 100,
+      now: Math.round(ratio * 100),
+      // A left/right split has a vertical divider.
+      orientation:
+        this.orientation === "horizontal" ? "vertical" : "horizontal",
+    };
   }
 
   /** Which pane is currently collapsed (`"none"`, `"first"`, or `"second"`). */
@@ -716,16 +774,32 @@ export class SplitPane extends UIWidget {
     this.notifyContentChange();
   }
 
-  /** Adjusts the split ratio by a pointer drag delta along the split axis. */
+  /**
+   * Adjusts the split ratio by a pointer drag delta along the split axis. The
+   * drag starts at the position that {@link computePanes} shows. A drag away
+   * from a collapsed pane opens it.
+   */
   dragBy(deltaPixels: number, totalSize: number): void {
     requireFinite("SplitPane", "deltaPixels", deltaPixels);
     requireFinite("SplitPane", "totalSize", totalSize);
     if (this.disabled || !this.enabled || this.disposed) return;
+    if (
+      deltaPixels === 0 ||
+      (this.#collapsed === "first" && deltaPixels < 0) ||
+      (this.#collapsed === "second" && deltaPixels > 0)
+    )
+      return;
     const available = Math.max(1, totalSize - this.gutterSize);
     const minRatio = Math.min(1, this.minFirst / available);
     const maxRatio = Math.max(minRatio, 1 - this.minSecond / available);
+    const shown =
+      this.#collapsed === "first"
+        ? 0
+        : this.#collapsed === "second"
+          ? 1
+          : clampRange(this.#ratio, minRatio, maxRatio);
     this.ratio = clampRange(
-      this.#ratio + deltaPixels / available,
+      shown + deltaPixels / available,
       minRatio,
       maxRatio,
     );
@@ -773,6 +847,8 @@ export class SplitPane extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    // A key of a child control bubbles up to this widget.
+    if (event.target !== this) return;
     if (this.disabled || !this.enabled || this.disposed) return;
     const step = event.modifiers.shift ? 0.1 : 0.02;
     const decKey = this.orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
@@ -780,27 +856,27 @@ export class SplitPane extends UIWidget {
       this.orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
     if (event.key === decKey) {
       this.ratio = this.#ratio - step;
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === incKey) {
       this.ratio = this.#ratio + step;
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "Home") {
       this.ratio = 0;
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "End") {
       this.ratio = 1;
-      event.stopPropagation();
+      consume(event);
       return;
     }
     if (event.key === "Enter" && this.collapsible) {
       this.toggleCollapse("first");
-      event.stopPropagation();
+      consume(event);
     }
   }
 }

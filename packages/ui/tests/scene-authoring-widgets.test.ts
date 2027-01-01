@@ -7,10 +7,15 @@ import {
 import type { Node } from "@fourjs/scene";
 import { describe, expect, it, vi } from "vitest";
 import {
+  installAccessibilityMirror,
+  type ElementLike,
+} from "../src/accessibility.js";
+import {
   CurveEditorWidget,
   SplitPane,
   VectorInput,
 } from "../src/scene-authoring-widgets.js";
+import { UIWidget, type WidgetAccessibilityItem } from "../src/widget.js";
 
 function pressKey(
   target: Node,
@@ -103,7 +108,7 @@ describe("VectorInput", () => {
     pressKey(vec, "ArrowUp", { shift: true });
     expect(vec.value[1]).toBe(8.5);
     pressKey(vec, "ArrowDown", { alt: true });
-    expect(vec.value[1]).toBe(8.5);
+    expect(vec.value[1]).toBeCloseTo(8.45, 9);
     pressKey(vec, "ArrowLeft");
     expect(vec.activeIndex).toBe(0);
     pressKey(vec, "Home");
@@ -323,5 +328,211 @@ describe("SplitPane", () => {
     const defaultSplit = new SplitPane();
     expect(defaultSplit.ratio).toBe(0.5);
     defaultSplit.dispose();
+  });
+});
+
+describe("scene-authoring widget edge cases", () => {
+  it("keeps snapped and linked vector values inside the bounds", () => {
+    expect(new VectorInput({ value: [10], max: 0.8, step: 1 }).value).toEqual([
+      0,
+    ]);
+    const linked = new VectorInput({ value: [2, 4, 6], max: 20, linked: true });
+    linked.setComponent(0, 10);
+    const [x, y, z] = linked.value;
+    expect(z).toBeCloseTo(20, 9);
+    expect(y / x).toBeCloseTo(2, 9);
+    expect(z / x).toBeCloseTo(3, 9);
+
+    const mixed = new VectorInput({
+      value: [1, -2, 0],
+      min: -4,
+      max: 10,
+      linked: true,
+    });
+    mixed.setComponent(0, 9);
+    expect(mixed.value[0]).toBeCloseTo(2, 9);
+    expect(mixed.value[1]).toBeCloseTo(-4, 9);
+  });
+
+  it("cancels the browser default only for the keys that it uses", () => {
+    const vec = new VectorInput({ value: [0], min: 0, max: 1 });
+    const curve = new CurveEditorWidget();
+    const split = new SplitPane({ ratio: 0 });
+    for (const [widget, key] of [
+      [vec, "ArrowDown"],
+      [vec, "Home"],
+      [curve, "ArrowUp"],
+      [curve, "Delete"],
+      [split, "ArrowLeft"],
+      [split, "Home"],
+    ] as const)
+      expect(pressKey(widget, key).defaultPrevented, key).toBe(true);
+    for (const widget of [vec, curve, split])
+      expect(pressKey(widget, "a").defaultPrevented).toBe(false);
+    expect(
+      pressKey(new VectorInput({ value: [0] }), "Home").defaultPrevented,
+    ).toBe(false);
+  });
+
+  it("ignores keys that bubble from a child control", () => {
+    for (const parent of [
+      new VectorInput({ value: [1], min: 0 }),
+      new CurveEditorWidget(),
+      new SplitPane(),
+    ]) {
+      const child = new VectorInput({ value: [0] });
+      parent.add(child);
+      const changed = vi.fn();
+      parent.on("uivaluechange", changed);
+      const event = pressKey(child, "Home");
+      expect(event.propagationStopped).toBe(false);
+      expect(event.defaultPrevented).toBe(false);
+      expect(changed).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps the curve ordered and the selected point selected", () => {
+    const curve = new CurveEditorWidget({
+      points: [0, 0.25, 0.5, 0.75, 1].map((x) => ({ x, y: x })),
+    });
+    expect(curve.removePoint(Number.NaN)).toBe(false);
+    expect(curve.removePoint(1.5)).toBe(false);
+    curve.selectPoint(2);
+    curve.removePoint(1);
+    expect(curve.points[curve.selectedIndex].x).toBe(0.5);
+    curve.removePoint(2);
+    expect(curve.points[curve.selectedIndex].x).toBe(0.5);
+
+    const stacked = new CurveEditorWidget({
+      points: [0, 0, 0, 1].map((x) => ({ x, y: 0 })),
+    });
+    stacked.movePoint(1, 0.5, 0);
+    const xs = stacked.points.map((p) => p.x);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+  });
+
+  it("changes a step segment at its key", () => {
+    const curve = new CurveEditorWidget({
+      points: [
+        { x: 0, y: 0, mode: "step" },
+        { x: 0.5, y: 1 },
+        { x: 1, y: 0 },
+      ],
+    });
+    expect(curve.evaluate(0.499)).toBe(0);
+    expect(curve.evaluate(0.5)).toBe(1);
+  });
+
+  it("drags the divider from the position that it shows", () => {
+    const split = new SplitPane({ ratio: 0, minFirst: 100, gutterSize: 0 });
+    const width = () => split.computePanes(1000, 10).first.width;
+    split.dragBy(10, 1000);
+    expect(width()).toBe(110);
+
+    split.toggleCollapse("first");
+    split.dragBy(-10, 1000);
+    split.dragBy(0, 1000);
+    expect(split.collapsed).toBe("first");
+    split.dragBy(150, 1000);
+    expect(split.collapsed).toBe("none");
+    expect(width()).toBe(150);
+    split.toggleCollapse("second");
+    split.dragBy(10, 1000);
+    expect(split.collapsed).toBe("second");
+    split.dragBy(-200, 1000);
+    expect(width()).toBe(800);
+
+    // The same ratio still opens a collapsed pane, without a value change.
+    const changed = vi.fn();
+    split.on("uivaluechange", changed);
+    split.toggleCollapse("first");
+    split.ratio = 0.8;
+    expect(split.collapsed).toBe("none");
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it("reports the divider position to assistive technology", () => {
+    const split = new SplitPane({ ratio: 0.3 });
+    expect(split.accessibilityValue).toEqual({
+      min: 0,
+      max: 100,
+      now: 30,
+      orientation: "vertical",
+    });
+    split.toggleCollapse("first");
+    expect(split.accessibilityValue.now).toBe(0);
+    split.toggleCollapse("second");
+    expect(split.accessibilityValue.now).toBe(100);
+    expect(
+      new SplitPane({ orientation: "vertical" }).accessibilityValue.orientation,
+    ).toBe("horizontal");
+  });
+
+  it("projects a divider value and self-drawn rows into the DOM mirror", () => {
+    class Element implements ElementLike {
+      readonly attributes = new Map<string, string>();
+      children: Element[] = [];
+      parentNode: Element | null = null;
+      id = "";
+      setAttribute(name: string, value: string): void {
+        this.attributes.set(name, value);
+      }
+      removeAttribute(name: string): void {
+        this.attributes.delete(name);
+      }
+      appendChild(child: Element): void {
+        child.parentNode?.removeChild(child);
+        child.parentNode = this;
+        this.children.push(child);
+      }
+      removeChild(child: Element): void {
+        this.children = this.children.filter((c) => c !== child);
+      }
+    }
+    class Rows extends UIWidget {
+      rows: WidgetAccessibilityItem[] = [];
+      override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+        return this.rows;
+      }
+      show(...keys: string[]): void {
+        this.rows = keys.map((key, i) => ({
+          key,
+          role: "option",
+          label: key,
+          selected: i === 0,
+          disabled: key === "b",
+        }));
+        this.notifyContentChange();
+      }
+    }
+    const split = new SplitPane({ ratio: 0.25 });
+    const list = new Rows({ focusable: true, role: "listbox" });
+    const mirror = installAccessibilityMirror([split, list], {
+      document: {
+        body: null,
+        createElement: () => new Element(),
+        getElementById: () => null,
+      },
+    });
+    const divider = mirror.elementFor(split) as Element;
+    expect(divider.attributes.get("aria-valuenow")).toBe("25");
+    expect(divider.attributes.get("aria-orientation")).toBe("vertical");
+
+    const box = mirror.elementFor(list) as Element;
+    const labels = () =>
+      box.children.map((row) => row.attributes.get("aria-label"));
+    list.show("a", "b");
+    expect(labels()).toEqual(["a", "b"]);
+    const [a, b] = box.children;
+    expect(b.attributes.get("aria-disabled")).toBe("true");
+    expect(box.attributes.get("aria-activedescendant")).toBe(a.id);
+    list.show("b", "c", "a");
+    expect(labels()).toEqual(["b", "c", "a"]);
+    expect(box.children[0]).toBe(b);
+    list.show("b");
+    expect(labels()).toEqual(["b"]);
+    list.show();
+    expect(labels()).toEqual([]);
+    mirror.dispose();
   });
 });

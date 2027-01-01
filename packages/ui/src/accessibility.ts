@@ -59,6 +59,7 @@ import {
   registerAccessibilitySync,
   UIWidget,
   type WidgetAccessibility,
+  type WidgetAccessibilityItem,
 } from "./widget.js";
 
 /**
@@ -244,6 +245,8 @@ class DomAccessibilityMirror implements AccessibilityMirror {
   readonly #document: DocumentLike;
   readonly #roots: readonly Node[];
   readonly #elements = new Map<UIWidget, ElementLike>();
+  readonly #items = new Map<UIWidget, Map<string, ElementLike>>();
+  #nextItemId = 0;
   readonly #unsubscribe: Unsubscribe;
   #disposed = false;
   #ownsReducedMotion = false;
@@ -303,6 +306,7 @@ class DomAccessibilityMirror implements AccessibilityMirror {
       this.#elements.set(widget, element);
     }
     writeProjection(element, widget, role);
+    this.#syncItems(element, widget);
   }
 
   syncAll(): void {
@@ -327,6 +331,7 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     this.#disposed = true;
     this.#unsubscribe();
     this.#elements.clear();
+    this.#items.clear();
     detach(this.root);
     if (this.#ownsReducedMotion && reducedMotionInstalls > 0) {
       reducedMotionInstalls -= 1;
@@ -334,10 +339,43 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     }
   }
 
+  /** Projects the rows that `widget` draws itself as children of `parent`. */
+  #syncItems(parent: ElementLike, widget: UIWidget): void {
+    const items = widget.accessibilityItems;
+    const previous = this.#items.get(widget);
+    if (items.length === 0 && previous === undefined) return;
+    const order = previous ? [...previous.keys()] : [];
+    const next = new Map<string, ElementLike>();
+    let active: string | undefined;
+    for (const item of items) {
+      let element = previous?.get(item.key);
+      if (element === undefined) {
+        element = this.#document.createElement("div");
+        element.id = `${accessibilityElementId(widget)}-${String(this.#nextItemId++)}`;
+      }
+      writeItem(element, item);
+      if (item.selected) active = element.id;
+      next.set(item.key, element);
+    }
+    for (const [key, element] of previous ?? []) {
+      if (!next.has(key)) detach(element);
+    }
+    // Appending an element that is already a child moves it to the end.
+    if (
+      order.length !== next.size ||
+      items.some((it, i) => it.key !== order[i])
+    ) {
+      for (const element of next.values()) parent.appendChild(element);
+    }
+    this.#items.set(widget, next);
+    writeAttribute(parent, "aria-activedescendant", active);
+  }
+
   #drop(widget: UIWidget): void {
     const element = this.#elements.get(widget);
     if (element === undefined) return;
     this.#elements.delete(widget);
+    this.#items.delete(widget);
     detach(element);
   }
 }
@@ -596,9 +634,31 @@ function writeValue(element: ElementLike, widget: UIWidget): void {
     }
     return;
   }
-  element.removeAttribute("aria-valuemin");
-  element.removeAttribute("aria-valuemax");
-  element.removeAttribute("aria-valuenow");
+  const value = widget.accessibilityValue;
+  writeAttribute(element, "aria-valuemin", value?.min);
+  writeAttribute(element, "aria-valuemax", value?.max);
+  writeAttribute(element, "aria-valuenow", value?.now);
+  writeAttribute(element, "aria-valuetext", value?.text);
+  writeAttribute(element, "aria-orientation", value?.orientation);
+}
+
+/** Writes an attribute, or removes it when `value` is `undefined`. */
+function writeAttribute(
+  element: ElementLike,
+  name: string,
+  value: string | number | boolean | undefined,
+): void {
+  if (value === undefined) element.removeAttribute(name);
+  else element.setAttribute(name, String(value));
+}
+
+function writeItem(element: ElementLike, item: WidgetAccessibilityItem): void {
+  element.setAttribute("role", item.role);
+  element.setAttribute("aria-label", item.label);
+  writeAttribute(element, "aria-level", item.level);
+  writeAttribute(element, "aria-expanded", item.expanded);
+  writeAttribute(element, "aria-selected", item.selected);
+  writeAttribute(element, "aria-disabled", item.disabled || undefined);
 }
 
 /** Re-export so a reader of this module does not have to bounce to widget.ts. */

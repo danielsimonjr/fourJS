@@ -163,6 +163,8 @@ export type {
   UIFocusEvent,
   UIWidgetOptions,
   WidgetAccessibility,
+  WidgetAccessibilityItem,
+  WidgetAccessibilityValue,
   WidgetActivateEvent,
   WidgetActivationSource,
   WidgetSkin,
