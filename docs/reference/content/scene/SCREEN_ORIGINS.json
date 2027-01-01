@@ -1,0 +1,40 @@
+{
+  "usage": "SCREEN_ORIGINS",
+  "definition": "Lists the supported ScreenCamera origin values.",
+  "details": [
+    "The values are top-left, bottom-left, and centered, in that order.",
+    "Use the values for validation or to populate a control that selects the origin."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the exported choices in order.",
+      "input": "import { SCREEN_ORIGINS } from '@danielsimonjr/fourjs/scene';\nconst result = SCREEN_ORIGINS;\nassert.deepEqual(result, [\"top-left\",\"bottom-left\",\"centered\"]);\nconsole.log(JSON.stringify(result));",
+      "output": "[\"top-left\",\"bottom-left\",\"centered\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Construct a camera for each choice.",
+      "input": "import { SCREEN_ORIGINS, ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst result = SCREEN_ORIGINS.map(value => new ScreenCamera({ origin: value }).origin);\nassert.deepEqual(result, [\"top-left\",\"bottom-left\",\"centered\"]);\nconsole.log(JSON.stringify(result));",
+      "output": "[\"top-left\",\"bottom-left\",\"centered\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check that the default is among the choices.",
+      "input": "import { SCREEN_ORIGINS, DEFAULT_SCREEN_ORIGIN } from '@danielsimonjr/fourjs/scene';\nconst result = SCREEN_ORIGINS.includes(DEFAULT_SCREEN_ORIGIN);\nassert.equal(result, true);\nconsole.log(JSON.stringify(result));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Validate a candidate value before constructing a camera.",
+      "input": "import { SCREEN_ORIGINS } from '@danielsimonjr/fourjs/scene';\nconst candidate = String('other');\nconst result = SCREEN_ORIGINS.some(value => value === candidate);\nassert.equal(result, false);\nconsole.log(JSON.stringify(result));",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ScreenOrigin", "DEFAULT_SCREEN_ORIGIN", "ScreenCamera"]
+}

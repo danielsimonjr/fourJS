@@ -1,0 +1,44 @@
+{
+  "usage": "isLayerMask(value)",
+  "definition": "Return whether a number is an integer in the signed or unsigned 32-bit range.",
+  "otherImports": [
+    "import { isLayerMask } from '@danielsimonjr/fourjs/scene';",
+    "import { isLayerMask } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The function accepts integers from `-2147483648` to `4294967295`, inclusive.",
+    "Fractional and non-finite numbers return `false`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ALL_LAYERS, NO_LAYERS } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Check the zero mask.",
+      "input": "const result = isLayerMask(NO_LAYERS);\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check signed and unsigned forms with the high bit set.",
+      "input": "const result = [isLayerMask(-2147483648), isLayerMask(2147483648)];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check the upper unsigned limit and the number immediately after it.",
+      "input": "const result = [isLayerMask(ALL_LAYERS), isLayerMask(ALL_LAYERS + 1)];\nassert.deepEqual(result, [true,false]);\nconsole.log(result);",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject fractional and non-finite values.",
+      "input": "const result = [isLayerMask(1.5), isLayerMask(Infinity), isLayerMask(NaN)];\nassert.deepEqual(result, [false,false,false]);\nconsole.log(result);",
+      "output": "[false,false,false]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["LayerMask", "assertLayerMask", "ALL_LAYERS"]
+}

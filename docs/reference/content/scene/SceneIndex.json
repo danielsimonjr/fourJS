@@ -1,0 +1,45 @@
+{
+  "usage": "new SceneIndex(root)",
+  "definition": "Build a lookup snapshot of the supplied node and its descendants.",
+  "otherImports": [
+    "import { SceneIndex } from '@danielsimonjr/fourjs/scene';",
+    "import { SceneIndex } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The index stores the first matching node for each key in traversal order.",
+    "Lookups return `null` if their key is absent.",
+    "Rebuild the index after changes to the tree or to names, tags or components."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group, Scene } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find an indexed node by ID.",
+      "input": "const scene = new Scene();\nconst child = new Group();\nscene.add(child);\nconst snapshot = new SceneIndex(scene);\nconst result = snapshot.findById(child.id) === child;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the first node with a shared tag.",
+      "input": "const scene = new Scene();\nconst first = new Group();\nconst second = new Group();\nfirst.tags.add('fixture');\nsecond.tags.add('fixture');\nscene.add(first, second);\nconst result = new SceneIndex(scene).findByTag('fixture') === first;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use the snapshot and live queries before making any tree changes.",
+      "input": "const scene = new Scene();\nconst child = new Group();\nchild.name = 'branch';\nscene.add(child);\nconst result = new SceneIndex(scene).findByName('branch') === scene.findByName('branch');\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Rebuild the snapshot to look up a renamed node.",
+      "input": "const child = new Group();\nchild.name = 'before';\nconst snapshot = new SceneIndex(child);\nchild.name = 'after';\nconst result = [snapshot.findByName('after') === null, new SceneIndex(child).findByName('after') === child];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Scene", "QueryableScene", "Node"]
+}

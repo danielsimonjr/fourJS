@@ -1,0 +1,45 @@
+{
+  "usage": "createFullscreenViewport(camera, id?)",
+  "definition": "Create a normalized viewport that covers the full target surface and refers to the supplied camera.",
+  "otherImports": [
+    "import { createFullscreenViewport } from '@danielsimonjr/fourjs/scene';",
+    "import { createFullscreenViewport } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The rectangle starts at `(0, 0)` and has width and height `1`. Surface resizes do not require changes to these bounds.",
+    "The default ID is `\"main\"`. Supply a different ID for each view in the same render call.",
+    "The returned object has no `clearColor` field. Set `clearColor` if you want the view to clear color before drawing."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PerspectiveCamera } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the normalized bounds and default ID.",
+      "input": "const { id, x, y, width, height, normalized } = createFullscreenViewport(new PerspectiveCamera());\nconst result = [id, x, y, width, height, normalized];\nassert.deepEqual(result, [\"main\", 0, 0, 1, 1, true]);\nconsole.log(result);",
+      "output": "[\"main\",0,0,1,1,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Give a full-surface view its own ID.",
+      "input": "const result = createFullscreenViewport(new PerspectiveCamera(), \"overlay\").id;\nassert.deepEqual(result, \"overlay\");\nconsole.log(result);",
+      "output": "overlay",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The viewport keeps the supplied camera.",
+      "input": "const camera = new PerspectiveCamera();\nconst result = createFullscreenViewport(camera).camera === camera;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Set a clear color explicitly when the render pass needs one.",
+      "input": "const viewport = createFullscreenViewport(new PerspectiveCamera());\nassert.equal(Object.hasOwn(viewport, 'clearColor'), false);\nviewport.clearColor = [0, 0, 0, 1];\nconst result = viewport.clearColor;\nassert.deepEqual(result, [0, 0, 0, 1]);\nconsole.log(result);",
+      "output": "[0,0,0,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Viewport", "createStereoViewports", "PerspectiveCamera"]
+}

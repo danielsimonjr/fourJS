@@ -1,0 +1,44 @@
+{
+  "usage": "appendNodeChild(parent, child)",
+  "definition": "Add the child at the end of the parent's children and return the parent.",
+  "otherImports": [
+    "import { appendNodeChild } from '@danielsimonjr/fourjs/scene';",
+    "import { appendNodeChild } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "If the child already belongs to the parent, the function detaches it before it adds it again.",
+    "If a removal listener attaches that child elsewhere, the function leaves the child with the parent selected by the listener."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group, Node } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach a child and return the parent for chaining.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nconst child = new Item();\nconst result = [appendNodeChild(parent, child) === parent, child.parent === parent];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Move an existing child to the end of the child list.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nconst first = new Item();\nconst second = new Item();\nparent.add(first, second);\nappendNodeChild(parent, first);\nconst result = [parent.children[0] === second, parent.children[1] === first];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "An existing child emits removal and addition events when it moves.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nconst child = new Item();\nparent.add(child);\nconst events = [];\nchild.on('removed', () => events.push('removed'));\nchild.on('added', () => events.push('added'));\nappendNodeChild(parent, child);\nconst result = events;\nassert.deepEqual(result, [\"removed\",\"added\"]);\nconsole.log(result);",
+      "output": "[\"removed\",\"added\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A removal listener can reattach the child to a different parent.",
+      "input": "class Item extends Node {}\nconst parent = new Group();\nconst other = new Group();\nconst child = new Item();\nparent.add(child);\nchild.once('removed', () => other.add(child));\nappendNodeChild(parent, child);\nconst result = [parent.children.length, child.parent === other];\nassert.deepEqual(result, [0,true]);\nconsole.log(result);",
+      "output": "[0,true]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["clearNodeChildren", "Group", "Node"]
+}

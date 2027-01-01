@@ -1,0 +1,44 @@
+{
+  "usage": "{ visited, recomputed }",
+  "definition": "Count the nodes checked and world matrices rewritten during one subtree resolution pass.",
+  "otherImports": [
+    "import type { WorldTransformStats } from '@danielsimonjr/fourjs/scene';",
+    "import type { WorldTransformStats } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "`visited` includes the entry node's ancestors and the subtree nodes. `recomputed` includes the nodes whose world matrix was updated.",
+    "The counters need not be equal because a checked node may already be current."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Group, resolveWorldTransforms } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read both counters for a fresh two-node hierarchy.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nconst stats = resolveWorldTransforms(root);\nconst result = [stats.visited, stats.recomputed];\nassert.deepEqual(result, [2,2]);\nconsole.log(result);",
+      "output": "[2,2]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read counts after a pass with unchanged transforms.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nresolveWorldTransforms(root);\nconst stats = resolveWorldTransforms(root);\nconst result = [stats.visited, stats.recomputed];\nassert.deepEqual(result, [2,0]);\nconsole.log(result);",
+      "output": "[2,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Supply the stats object to reuse its storage.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nconst out = { visited: 0, recomputed: 0 };\nconst resultStats = resolveWorldTransforms(root, out);\nconst result = [resultStats === out, out.visited, out.recomputed];\nassert.deepEqual(result, [true,2,2]);\nconsole.log(result);",
+      "output": "[true,2,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The count includes an ancestor above the input node.",
+      "input": "const root = new Group();\nconst child = new Group();\nroot.add(child);\nconst stats = resolveWorldTransforms(child);\nconst result = stats.visited;\nassert.deepEqual(result, 2);\nconsole.log(result);",
+      "output": "2",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["resolveWorldTransforms", "resolveWorldTransform", "Transform"]
+}

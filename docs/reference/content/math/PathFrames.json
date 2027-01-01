@@ -1,0 +1,45 @@
+{
+  "usage": "{ readonly tangents: readonly Vector3[]; readonly normals: readonly Vector3[]; readonly binormals: readonly Vector3[]; }",
+  "definition": "`PathFrames` is the interface returned by `computePathFrames`, holding parallel arrays of unit `tangents`, `normals`, and `binormals` along a sampled path.",
+  "otherImports": [
+    "import type { PathFrames } from '@danielsimonjr/fourjs/math';",
+    "import type { PathFrames } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The interface exists only at compile time and has three read-only array properties: `tangents`, `normals`, and `binormals`.",
+    "When returned by `computePathFrames(path, segments, closed?)`, all three arrays have length `segments + 1`, covering `fraction = i / segments` for `i = 0, ..., segments` including both endpoints.",
+    "At each index `i`, `(tangents[i], normals[i], binormals[i])` is a right-handed orthonormal basis with `binormals[i] = tangents[i] x normals[i]`."
+  ],
+  "exampleImports": "import { computePathFrames, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect the three parallel arrays of a `PathFrames` result.",
+      "input": "const line = { getTangentAt: () => ({ x: 1, y: 0, z: 0 }) };\nconst frames = computePathFrames(line, 3);\nconst lengths = [frames.tangents.length, frames.normals.length, frames.binormals.length];\nassert.deepEqual(lengths, [4, 4, 4]);\nconsole.log(lengths);",
+      "output": "[4,4,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a frame at sample `i` to place a point offset in the normal-binormal cross-section plane.",
+      "input": "const line = { getTangentAt: () => ({ x: 0, y: 0, z: 1 }) };\nconst frames = computePathFrames(line, 2);\nconst offset = new Vector3().addScaledVector(frames.normals[1], 2).addScaledVector(frames.binormals[1], 3);\nconst radialLen = offset.length();\nassert.ok(Math.abs(radialLen - Math.hypot(2, 3)) < 1e-12);\nassert.ok(Math.abs(offset.dot(frames.tangents[1])) < 1e-12);\nconsole.log(radialLen.toFixed(6));",
+      "output": "3.605551",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every frame has determinant `(tangent x normal) . binormal` equal to 1 within rounding error.",
+      "input": "const curve = { getTangentAt: (t) => ({ x: 1, y: t, z: t * t }) };\nconst frames = computePathFrames(curve, 4);\nconst dets = frames.tangents.map((t, i) => new Vector3().crossVectors(t, frames.normals[i]).dot(frames.binormals[i]));\nassert.ok(dets.every((d) => Math.abs(d - 1) < 1e-12));\nconsole.log(dets.map((d) => d.toFixed(4)));",
+      "output": "[\"1.0000\",\"1.0000\",\"1.0000\",\"1.0000\",\"1.0000\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "For an open path (`closed = false`), `normals[0]` and `normals[segments]` do not necessarily match even if `tangents[0]` and `tangents[segments]` are equal.",
+      "input": "const twisted = {\n  getTangentAt(t) {\n    const a = 2 * Math.PI * t;\n    return { x: -Math.sin(a), y: Math.cos(a) + 0.6 * Math.cos(2 * a), z: 0.8 * Math.sin(3 * a) + 0.3 };\n  },\n};\nconst open = computePathFrames(twisted, 32, false);\nconst closed = computePathFrames(twisted, 32, true);\nconst openDot = open.normals[0].dot(open.normals[32]);\nconst closedDot = closed.normals[0].dot(closed.normals[32]);\nassert.equal(open.normals.length, 33);\nassert.ok(Math.abs(openDot - 0.012740) < 1e-6);\nassert.ok(Math.abs(closedDot - 1) < 1e-9);\nconsole.log(open.normals.length, openDot.toFixed(6), closedDot.toFixed(6));",
+      "output": "33 0.012740 1.000000",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["computePathFrames", "Vector3", "Quaternion"]
+}

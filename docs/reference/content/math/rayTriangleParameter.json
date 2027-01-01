@@ -1,0 +1,41 @@
+{
+  "usage": "rayTriangleParameter(origin, direction, a, b, c, side, barycentric)",
+  "definition": "Returns the parameter of a forward ray hit on a triangle, or minus one for a miss.",
+  "details": [
+    "The side option defaults to double-sided testing and can restrict hits to either face.",
+    "The optional barycentric vector receives the weights in input vertex order after a hit.",
+    "A zero direction, degenerate determinant, or negative parameter yields a miss."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find a hit on a triangle in the xy plane.",
+      "input": "import { Vector3, rayTriangleParameter } from '@danielsimonjr/fourjs/math';\nconst a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst t = rayTriangleParameter(new Vector3(0.5, 0.5, 4), new Vector3(0, 0, -2), a, b, c);\nassert.equal(t, 2);\nconsole.log(t);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compare front and back face queries for the same winding and ray.",
+      "input": "import { Vector3, rayTriangleParameter } from '@danielsimonjr/fourjs/math';\nconst a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst origin = new Vector3(0.5, 0.5, 2);\nconst direction = new Vector3(0, 0, -1);\nconst values = [rayTriangleParameter(origin, direction, a, b, c, \"front\"), rayTriangleParameter(origin, direction, a, b, c, \"back\")];\nassert.deepEqual(values, [2, -1]);\nconsole.log(JSON.stringify(values));",
+      "output": "[2,-1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reconstruct the hit point from the returned barycentric weights.",
+      "input": "import { Ray, Vector3, rayTriangleParameter } from '@danielsimonjr/fourjs/math';\nconst a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst ray = new Ray(new Vector3(0.5, 0.5, 2), new Vector3(0, 0, -1));\nconst weights = new Vector3();\nconst t = rayTriangleParameter(ray.origin, ray.direction, a, b, c, \"double\", weights);\nassert.equal(t, 2);\nassert.deepEqual(weights.toArray(), [0.5, 0.25, 0.25]);\nconst point = a.clone().scale(weights.x).addScaledVector(b, weights.y).addScaledVector(c, weights.z);\nassert.deepEqual(point.toArray(), ray.at(t, new Vector3()).toArray());\nconsole.log(JSON.stringify(weights.toArray()));",
+      "output": "[0.5,0.25,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A hit behind the origin is rejected and leaves the weight vector unchanged.",
+      "input": "import { Vector3, rayTriangleParameter } from '@danielsimonjr/fourjs/math';\nconst a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst weights = new Vector3(1, 2, 3);\nconst t = rayTriangleParameter(new Vector3(0.5, 0.5, 2), new Vector3(0, 0, 1), a, b, c, \"double\", weights);\nassert.equal(t, -1);\nassert.deepEqual(weights.toArray(), [1, 2, 3]);\nconsole.log(t);",
+      "output": "-1",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Ray", "Triangle", "rayBoxParameter"]
+}

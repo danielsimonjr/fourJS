@@ -1,0 +1,42 @@
+{
+  "usage": "new CapsuleTriangleContact()",
+  "definition": "Stores the witness points, normal and depth from a capsule–triangle contact.",
+  "details": [
+    "The two witness vectors start at zero and hold the closest points on their respective shapes after a hit.",
+    "For separated witnesses, the unit normal points from the triangle witness to the axis witness.",
+    "`copy` copies all fields into the receiver and reuses its vectors.",
+    "New contacts have a depth of zero. Check the query return value to distinguish a hit from an untouched contact."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect a new contact before passing it to the query.",
+      "input": "import { CapsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst contact = new CapsuleTriangleContact();\nconst data = [contact.pointOnAxis.toArray(), contact.pointOnTriangle.toArray(), contact.normal.toArray(), contact.depth];\nassert.deepEqual(data, [[0, 0, 0], [0, 0, 0], [0, 0, 0], 0]);\nconsole.log(JSON.stringify(data));",
+      "output": "[[0,0,0],[0,0,0],[0,0,0],0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the two witness positions after a hit.",
+      "input": "import { Capsule, CapsuleTriangleContact, Triangle, Vector3, capsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nassert.equal(capsuleTriangleContact(new Capsule(point, point.clone(), 2), triangle, out), out);\nconst witnesses = [out.pointOnAxis.toArray(), out.pointOnTriangle.toArray()];\nassert.deepEqual(witnesses, [[1, 1, 1], [1, 1, 0]]);\nconsole.log(JSON.stringify(witnesses));",
+      "output": "[[1,1,1],[1,1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Copy a contact while keeping the receiver’s own vector storage.",
+      "input": "import { CapsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst source = new CapsuleTriangleContact();\nsource.pointOnAxis.set(1, 2, 3);\nsource.depth = 0.5;\nconst destination = new CapsuleTriangleContact();\nconst vector = destination.pointOnAxis;\nassert.equal(destination.copy(source), destination);\nassert.equal(destination.pointOnAxis, vector);\nassert.notEqual(destination.pointOnAxis, source.pointOnAxis);\nconst data = [vector.toArray(), destination.depth];\nassert.deepEqual(data, [[1, 2, 3], 0.5]);\nconsole.log(JSON.stringify(data));",
+      "output": "[[1,2,3],0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A depth of zero alone cannot distinguish a tangent hit from a miss.",
+      "input": "import { Capsule, CapsuleTriangleContact, Triangle, Vector3, capsuleTriangleContact } from '@danielsimonjr/fourjs/math';\nconst triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nconst miss = capsuleTriangleContact(new Capsule(point, point.clone(), 0.5), triangle, out);\nassert.equal(miss, null);\nassert.equal(out.depth, 0);\nconst hit = capsuleTriangleContact(new Capsule(point, point.clone(), 1), triangle, out);\nassert.equal(hit, out);\nassert.equal(out.depth, 0);\nconsole.log(JSON.stringify([miss === null, hit === out, out.depth]));",
+      "output": "[true,true,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["capsuleTriangleContact", "Capsule", "Triangle", "Vector3"]
+}

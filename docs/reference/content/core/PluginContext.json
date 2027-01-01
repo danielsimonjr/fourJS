@@ -1,0 +1,46 @@
+{
+  "usage": "context.get(capability) | context.require(capability) | context.capabilities | context.plugins",
+  "definition": "`PluginContext` gives a plugin access to the host's capability values during its lifecycle callbacks. The context also reports capability names and installed plugins.",
+  "otherImports": [
+    "import type { PluginContext } from '@danielsimonjr/fourjs/core';",
+    "import type { PluginContext } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`get(capability)` looks up the token's name and returns the value or `undefined`. `require(capability)` throws a `FourError` with code `INVALID_APPLICATION_STATE` when `get` returns `undefined`.",
+    "`capabilities` lists the host's capability names in first-binding order. `plugins` reports successful installs in install order. Removal through `PluginHost` updates that list.",
+    "After the install callbacks finish or one fails, the runtime seals capability lookup. The two list properties remain readable.",
+    "During an uninstall callback, the context can acquire values only through revocable tokens."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { bindCapability, defineCapability, installPlugins, PluginHost } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read a capability and inspect the host's capability names.",
+      "input": "const token = defineCapability('app:theme');\nawait installPlugins([{\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const theme = context.require(token);\n    assert.equal(theme, 'light');\n    assert.deepEqual(context.capabilities, ['app:theme']);\n    console.log(theme, context.capabilities);\n  },\n}], [bindCapability(token, 'light')]);",
+      "output": "light [\"app:theme\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the list of earlier installs inside a callback.",
+      "input": "const base = { name: 'base', version: '1.0.0', install() {} };\nconst grid = {\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const names = context.plugins.map(plugin => plugin.name);\n    assert.deepEqual(names, ['base']);\n    console.log(names);\n  },\n};\nawait installPlugins([base, grid]);",
+      "output": "[\"base\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use `get` for optional capabilities and `require` for required capabilities.",
+      "input": "const optional = defineCapability('app:optional');\nawait installPlugins([{\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const value = context.get(optional);\n    assert.equal(value, undefined);\n    assert.throws(() => context.require(optional), { code: 'INVALID_APPLICATION_STATE' });\n    console.log(value);\n  },\n}]);",
+      "output": "undefined",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "After installation, capability lookup throws, while capability names remain readable.",
+      "input": "const token = defineCapability('app:theme');\nconst host = new PluginHost().provide(token, 'light');\nawait host.install();\nassert.throws(() => host.context.get(token), { code: 'INVALID_APPLICATION_STATE' });\nassert.throws(() => host.context.require(token), { code: 'INVALID_APPLICATION_STATE' });\nassert.deepEqual(host.context.capabilities, ['app:theme']);\nconsole.log(host.context.capabilities);",
+      "output": "[\"app:theme\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["FourPlugin", "PluginCapability", "PluginHost", "installPlugins"]
+}

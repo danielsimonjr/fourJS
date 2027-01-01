@@ -1,0 +1,48 @@
+{
+  "usage": "reparentPreservingWorld(node, parent)",
+  "definition": "Moves a node to a new parent or detaches it while preserving its resolved world transform.",
+  "details": [
+    "Pass null to detach a node. A request to keep the current parent returns immediately.",
+    "An authored transform retains its pivot and receives new local position, rotation and scale.",
+    "The function rejects cycles and singular destination matrices before changing the parent.",
+    "A local pose that requires shear throws before changing the parent when `matrixAutoUpdate` is true. Set `matrixAutoUpdate = false` before reparenting to keep a local matrix with shear.",
+    "When `matrixAutoUpdate` is false, the function writes the new local matrix directly."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Move a node between translated parents while preserving its world position.",
+      "input": "import { Node, getNodeWorldPosition, reparentPreservingWorld } from '@danielsimonjr/fourjs/scene';\nconst from = new Node(), to = new Node(), node = new Node();\nfrom.position.set(5, 0, 0);\nto.position.set(10, 0, 0);\nnode.position.set(2, 0, 0);\nfrom.add(node);\nreparentPreservingWorld(node, to);\nassert.equal(node.parent, to);\nconst out = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual([node.position.x, out.x], [-3, 7]);\nconsole.log(JSON.stringify([node.position.x, out.x]));",
+      "output": "[-3,7]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Detach a child and use its previous world coordinates as local coordinates.",
+      "input": "import { Node, getNodeWorldPosition, reparentPreservingWorld } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nparent.position.set(3, 4, 5);\nnode.position.set(1, 2, 3);\nreparentPreservingWorld(node, null);\nassert.equal(node.parent, null);\nconst out = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual(node.position.toArray(), [4, 6, 8]);\nassert.deepEqual(out.toArray(), [4, 6, 8]);\nconsole.log(JSON.stringify(out.toArray()));",
+      "output": "[4,6,8]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare a point’s world coordinates before and after the move.",
+      "input": "import { Node, localToWorld, reparentPreservingWorld } from '@danielsimonjr/fourjs/scene';\nconst parent = new Node(), node = new Node();\nparent.add(node);\nparent.position.set(3, 0, 0);\nnode.scale.set(2, 1, 1);\nconst to = new Node();\nto.position.set(1, 0, 0);\nconst point = node.position.clone().set(2, 0, 0);\nconst before = localToWorld(node, point.clone()).x;\nreparentPreservingWorld(node, to);\nconst after = localToWorld(node, point.clone()).x;\nassert.deepEqual([before, after], [7, 7]);\nconsole.log(JSON.stringify([before, after]));",
+      "output": "[7,7]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A local pose that needs shear throws in automatic mode and can be preserved in explicit matrix mode.",
+      "input": "import { Node, reparentPreservingWorld, resolveWorldTransform } from '@danielsimonjr/fourjs/scene';\nconst from = new Node(), to = new Node(), node = new Node();\nfrom.add(node);\nto.scale.set(2, 1, 1);\nnode.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 4);\nconst before = resolveWorldTransform(node).toArray();\nassert.throws(() => reparentPreservingWorld(node, to), /requires an explicit matrix/);\nassert.equal(node.parent, from);\nnode.transform.matrixAutoUpdate = false;\nreparentPreservingWorld(node, to);\nconst after = resolveWorldTransform(node).toArray();\nassert.equal(node.parent, to);\nassert.deepEqual(after, before);\nconsole.log(node.parent === to);",
+      "executed": true,
+      "output": "true"
+    }
+  ],
+  "seeAlso": [
+    "localToWorld",
+    "worldToLocal",
+    "resolveWorldTransform",
+    "getNodeWorldPosition"
+  ]
+}

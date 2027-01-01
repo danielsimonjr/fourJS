@@ -1,0 +1,44 @@
+{
+  "usage": "{ kind, id, allowOverride }",
+  "definition": "Describe the common surface reference that scene nodes use for material overrides.",
+  "otherImports": [
+    "import type { SceneMaterial } from '@danielsimonjr/fourjs/scene';",
+    "import type { SceneMaterial } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "A scene material reference has string `kind` and `id` fields and a Boolean `allowOverride` flag.",
+    "`Scene.overrideMaterial` accepts a scene material reference or `null`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Scene } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the fields of a scene material reference.",
+      "input": "const reference = { kind: 'lit', id: 'preview', allowOverride: true };\nconst result = [reference.kind, reference.id, reference.allowOverride];\nassert.deepEqual(result, [\"lit\",\"preview\",true]);\nconsole.log(result);",
+      "output": "[\"lit\",\"preview\",true]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Change the mutable override flag on the reference.",
+      "input": "const reference = { kind: 'lit', id: 'preview', allowOverride: true };\nreference.allowOverride = false;\nconst result = reference.allowOverride;\nassert.deepEqual(result, false);\nconsole.log(result);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Assign the reference to the scene's override slot.",
+      "input": "const scene = new Scene();\nconst reference = { kind: 'lit', id: 'preview', allowOverride: true };\nscene.overrideMaterial = reference;\nconst result = scene.overrideMaterial === reference;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Remove the override with `null`.",
+      "input": "const scene = new Scene();\nscene.overrideMaterial = { kind: 'lit', id: 'preview', allowOverride: true };\nscene.overrideMaterial = null;\nconst result = scene.overrideMaterial === null;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Scene"]
+}

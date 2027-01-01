@@ -1,0 +1,41 @@
+{
+  "usage": "parseColorRGB(css, out)",
+  "definition": "Parses the same CSS color syntax as `parseColor` and returns only the sRGB RGB channels.",
+  "details": [
+    "The helper delegates parsing to `parseColor` and discards alpha.",
+    "The optional output tuple receives exactly the three RGB channels.",
+    "RGB channels retain their sRGB encoding. Convert them separately for linear-light use."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a CSS named color into RGB.",
+      "input": "import { parseColorRGB } from '@danielsimonjr/fourjs/math';\nconst color = parseColorRGB(\"blue\");\nassert.deepEqual(color, [0, 0, 1]);\nconsole.log(JSON.stringify(color));",
+      "output": "[0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reuse a tuple when parsing a short hexadecimal color.",
+      "input": "import { parseColorRGB } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0];\nassert.equal(parseColorRGB(\"#f80\", out), out);\nassert.deepEqual(out, [1, 8 / 15, 0]);\nconsole.log(JSON.stringify(out));",
+      "output": "[1,0.5333333333333333,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the result with the first three channels of the RGBA parser.",
+      "input": "import { parseColor, parseColorRGB } from '@danielsimonjr/fourjs/math';\nconst css = \"rgba(255 0 0 / 25%)\";\nconst result = parseColorRGB(css);\nassert.deepEqual(result, [1, 0, 0]);\nassert.deepEqual(result, parseColor(css).slice(0, 3));\nconsole.log(JSON.stringify(result));",
+      "output": "[1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Opacity in the input does not scale the RGB channels.",
+      "input": "import { parseColorRGB } from '@danielsimonjr/fourjs/math';\nconst color = parseColorRGB(\"rgba(255 0 0 / 0%)\");\nassert.deepEqual(color, [1, 0, 0]);\nconsole.log(JSON.stringify(color));",
+      "output": "[1,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["parseColor", "srgbToLinearRGB", "ColorRGB"]
+}
