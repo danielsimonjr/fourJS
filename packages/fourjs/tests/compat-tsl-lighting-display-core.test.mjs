@@ -7,6 +7,7 @@ import {
   AmbientLight,
   DataTexture,
   DirectionalLight,
+  Group,
   HemisphereLight,
   PerspectiveCamera,
   PointLight,
@@ -132,6 +133,54 @@ describe("compat tsl/lighting/* addons", () => {
     spotNode.setLights([]);
     spotNode.update();
     compileTsl(spotNode.setup());
+  });
+
+  it("packs world positions and target directions for parented lights", () => {
+    const parent = new Group();
+    const targets = new Group();
+    parent.position.set(4, 0, 0);
+    targets.position.set(5, 0, 0);
+
+    const point = new PointLight();
+    point.position.set(1, 2, 3);
+    const dir = new DirectionalLight();
+    const spot = new SpotLight();
+    const hemi = new HemisphereLight();
+    for (const light of [dir, spot, hemi]) light.position.set(1, 1, 0);
+    parent.add(point, dir, spot, hemi);
+    targets.add(dir.target, spot.target);
+
+    const pointData = new PointLightDataNode([point]);
+    const dirData = new DirectionalLightDataNode([dir]);
+    const spotData = new SpotLightDataNode([spot]);
+    const hemiData = new HemisphereLightDataNode([hemi]);
+    expect([...pointData.data.subarray(0, 3)]).toEqual([5, 2, 3]);
+    expect([...dirData.data.subarray(0, 3)]).toEqual([0, 1, 0]);
+    expect([...spotData.data.subarray(0, 3)]).toEqual([5, 1, 0]);
+    expect([...spotData.data.subarray(4, 7)]).toEqual([0, -1, 0]);
+    expect(hemiData.data[0]).toBeCloseTo(5 / Math.sqrt(26), 6);
+
+    parent.position.x = 8;
+    pointData.update();
+    dirData.update();
+    spotData.update();
+    hemiData.update();
+    expect(pointData.data[0]).toBe(9);
+    expect(dirData.data[0]).toBeCloseTo(4 / Math.sqrt(17), 6);
+    expect(spotData.data[0]).toBe(9);
+    expect(spotData.data[4]).toBeCloseTo(-4 / Math.sqrt(17), 6);
+    expect(hemiData.data[0]).toBeCloseTo(9 / Math.sqrt(82), 6);
+  });
+
+  it("releases the dynamic light data when a clustered lights node is disposed", () => {
+    const clustered = clusteredLights([new PointLight()]);
+    expect(clustered.dynamicLights.pointData.data).toHaveLength(8);
+
+    clustered.dispose();
+
+    expect(clustered.getBuiltinLights()).toEqual([]);
+    expect(clustered.dynamicLights.hasLights()).toBe(false);
+    expect(clustered.dynamicLights.pointData.data).toHaveLength(0);
   });
 
   it("evaluates DynamicLightsNode and ClusteredLightsNode using native cluster assignment", () => {

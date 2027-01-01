@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add all 8 `three/addons/tsl/lighting/*` modules (`AmbientLightDataNode`, `DirectionalLightDataNode`, `HemisphereLightDataNode`, `PointLightDataNode`, `SpotLightDataNode`, `DynamicLightsNode`, `ClusteredLightsNode` backed by native `@fourjs/render` Forward+ clustering, and `LightProbeGridNode` backed by `packLightProbeGrids`).
 - Add 12 core `three/addons/tsl/display/*` modules (`BleachBypass`, `Sepia`, `Shape`, `CRT`, `boxBlur`, `hashBlur`, `radialBlur`, `depthAwareBlend`, `depthAwareBlur`, `lensDirt`, `MotionBlur`, and `ImportanceSampledEnvironment`).
+- Pack light positions and target directions in world space. Clear dynamic light data on cluster disposal.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

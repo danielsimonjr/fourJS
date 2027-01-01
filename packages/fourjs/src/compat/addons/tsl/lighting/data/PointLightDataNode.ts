@@ -1,4 +1,5 @@
 /* oxlint-disable import/no-default-export -- matches Three.js r187 module surface */
+import { Vector3 } from "../../../../math.js";
 import type { PointLight } from "../../../../lights.js";
 import { float, max, pow, vec3, type TslNode } from "../../../../tsl.js";
 
@@ -31,18 +32,20 @@ export default class PointLightDataNode {
     return this;
   }
 
-  /** Packs `[x, y, z, distance, r, g, b, decay]` per point light. */
+  /** Packs the world position, range, linear RGB power, and decay. */
   update(_frame?: unknown): void {
     const count = this.lights.length;
     if (this.data.length !== count * 8) {
       this.data = new Float32Array(count * 8);
     }
+    const position = new Vector3();
     for (let i = 0; i < count; i++) {
       const light = this.lights[i];
+      light.getWorldPosition(position);
       const offset = i * 8;
-      this.data[offset] = light.position.x;
-      this.data[offset + 1] = light.position.y;
-      this.data[offset + 2] = light.position.z;
+      this.data[offset] = position.x;
+      this.data[offset + 1] = position.y;
+      this.data[offset + 2] = position.z;
       this.data[offset + 3] = light.distance;
       this.data[offset + 4] = light.color.r * light.intensity;
       this.data[offset + 5] = light.color.g * light.intensity;

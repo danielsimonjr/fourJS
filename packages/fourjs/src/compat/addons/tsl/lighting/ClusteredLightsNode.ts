@@ -140,8 +140,7 @@ export default class ClusteredLightsNode {
   dispose(): void {
     this.cells = [];
     this.packedClusters = new Float32Array(4);
-    this.lights = [];
-    this.punctualLights = [];
+    this.setLights([]);
   }
 }
 

@@ -32,16 +32,17 @@ export default class DirectionalLightDataNode {
     return this;
   }
 
-  /** Packs `[dir.x, dir.y, dir.z, castShadow, r, g, b, intensity]` per light. */
+  /** Packs the world direction, shadow flag, linear RGB power, and intensity. */
   update(_frame?: unknown): void {
     const count = this.lights.length;
     if (this.data.length !== count * 8) {
       this.data = new Float32Array(count * 8);
     }
     const dir = new Vector3();
+    const target = new Vector3();
     for (let i = 0; i < count; i++) {
       const light = this.lights[i];
-      dir.copy(light.position).sub(light.target.position);
+      light.getWorldPosition(dir).sub(light.target.getWorldPosition(target));
       if (dir.lengthSq() > 0) dir.normalize();
       else dir.set(0, 1, 0);
       const offset = i * 8;

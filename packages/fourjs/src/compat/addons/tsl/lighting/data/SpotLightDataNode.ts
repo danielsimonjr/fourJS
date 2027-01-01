@@ -47,17 +47,19 @@ export default class SpotLightDataNode {
       this.data = new Float32Array(count * 12);
     }
     const dir = new Vector3();
+    const position = new Vector3();
     for (let i = 0; i < count; i++) {
       const light = this.lights[i];
-      dir.copy(light.target.position).sub(light.position);
+      light.getWorldPosition(position);
+      light.target.getWorldPosition(dir).sub(position);
       if (dir.lengthSq() > 0) dir.normalize();
       else dir.set(0, -1, 0);
       const coneCos = Math.cos(light.angle);
       const penumbraCos = Math.cos(light.angle * (1 - light.penumbra));
       const offset = i * 12;
-      this.data[offset] = light.position.x;
-      this.data[offset + 1] = light.position.y;
-      this.data[offset + 2] = light.position.z;
+      this.data[offset] = position.x;
+      this.data[offset + 1] = position.y;
+      this.data[offset + 2] = position.z;
       this.data[offset + 3] = light.distance;
       this.data[offset + 4] = dir.x;
       this.data[offset + 5] = dir.y;

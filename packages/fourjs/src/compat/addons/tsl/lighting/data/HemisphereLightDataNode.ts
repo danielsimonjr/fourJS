@@ -41,7 +41,7 @@ export default class HemisphereLightDataNode {
     const dir = new Vector3();
     for (let i = 0; i < count; i++) {
       const light = this.lights[i];
-      dir.copy(light.position);
+      light.getWorldPosition(dir);
       if (dir.lengthSq() > 0) dir.normalize();
       else dir.set(0, 1, 0);
       const offset = i * 12;
