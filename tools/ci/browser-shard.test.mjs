@@ -1,6 +1,8 @@
 import { previewHost } from "./preview-host.mjs";
+import { navigatePrebuiltProbe } from "../../tests/browser/fixtures/prebuilt-probe-navigation.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import {
   copyFileSync,
   mkdirSync,
@@ -12,6 +14,68 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+
+const probeURL =
+  "http://localhost:4173/__probes/cascade-transition-page.ts.html";
+const probePath = "/__probes/cascade-transition-page.ts.html";
+const interruptedChunk = {
+  url: new URL("./render-list.js", probeURL).href,
+  type: "script",
+  error: "net::ERR_NETWORK_CHANGED",
+};
+
+/** Emit the configured request failures for each navigation. */
+function probePage(...failedRequestsByNavigation) {
+  const page = new EventEmitter();
+  const navigations = [];
+  page.url = () => probeURL;
+  page.goto = async (path) => {
+    const failures = failedRequestsByNavigation[navigations.length] ?? [];
+    navigations.push(path);
+    for (const { url, type, error } of failures)
+      page.emit("requestfailed", {
+        url: () => url,
+        resourceType: () => type,
+        failure: () => ({ errorText: error }),
+      });
+  };
+  return { page, navigations };
+}
+
+test("prebuilt probe navigation recovers once from an interrupted local script", async () => {
+  const { page, navigations } = probePage([interruptedChunk]);
+  await navigatePrebuiltProbe(page, probePath);
+  assert.deepEqual(navigations, [probePath, probePath]);
+  assert.equal(page.listenerCount("requestfailed"), 0);
+});
+
+test("prebuilt probe navigation does not retry other request failures", async () => {
+  const { page, navigations } = probePage([
+    { ...interruptedChunk, type: "image" },
+    { ...interruptedChunk, error: "net::ERR_CONNECTION_REFUSED" },
+    {
+      ...interruptedChunk,
+      url: "http://elsewhere.test/__probes/render-list.js",
+    },
+    { ...interruptedChunk, url: "http://localhost:4173/assets/render-list.js" },
+  ]);
+  await navigatePrebuiltProbe(page, probePath);
+  assert.deepEqual(navigations, [probePath]);
+  assert.equal(page.listenerCount("requestfailed"), 0);
+});
+
+test("prebuilt probe navigation reports a second network change", async () => {
+  const { page, navigations } = probePage(
+    [interruptedChunk],
+    [interruptedChunk],
+  );
+  await assert.rejects(
+    navigatePrebuiltProbe(page, probePath),
+    /net::ERR_NETWORK_CHANGED.*render-list\.js/,
+  );
+  assert.deepEqual(navigations, [probePath, probePath]);
+  assert.equal(page.listenerCount("requestfailed"), 0);
+});
 
 test("grouped browser shards share discovery and probe builds and retain failures", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "four-browser-lanes-"));
