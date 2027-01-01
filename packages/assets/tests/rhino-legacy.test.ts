@@ -303,32 +303,33 @@ function chunksOf(file: ArrayBuffer) {
   return visits;
 }
 
-it("answers every damaged field with a result or a refusal", () => {
-  let seed = 3;
-  const random = (limit: number) =>
-    (seed = (seed * 48271) % 2147483647) % limit;
-  const values = [0, 1, 2, 3, 0x7f, 0x80, 0xfe, 0xff];
-  const names = [
-    "variants_v2",
-    "variants_v5",
-    "variants_v8",
-    "scene_lights",
-    "scene_text",
-    "subd_v5",
-    "subd_v6",
-  ];
-  let refused = 0;
-  const loader = createRhinoLoader({ maximumDecodedBytes: 1 << 24 });
-  const attempt = (file: Uint8Array<ArrayBuffer>) => {
-    try {
-      loader.parse(file.buffer);
-    } catch (error) {
-      if (!(error instanceof FourError)) throw error;
-      expect(error.code).toBe("UNTRUSTED_INPUT_REJECTED");
-      refused++;
-    }
-  };
-  for (const name of names) {
+// Give each archive its own test budget. The seeds retain the original
+// sequence starting at 3, with four random draws per iteration.
+for (const [name, initialSeed] of [
+  ["variants_v2", 3],
+  ["variants_v5", 162641351],
+  ["variants_v8", 1951682984],
+  ["scene_lights", 1349139211],
+  ["scene_text", 1935076846],
+  ["subd_v5", 39637738],
+  ["subd_v6", 745170640],
+] as const) {
+  it(`answers every damaged field in ${name} with a result or a refusal`, () => {
+    let seed: number = initialSeed;
+    const random = (limit: number) =>
+      (seed = (seed * 48271) % 2147483647) % limit;
+    const values = [0, 1, 2, 3, 0x7f, 0x80, 0xfe, 0xff];
+    let refused = 0;
+    const loader = createRhinoLoader({ maximumDecodedBytes: 1 << 24 });
+    const attempt = (file: Uint8Array<ArrayBuffer>) => {
+      try {
+        loader.parse(file.buffer);
+      } catch (error) {
+        if (!(error instanceof FourError)) throw error;
+        expect(error.code).toBe("UNTRUSTED_INPUT_REJECTED");
+        refused++;
+      }
+    };
     const file = new Uint8Array(rhinoFixture(name));
     const visits = chunksOf(file.buffer).filter((v) => v.end > v.start);
     for (let n = 0; n < 400; n++) {
@@ -350,6 +351,6 @@ it("answers every damaged field with a result or a refusal", () => {
       }
       attempt(damaged);
     }
-  }
-  expect(refused).toBeGreaterThan(names.length * 400);
-}, 60_000);
+    expect(refused).toBeGreaterThan(400);
+  });
+}
