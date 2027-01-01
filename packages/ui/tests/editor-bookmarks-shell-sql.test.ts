@@ -169,28 +169,28 @@ describe("@fourjs/ui/editor Shell language service", () => {
       new Position(3, 4),
       token,
     );
-    expect(echoHover?.contents[0]?.value).toContain("echo");
+    expect(echoHover[0]?.contents[0]?.value).toContain("echo");
 
     const fnHover = await registry.provideHover(
       model,
       new Position(2, 2),
       token,
     );
-    expect(fnHover?.contents[0]?.value).toContain("deploy");
+    expect(fnHover[0]?.contents[0]?.value).toContain("deploy");
 
     const varHover = await registry.provideHover(
       model,
       new Position(1, 10),
       token,
     );
-    expect(varHover?.contents[0]?.value).toContain("APP_NAME");
+    expect(varHover[0]?.contents[0]?.value).toContain("APP_NAME");
 
     const noHover = await registry.provideHover(
       model,
       new Position(4, 1),
       token,
     );
-    expect(noHover).toBeNull();
+    expect(noHover).toEqual([]);
 
     const comp = await registry.provideCompletionItems(
       model,
@@ -292,21 +292,21 @@ describe("@fourjs/ui/editor SQL language service", () => {
       new Position(2, 2),
       token,
     );
-    expect(kwHover?.contents[0]?.value).toContain("SELECT");
+    expect(kwHover[0]?.contents[0]?.value).toContain("SELECT");
 
     const tblHover = await registry.provideHover(
       model,
       new Position(2, 18),
       token,
     );
-    expect(tblHover?.contents[0]?.value).toContain("scenes");
+    expect(tblHover[0]?.contents[0]?.value).toContain("scenes");
 
     const noHover = await registry.provideHover(
       model,
       new Position(2, 34),
       token,
     );
-    expect(noHover).toBeNull();
+    expect(noHover).toEqual([]);
 
     const comp = await registry.provideCompletionItems(
       model,

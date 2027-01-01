@@ -283,6 +283,7 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
         functions.push({ name, lineNumber, endLine: lineNumber });
         symbols.push({
           name,
+          detail: "function",
           kind: SymbolKind.Function,
           range: new Range(lineNumber, 1, lineNumber, raw.length + 1),
           selectionRange: new Range(lineNumber, 1, lineNumber, raw.length + 1),
@@ -310,6 +311,7 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
         }
         symbols.push({
           name: decl.name,
+          detail: "function",
           kind: SymbolKind.Function,
           range: new Range(decl.lineNumber, 1, decl.endLine, raw.length + 1),
           selectionRange: new Range(
