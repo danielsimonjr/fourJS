@@ -1,0 +1,52 @@
+{
+  "usage": "{ nextFloat01(): number }",
+  "definition": "`UniformRandomSource` is the interface for random number streams that supply uniform floating-point samples in `[0, 1)` to sampling functions in `@danielsimonjr/fourjs/math`.",
+  "otherImports": [
+    "import type { UniformRandomSource } from 'fourJS/math';",
+    "import type { UniformRandomSource } from '@fourjs/math';"
+  ],
+  "details": [
+    "The interface exists only at compile time and defines a single method: `nextFloat01(): number`.",
+    "`createMulberry32` returns an object implementing `UniformRandomSource`.",
+    "`sampleUuid`, `sampleVectorComponents`, `sampleUnitDirection`, and `sampleRotation` all accept any `UniformRandomSource`, including custom deterministic stubs for testing.",
+    "The spatial sampling helpers assume `nextFloat01()` yields values in `[0, 1)`; out-of-range values can produce `NaN` in square roots inside `sampleUnitDirection` and `sampleRotation`."
+  ],
+  "exampleImports": "import { createMulberry32, sampleVectorComponents, Vector2 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Use a `createMulberry32` stream as a `UniformRandomSource`.",
+      "input": "const source = createMulberry32(1);\nconst v = sampleVectorComponents(source, new Vector2());\nassert.ok(v.x >= 0 && v.x < 1 && v.y >= 0 && v.y < 1);\nassert.deepEqual([v.x.toFixed(6), v.y.toFixed(6)], ['0.627074', '0.002736']);\nconsole.log(v.x.toFixed(6), v.y.toFixed(6));",
+      "output": "0.627074 0.002736",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Pass a custom cyclic stub implementing `{ nextFloat01() }` to test deterministic sampling.",
+      "input": "const values = [0.25, 0.75];\nlet idx = 0;\nconst stub = { nextFloat01: () => values[idx++ % values.length] };\nconst v = sampleVectorComponents(stub, new Vector2());\nassert.deepEqual(v.toArray(), [0.25, 0.75]);\nconsole.log(v.toArray());",
+      "output": "[0.25,0.75]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each sampling helper consumes a fixed number of `nextFloat01()` calls per invocation.",
+      "input": "import { sampleUnitDirection, sampleRotation, sampleUuid } from '@danielsimonjr/fourjs/math';\nconst countDraws = (fn) => {\n  let n = 0;\n  const base = createMulberry32(5);\n  fn({ nextFloat01: () => (n++, base.nextFloat01()) });\n  return n;\n};\nconst counts = [\n  countDraws((s) => sampleVectorComponents(s, new Vector2())),\n  countDraws((s) => sampleUnitDirection(s)),\n  countDraws((s) => sampleRotation(s)),\n  countDraws((s) => sampleUuid(s)),\n];\nassert.deepEqual(counts, [2, 2, 3, 4]);\nconsole.log(counts);",
+      "output": "[2,2,3,4]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Returning a value outside `[0, 1]` from a custom `UniformRandomSource` can cause `sampleUnitDirection` to produce `NaN`.",
+      "input": "import { sampleUnitDirection } from '@danielsimonjr/fourjs/math';\nconst bad = { nextFloat01: () => 2 };\nconst dir = sampleUnitDirection(bad);\nassert.equal(Number.isNaN(dir.x), true);\nassert.equal(dir.y, 3);\nconsole.log(Number.isNaN(dir.x), dir.y);",
+      "output": "true 3",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "createMulberry32",
+    "sampleUuid",
+    "sampleVectorComponents",
+    "sampleUnitDirection",
+    "sampleRotation"
+  ]
+}

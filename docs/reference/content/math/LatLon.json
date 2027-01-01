@@ -1,0 +1,49 @@
+{
+  "usage": "{ lat: number; lon: number }",
+  "definition": "`LatLon` is the interface representing geodetic latitude and east-positive longitude in radians.",
+  "otherImports": [
+    "import type { LatLon } from 'fourJS/math';",
+    "import type { LatLon } from '@fourjs/math';"
+  ],
+  "details": [
+    "The interface exists only at compile time and has two numeric properties: `lat` (geodetic latitude in radians) and `lon` (east-positive longitude in radians).",
+    "Use `latLonFromDegrees(latitude, longitude, out)` to convert degrees into a `LatLon` object without allocating.",
+    "`latLonToNormal` reads a `Readonly<LatLon>` and clamps `lat` to `[-Math.PI / 2, Math.PI / 2]`."
+  ],
+  "exampleImports": "import { latLonFromDegrees, latLonToNormal } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Populate a `LatLon` object in radians from degrees.",
+      "input": "const coord = latLonFromDegrees(45, -90, { lat: 0, lon: 0 });\nassert.ok(Math.abs(coord.lat - Math.PI / 4) < 1e-12);\nassert.ok(Math.abs(coord.lon - (-Math.PI / 2)) < 1e-12);\nconsole.log(coord.lat.toFixed(6), coord.lon.toFixed(6));",
+      "output": "0.785398 -1.570796",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compute the ECEF unit surface normal from a `LatLon` at 90 degrees east on the equator.",
+      "input": "const coord = latLonFromDegrees(0, 90, { lat: 0, lon: 0 });\nconst n = latLonToNormal(coord, { x: 0, y: 0, z: 0 });\nassert.ok(Math.abs(n.x) < 1e-12 && Math.abs(n.y - 1) < 1e-12 && Math.abs(n.z) < 1e-12);\nconsole.log(Math.round(n.x), Math.round(n.y), Math.round(n.z));",
+      "output": "0 1 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`LatLonAlt` extends `LatLon`, so any `LatLonAlt` object can be passed directly to `latLonToNormal`.",
+      "input": "const withAlt = { lat: Math.PI / 2, lon: 0, alt: 500 };\nconst n = latLonToNormal(withAlt, { x: 0, y: 0, z: 0 });\nassert.ok(Math.abs(n.x) < 1e-12 && Math.abs(n.y) < 1e-12 && Math.abs(n.z - 1) < 1e-12);\nconsole.log(Math.round(n.x), Math.round(n.y), Math.round(n.z));",
+      "output": "0 0 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Storing degrees directly in `lat` or `lon` without converting via `latLonFromDegrees` interprets them as radians.",
+      "input": "const raw = { lat: 90, lon: 0 };\nconst n = latLonToNormal(raw, { x: 0, y: 0, z: 0 });\nassert.equal(n.z, 1);\nconsole.log(n.z);",
+      "output": "1",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LatLonAlt",
+    "latLonFromDegrees",
+    "latLonToNormal"
+  ]
+}

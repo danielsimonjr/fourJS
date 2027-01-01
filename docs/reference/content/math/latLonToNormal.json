@@ -1,0 +1,49 @@
+{
+  "usage": "latLonToNormal(latLon, out)",
+  "definition": "`latLonToNormal({ lat, lon }, out)` writes the unit ECEF geodetic up vector (`+X` prime meridian equator, `+Y` 90 degrees east, `+Z` north) into `out` and returns `out`.",
+  "otherImports": [
+    "import { latLonToNormal } from 'fourJS/math';",
+    "import { latLonToNormal } from '@fourjs/math';"
+  ],
+  "details": [
+    "Reads `lat` and `lon` in radians, clamps `lat` to `[-Math.PI / 2, Math.PI / 2]`, and writes `out.x = cos(angle) * cos(lon)`, `out.y = cos(angle) * sin(lon)`, `out.z = sin(angle)`.",
+    "`out` can be any mutable `{ x, y, z }` object such as a `Vector3` or a plain object.",
+    "The resulting vector has unit length for all finite inputs and is independent of ellipsoid eccentricity."
+  ],
+  "exampleImports": "import { Vector3, latLonFromDegrees } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute unit ECEF normals at `(0, 0)`, `(0, 90 deg E)`, and the north pole.",
+      "input": "const eq0 = latLonToNormal({ lat: 0, lon: 0 }, new Vector3());\nconst eq90 = latLonToNormal({ lat: 0, lon: Math.PI / 2 }, new Vector3());\nconst pole = latLonToNormal({ lat: Math.PI / 2, lon: 0 }, new Vector3());\nassert.ok(eq0.distanceTo(new Vector3(1, 0, 0)) < 1e-12);\nassert.ok(eq90.distanceTo(new Vector3(0, 1, 0)) < 1e-12);\nassert.ok(pole.distanceTo(new Vector3(0, 0, 1)) < 1e-12);\nconsole.log(eq0.toArray().map((c) => Math.round(c) + 0), eq90.toArray().map((c) => Math.round(c) + 0), pole.toArray().map((c) => Math.round(c) + 0));",
+      "output": "[1,0,0] [0,1,0] [0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compute a mid-latitude normal using `latLonFromDegrees`.",
+      "input": "const ll = latLonFromDegrees(60, 0, { lat: 0, lon: 0 });\nconst n = latLonToNormal(ll, { x: 0, y: 0, z: 0 });\nassert.ok(Math.abs(n.x - 0.5) < 1e-12);\nassert.ok(Math.abs(n.y) < 1e-12);\nassert.ok(Math.abs(n.z - Math.sqrt(3) / 2) < 1e-12);\nconsole.log(n.x.toFixed(6), n.y.toFixed(6), n.z.toFixed(6));",
+      "output": "0.500000 0.000000 0.866025",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Increasing altitude by `h` in `ecefFromLatLonAlt` shifts the ECEF point by exactly `h * latLonToNormal({ lat, lon })`.",
+      "input": "import { ecefFromLatLonAlt, Wgs84Ellipsoid } from '@danielsimonjr/fourjs/math';\nconst ll = latLonFromDegrees(37, -122, { lat: 0, lon: 0 });\nconst p0 = ecefFromLatLonAlt({ ...ll, alt: 0 }, Wgs84Ellipsoid, new Vector3());\nconst p1 = ecefFromLatLonAlt({ ...ll, alt: 1000 }, Wgs84Ellipsoid, new Vector3());\nconst n = latLonToNormal(ll, new Vector3());\nconst diff = p1.clone().sub(p0).sub(n.clone().scale(1000)).length();\nassert.ok(diff < 1e-9);\nconsole.log(diff < 1e-9);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Latitudes beyond `+/- pi/2` saturate at the poles rather than wrapping over the pole.",
+      "input": "const clamped = latLonToNormal({ lat: Math.PI, lon: 0 }, new Vector3());\nassert.ok(clamped.distanceTo(new Vector3(0, 0, 1)) < 1e-12);\nconsole.log(clamped.toArray().map((c) => Math.round(c) + 0));",
+      "output": "[0,0,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "LatLon",
+    "latLonFromDegrees",
+    "ecefFromLatLonAlt"
+  ]
+}
