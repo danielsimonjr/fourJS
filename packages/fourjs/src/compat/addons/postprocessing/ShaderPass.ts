@@ -50,6 +50,9 @@ export interface ShaderPassRendererLike {
     renderEffect?(pass: EffectRenderPass): void;
   };
   clear?(): void;
+  getRenderTarget?(): unknown;
+  /** Selects the target of {@link clear}. `null` selects the canvas. */
+  setRenderTarget?(target: never): void;
   renderEffect?(pass: EffectRenderPass): void;
 }
 
@@ -70,6 +73,10 @@ export class ShaderPass {
   readonly isPass = true;
   enabled = true;
   needsSwap = true;
+  /**
+   * Clears the write buffer before the draw. It needs a renderer with `setRenderTarget()`. The
+   * effect replaces every pixel, so a screen draw and a native write target need no clear.
+   */
   clear = false;
   renderToScreen = false;
   readonly textureID: string;
@@ -185,14 +192,25 @@ export class ShaderPass {
     );
     if (!source) return;
 
-    if (this.clear && typeof renderer.clear === "function") {
-      renderer.clear();
-    }
-
     const target = this.renderToScreen
       ? undefined
       : resolveWriteTarget(writeBuffer);
     const pass = this.toEffectPass(source, target);
+    if (
+      this.clear &&
+      !this.renderToScreen &&
+      !(writeBuffer instanceof NativeRenderTarget) &&
+      renderer.clear &&
+      renderer.setRenderTarget
+    ) {
+      const bound = renderer.getRenderTarget?.() ?? null;
+      renderer.setRenderTarget(writeBuffer as never);
+      try {
+        renderer.clear();
+      } finally {
+        renderer.setRenderTarget(bound as never);
+      }
+    }
     if (typeof renderer.native?.renderEffect === "function") {
       renderer.native.renderEffect(pass);
     } else if (typeof renderer.renderEffect === "function") {

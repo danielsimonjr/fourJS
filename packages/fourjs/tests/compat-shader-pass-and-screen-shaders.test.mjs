@@ -115,7 +115,7 @@ describe("ShaderPass and RFC 0012 typed screen-shader boundary", () => {
     const clear = vi.fn();
     passA.clear = true;
     passA.render(
-      { native: { renderEffect }, clear },
+      { native: { renderEffect }, clear, setRenderTarget: vi.fn() },
       writeBuffer,
       readBuffer,
       0.016,
@@ -159,6 +159,66 @@ describe("ShaderPass and RFC 0012 typed screen-shader boundary", () => {
 
     readBuffer.dispose();
     writeBuffer.dispose();
+  });
+
+  it("clears the requested target, not the bound one, before it draws", () => {
+    const pass = new ShaderPass(VignetteShader);
+    pass.clear = true;
+    const readBuffer = new WebGLRenderTarget(8, 8);
+    const bound = new WebGLRenderTarget(8, 8);
+    const requested = new WebGLRenderTarget(8, 8);
+    const log = [];
+    let current = bound;
+    const renderer = {
+      getRenderTarget: () => current,
+      setRenderTarget: (target) => {
+        current = target;
+      },
+      clear: () => log.push(["clear", current]),
+      renderEffect: ({ target }) => log.push(["draw", target]),
+    };
+    pass.render(renderer, requested, readBuffer);
+    expect(log).toEqual([
+      ["clear", requested],
+      ["draw", requested.native],
+    ]);
+    expect(current).toBe(bound);
+
+    // A null write buffer is the canvas.
+    log.length = 0;
+    pass.render(renderer, null, readBuffer);
+    expect(log).toEqual([
+      ["clear", null],
+      ["draw", undefined],
+    ]);
+    expect(current).toBe(bound);
+
+    // r187 does not clear when the pass draws to the screen.
+    log.length = 0;
+    pass.renderToScreen = true;
+    pass.render(renderer, requested, readBuffer);
+    expect(log).toEqual([["draw", undefined]]);
+    pass.renderToScreen = false;
+
+    // A rejected buffer changes nothing.
+    log.length = 0;
+    expect(() =>
+      pass.render(renderer, { width: 8, height: 8 }, readBuffer),
+    ).toThrow(TypeError);
+    expect(log).toEqual([]);
+    expect(current).toBe(bound);
+
+    // Without a way to select the target, a clear could erase another surface.
+    const clear = vi.fn();
+    const renderEffect = vi.fn();
+    pass.render({ clear, renderEffect }, requested, readBuffer);
+    const native = new NativeRenderTarget({ width: 8, height: 8 });
+    pass.render({ ...renderer, clear, renderEffect }, native, readBuffer);
+    expect(clear).not.toHaveBeenCalled();
+    expect(renderEffect).toHaveBeenCalledTimes(2);
+
+    for (const target of [readBuffer, bound, requested, native])
+      target.dispose();
   });
 
   it("draws to a native write target and refuses a buffer that has no target", () => {
