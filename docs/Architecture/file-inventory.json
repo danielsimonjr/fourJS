@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "totalFiles": 3593,
   "byDisposition": {
     "reachable": 1426,
@@ -4435,7 +4435,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 504
+      "loc": 505
     },
     {
       "file": "packages/core/tests/radix-sort.test.ts",
@@ -11778,7 +11778,7 @@
       "package": "@fourjs/math",
       "area": "tests",
       "disposition": "test",
-      "loc": 138
+      "loc": 140
     },
     {
       "file": "packages/math/tests/color.test.ts",
@@ -19338,7 +19338,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 568
+      "loc": 583
     },
     {
       "file": "packages/ui/src/editor/language/snippets.ts",
@@ -19352,7 +19352,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 661
+      "loc": 673
     },
     {
       "file": "packages/ui/src/editor/language/themes.ts",
@@ -19583,7 +19583,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 205
+      "loc": 207
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -19772,7 +19772,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 344
+      "loc": 346
     },
     {
       "file": "packages/ui/tests/editor-brackets-indent.test.ts",

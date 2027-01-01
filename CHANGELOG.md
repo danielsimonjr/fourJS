@@ -12,6 +12,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add `EditorBookmarkManager` (wrap-around next/prev navigation, line-edit tracking, validated JSON persistence) and pure TypeScript Shell (`analyzeShellText`, `registerShellLanguage`, `registerShellLanguageFeatures`) and SQL (`analyzeSqlText`, `formatSqlText`, `registerSqlLanguage`, `registerSqlLanguageFeatures`) language services to `@fourjs/ui/editor`.
 
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
