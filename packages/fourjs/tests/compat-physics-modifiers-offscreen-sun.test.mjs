@@ -207,8 +207,17 @@ describe("native physics bridge colliders", () => {
       expect(ball.position.y).toBeGreaterThan(8.9);
 
       expect(() => other.addMesh(ball, 1)).toThrow(/does not own/);
+      const group = new Scene();
+      const nested = new Mesh(
+        new BoxGeometry(1, 1, 1),
+        new MeshBasicMaterial(),
+      );
+      group.add(nested);
+      other.addMesh(nested, 1);
+      group.position.x = 10;
+      expect(() => other.addMesh(nested, 1)).toThrow(/transformed parent/);
+      expect(other.bodies.size).toBe(1);
       expect(physics.bodies.has(ball.native)).toBe(true);
-      expect(other.bodies.size).toBe(0);
     } finally {
       physics.dispose();
       other.dispose();
