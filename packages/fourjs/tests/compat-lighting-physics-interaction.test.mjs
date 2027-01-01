@@ -296,7 +296,13 @@ describe("compat lighting, physics, and interaction add-ons", () => {
     expect(floor.position.y).toBe(-3);
 
     expect(() => other.addMesh(ball, 1)).toThrow(/does not own/);
-    expect(other.bodies.size).toBe(0);
+    const group = new Scene();
+    const nested = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial());
+    group.add(nested);
+    other.addMesh(nested, 1);
+    group.position.x = 10;
+    expect(() => other.addMesh(nested, 1)).toThrow(/transformed parent/);
+    expect(other.bodies.size).toBe(1);
     physics.dispose();
     other.dispose();
   });

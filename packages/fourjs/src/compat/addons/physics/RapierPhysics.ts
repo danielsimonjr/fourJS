@@ -8,7 +8,7 @@ import {
 import { Rapier3dAdapter } from "@fourjs/physics-rapier";
 import type { Node } from "@fourjs/scene";
 import type { BufferGeometry } from "../../geometry.js";
-import type { Vector3 } from "../../math.js";
+import { Matrix4, type Vector3 } from "../../math.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
 import type { Object3D } from "../../object3d.js";
 
@@ -36,9 +36,9 @@ export interface RapierPhysicsController {
    * triangles. For any other geometry type this method logs an error and adds
    * no body, as r187 does.
    *
-   * As in r187, the simulation uses the position of the mesh in its parent, so
-   * give all simulated meshes the same parent space. Throws an `Error` for a
-   * mesh that another physics world or the application configured.
+   * Throws an `Error` for a mesh below a moved, rotated or scaled
+   * parent, because the world simulates in scene space, and for a mesh that
+   * another physics world or the application configured.
    */
   addMesh(mesh: PhysicsMesh, mass?: number, restitution?: number): void;
   /**
@@ -76,6 +76,8 @@ export interface RapierPhysicsController {
   /** Stops any internal timer and disposes the native physics world. */
   dispose(): void;
 }
+
+const IDENTITY = /* @__PURE__ */ new Matrix4();
 
 function positive(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) && value > 0
@@ -194,6 +196,12 @@ export async function RapierPhysics(): Promise<RapierPhysicsController> {
   ): void {
     if (disposed) throw new Error("RapierPhysics world has been disposed.");
     const node = mesh.native;
+    const parent = mesh.parent;
+    parent?.updateWorldMatrix(true, false);
+    if (parent && !parent.matrixWorld.equals(IDENTITY))
+      throw new Error(
+        "RapierPhysics: a mesh below a transformed parent is not supported. Move the mesh to the scene.",
+      );
     if (
       !bodies.has(node) &&
       (node.getComponent(RigidBody) || node.getComponent(Collider))
