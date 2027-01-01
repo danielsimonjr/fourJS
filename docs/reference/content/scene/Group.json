@@ -1,0 +1,44 @@
+{
+  "usage": "new Group(options?)",
+  "definition": "Create a scene node that groups descendants under a shared transform and supplies an optional drawing order.",
+  "otherImports": [
+    "import { Group } from '@danielsimonjr/fourjs/scene';",
+    "import { Group } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "`groupRenderOrder` defaults to `0`. Set it to `undefined` to let order lookup continue at the parent.",
+    "`Group` inherits node parenting and transform behavior from `Node`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, getGroupRenderOrder } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Attach a child to a group.",
+      "input": "class Item extends Node {}\nconst group = new Group();\nconst child = new Item();\ngroup.add(child);\nconst result = child.parent === group;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a group's default drawing order.",
+      "input": "const group = new Group();\nconst result = [group.children.length, group.groupRenderOrder];\nassert.deepEqual(result, [0,0]);\nconsole.log(result);",
+      "output": "[0,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Inherit the enclosing group's drawing order.",
+      "input": "const outer = new Group();\nconst inner = new Group();\nouter.groupRenderOrder = 7;\ninner.groupRenderOrder = undefined;\nouter.add(inner);\nconst result = getGroupRenderOrder(inner);\nassert.deepEqual(result, 7);\nconsole.log(result);",
+      "output": "7",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An inner group with its default order takes precedence over the enclosing group's order.",
+      "input": "const outer = new Group();\nconst inner = new Group();\nouter.groupRenderOrder = 7;\nouter.add(inner);\nconst result = getGroupRenderOrder(inner);\nassert.deepEqual(result, 0);\nconsole.log(result);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Node", "BundleGroup", "getGroupRenderOrder"]
+}

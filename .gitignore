@@ -24,3 +24,23 @@ tests/visual/*-snapshots/*-visual-darwin.png
 .env.*
 !.env.example
 *.pem
+
+# Architecture reports. CI and bun run docs:map generate them.
+/docs/Architecture/DEPENDENCY_GRAPH.md
+/docs/Architecture/FILE_INVENTORY.md
+/docs/Architecture/dependency-graph.json
+/docs/Architecture/dependency-graph.yaml
+/docs/Architecture/dependency-reverse.json
+/docs/Architecture/dependency-summary.compact.json
+/docs/Architecture/duplicate-symbols.json
+/docs/Architecture/duplicate-symbols.md
+/docs/Architecture/file-inventory.json
+/docs/Architecture/node-safety.json
+/docs/Architecture/package-export-surfaces.json
+/docs/Architecture/unused-analysis.md
+/docs/Architecture/repo-tools/
+
+# API reference from `bun run docs:reference`. Git tracks only docs/reference/content.
+/docs/reference/exports/
+/docs/reference/API.md
+/site/

@@ -1,0 +1,44 @@
+{
+  "usage": "layerNames()",
+  "definition": "Return a snapshot of the registered layer names in ascending index order.",
+  "otherImports": [
+    "import { layerNames } from '@danielsimonjr/fourjs/scene';",
+    "import { layerNames } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The array starts with `\"default\"`. New names follow in the order in which the registry assigned them.",
+    "The function returns a new array each time."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { defineLayer, resetLayers } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the initial registry.",
+      "input": "const result = layerNames();\nassert.deepEqual(result, [\"default\"]);\nconsole.log(result);",
+      "output": "[\"default\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the registration order.",
+      "input": "defineLayer('debug');\ndefineLayer('overlay');\nconst result = layerNames();\nassert.deepEqual(result, [\"default\",\"debug\",\"overlay\"]);\nconsole.log(result);",
+      "output": "[\"default\",\"debug\",\"overlay\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A previous snapshot keeps its original entries.",
+      "input": "const before = layerNames();\ndefineLayer('overlay');\nconst result = before;\nassert.deepEqual(result, [\"default\"]);\nconsole.log(result);",
+      "output": "[\"default\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A duplicate registration adds no second entry.",
+      "input": "defineLayer('overlay');\ndefineLayer('overlay');\nconst result = layerNames();\nassert.deepEqual(result, [\"default\",\"overlay\"]);\nconsole.log(result);",
+      "output": "[\"default\",\"overlay\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["layerMaskNames", "layerName", "defineLayer"]
+}

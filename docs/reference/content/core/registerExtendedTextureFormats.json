@@ -1,0 +1,46 @@
+{
+  "usage": "registerExtendedTextureFormats()",
+  "definition": "`registerExtendedTextureFormats()` installs the 28 optional BC, ETC2, EAC, and ASTC block-compressed format descriptors into `textureBlockLayouts` so texture creation and capability lookup can recognize all 31 formats.",
+  "otherImports": [
+    "import { registerExtendedTextureFormats } from '@danielsimonjr/fourjs/core';",
+    "import { registerExtendedTextureFormats } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Merges the 28 extended `TextureBlockLayout` entries into the shared `textureBlockLayouts` registry via `Object.assign`, keeping those tables tree-shakeable for consumers that only need the 3 default formats (`bc7-rgba-unorm`, `etc2-rgba8unorm`, `astc-4x4-unorm`).",
+    "Adds BC1–BC6H (9 formats), ETC2 RGB8/RGB8A1 (2 formats), EAC R11/RG11 unorm/snorm (4 formats), and ASTC 5x4 through 12x12 (13 formats), bringing total entries in `textureBlockLayouts` from 3 to 31.",
+    "Idempotent: calling `registerExtendedTextureFormats()` more than once preserves the same 31 entries without duplicating keys or altering the 3 base entries.",
+    "Mutates the module-level `textureBlockLayouts` object for this module instance only (each worker, separate realm, or duplicate package copy must call it separately). Registration does not enable a WebGL extension or guarantee device support; invoke it before texture creation or capability checks that depend on extended formats."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { textureBlockLayouts } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Register extended formats and look up newly installed BC3 and ASTC 8x6 layouts.",
+      "input": "assert.equal(textureBlockLayouts['bc3-rgba-unorm'], undefined);\nregisterExtendedTextureFormats();\nconst bc3 = textureBlockLayouts['bc3-rgba-unorm'];\nconst astc8x6 = textureBlockLayouts['astc-8x6-unorm'];\nassert.equal(bc3[0], 137);\nassert.equal(bc3[1], 16);\nassert.equal(astc8x6[2], 8);\nassert.equal(astc8x6[7], 6);\nconsole.log(bc3[0], astc8x6[2] + 'x' + astc8x6[7]);",
+      "output": "137 8x6",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Count linear-only (`glSrgb === 0`) and sRGB-capable formats across all 31 entries after registration.",
+      "input": "registerExtendedTextureFormats();\nconst keys = Object.keys(textureBlockLayouts);\nconst linearOnly = keys.filter((k) => textureBlockLayouts[k][4] === 0);\nconst srgbCapable = keys.filter((k) => textureBlockLayouts[k][4] !== 0);\nassert.equal(keys.length, 31);\nassert.equal(linearOnly.length, 10);\nassert.equal(srgbCapable.length, 21);\nconsole.log(keys.length, linearOnly.length, srgbCapable.length);",
+      "output": "31 10 21",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Calling `registerExtendedTextureFormats()` repeatedly is idempotent and leaves the 3 base layouts unchanged.",
+      "input": "const baseBc7 = textureBlockLayouts['bc7-rgba-unorm'];\nregisterExtendedTextureFormats();\nconst count1 = Object.keys(textureBlockLayouts).length;\nregisterExtendedTextureFormats();\nconst count2 = Object.keys(textureBlockLayouts).length;\nassert.equal(count1, 31);\nassert.equal(count2, 31);\nassert.equal(textureBlockLayouts['bc7-rgba-unorm'], baseBc7);\nconsole.log(count1, count2, textureBlockLayouts['bc7-rgba-unorm'] === baseBc7);",
+      "output": "31 31 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Registration adds to the shared table for the lifetime of the module instance, and no unregister function is exported.",
+      "input": "registerExtendedTextureFormats();\nconst stillPresent = Object.hasOwn(textureBlockLayouts, 'bc6h-rgb-ufloat');\nassert.equal(stillPresent, true);\nassert.equal(textureBlockLayouts['bc6h-rgb-ufloat'][4], 0);\nconsole.log(stillPresent, textureBlockLayouts['bc6h-rgb-ufloat'][4]);",
+      "output": "true 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["textureBlockLayouts", "TextureBlockFormat", "TextureBlockLayout"]
+}

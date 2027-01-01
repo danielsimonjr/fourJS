@@ -1,0 +1,58 @@
+{
+  "usage": "Wgs84Ellipsoid",
+  "definition": "`Wgs84Ellipsoid` is a frozen object containing the WGS 84 reference ellipsoid constants in meters.",
+  "otherImports": [
+    "import { Wgs84Ellipsoid } from '@danielsimonjr/fourjs/math';",
+    "import { Wgs84Ellipsoid } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "`semiMajorAxis` is `6378137` m and `flattening` is `1 / 298.257223563`.",
+    "`semiMinorAxis` is `semiMajorAxis * (1 - flattening)` (~`6356752.314245179` m).",
+    "`firstEccentricitySquared` is `flattening * (2 - flattening)` (~`0.0066943799901413165`), and `secondEccentricitySquared` is `e2 / (1 - e2)` (~`0.006739496742276434`).",
+    "The object is frozen with `Object.freeze`, satisfies `ReferenceEllipsoid`, and is the default ellipsoid for `LocalTangentFrame`."
+  ],
+  "exampleImports": "import { ecefFromLatLonAlt } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect the WGS 84 semi-major and semi-minor axes.",
+      "input": "assert.equal(Wgs84Ellipsoid.semiMajorAxis, 6378137);\nassert.ok(Math.abs(Wgs84Ellipsoid.semiMinorAxis - 6356752.314245179) < 1e-6);\nassert.equal(Object.isFrozen(Wgs84Ellipsoid), true);\nconsole.log(Wgs84Ellipsoid.semiMajorAxis, Wgs84Ellipsoid.semiMinorAxis.toFixed(3));",
+      "output": "6378137 6356752.314",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Pass `Wgs84Ellipsoid` to `ecefFromLatLonAlt` at the equator and the north pole.",
+      "input": "const eq = ecefFromLatLonAlt({ lat: 0, lon: 0, alt: 0 }, Wgs84Ellipsoid, { x: 0, y: 0, z: 0 });\nconst pole = ecefFromLatLonAlt({ lat: Math.PI / 2, lon: 0, alt: 0 }, Wgs84Ellipsoid, { x: 0, y: 0, z: 0 });\nassert.equal(eq.x, Wgs84Ellipsoid.semiMajorAxis);\nassert.ok(Math.abs(pole.z - Wgs84Ellipsoid.semiMinorAxis) < 1e-6);\nconsole.log(eq.x, pole.z.toFixed(3));",
+      "output": "6378137 6356752.314",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Check the ellipsoid identity `b^2 / a^2 === 1 - e^2`.",
+      "input": "const { semiMajorAxis: a, semiMinorAxis: b, firstEccentricitySquared: e2 } = Wgs84Ellipsoid;\nconst diff = Math.abs((b * b) / (a * a) - (1 - e2));\nassert.ok(diff < 1e-15);\nconsole.log(diff < 1e-15);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`Wgs84Ellipsoid` is frozen, so attempting to mutate its properties throws a `TypeError` in strict mode.",
+      "input": "let err = '';\ntry {\n  Wgs84Ellipsoid.semiMajorAxis = 1;\n} catch (e) {\n  err = e.name;\n}\nassert.equal(err, 'TypeError');\nconsole.log(err);",
+      "output": "TypeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ReferenceEllipsoid",
+    "ecefFromLatLonAlt",
+    "latLonAltFromEcef",
+    "LocalTangentFrame"
+  ],
+  "members": {
+    "semiMajorAxis": "Equatorial radius in meters (`6378137`).",
+    "semiMinorAxis": "Polar radius in meters (`semiMajorAxis * (1 - flattening)`).",
+    "flattening": "Ellipsoid flattening (`1 / 298.257223563`).",
+    "firstEccentricitySquared": "First squared eccentricity `f * (2 - f)`.",
+    "secondEccentricitySquared": "Second squared eccentricity `e^2 / (1 - e^2)`."
+  }
+}

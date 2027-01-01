@@ -1,0 +1,385 @@
+{
+  "api": {
+    "name": "fourJS",
+    "packageName": "@danielsimonjr/fourjs",
+    "htmlOut": "site/reference",
+    "entries": [
+      {
+        "id": "animation",
+        "packageDir": "packages/animation",
+        "packageName": "@danielsimonjr/fourjs-animation",
+        "entryFile": "packages/animation/src/index.ts",
+        "categories": {
+          "/": "Animation"
+        }
+      },
+      {
+        "id": "assets",
+        "packageDir": "packages/assets",
+        "packageName": "@danielsimonjr/fourjs-assets",
+        "entryFile": "packages/assets/src/index.ts",
+        "categories": {
+          "/": "Assets"
+        }
+      },
+      {
+        "id": "assets-jxl",
+        "packageDir": "packages/assets",
+        "packageName": "@danielsimonjr/fourjs-assets",
+        "entryFile": "packages/assets/src/jxl.ts",
+        "subpath": "./jxl",
+        "categories": {
+          "/": "Assets: JPEG XL"
+        }
+      },
+      {
+        "id": "core",
+        "packageDir": "packages/core",
+        "packageName": "@danielsimonjr/fourjs-core",
+        "entryFile": "packages/core/src/index.ts",
+        "categories": {
+          "/": "Core"
+        }
+      },
+      {
+        "id": "diagnostics",
+        "packageDir": "packages/diagnostics",
+        "packageName": "@danielsimonjr/fourjs-diagnostics",
+        "entryFile": "packages/diagnostics/src/index.ts",
+        "categories": {
+          "/": "Diagnostics"
+        }
+      },
+      {
+        "id": "geometry",
+        "packageDir": "packages/geometry",
+        "packageName": "@danielsimonjr/fourjs-geometry",
+        "entryFile": "packages/geometry/src/index.ts",
+        "categories": {
+          "/": "Geometry"
+        }
+      },
+      {
+        "id": "input",
+        "packageDir": "packages/input",
+        "packageName": "@danielsimonjr/fourjs-input",
+        "entryFile": "packages/input/src/index.ts",
+        "categories": {
+          "/": "Input"
+        }
+      },
+      {
+        "id": "materials",
+        "packageDir": "packages/materials",
+        "packageName": "@danielsimonjr/fourjs-materials",
+        "entryFile": "packages/materials/src/index.ts",
+        "categories": {
+          "/": "Materials"
+        }
+      },
+      {
+        "id": "math",
+        "packageDir": "packages/math",
+        "packageName": "@danielsimonjr/fourjs-math",
+        "entryFile": "packages/math/src/index.ts",
+        "categories": {
+          "packages/math/src/color.ts": "Math: color",
+          "packages/math/src/color-management.ts": "Math: color",
+          "packages/math/src/cylindrical.ts": "Math: coordinates",
+          "packages/math/src/spherical.ts": "Math: coordinates",
+          "packages/math/src/box2.ts": "Math: geometry",
+          "packages/math/src/box3.ts": "Math: geometry",
+          "packages/math/src/capsule.ts": "Math: geometry",
+          "packages/math/src/capsule-triangle.ts": "Math: geometry",
+          "packages/math/src/frustum.ts": "Math: geometry",
+          "packages/math/src/line3.ts": "Math: geometry",
+          "packages/math/src/obb.ts": "Math: geometry",
+          "packages/math/src/plane.ts": "Math: geometry",
+          "packages/math/src/ray.ts": "Math: geometry",
+          "packages/math/src/rectangle2.ts": "Math: geometry",
+          "packages/math/src/sphere.ts": "Math: geometry",
+          "packages/math/src/triangle.ts": "Math: geometry",
+          "packages/math/src/box-triangle.ts": "Math: geometry",
+          "packages/math/src/ray-box.ts": "Math: geometry",
+          "packages/math/src/ray-triangle.ts": "Math: geometry",
+          "packages/math/src/matrix4.ts": "Math: matrices",
+          "packages/math/src/matrix2.ts": "Math: matrices",
+          "packages/math/src/matrix3.ts": "Math: matrices",
+          "packages/math/src/euler.ts": "Math: rotations",
+          "packages/math/src/quaternion.ts": "Math: rotations",
+          "packages/math/src/proper-euler.ts": "Math: rotations",
+          "packages/math/src/vector2.ts": "Math: vectors",
+          "packages/math/src/vector3.ts": "Math: vectors",
+          "packages/math/src/vector4.ts": "Math: vectors",
+          "/": "Math: functions and types"
+        }
+      },
+      {
+        "id": "motion",
+        "packageDir": "packages/motion",
+        "packageName": "@danielsimonjr/fourjs-motion",
+        "entryFile": "packages/motion/src/index.ts",
+        "categories": {
+          "/": "Motion"
+        }
+      },
+      {
+        "id": "particles",
+        "packageDir": "packages/particles",
+        "packageName": "@danielsimonjr/fourjs-particles",
+        "entryFile": "packages/particles/src/index.ts",
+        "categories": {
+          "/": "Particles"
+        }
+      },
+      {
+        "id": "physics",
+        "packageDir": "packages/physics",
+        "packageName": "@danielsimonjr/fourjs-physics",
+        "entryFile": "packages/physics/src/index.ts",
+        "categories": {
+          "/": "Physics"
+        }
+      },
+      {
+        "id": "physics-box2d",
+        "packageDir": "packages/physics-box2d",
+        "packageName": "@danielsimonjr/fourjs-physics-box2d",
+        "entryFile": "packages/physics-box2d/src/index.ts",
+        "categories": {
+          "/": "Physics: Box2D"
+        }
+      },
+      {
+        "id": "physics-physjs",
+        "packageDir": "packages/physics-physjs",
+        "packageName": "@danielsimonjr/fourjs-physics-physjs",
+        "entryFile": "packages/physics-physjs/src/index.ts",
+        "categories": {
+          "/": "Physics: PhysJS"
+        }
+      },
+      {
+        "id": "physics-rapier",
+        "packageDir": "packages/physics-rapier",
+        "packageName": "@danielsimonjr/fourjs-physics-rapier",
+        "entryFile": "packages/physics-rapier/src/index.ts",
+        "categories": {
+          "/": "Physics: Rapier"
+        }
+      },
+      {
+        "id": "physics-soft",
+        "packageDir": "packages/physics-soft",
+        "packageName": "@danielsimonjr/fourjs-physics-soft",
+        "entryFile": "packages/physics-soft/src/index.ts",
+        "categories": {
+          "/": "Physics: soft bodies"
+        }
+      },
+      {
+        "id": "render",
+        "packageDir": "packages/render",
+        "packageName": "@danielsimonjr/fourjs-render",
+        "entryFile": "packages/render/src/index.ts",
+        "categories": {
+          "/": "Render"
+        }
+      },
+      {
+        "id": "render-canvas",
+        "packageDir": "packages/render-canvas",
+        "packageName": "@danielsimonjr/fourjs-render-canvas",
+        "entryFile": "packages/render-canvas/src/index.ts",
+        "categories": {
+          "/": "Render: Canvas"
+        }
+      },
+      {
+        "id": "render-svg",
+        "packageDir": "packages/render-svg",
+        "packageName": "@danielsimonjr/fourjs-render-svg",
+        "entryFile": "packages/render-svg/src/index.ts",
+        "categories": {
+          "/": "Render: SVG"
+        }
+      },
+      {
+        "id": "render-webgl",
+        "packageDir": "packages/render-webgl",
+        "packageName": "@danielsimonjr/fourjs-render-webgl",
+        "entryFile": "packages/render-webgl/src/index.ts",
+        "categories": {
+          "/": "Render: WebGL"
+        }
+      },
+      {
+        "id": "render-webgpu",
+        "packageDir": "packages/render-webgpu",
+        "packageName": "@danielsimonjr/fourjs-render-webgpu",
+        "entryFile": "packages/render-webgpu/src/index.ts",
+        "categories": {
+          "/": "Render: WebGPU"
+        }
+      },
+      {
+        "id": "scene",
+        "packageDir": "packages/scene",
+        "packageName": "@danielsimonjr/fourjs-scene",
+        "entryFile": "packages/scene/src/index.ts",
+        "categories": {
+          "/": "Scene"
+        }
+      },
+      {
+        "id": "serialization",
+        "packageDir": "packages/serialization",
+        "packageName": "@danielsimonjr/fourjs-serialization",
+        "entryFile": "packages/serialization/src/index.ts",
+        "categories": {
+          "/": "Serialization"
+        }
+      },
+      {
+        "id": "text",
+        "packageDir": "packages/text",
+        "packageName": "@danielsimonjr/fourjs-text",
+        "entryFile": "packages/text/src/index.ts",
+        "categories": {
+          "/": "Text"
+        }
+      },
+      {
+        "id": "text-native",
+        "packageDir": "packages/text",
+        "packageName": "@danielsimonjr/fourjs-text",
+        "entryFile": "packages/text/src/native.ts",
+        "subpath": "./native",
+        "categories": {
+          "/": "Text: native"
+        }
+      },
+      {
+        "id": "text-opentype",
+        "packageDir": "packages/text",
+        "packageName": "@danielsimonjr/fourjs-text",
+        "entryFile": "packages/text/src/opentype.ts",
+        "subpath": "./opentype",
+        "categories": {
+          "/": "Text: OpenType"
+        }
+      },
+      {
+        "id": "ui",
+        "packageDir": "packages/ui",
+        "packageName": "@danielsimonjr/fourjs-ui",
+        "entryFile": "packages/ui/src/index.ts",
+        "categories": {
+          "/": "UI"
+        }
+      },
+      {
+        "id": "ui-editor",
+        "packageDir": "packages/ui",
+        "packageName": "@danielsimonjr/fourjs-ui",
+        "entryFile": "packages/ui/src/editor/index.ts",
+        "subpath": "./editor",
+        "categories": {
+          "/": "UI: editor"
+        }
+      },
+      {
+        "id": "wasm-kernels",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/index.ts",
+        "categories": {
+          "/": "Wasm kernels"
+        }
+      },
+      {
+        "id": "wasm-kernels-geometry",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/geometry.ts",
+        "subpath": "./geometry",
+        "categories": {
+          "/": "Wasm kernels: geometry"
+        }
+      },
+      {
+        "id": "wasm-kernels-geometry-skinning",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/geometry-skinning.ts",
+        "subpath": "./geometry-skinning",
+        "categories": {
+          "/": "Wasm kernels: skinning"
+        }
+      },
+      {
+        "id": "wasm-kernels-geometry-transform",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/geometry-transform.ts",
+        "subpath": "./geometry-transform",
+        "categories": {
+          "/": "Wasm kernels: transform"
+        }
+      },
+      {
+        "id": "wasm-kernels-geometry-normals",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/geometry-normals.ts",
+        "subpath": "./geometry-normals",
+        "categories": {
+          "/": "Wasm kernels: normals"
+        }
+      },
+      {
+        "id": "wasm-kernels-particles",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/particles.ts",
+        "subpath": "./particles",
+        "categories": {
+          "/": "Wasm kernels: particles"
+        }
+      },
+      {
+        "id": "wasm-kernels-physics-soft",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/physics-soft.ts",
+        "subpath": "./physics-soft",
+        "categories": {
+          "/": "Wasm kernels: soft bodies"
+        }
+      },
+      {
+        "id": "wasm-kernels-render",
+        "packageDir": "packages/wasm-kernels",
+        "packageName": "@danielsimonjr/fourjs-wasm-kernels",
+        "entryFile": "packages/wasm-kernels/src/render.ts",
+        "subpath": "./render",
+        "categories": {
+          "/": "Wasm kernels: render"
+        }
+      }
+    ],
+    "workspacePaths": {
+      "@fourjs/assets/jxl": "packages/assets/src/jxl.ts",
+      "@fourjs/text/native": "packages/text/src/native.ts",
+      "@fourjs/text/opentype": "packages/text/src/opentype.ts",
+      "@fourjs/ui/editor": "packages/ui/src/editor/index.ts",
+      "@fourjs/wasm-kernels/geometry": "packages/wasm-kernels/src/geometry.ts",
+      "@fourjs/wasm-kernels/geometry-skinning": "packages/wasm-kernels/src/geometry-skinning.ts",
+      "@fourjs/wasm-kernels/geometry-transform": "packages/wasm-kernels/src/geometry-transform.ts",
+      "@fourjs/wasm-kernels/geometry-normals": "packages/wasm-kernels/src/geometry-normals.ts",
+      "@fourjs/wasm-kernels/particles": "packages/wasm-kernels/src/particles.ts",
+      "@fourjs/wasm-kernels/physics-soft": "packages/wasm-kernels/src/physics-soft.ts",
+      "@fourjs/wasm-kernels/render": "packages/wasm-kernels/src/render.ts"
+    }
+  }
+}

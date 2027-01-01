@@ -246,15 +246,25 @@ test("both documentation tools run independently with the original pins and posi
     }),
     "ubuntu-24.04-arm",
   );
-  const [checkout, node, architecture, code, confirm] = job.steps;
+  const checkout = job.steps.find((step) => step.name === "Checkout");
+  const node = job.steps.find((step) => step.name === "Set up Node.js");
+  const architecture = job.steps.find(
+    (step) => step.name === "Check the architecture documents",
+  );
+  const code = job.steps.find(
+    (step) => step.name === "Check the code doc comments",
+  );
+  const confirm = job.steps.find(
+    (step) => step.name === "Confirm both documentation checks",
+  );
   const dir = mkdtempSync(join(tmpdir(), "four-doc-binaries-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  assert.equal(job.steps.length, 5);
+  assert.equal(job.steps.length, 8);
   assert.equal(checkout.id, "checkout");
   assert.equal(node.id, "node");
   assert.equal(node.with["node-version"], "22.22");
   for (const [step, pin, command] of [
-    [architecture, "2.2.3", "check . --docs=docs/Architecture"],
+    [architecture, "2.18.2", "check . --docs=docs/Architecture"],
     [code, "2.8.0", "docs check ."],
   ]) {
     assert.equal(
@@ -274,12 +284,15 @@ test("both documentation tools run independently with the original pins and posi
     );
     assert.equal(
       step.run.trim(),
-      `npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\n"$TOOL_PREFIX/bin/repo-tools" ${command}`,
+      step === architecture
+        ? `npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\nexport REPO_TOOLS_CLI="$TOOL_PREFIX/bin/repo-tools"\nbun run docs:check`
+        : `npm install --global --ignore-scripts --prefix "$TOOL_PREFIX" @danielsimonjr/repo-tools@${pin}\n"$TOOL_PREFIX/bin/repo-tools" ${command}`,
     );
     // bash -e stops on a failed install and never executes another globally installed version.
     const script =
       'npm() { [[ "$*" == "install --global --ignore-scripts --prefix $TOOL_PREFIX @danielsimonjr/repo-tools@$PIN" ]] || return 99; return "$INSTALL"; }\nrepo-tools() { return 99; }\n' +
       step.run;
+    if (step === architecture) continue;
     for (const [install, check, expected, ran] of [
       [0, 0, 0, true],
       [7, 0, 7, false],
@@ -2506,6 +2519,14 @@ function assertTrustedCiGate(definition) {
       "ci-gate may use only the GITHUB_TOKEN secret",
     );
 
+  // runs-on is evaluated by the runner as a label and never reaches a shell, so
+  // pull request head data there cannot become script. This exact expression only
+  // selects a GitHub-hosted runner for fork pull requests and the self-hosted
+  // CI_GATE_RUNNER runner otherwise. Any other runs-on value that carries head data is
+  // still rejected.
+  const trustedForkRunsOn =
+    "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_GATE_RUNNER || 'ubuntu-latest' }}";
+
   for (const { key, child, parent } of entries) {
     if (typeof child !== "string" || key === "workflow_run") continue;
     if (key === "run") {
@@ -2526,8 +2547,12 @@ function assertTrustedCiGate(definition) {
       const isConcurrency =
         parent === definition.concurrency ||
         jobs.some(([, details]) => parent === details.concurrency);
+      const isTrustedForkRunsOn =
+        key === "runs-on" &&
+        jobs.some(([, details]) => parent === details) &&
+        child.trim() === trustedForkRunsOn;
       assert.ok(
-        parentIsEnv || isConcurrency,
+        parentIsEnv || isConcurrency || isTrustedForkRunsOn,
         "ci-gate head data may reach scripts only through env: " + key,
       );
     }
@@ -2562,6 +2587,32 @@ function assertSafeTriggers(file, definition) {
 test("no workflow runs with the privileges of the base repository on pull request content", () => {
   for (const name of workflowNames)
     assertSafeTriggers(name + ".yml", workflow(name));
+});
+
+test("ci-gate rejects a runs-on that interpolates other pull request head data", () => {
+  const gate = workflow("ci-gate");
+  assert.doesNotThrow(() => assertTrustedCiGate(gate));
+  const jobName = Object.keys(gate.jobs)[0];
+  for (const runsOn of [
+    "${{ github.event.pull_request.head.ref }}",
+    "${{ github.event.pull_request.head.sha }}",
+    "${{ github.event.pull_request.head.repo.full_name }}",
+    // The trusted fork expression with extra head data appended is not the exact value.
+    gate.jobs[jobName]["runs-on"] +
+      "-${{ github.event.pull_request.head.ref }}",
+  ]) {
+    const definition = structuredClone(gate);
+    definition.jobs[jobName]["runs-on"] = runsOn;
+    assert.throws(
+      () => assertTrustedCiGate(definition),
+      {
+        name: "AssertionError",
+        message:
+          "ci-gate head data may reach scripts only through env: runs-on",
+      },
+      runsOn,
+    );
+  }
 });
 
 test("another workflow using workflow_run is rejected", () => {

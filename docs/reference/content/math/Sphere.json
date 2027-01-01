@@ -1,0 +1,42 @@
+{
+  "usage": "new Sphere(center, radius)",
+  "definition": "Represents a closed sphere with a center and radius.",
+  "details": [
+    "A negative radius denotes an empty sphere and is the default.",
+    "`containsPoint` includes the surface of a nonempty sphere.",
+    "`setFromPoints` encloses the points using the supplied center or the bounds midpoint.",
+    "`distanceToPoint` returns a signed distance and yields positive infinity for an empty sphere."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test one point on the surface and one outside.",
+      "input": "import { Sphere, Vector3 } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere(new Vector3(), 2);\nconst result = [sphere.containsPoint(new Vector3(2, 0, 0)), sphere.containsPoint(new Vector3(3, 0, 0))];\nassert.deepEqual(result, [true, false]);\nconsole.log(JSON.stringify(result));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Fit two points using the midpoint of their bounds.",
+      "input": "import { Sphere, Vector3 } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere().setFromPoints([new Vector3(0, 2, 0), new Vector3(4, 2, 0)]);\nconst values = [sphere.center.toArray(), sphere.radius];\nassert.deepEqual(values, [[2, 2, 0], 2]);\nconsole.log(JSON.stringify(values));",
+      "output": "[[2,2,0],2]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Signed distance is negative inside and zero on the surface.",
+      "input": "import { Sphere, Vector3 } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere(new Vector3(), 2);\nconst distances = [0, 2, 5].map((x) => sphere.distanceToPoint(new Vector3(x, 0, 0)));\nassert.deepEqual(distances, [-2, 0, 3]);\nconsole.log(JSON.stringify(distances));",
+      "output": "[-2,0,3]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The default sphere is empty and does not contain its center.",
+      "input": "import { Sphere } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere();\nassert.equal(sphere.isEmpty(), true);\nassert.equal(sphere.distanceToPoint(sphere.center), Infinity);\nconst contains = sphere.containsPoint(sphere.center);\nassert.equal(contains, false);\nconsole.log(contains);",
+      "output": "false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Box3", "Capsule", "Vector3"]
+}

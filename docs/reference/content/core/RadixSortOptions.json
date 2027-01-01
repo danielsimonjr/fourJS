@@ -1,0 +1,45 @@
+{
+  "usage": "RadixSortOptions<T>",
+  "definition": "`RadixSortOptions<T>` configures sort direction and optional disjoint scratch storage for `radixSort`.",
+  "otherImports": [
+    "import type { RadixSortOptions } from '@danielsimonjr/fourjs/core';",
+    "import type { RadixSortOptions } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`descending?: boolean`: when `true`, sorts from largest to smallest uint32 key while preserving stability; defaults to ascending (`false`).",
+    "`scratch?: WritableSequence<T>`: optional caller-managed buffer with `length >= values.length` that neither aliases `values` nor overlaps `values` in the same `ArrayBuffer`.",
+    "When sorting non-numeric records, `radixSort` intersects `RadixSortOptions<T>` with `{ key: (value: T) => number }`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { radixSort } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Pass a `RadixSortOptions` object to sort numbers in descending order.",
+      "input": "const values = [3, 1, 9, 4];\nconst options = { descending: true };\nradixSort(values, options);\nassert.deepEqual(values, [9, 4, 3, 1]);\nconsole.log(values);",
+      "output": "[9,4,3,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reuse one pre-allocated `Uint32Array` as `scratch` across multiple `radixSort` calls.",
+      "input": "const scratch = new Uint32Array(4);\nconst first = new Uint32Array([8, 2, 5, 1]);\nconst second = new Uint32Array([30, 10, 20]);\nradixSort(first, { scratch });\nradixSort(second, { scratch, descending: true });\nassert.deepEqual(Array.from(first), [1, 2, 5, 8]);\nassert.deepEqual(Array.from(second), [30, 20, 10]);\nconsole.log(first, second);",
+      "output": "[1,2,5,8] [30,20,10]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Non-overlapping subarrays backed by the same `ArrayBuffer` are accepted as `scratch`.",
+      "input": "const buf = new ArrayBuffer(32);\nconst values = new Uint32Array(buf, 0, 4);\nconst scratch = new Uint32Array(buf, 16, 4);\nvalues.set([40, 10, 30, 20]);\nradixSort(values, { scratch });\nassert.deepEqual(Array.from(values), [10, 20, 30, 40]);\nconsole.log(values);",
+      "output": "[10,20,30,40]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Supplying a `scratch` buffer shorter than `values.length` throws `RangeError` when `values.length >= 2`.",
+      "input": "const values = [4, 2, 1];\nlet errName = '';\ntry {\n  radixSort(values, { scratch: new Array(2) });\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "output": "RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["radixSort"]
+}

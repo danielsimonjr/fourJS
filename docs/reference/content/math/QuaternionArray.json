@@ -1,0 +1,76 @@
+{
+  "usage": "{ [index: number]: number }",
+  "definition": "`QuaternionArray` is the type of numeric storage that can be written by index, such as an ordinary array or a typed array, into which `Quaternion` methods write packed components.",
+  "otherImports": [
+    "import type { QuaternionArray } from 'fourJS/math';",
+    "import type { QuaternionArray } from '@fourjs/math';"
+  ],
+  "details": [
+    "A quaternion occupies four consecutive elements in the order x, y, z, w.",
+    "`Quaternion.toArray(target, offset)`, `Quaternion.multiplyQuaternionsFlat` and `Quaternion.slerpFlat` accept a `QuaternionArray` as their target. `toArray` and `multiplyQuaternionsFlat` return the target with its own type; `slerpFlat` returns nothing.",
+    "Offsets count elements, not quaternions. The quaternion with index `i` starts at offset `4 * i`.",
+    "The type does not require a `length`, and the methods do not check bounds.",
+    "The type exists only at compile time. Inputs that are only read, such as the source of `fromArray`, use `ArrayLike<number>` instead.",
+    "The four numbers are (x, y, z, w), not (w, x, y, z). They describe a rotation in a right-handed world with +Y up, and the angle that builds a rotation is in radians."
+  ],
+  "exampleImports": "import { Quaternion, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Write two quaternions into one typed array.",
+      "input": "const packed = new Float32Array(8);\nnew Quaternion().toArray(packed, 0);\nnew Quaternion(0, 1, 0, 0).toArray(packed, 4);\nconsole.log(packed);\nassert.deepEqual(Array.from(packed), [0, 0, 0, 1, 0, 1, 0, 0]);",
+      "output": "[0,0,0,1,0,1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Without a target, `toArray` makes an ordinary array.",
+      "input": "console.log(new Quaternion(1, 2, 3, 4).toArray());\nassert.deepEqual(new Quaternion(1, 2, 3, 4).toArray(), [1, 2, 3, 4]);",
+      "output": "[1,2,3,4]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Multiply two packed quaternions. The output range can be one of the inputs.",
+      "input": "const packed = [0, 1, 0, 0, 0, 0, 1, 0];\nQuaternion.multiplyQuaternionsFlat(packed, 0, packed, 0, packed, 4);\nconsole.log(packed);\nassert.deepEqual(packed, [1, 0, 0, 0, 0, 0, 1, 0]);",
+      "output": "[1,0,0,0,0,0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Interpolate between two packed keyframes.",
+      "input": "const end = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 1);\nconst keys = [...new Quaternion(), ...end];\nconst out = new Float64Array(4);\nQuaternion.slerpFlat(out, 0, keys, 0, keys, 4, 0.25);\nconst logged1 = new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4);\nconsole.log(logged1);\nassert.equal(new Quaternion().fromArray(out).angleTo(new Quaternion()).toFixed(4), \"0.2500\");",
+      "output": "0.2500",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`multiplyQuaternionsFlat` gives the same components as `Quaternion.multiply`.",
+      "input": "const a = new Quaternion(0.5, 0.5, 0.5, 0.5);\nconst b = new Quaternion(0, 0.6, 0, 0.8);\nconst flat = Quaternion.multiplyQuaternionsFlat([], 0, [...a], 0, [...b], 0);\nconst logged1 = flat.join() === a.clone().multiply(b).toArray().join();\nconsole.log(logged1);\nassert.deepEqual(flat, a.clone().multiply(b).toArray());",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`fromArray` reads what `toArray` wrote.",
+      "input": "const q = new Quaternion(0.1, 0.2, 0.3, 0.4);\nconst logged1 = new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q);\nconsole.log(logged1);\nassert.ok(new Quaternion().fromArray(q.toArray(new Float64Array(6), 2), 2).equals(q));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A typed array has a fixed length. Components past its end are lost without an error.",
+      "input": "const small = new Float32Array(4);\nnew Quaternion(1, 2, 3, 4).toArray(small, 2);\nconsole.log(small);\nassert.deepEqual(Array.from(small), [0, 0, 1, 2]);",
+      "output": "[0,0,1,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `Float32Array` rounds the components, so an exact comparison fails after a round trip.",
+      "input": "const q = new Quaternion(0.1, 0.2, 0.3, 0.4);\nconst back = new Quaternion().fromArray(q.toArray(new Float32Array(4)));\nconsole.log(back.equals(q), back.equalsApprox(q));\nassert.equal(back.equals(q), false);\nassert.equal(back.equalsApprox(q), true);",
+      "output": "false true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Quaternion", "EulerOrder", "Vector3"]
+}

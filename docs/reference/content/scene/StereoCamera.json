@@ -1,0 +1,49 @@
+{
+  "usage": "new StereoCamera(options?)",
+  "definition": "Maintain two persistent eye cameras derived from an authored perspective camera.",
+  "otherImports": [
+    "import { StereoCamera } from '@danielsimonjr/fourjs/scene';",
+    "import { StereoCamera } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "Call `update` after changing the source camera. The rig projects its left and right cameras from the source pose, lens and clipping planes.",
+    "The rig places the eyes at opposite half-separation offsets along the source camera's local X axis.",
+    "Keep the eye cameras unparented. Their local matrices already receive the eye poses derived from the source camera's world pose."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PerspectiveCamera, createStereoViewports, resolveWorldTransform } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Place the eyes on opposite sides of the source position.",
+      "input": "const rig = new StereoCamera({ eyeSeparation: 2 });\nconst source = new PerspectiveCamera();\nsource.position.set(8, 0, 0);\nrig.update(source);\nconst result = [resolveWorldTransform(rig.left).elements[12], resolveWorldTransform(rig.right).elements[12]];\nassert.deepEqual(result, [7,9]);\nconsole.log(result);",
+      "output": "[7,9]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a custom left mask and the source's mask on the right.",
+      "input": "const rig = new StereoCamera({ leftLayers: 2 });\nconst source = new PerspectiveCamera();\nsource.layers = 4;\nrig.update(source);\nconst result = [rig.left.layers, rig.right.layers];\nassert.deepEqual(result, [2,4]);\nconsole.log(result);",
+      "output": "[2,4]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Retain eye camera identity when updating the rig.",
+      "input": "const rig = new StereoCamera();\nconst [left, right] = createStereoViewports(rig);\nrig.update(new PerspectiveCamera());\nconst result = [left.camera === rig.left, right.camera === rig.right];\nassert.deepEqual(result, [true,true]);\nconsole.log(result);",
+      "output": "[true,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject a negative eye separation during update.",
+      "input": "const rig = new StereoCamera({ eyeSeparation: -1 });\nassert.throws(() => rig.update(new PerspectiveCamera()), RangeError);\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "StereoCameraOptions",
+    "PerspectiveCamera",
+    "createStereoViewports"
+  ]
+}
