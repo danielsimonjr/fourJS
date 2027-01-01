@@ -8,9 +8,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-31 — Remaining TSL display add-on nodes
+### 2026-12-31 — r187 TSL temporal, lighting, and composition nodes
 
-- Add the remaining 21 `three/addons/tsl/display/*` compatibility routes (`AnaglyphPassNode`, `FSR1Node`, `GTAONode`, `GodraysNode`, `LensflareNode`, `OITPassNode`, `ParallaxBarrierPassNode`, `RecurrentDenoiseNode`, `RetroPassNode`, `SMAANode`, `SSAAPassNode`, `SSAONode`, `SSGINode`, `SSRNode`, `SSSNode`, `StereoCompositePassNode`, `StereoPassNode`, `TAAUNode`, `TRAANode`, `TemporalReprojectNode`, and `TransitionNode`), completing `three/addons/tsl/*` (69/69).
+- Record 21 unavailable routes in the r187 parity status and backlog.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 

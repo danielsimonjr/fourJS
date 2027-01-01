@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4465,
-    "e": 14656,
+    "f": 4444,
+    "e": 14630,
     "re": 5322
   },
   "s": {
-    "loc": 1155498,
+    "loc": 1153257,
     "cls": 833,
-    "int": 2000,
-    "fn": 3766,
+    "int": 1998,
+    "fn": 3746,
     "tg": 75,
     "en": 25,
-    "co": 2088,
-    "toi": 2240
+    "co": 2086,
+    "toi": 2214
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 80,
+      "f": 59,
       "exp": [
         "MapControls",
         "OrbitControls",

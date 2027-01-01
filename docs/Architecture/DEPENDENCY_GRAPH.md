@@ -4,7 +4,7 @@
 
 # fourjs-monorepo - Dependency Graph
 
-**Version**: 0.0.0 | **Last Updated**: 2026-12-31
+**Version**: 0.0.0 | **Last Updated**: 2027-01-01
 
 This document provides a comprehensive dependency graph of all files, components, imports, functions, and variables in the codebase.
 
@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 80 files
+- **packages/fourjs/compat**: 59 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 363            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 342            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -10761,361 +10761,6 @@ graph LR
 **Exports:**
 
 - Classes: `FlakesTexture`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts` - Stereoscopic anaglyph composite TSL display node combining left and right
-
-**Internal Dependencies:**
-
-| File                           | Imports                           | Type               |
-| ------------------------------ | --------------------------------- | ------------------ |
-| `../../../cameras.js`          | `Camera`                          | Import (type-only) |
-| `../../../object3d.js`         | `Scene`                           | Import (type-only) |
-| `../../../tsl.js`              | `clamp, dot, vec3, vec4, TslNode` | Import             |
-| `./StereoCompositePassNode.js` | `StereoCompositePassNode`         | Import             |
-
-**Exports:**
-
-- Types: `AnaglyphAlgorithmType`, `AnaglyphColorModeType`
-- Functions: `anaglyphPass`
-- Constants: `AnaglyphAlgorithm`, `AnaglyphColorMode`
-- Default: `AnaglyphPassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/FSR1Node.ts` - FidelityFX Super Resolution 1.0 (EASU + RCAS) spatial upscaling and contrast-
-
-**Internal Dependencies:**
-
-| File              | Imports                                             | Type   |
-| ----------------- | --------------------------------------------------- | ------ |
-| `../../../tsl.js` | `clamp, dFdx, dFdy, float, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `fsr1`
-- Default: `FSR1Node`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/GodraysNode.ts` - Volumetric screen-space crepuscular rays (godrays) TSL display node evaluating
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                                         | Type               |
-| --------------------- | ------------------------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js` | `Camera`                                                                        | Import (type-only) |
-| `../../../tsl.js`     | `clamp, distance, float, max, oneMinus, pow, uv, vec2, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `godrays`
-- Default: `GodraysNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/GTAONode.ts` - Ground-Truth Ambient Occlusion (GTAO) TSL display node computing horizon-based
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                                       | Type               |
-| --------------------- | ----------------------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js` | `Camera`                                                                      | Import (type-only) |
-| `../../../tsl.js`     | `clamp, dot, dFdx, dFdy, float, max, oneMinus, vec3, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `ao`
-- Default: `GTAONode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/LensflareNode.ts` - Screen-space optical lens-flare ghosting and halo TSL display node driven by
-
-**Internal Dependencies:**
-
-| File              | Imports                                                                                           | Type   |
-| ----------------- | ------------------------------------------------------------------------------------------------- | ------ |
-| `../../../tsl.js` | `clamp, distance, dot, float, oneMinus, pow, smoothstep, uv, vec2, vec3, vec4, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Interfaces: `TslLensflareOptions`
-- Functions: `lensflare`
-- Default: `LensflareNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/OITPassNode.ts` - Weighted Blended Order-Independent Transparency (OIT) pass TSL display node
-
-**Internal Dependencies:**
-
-| File                   | Imports                                | Type               |
-| ---------------------- | -------------------------------------- | ------------------ |
-| `../../../cameras.js`  | `Camera`                               | Import (type-only) |
-| `../../../object3d.js` | `Scene`                                | Import (type-only) |
-| `../../../tsl.js`      | `clamp, float, max, uv, vec4, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `oitPass`
-- Default: `OITPassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/ParallaxBarrierPassNode.ts` - Autostereoscopic parallax barrier composite TSL display node interleaving
-
-**Internal Dependencies:**
-
-| File                           | Imports                                    | Type               |
-| ------------------------------ | ------------------------------------------ | ------------------ |
-| `../../../cameras.js`          | `Camera`                                   | Import (type-only) |
-| `../../../object3d.js`         | `Scene`                                    | Import (type-only) |
-| `../../../tsl.js`              | `floor, mix, mod, step, uv, vec4, TslNode` | Import             |
-| `./StereoCompositePassNode.js` | `StereoCompositePassNode`                  | Import             |
-
-**Exports:**
-
-- Functions: `parallaxBarrierPass`
-- Default: `ParallaxBarrierPassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/RecurrentDenoiseNode.ts` - Temporal recurrent spatiotemporal denoiser TSL display node combining
-
-**Internal Dependencies:**
-
-| File                   | Imports                                                                    | Type               |
-| ---------------------- | -------------------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js`  | `Camera`                                                                   | Import (type-only) |
-| `../../../renderer.js` | `RenderTarget`                                                             | Import             |
-| `../../../tsl.js`      | `clamp, dFdx, dFdy, float, length, mix, oneMinus, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `recurrentDenoise`
-- Default: `RecurrentDenoiseNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/RetroPassNode.ts` - Low-resolution retro rasterizer pass TSL display node applying ordered
-
-**Internal Dependencies:**
-
-| File                   | Imports                                                            | Type               |
-| ---------------------- | ------------------------------------------------------------------ | ------------------ |
-| `../../../cameras.js`  | `Camera`                                                           | Import (type-only) |
-| `../../../object3d.js` | `Scene`                                                            | Import (type-only) |
-| `../../../tsl.js`      | `clamp, float, floor, max, mod, uv, vec3, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Interfaces: `TslRetroPassOptions`
-- Functions: `retroPass`
-- Default: `RetroPassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SMAANode.ts` - Enhanced Subpixel Morphological Antialiasing (SMAA) TSL display node backed
-
-**Workspace Dependencies:**
-
-| Package          | Import     |
-| ---------------- | ---------- |
-| `@fourjs/render` | `SmaaPass` |
-
-**Internal Dependencies:**
-
-| File              | Imports                                               | Type   |
-| ----------------- | ----------------------------------------------------- | ------ |
-| `../../../tsl.js` | `dot, dFdx, dFdy, mix, saturate, vec3, vec4, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `smaa`
-- Default: `SMAANode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SSAAPassNode.ts` - Spatial Supersampling Anti-Aliasing (SSAA) pass TSL display node accumulating
-
-**Internal Dependencies:**
-
-| File                   | Imports                    | Type               |
-| ---------------------- | -------------------------- | ------------------ |
-| `../../../cameras.js`  | `Camera`                   | Import (type-only) |
-| `../../../object3d.js` | `Scene`                    | Import (type-only) |
-| `../../../tsl.js`      | `float, uv, vec4, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `ssaaPass`
-- Default: `SSAAPassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SSAONode.ts` - Screen-Space Ambient Occlusion (SSAO) TSL display node estimating hemisphere
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                                       | Type               |
-| --------------------- | ----------------------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js` | `Camera`                                                                      | Import (type-only) |
-| `../../../tsl.js`     | `clamp, dot, dFdx, dFdy, float, max, oneMinus, vec3, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `ssao`
-- Default: `SSAONode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SSGINode.ts` - Screen-Space Global Illumination (SSGI) TSL display node producing indirect
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                                       | Type               |
-| --------------------- | ----------------------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js` | `Camera`                                                                      | Import (type-only) |
-| `../../../tsl.js`     | `clamp, dot, dFdx, dFdy, float, max, oneMinus, vec3, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `ssgi`
-- Default: `SSGINode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SSRNode.ts` - Screen-Space Reflections (SSR) TSL display node evaluating specular
-
-**Internal Dependencies:**
-
-| File                   | Imports                                                                   | Type               |
-| ---------------------- | ------------------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js`  | `Camera`                                                                  | Import (type-only) |
-| `../../../renderer.js` | `RenderTarget`                                                            | Import             |
-| `../../../texture.js`  | `Texture`                                                                 | Import (type-only) |
-| `../../../tsl.js`      | `clamp, float, mix, oneMinus, reflect, uv, vec3, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `ssr`
-- Default: `SSRNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/SSSNode.ts` - Screen-Space Shadows (SSS) TSL display node evaluating fine contact shadow
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                            | Type               |
-| --------------------- | ------------------------------------------------------------------ | ------------------ |
-| `../../../cameras.js` | `Camera`                                                           | Import (type-only) |
-| `../../../tsl.js`     | `clamp, dFdx, dFdy, float, max, oneMinus, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `sss`
-- Default: `SSSNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/StereoCompositePassNode.ts` - Base stereoscopic composite pass TSL display node maintaining left/right eye
-
-**Internal Dependencies:**
-
-| File                   | Imports              | Type               |
-| ---------------------- | -------------------- | ------------------ |
-| `../../../cameras.js`  | `Camera`             | Import (type-only) |
-| `../../../object3d.js` | `Scene`              | Import (type-only) |
-| `../../../tsl.js`      | `mix, vec4, TslNode` | Import             |
-
-**Exports:**
-
-- Default: `StereoCompositePassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/StereoPassNode.ts` - Side-by-side stereoscopic pass TSL display node splitting the viewport into
-
-**Internal Dependencies:**
-
-| File                           | Imports                        | Type               |
-| ------------------------------ | ------------------------------ | ------------------ |
-| `../../../cameras.js`          | `Camera`                       | Import (type-only) |
-| `../../../object3d.js`         | `Scene`                        | Import (type-only) |
-| `../../../tsl.js`              | `mix, step, uv, vec4, TslNode` | Import             |
-| `./StereoCompositePassNode.js` | `StereoCompositePassNode`      | Import             |
-
-**Exports:**
-
-- Functions: `stereoPass`
-- Default: `StereoPassNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/TAAUNode.ts` - Temporal Anti-Aliasing & Upsampling (TAAU) TSL display node applying Halton
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                        | Type               |
-| --------------------- | -------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js` | `Camera, PerspectiveCamera`                                    | Import (type-only) |
-| `../../../tsl.js`     | `clamp, float, length, mix, oneMinus, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `taau`
-- Default: `TAAUNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/TemporalReprojectNode.ts` - General-purpose temporal reprojection TSL display node managing history
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                        | Type               |
-| --------------------- | -------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js` | `Camera, PerspectiveCamera`                                    | Import (type-only) |
-| `../../../texture.js` | `Texture`                                                      | Import (type-only) |
-| `../../../tsl.js`     | `clamp, float, length, mix, oneMinus, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `temporalReproject`
-- Default: `TemporalReprojectNode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/TRAANode.ts` - Temporal Reprojection Anti-Aliasing (TRAA) TSL display node pairing Halton
-
-**Internal Dependencies:**
-
-| File                  | Imports                                                        | Type               |
-| --------------------- | -------------------------------------------------------------- | ------------------ |
-| `../../../cameras.js` | `Camera, PerspectiveCamera`                                    | Import (type-only) |
-| `../../../tsl.js`     | `clamp, float, length, mix, oneMinus, vec4, TslInput, TslNode` | Import             |
-
-**Exports:**
-
-- Functions: `traa`
-- Default: `TRAANode`
-
----
-
-### `packages/fourjs/src/compat/addons/tsl/display/TransitionNode.ts` - Scene transition TSL display node blending between two color nodes using a
-
-**Internal Dependencies:**
-
-| File              | Imports                                            | Type   |
-| ----------------- | -------------------------------------------------- | ------ |
-| `../../../tsl.js` | `clamp, float, mix, smoothstep, TslInput, TslNode` | Import |
-
-**Exports:**
-
-- Functions: `transition`
-- Default: `TransitionNode`
 
 ---
 
@@ -31133,48 +30778,48 @@ graph LR
 
 ### File Import/Export Matrix
 
-| File                                            | Imports From | Exports To |
-| ----------------------------------------------- | ------------ | ---------- |
-| `packages/render/src/index`                     | 175 files    | 0 files    |
-| `packages/assets/src/index`                     | 101 files    | 0 files    |
-| `packages/geometry/src/index`                   | 97 files     | 0 files    |
-| `packages/materials/src/index`                  | 85 files     | 0 files    |
-| `packages/geometry/src/buffer-geometry`         | 4 files      | 70 files   |
-| `packages/materials/src/node-material-builder`  | 5 files      | 59 files   |
-| `packages/render/src/render-target`             | 3 files      | 60 files   |
-| `packages/render-webgl/src/gl-program`          | 7 files      | 52 files   |
-| `packages/assets/src/asset-manager`             | 5 files      | 53 files   |
-| `packages/render/src/texture`                   | 3 files      | 53 files   |
-| `packages/ui/src/editor/index`                  | 53 files     | 0 files    |
-| `packages/assets/src/model-package`             | 0 files      | 52 files   |
-| `packages/ui/src/editor/model/uri-events`       | 1 file       | 51 files   |
-| `packages/render/src/effect-pass`               | 3 files      | 47 files   |
-| `packages/render-webgpu/src/index`              | 50 files     | 0 files    |
-| `packages/render-webgpu/src/webgpu-device`      | 0 files      | 48 files   |
-| `packages/render-webgpu/src/webgpu-renderer`    | 36 files     | 12 files   |
-| `packages/assets/src/bounded-body`              | 0 files      | 44 files   |
-| `packages/math/src/index`                       | 44 files     | 0 files    |
-| `packages/ui/src/editor/code-editor`            | 40 files     | 3 files    |
-| `packages/assets/src/mesh-loader-support`       | 2 files      | 38 files   |
-| `packages/render-webgl/src/index`               | 40 files     | 0 files    |
-| `packages/ui/src/editor/model/text-model-types` | 4 files      | 36 files   |
-| `packages/render-webgl/src/webgl-renderer`      | 27 files     | 11 files   |
-| `packages/ui/src/editor/model/primitives`       | 0 files      | 38 files   |
-| `packages/scene/src/index`                      | 36 files     | 0 files    |
-| `packages/animation/src/index`                  | 33 files     | 0 files    |
-| `packages/render/src/renderer`                  | 7 files      | 26 files   |
-| `packages/ui/src/editor/code-editor-session`    | 29 files     | 2 files    |
-| `packages/fourjs/src/compat/cameras`            | 2 files      | 27 files   |
-| `packages/fourjs/src/exports/importers`         | 28 files     | 1 file     |
-| `packages/geometry/src/primitive-support`       | 0 files      | 29 files   |
-| `packages/math/src/vector3`                     | 5 files      | 24 files   |
-| `packages/motion/src/index`                     | 29 files     | 0 files    |
-| `packages/fourjs/src/compat/object3d`           | 5 files      | 22 files   |
-| `packages/geometry/src/primitives-3d`           | 8 files      | 19 files   |
-| `packages/fourjs/src/compat/three`              | 24 files     | 1 file     |
-| `packages/materials/src/shader-graph`           | 1 file       | 24 files   |
-| `packages/physics/src/index`                    | 25 files     | 0 files    |
-| `packages/physics/src/world`                    | 18 files     | 6 files    |
+| File                                             | Imports From | Exports To |
+| ------------------------------------------------ | ------------ | ---------- |
+| `packages/render/src/index`                      | 175 files    | 0 files    |
+| `packages/assets/src/index`                      | 101 files    | 0 files    |
+| `packages/geometry/src/index`                    | 97 files     | 0 files    |
+| `packages/materials/src/index`                   | 85 files     | 0 files    |
+| `packages/geometry/src/buffer-geometry`          | 4 files      | 70 files   |
+| `packages/materials/src/node-material-builder`   | 5 files      | 59 files   |
+| `packages/render/src/render-target`              | 3 files      | 60 files   |
+| `packages/render-webgl/src/gl-program`           | 7 files      | 52 files   |
+| `packages/assets/src/asset-manager`              | 5 files      | 53 files   |
+| `packages/render/src/texture`                    | 3 files      | 53 files   |
+| `packages/ui/src/editor/index`                   | 53 files     | 0 files    |
+| `packages/assets/src/model-package`              | 0 files      | 52 files   |
+| `packages/ui/src/editor/model/uri-events`        | 1 file       | 51 files   |
+| `packages/render/src/effect-pass`                | 3 files      | 47 files   |
+| `packages/render-webgpu/src/index`               | 50 files     | 0 files    |
+| `packages/render-webgpu/src/webgpu-device`       | 0 files      | 48 files   |
+| `packages/render-webgpu/src/webgpu-renderer`     | 36 files     | 12 files   |
+| `packages/assets/src/bounded-body`               | 0 files      | 44 files   |
+| `packages/math/src/index`                        | 44 files     | 0 files    |
+| `packages/ui/src/editor/code-editor`             | 40 files     | 3 files    |
+| `packages/assets/src/mesh-loader-support`        | 2 files      | 38 files   |
+| `packages/render-webgl/src/index`                | 40 files     | 0 files    |
+| `packages/ui/src/editor/model/text-model-types`  | 4 files      | 36 files   |
+| `packages/render-webgl/src/webgl-renderer`       | 27 files     | 11 files   |
+| `packages/ui/src/editor/model/primitives`        | 0 files      | 38 files   |
+| `packages/scene/src/index`                       | 36 files     | 0 files    |
+| `packages/animation/src/index`                   | 33 files     | 0 files    |
+| `packages/render/src/renderer`                   | 7 files      | 26 files   |
+| `packages/ui/src/editor/code-editor-session`     | 29 files     | 2 files    |
+| `packages/fourjs/src/exports/importers`          | 28 files     | 1 file     |
+| `packages/geometry/src/primitive-support`        | 0 files      | 29 files   |
+| `packages/math/src/vector3`                      | 5 files      | 24 files   |
+| `packages/motion/src/index`                      | 29 files     | 0 files    |
+| `packages/geometry/src/primitives-3d`            | 8 files      | 19 files   |
+| `packages/fourjs/src/compat/three`               | 24 files     | 1 file     |
+| `packages/materials/src/shader-graph`            | 1 file       | 24 files   |
+| `packages/physics/src/index`                     | 25 files     | 0 files    |
+| `packages/physics/src/world`                     | 18 files     | 6 files    |
+| `packages/render-webgpu/src/wgpu-pipeline-cache` | 15 files     | 9 files    |
+| `packages/ui/src/index`                          | 24 files     | 0 files    |
 
 ---
 
@@ -31292,7 +30937,7 @@ graph TD
         N62[LightProbeGenerator]
         N63[geometry-loader]
         N64[gltf-scene]
-        N65[...70 more]
+        N65[...49 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31694,21 +31339,21 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1539   |
+| Total TypeScript Files  | 1518   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 479409 |
-| Total Exports           | 9866   |
+| Total Lines of Code     | 477453 |
+| Total Exports           | 9844   |
 | Total Re-exports        | 5243   |
 | Total Classes           | 810    |
-| Total Interfaces        | 1827   |
-| Total Functions         | 2656   |
+| Total Interfaces        | 1825   |
+| Total Functions         | 2636   |
 | Total Type Guards       | 70     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1477   |
+| Type-only Imports       | 1451   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 
 ---
 
-_Last Updated_: 2026-12-31
+_Last Updated_: 2027-01-01
 _Version_: 0.0.0

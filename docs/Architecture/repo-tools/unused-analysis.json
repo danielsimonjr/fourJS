@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 191,
+    "unusedExportCount": 187,
     "unreferencedAnywhereCount": 12,
-    "referencedInModuleCount": 179,
+    "referencedInModuleCount": 175,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -178,16 +178,6 @@
     "packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts": [
       "BreakableMesh",
       "CutByPlaneOutput"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/AnaglyphPassNode.ts": [
-      "AnaglyphAlgorithmType",
-      "AnaglyphColorModeType"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/LensflareNode.ts": [
-      "TslLensflareOptions"
-    ],
-    "packages/fourjs/src/compat/addons/tsl/display/RetroPassNode.ts": [
-      "TslRetroPassOptions"
     ],
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
       "NormalCompressionEncoding"

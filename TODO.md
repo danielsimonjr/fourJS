@@ -66,6 +66,29 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [ ] Implement and verify the [unavailable TSL temporal, lighting, and composition nodes](docs/R187-PARITY-STATUS.md#tsl-temporal-lighting-and-composition-nodes).
+  - `three/addons/tsl/display/AnaglyphPassNode.js`
+  - `three/addons/tsl/display/FSR1Node.js`
+  - `three/addons/tsl/display/GTAONode.js`
+  - `three/addons/tsl/display/GodraysNode.js`
+  - `three/addons/tsl/display/LensflareNode.js`
+  - `three/addons/tsl/display/OITPassNode.js`
+  - `three/addons/tsl/display/ParallaxBarrierPassNode.js`
+  - `three/addons/tsl/display/RecurrentDenoiseNode.js`
+  - `three/addons/tsl/display/RetroPassNode.js`
+  - `three/addons/tsl/display/SMAANode.js`
+  - `three/addons/tsl/display/SSAAPassNode.js`
+  - `three/addons/tsl/display/SSAONode.js`
+  - `three/addons/tsl/display/SSGINode.js`
+  - `three/addons/tsl/display/SSRNode.js`
+  - `three/addons/tsl/display/SSSNode.js`
+  - `three/addons/tsl/display/StereoCompositePassNode.js`
+  - `three/addons/tsl/display/StereoPassNode.js`
+  - `three/addons/tsl/display/TAAUNode.js`
+  - `three/addons/tsl/display/TRAANode.js`
+  - `three/addons/tsl/display/TemporalReprojectNode.js`
+  - `three/addons/tsl/display/TransitionNode.js`
+
 - [x] Route map and transform controls, glTF import and export and shared loading through the [compatibility entry points](docs/guides/three-compatibility.md). Cover the renderer shadow switch and glTF round trips.
 
 - [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).

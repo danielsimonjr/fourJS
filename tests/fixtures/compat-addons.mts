@@ -37,32 +37,6 @@ import {
   ready,
 } from "three/addons/utils/MeshletGeometryUtils.js";
 import { UVsDebug } from "three/addons/utils/UVsDebug.js";
-import { float, vec2, vec3, vec4 } from "three/tsl";
-import StereoCompositePassNode from "three/addons/tsl/display/StereoCompositePassNode.js";
-import { stereoPass } from "three/addons/tsl/display/StereoPassNode.js";
-import {
-  AnaglyphAlgorithm,
-  AnaglyphColorMode,
-  anaglyphPass,
-} from "three/addons/tsl/display/AnaglyphPassNode.js";
-import { parallaxBarrierPass } from "three/addons/tsl/display/ParallaxBarrierPassNode.js";
-import { fsr1 } from "three/addons/tsl/display/FSR1Node.js";
-import { ao } from "three/addons/tsl/display/GTAONode.js";
-import { godrays } from "three/addons/tsl/display/GodraysNode.js";
-import { lensflare } from "three/addons/tsl/display/LensflareNode.js";
-import { oitPass } from "three/addons/tsl/display/OITPassNode.js";
-import { recurrentDenoise } from "three/addons/tsl/display/RecurrentDenoiseNode.js";
-import { retroPass } from "three/addons/tsl/display/RetroPassNode.js";
-import { smaa } from "three/addons/tsl/display/SMAANode.js";
-import { ssaaPass } from "three/addons/tsl/display/SSAAPassNode.js";
-import { ssao } from "three/addons/tsl/display/SSAONode.js";
-import { ssgi } from "three/addons/tsl/display/SSGINode.js";
-import { ssr } from "three/addons/tsl/display/SSRNode.js";
-import { sss } from "three/addons/tsl/display/SSSNode.js";
-import { taau } from "three/addons/tsl/display/TAAUNode.js";
-import { traa } from "three/addons/tsl/display/TRAANode.js";
-import { temporalReproject } from "three/addons/tsl/display/TemporalReprojectNode.js";
-import { transition } from "three/addons/tsl/display/TransitionNode.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -149,43 +123,5 @@ export async function editModel(canvas: HTMLCanvasElement, url: string) {
       transform.dispose();
       controls.dispose();
     },
-  };
-}
-
-export function buildRemainingTslDisplayPasses() {
-  const scene = new Scene();
-  const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 100);
-  const colorA = vec4(0.8, 0.5, 0.3, 1);
-  const colorB = vec4(0.2, 0.6, 0.9, 1);
-  const depth = float(0.5);
-  const normal = vec3(0, 1, 0);
-  const velocity = vec2(0.01, 0.01);
-  const base = new StereoCompositePassNode(scene, camera);
-  const stereo = stereoPass(scene, camera);
-  const anaglyph = anaglyphPass(scene, camera);
-  anaglyph.algorithm = AnaglyphAlgorithm.DUBOIS;
-  anaglyph.colorMode = AnaglyphColorMode.RED_CYAN;
-  return {
-    base,
-    stereo,
-    anaglyph,
-    parallax: parallaxBarrierPass(scene, camera),
-    fsr: fsr1(colorA, 0.25),
-    gtao: ao(depth, normal, camera),
-    rays: godrays(depth, camera, vec3(1, 2, 3)),
-    flare: lensflare(colorA),
-    oit: oitPass(scene, camera),
-    denoise: recurrentDenoise(colorA, depth, normal, velocity, camera),
-    retro: retroPass(scene, camera),
-    smaa: smaa(colorA),
-    ssaa: ssaaPass(scene, camera),
-    ssao: ssao(depth, normal, camera),
-    ssgi: ssgi(colorA, depth, normal, camera),
-    ssr: ssr(colorA, depth, normal, float(0.5), float(0.3), camera),
-    sss: sss(depth, normal, camera),
-    taau: taau(colorA, depth, velocity, camera),
-    traa: traa(colorA, depth, velocity, camera),
-    reproject: temporalReproject(colorA, depth, velocity, camera),
-    transition: transition(colorA, colorB, 0.5),
   };
 }
