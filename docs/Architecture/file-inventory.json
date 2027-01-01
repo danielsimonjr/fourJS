@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31",
+  "generated": "2027-01-01",
   "totalFiles": 3593,
   "byDisposition": {
     "reachable": 1426,
@@ -4435,7 +4435,7 @@
       "package": "@fourjs/core",
       "area": "tests",
       "disposition": "test",
-      "loc": 504
+      "loc": 505
     },
     {
       "file": "packages/core/tests/radix-sort.test.ts",
@@ -11778,7 +11778,7 @@
       "package": "@fourjs/math",
       "area": "tests",
       "disposition": "test",
-      "loc": 138
+      "loc": 140
     },
     {
       "file": "packages/math/tests/color.test.ts",
@@ -19268,7 +19268,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 710
+      "loc": 711
     },
     {
       "file": "packages/ui/src/editor/language/language-config.ts",
@@ -19576,14 +19576,14 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 413
+      "loc": 409
     },
     {
       "file": "packages/ui/src/editor/workspace/snippet-library.ts",
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "reachable",
-      "loc": 280
+      "loc": 296
     },
     {
       "file": "packages/ui/src/feedback.ts",
@@ -19856,7 +19856,7 @@
       "package": "@fourjs/ui",
       "area": "tests",
       "disposition": "test",
-      "loc": 485
+      "loc": 503
     },
     {
       "file": "packages/ui/tests/editor-markdown-python-service.test.ts",

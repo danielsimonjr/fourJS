@@ -12,6 +12,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add deterministic `EditorMacroRecorder` and `EditorMacroRegistry` (JSON serialization, bounded step replay), VS Code-compatible `SnippetLibrary` and `expandUserSnippet`, and a pure TypeScript INI/`.env`/`.properties` Monarch grammar and language service (`analyzeIniText`, `formatIniText`, `registerIniLanguage`, `registerIniLanguageFeatures`) to `@fourjs/ui/editor`.
 
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
