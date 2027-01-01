@@ -18,6 +18,7 @@ import test from "node:test";
 const probeURL =
   "http://localhost:4173/__probes/cascade-transition-page.ts.html";
 const probePath = "/__probes/cascade-transition-page.ts.html";
+const readySelector = "[data-cascade-transition=ready]";
 const interruptedChunk = {
   url: new URL("./render-list.js", probeURL).href,
   type: "script",
@@ -28,24 +29,53 @@ const interruptedChunk = {
 function probePage(...failedRequestsByNavigation) {
   const page = new EventEmitter();
   const navigations = [];
+  const readinessWaits = [];
   page.url = () => probeURL;
+  const failRequest = ({ url, type, error }) =>
+    page.emit("requestfailed", {
+      url: () => url,
+      resourceType: () => type,
+      failure: () => ({ errorText: error }),
+    });
   page.goto = async (path) => {
     const failures = failedRequestsByNavigation[navigations.length] ?? [];
     navigations.push(path);
-    for (const { url, type, error } of failures)
-      page.emit("requestfailed", {
-        url: () => url,
-        resourceType: () => type,
-        failure: () => ({ errorText: error }),
-      });
+    for (const request of failures) failRequest(request);
   };
-  return { page, navigations };
+  page.waitForSelector = async (selector, options) => {
+    readinessWaits.push([selector, options]);
+  };
+  return { page, navigations, readinessWaits, failRequest };
 }
 
 test("prebuilt probe navigation recovers once from an interrupted local script", async () => {
-  const { page, navigations } = probePage([interruptedChunk]);
-  await navigatePrebuiltProbe(page, probePath);
+  const { page, navigations, readinessWaits } = probePage([interruptedChunk]);
+  await navigatePrebuiltProbe(page, probePath, readySelector);
   assert.deepEqual(navigations, [probePath, probePath]);
+  assert.deepEqual(readinessWaits, [[readySelector, { state: "attached" }]]);
+  assert.equal(page.listenerCount("requestfailed"), 0);
+});
+
+test("prebuilt probe reloads when a script fails during the readiness wait", async () => {
+  const { page, navigations, readinessWaits, failRequest } = probePage();
+  const waitForSelector = page.waitForSelector;
+  const abandonedWait = Promise.withResolvers();
+  page.waitForSelector = (selector, options) => {
+    const ready = waitForSelector(selector, options);
+    if (navigations.length === 1) {
+      queueMicrotask(() => failRequest(interruptedChunk));
+      return abandonedWait.promise;
+    }
+    abandonedWait.reject(new Error("Navigation replaced the original page"));
+    return ready;
+  };
+
+  await navigatePrebuiltProbe(page, probePath, readySelector);
+  assert.deepEqual(navigations, [probePath, probePath]);
+  assert.deepEqual(readinessWaits, [
+    [readySelector, { state: "attached" }],
+    [readySelector, { state: "attached" }],
+  ]);
   assert.equal(page.listenerCount("requestfailed"), 0);
 });
 
@@ -59,7 +89,7 @@ test("prebuilt probe navigation does not retry other request failures", async ()
     },
     { ...interruptedChunk, url: "http://localhost:4173/assets/render-list.js" },
   ]);
-  await navigatePrebuiltProbe(page, probePath);
+  await navigatePrebuiltProbe(page, probePath, readySelector);
   assert.deepEqual(navigations, [probePath]);
   assert.equal(page.listenerCount("requestfailed"), 0);
 });
@@ -70,10 +100,21 @@ test("prebuilt probe navigation reports a second network change", async () => {
     [interruptedChunk],
   );
   await assert.rejects(
-    navigatePrebuiltProbe(page, probePath),
+    navigatePrebuiltProbe(page, probePath, readySelector),
     /net::ERR_NETWORK_CHANGED.*render-list\.js/,
   );
   assert.deepEqual(navigations, [probePath, probePath]);
+  assert.equal(page.listenerCount("requestfailed"), 0);
+});
+
+test("prebuilt probe propagates a readiness error without reloading", async () => {
+  const { page, navigations } = probePage();
+  const error = new Error("Readiness selector did not attach");
+  page.waitForSelector = () => Promise.reject(error);
+  await assert.rejects(navigatePrebuiltProbe(page, probePath, readySelector), {
+    message: error.message,
+  });
+  assert.deepEqual(navigations, [probePath]);
   assert.equal(page.listenerCount("requestfailed"), 0);
 });
 

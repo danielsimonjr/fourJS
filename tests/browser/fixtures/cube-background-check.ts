@@ -35,8 +35,11 @@ export async function loadProbe(
     process.env["FOURJS_BUILT_BROWSER_PROBES"] === "1" &&
     /-page\.(ts|mjs)$/.test(fixture)
   ) {
-    await navigatePrebuiltProbe(page, "/__probes/" + fixture + ".html");
-    await page.waitForSelector(selector, { state: "attached" });
+    await navigatePrebuiltProbe(
+      page,
+      "/__probes/" + fixture + ".html",
+      selector,
+    );
     return;
   }
   const result = await build({

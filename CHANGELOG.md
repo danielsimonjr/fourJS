@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2027-01-01 — Browser probe startup
 
-- Reload a prebuilt browser probe once when Chromium aborts a local script after a network change.
+- Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
 
 ### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
 
