@@ -8,22 +8,22 @@ This report lists each source file that the map census finds, with a disposition
 
 **Language**: typescript
 
-**Total files**: 4479
+**Total files**: 4481
 
 ## Disposition counts
 
 | Disposition   |    Count | Meaning                                                                                      |
 | ------------- | -------: | -------------------------------------------------------------------------------------------- |
-| `reachable`   |     1426 | A `src`-area file that an entry root reaches.                                                |
+| `reachable`   |     1427 | A `src`-area file that an entry root reaches.                                                |
 | `build-entry` |      121 | A `src`-area file that is an entry root, or an ambient `.d.ts` file that the compiler reads. |
 | `test-only`   |        4 | A `src`-area file that only a test reaches.                                                  |
 | `orphan`      |       12 | A `src`-area file that nothing reaches. Delete it, or wire it to a root.                     |
-| `test`        |     2632 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
+| `test`        |     2633 | A file in a `test/` or `tests/` folder, or a `*.test.ts` or `*.spec.ts` file.                |
 | `tool`        |       74 | A file in a `tools/` or `scripts/` folder outside `src/`.                                    |
 | `config`      |       22 | A `*.config.*` file of TypeScript or JavaScript.                                             |
 | `example`     |      155 | A file in `examples/` or `docs/`.                                                            |
 | `bench`       |       33 | A file in `bench/` or `benchmarks/`, or a `*.bench.*` file.                                  |
-| **Total**     | **4479** |                                                                                              |
+| **Total**     | **4481** |                                                                                              |
 
 ## Per-area counts
 
@@ -32,8 +32,8 @@ This report lists each source file that the map census finds, with a disposition
 | `benchmarks` |    33 |
 | `config`     |    22 |
 | `examples`   |   155 |
-| `src`        |  1563 |
-| `tests`      |  2632 |
+| `src`        |  1564 |
+| `tests`      |  2633 |
 | `tools`      |    74 |
 
 ## Per-package counts
@@ -65,7 +65,7 @@ This report lists each source file that the map census finds, with a disposition
 | `@fourjs/scene`          |    83 |
 | `@fourjs/serialization`  |    25 |
 | `@fourjs/text`           |    90 |
-| `@fourjs/ui`             |   142 |
+| `@fourjs/ui`             |   144 |
 | `@fourjs/wasm-kernels`   |    25 |
 | `fourJS`                 |   736 |
 
@@ -905,7 +905,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/src/compat/addons/math/SimplexNoise.ts`                 | fourJS                 | src        | build-entry |    18 |
 | `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`          | fourJS                 | src        | build-entry |   277 |
 | `packages/fourjs/src/compat/addons/objects/GaussianSplat.ts`             | fourJS                 | src        | build-entry |   133 |
-| `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts`             | fourJS                 | src        | build-entry |   335 |
+| `packages/fourjs/src/compat/addons/physics/RapierPhysics.ts`             | fourJS                 | src        | build-entry |   365 |
 | `packages/fourjs/src/compat/addons/renderers/Projector.ts`               | fourJS                 | src        | build-entry |   196 |
 | `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts`             | fourJS                 | src        | build-entry |   206 |
 | `packages/fourjs/src/compat/addons/textures/FlakesTexture.ts`            | fourJS                 | src        | build-entry |   160 |
@@ -1264,7 +1264,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/fourjs/tests/compat-interpolants.test.mjs`                     | fourJS                 | tests      | test        |   430 |
 | `packages/fourjs/tests/compat-json-loaders.test.mjs`                     | fourJS                 | tests      | test        |   251 |
 | `packages/fourjs/tests/compat-light-resources.test.mjs`                  | fourJS                 | tests      | test        |   176 |
-| `packages/fourjs/tests/compat-lighting-physics-interaction.test.mjs`     | fourJS                 | tests      | test        |   369 |
+| `packages/fourjs/tests/compat-lighting-physics-interaction.test.mjs`     | fourJS                 | tests      | test        |   397 |
 | `packages/fourjs/tests/compat-lights.test.mjs`                           | fourJS                 | tests      | test        |   202 |
 | `packages/fourjs/tests/compat-loader-utils.test.mjs`                     | fourJS                 | tests      | test        |   104 |
 | `packages/fourjs/tests/compat-loading.test.mjs`                          | fourJS                 | tests      | test        |   353 |
@@ -2822,7 +2822,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/render/src/shader-morph-texture.ts`                            | @fourjs/render         | src        | reachable   |   184 |
 | `packages/render/src/shader-morph.ts`                                    | @fourjs/render         | src        | reachable   |    97 |
 | `packages/render/src/shader-packing.ts`                                  | @fourjs/render         | src        | reachable   |   144 |
-| `packages/render/src/shader-pmrem-tsl.ts`                                | @fourjs/render         | src        | reachable   |   923 |
+| `packages/render/src/shader-pmrem-tsl.ts`                                | @fourjs/render         | src        | reachable   |   947 |
 | `packages/render/src/shader-property-bindings.ts`                        | @fourjs/render         | src        | reachable   |    45 |
 | `packages/render/src/shader-quad-cube.ts`                                | @fourjs/render         | src        | reachable   |   365 |
 | `packages/render/src/shader-reflector.ts`                                | @fourjs/render         | src        | reachable   |   291 |
@@ -3310,7 +3310,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/code-editor.ts`                                  | @fourjs/ui             | src        | reachable   |  1987 |
 | `packages/ui/src/editor/diff-editor-helpers.ts`                          | @fourjs/ui             | src        | reachable   |   645 |
 | `packages/ui/src/editor/diff-editor.ts`                                  | @fourjs/ui             | src        | reachable   |   980 |
-| `packages/ui/src/editor/index.ts`                                        | @fourjs/ui             | src        | build-entry |   686 |
+| `packages/ui/src/editor/index.ts`                                        | @fourjs/ui             | src        | build-entry |   696 |
 | `packages/ui/src/editor/interaction/accessibility.ts`                    | @fourjs/ui             | src        | reachable   |   695 |
 | `packages/ui/src/editor/interaction/clipboard-ime.ts`                    | @fourjs/ui             | src        | reachable   |  1040 |
 | `packages/ui/src/editor/interaction/context-keys.ts`                     | @fourjs/ui             | src        | reachable   |   411 |
@@ -3337,6 +3337,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/src/editor/language/provider-types.ts`                      | @fourjs/ui             | src        | reachable   |  1043 |
 | `packages/ui/src/editor/language/python-language-service.ts`             | @fourjs/ui             | src        | reachable   |   726 |
 | `packages/ui/src/editor/language/semantic-tokens.ts`                     | @fourjs/ui             | src        | reachable   |   389 |
+| `packages/ui/src/editor/language/shader-language-service.ts`             | @fourjs/ui             | src        | reachable   |   924 |
 | `packages/ui/src/editor/language/snippets.ts`                            | @fourjs/ui             | src        | reachable   |   905 |
 | `packages/ui/src/editor/language/themes.ts`                              | @fourjs/ui             | src        | reachable   |   905 |
 | `packages/ui/src/editor/language/tokenization-controller.ts`             | @fourjs/ui             | src        | reachable   |   366 |
@@ -3414,6 +3415,7 @@ This report lists each source file that the map census finds, with a disposition
 | `packages/ui/tests/editor-monarch.test.ts`                               | @fourjs/ui             | tests      | test        |  1235 |
 | `packages/ui/tests/editor-options.test.ts`                               | @fourjs/ui             | tests      | test        |   690 |
 | `packages/ui/tests/editor-piece-tree.test.ts`                            | @fourjs/ui             | tests      | test        |   912 |
+| `packages/ui/tests/editor-shader-service.test.ts`                        | @fourjs/ui             | tests      | test        |   355 |
 | `packages/ui/tests/editor-text-model.test.ts`                            | @fourjs/ui             | tests      | test        |  1644 |
 | `packages/ui/tests/editor-themes.test.ts`                                | @fourjs/ui             | tests      | test        |   648 |
 | `packages/ui/tests/editor-types.test.ts`                                 | @fourjs/ui             | tests      | test        |   573 |
@@ -4467,7 +4469,7 @@ This report lists each source file that the map census finds, with a disposition
 | `tools/create-dependency-graph/check-duplicates.mjs`                     | (root)                 | tools      | tool        |   137 |
 | `tools/create-dependency-graph/create-dependency-graph.ts`               | (root)                 | tools      | tool        |  5646 |
 | `tools/create-dependency-graph/gen-duplicate-baseline.mjs`               | (root)                 | tools      | tool        |    49 |
-| `tools/create-dependency-graph/generated-banner.test.mjs`                | (root)                 | tests      | test        |   279 |
+| `tools/create-dependency-graph/generated-banner.test.mjs`                | (root)                 | tests      | test        |   328 |
 | `tools/create-dependency-graph/git-ignored.test.mjs`                     | (root)                 | tests      | test        |    51 |
 | `tools/create-dependency-graph/standalone.test.mjs`                      | (root)                 | tests      | test        |   131 |
 | `tools/create-dependency-graph/yaml.test.mjs`                            | (root)                 | tests      | test        |   125 |

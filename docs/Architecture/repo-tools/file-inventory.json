@@ -1,11 +1,11 @@
 {
-  "totalFiles": 4479,
+  "totalFiles": 4481,
   "byDisposition": {
-    "reachable": 1426,
+    "reachable": 1427,
     "build-entry": 121,
     "test-only": 4,
     "orphan": 12,
-    "test": 2632,
+    "test": 2633,
     "tool": 74,
     "config": 22,
     "bench": 33,
@@ -15,8 +15,8 @@
     "benchmarks": 33,
     "examples": 155,
     "config": 22,
-    "tests": 2632,
-    "src": 1563,
+    "tests": 2633,
+    "src": 1564,
     "tools": 74
   },
   "byPackage": {
@@ -45,7 +45,7 @@
     "@fourjs/scene": 83,
     "@fourjs/serialization": 25,
     "@fourjs/text": 90,
-    "@fourjs/ui": 142,
+    "@fourjs/ui": 144,
     "@fourjs/wasm-kernels": 25,
     "@fourjs-tools/docs": 20
   },
@@ -5879,7 +5879,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 335
+      "loc": 365
     },
     {
       "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
@@ -8392,7 +8392,7 @@
       "package": "fourJS",
       "area": "tests",
       "disposition": "test",
-      "loc": 369
+      "loc": 397
     },
     {
       "file": "packages/fourjs/tests/compat-lights.test.mjs",
@@ -19298,7 +19298,7 @@
       "package": "@fourjs/render",
       "area": "src",
       "disposition": "reachable",
-      "loc": 923
+      "loc": 947
     },
     {
       "file": "packages/render/src/shader-property-bindings.ts",
@@ -22714,7 +22714,7 @@
       "package": "@fourjs/ui",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 686
+      "loc": 696
     },
     {
       "file": "packages/ui/src/editor/interaction/accessibility.ts",
@@ -22897,6 +22897,13 @@
       "area": "src",
       "disposition": "reachable",
       "loc": 389
+    },
+    {
+      "file": "packages/ui/src/editor/language/shader-language-service.ts",
+      "package": "@fourjs/ui",
+      "area": "src",
+      "disposition": "reachable",
+      "loc": 924
     },
     {
       "file": "packages/ui/src/editor/language/snippets.ts",
@@ -23436,6 +23443,13 @@
       "area": "tests",
       "disposition": "test",
       "loc": 912
+    },
+    {
+      "file": "packages/ui/tests/editor-shader-service.test.ts",
+      "package": "@fourjs/ui",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 355
     },
     {
       "file": "packages/ui/tests/editor-text-model.test.ts",
@@ -30813,7 +30827,7 @@
       "package": "(root)",
       "area": "tests",
       "disposition": "test",
-      "loc": 279
+      "loc": 328
     },
     {
       "file": "tools/create-dependency-graph/git-ignored.test.mjs",

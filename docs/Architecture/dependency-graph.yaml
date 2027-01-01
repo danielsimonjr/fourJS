@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   version: 0.0.0
   lastUpdated: "2027-01-01"
-  totalFiles: 1549
+  totalFiles: 1550
   totalModules: 33
-  totalExports: 9936
+  totalExports: 9946
 entryPoints:
   - file: packages/animation/src/index.ts
     type: main
@@ -20877,8 +20877,8 @@ modules:
           typeOnly: true
         - file: ../../math.js
           imports:
+            - Matrix4
             - Vector3
-          typeOnly: true
         - file: ../../mesh.js
           imports:
             - Mesh
@@ -66356,6 +66356,16 @@ modules:
             - PythonLanguageFeaturesHandle
             - PythonLanguageFeaturesOptions
           reExport: true
+        - file: ./language/shader-language-service.js
+          imports:
+            - analyzeShaderText
+            - formatShaderText
+            - registerShaderLanguageFeatures
+            - ShaderAnalysisResult
+            - ShaderDialect
+            - ShaderLanguageFeaturesHandle
+            - ShaderLanguageFeaturesOptions
+          reExport: true
       workspaceDependencies: []
       exports:
         - SceneEditorSession
@@ -66821,6 +66831,13 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+        - ShaderAnalysisResult
+        - ShaderDialect
+        - ShaderLanguageFeaturesHandle
+        - ShaderLanguageFeaturesOptions
         - editor
       reExported:
         - SceneEditorSession
@@ -67286,6 +67303,13 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+        - ShaderAnalysisResult
+        - ShaderDialect
+        - ShaderLanguageFeaturesHandle
+        - ShaderLanguageFeaturesOptions
       constants:
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
@@ -68680,6 +68704,65 @@ modules:
         - SemanticTokensEdit
         - SemanticTokensEdits
         - SemanticLineToken
+    packages/ui/src/editor/language/shader-language-service.ts:
+      description: Pure TypeScript built-in WGSL & GLSL shader language service for
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: ../model/markers.js
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+        - file: ../model/primitives.js
+          imports:
+            - Range
+            - IPosition
+            - IRange
+        - file: ../model/text-model-types.js
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: ../model/uri-events.js
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+        - file: ./folding-indent.js
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+        - file: ./language-config.js
+          imports:
+            - FormattingOptions
+            - TextEdit
+          typeOnly: true
+        - file: ./language-registry.js
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: ./languages-facade.js
+          imports:
+            - getDefaultLanguageRegistry
+        - file: ./provider-types.js
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+      workspaceDependencies: []
+      exports:
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+      interfaces:
+        - ShaderAnalysisResult
+        - ShaderLanguageFeaturesOptions
+        - ShaderLanguageFeaturesHandle
+      functions:
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
     packages/ui/src/editor/language/snippets.ts:
       description: TextMate-style Snippet Parser and Session Controller (`parseSnippet`,
       externalDependencies: []
@@ -72657,6 +72740,7 @@ dependencyGraph:
         - packages/ui/src/editor/language/provider-types.ts
         - packages/ui/src/editor/language/python-language-service.ts
         - packages/ui/src/editor/language/semantic-tokens.ts
+        - packages/ui/src/editor/language/shader-language-service.ts
         - packages/ui/src/editor/language/snippets.ts
         - packages/ui/src/editor/language/themes.ts
         - packages/ui/src/editor/language/tokenization-controller.ts
@@ -72715,18 +72799,18 @@ dependencyGraph:
         - packages/wasm-kernels/assembly/render.ts
         - packages/wasm-kernels/assembly/scratch.ts
 statistics:
-  totalTypeScriptFiles: 1549
+  totalTypeScriptFiles: 1550
   totalModules: 33
-  totalLinesOfCode: 483917
-  totalExports: 9936
+  totalLinesOfCode: 484906
+  totalExports: 9946
   totalClasses: 863
-  totalInterfaces: 1847
-  totalFunctions: 2659
+  totalInterfaces: 1850
+  totalFunctions: 2662
   totalTypeGuards: 73
   totalEnums: 25
   totalConstants: 1180
-  totalReExports: 5256
-  totalTypeOnlyImports: 1478
+  totalReExports: 5263
+  totalTypeOnlyImports: 1480
   runtimeCircularDeps: 0
   typeOnlyCircularDeps: 17
   unusedFilesCount: 0
