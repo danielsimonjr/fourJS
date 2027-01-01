@@ -272,11 +272,25 @@ function outline(
   return tokens.join(" ");
 }
 
-/** Converts Unicode-mapped OpenType glyphs to a native typeface with r187 TTFLoader metrics and winding. */
-export function parseOpenTypeTypeface(
+/** Plain typeface.json-shaped outline payload returned by {@link parseOpenTypeTypefaceData}. */
+export interface OpenTypeTypefaceData {
+  readonly resolution: number;
+  readonly ascender: number;
+  readonly boundingBox: {
+    readonly xMin: number;
+    readonly yMin: number;
+    readonly xMax: number;
+    readonly yMax: number;
+  };
+  readonly underlineThickness: number;
+  readonly glyphs: Record<string, { readonly ha: number; readonly o: string }>;
+}
+
+function extractOpenTypeData(
   bytes: Uint8Array | ArrayBuffer,
-  options: OpenTypeTypefaceOptions = {},
-): TypefaceFont {
+  options: OpenTypeTypefaceOptions,
+  expandRanges: boolean,
+) {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   const font = decodeOpenTypeFont(view, options.maximumFontBytes);
   const scale = 100000 / (font.unitsPerEm * 72);
@@ -297,17 +311,57 @@ export function parseOpenTypeTypeface(
   };
   const characters = font.characters;
   if (characters instanceof GlyphRanges) {
-    for (const [, , index] of characters.ranges())
-      glyphs[index] = entryFor(index);
+    for (const [start, end, baseIndex] of characters.ranges()) {
+      if (expandRanges) {
+        for (let cp = start; cp <= end; cp++) {
+          glyphs[String.fromCodePoint(cp)] = entryFor(baseIndex + (cp - start));
+        }
+      } else {
+        glyphs[baseIndex] = entryFor(baseIndex);
+      }
+    }
   } else {
     for (const [character, index] of characters)
       glyphs[String.fromCodePoint(character)] = entryFor(index);
   }
-  return new TypefaceFont({
+  return {
     resolution: 1000,
     ascender: Math.round(font.ascender * scale),
     boundingBox: font.boundingBox,
     underlineThickness: font.underlineThickness,
+    glyphs,
+    characters,
+  };
+}
+
+/** Converts Unicode-mapped OpenType glyphs into a plain Three.js r187 TTFLoader typeface JSON object. */
+export function parseOpenTypeTypefaceData(
+  bytes: Uint8Array | ArrayBuffer,
+  options: OpenTypeTypefaceOptions = {},
+): OpenTypeTypefaceData {
+  const { resolution, ascender, boundingBox, underlineThickness, glyphs } =
+    extractOpenTypeData(bytes, options, true);
+  return { resolution, ascender, boundingBox, underlineThickness, glyphs };
+}
+
+/** Converts Unicode-mapped OpenType glyphs to a native typeface with r187 TTFLoader metrics and winding. */
+export function parseOpenTypeTypeface(
+  bytes: Uint8Array | ArrayBuffer,
+  options: OpenTypeTypefaceOptions = {},
+): TypefaceFont {
+  const {
+    resolution,
+    ascender,
+    boundingBox,
+    underlineThickness,
+    glyphs,
+    characters,
+  } = extractOpenTypeData(bytes, options, false);
+  return new TypefaceFont({
+    resolution,
+    ascender,
+    boundingBox,
+    underlineThickness,
     glyphs:
       characters instanceof GlyphRanges
         ? new IndexedGlyphs(glyphs, characters)
