@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — Browser probe startup
+
+- Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
+
 ### 2027-01-01 — Changeset package names
 
 - CI reports changesets that name a package absent from the workspace.
