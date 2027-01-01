@@ -1,15 +1,58 @@
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks, stripTypeScriptTypes } from "node:module";
+import { fileURLToPath } from "node:url";
+import { constants, Script } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { threeAliases } from "../src/compat/aliases.js";
 
-// Use Node to load both sides of the export comparison in the same module graph.
-const { importBuiltBarrel, importSourceBarrel } = createRequire(
-  import.meta.url,
-)("./fixtures/import-source-barrel.mjs") as {
-  importBuiltBarrel: (specifier: string) => Promise<object>;
-  importSourceBarrel: (url: URL) => Promise<object>;
-};
+// Keep both imports in Node so they share the same dependency cache.
+const importBarrel = new Script("(specifier) => import(specifier)", {
+  filename: fileURLToPath(import.meta.url),
+  importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+}).runInThisContext() as (specifier: string) => Promise<object>;
+const sourceRoot = new URL("../src/", import.meta.url).href;
+
+/** Import a source barrel through Node with the package's TypeScript paths. */
+async function importSourceBarrel(url: URL) {
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (
+        context.parentURL?.startsWith(sourceRoot) &&
+        specifier.startsWith(".") &&
+        specifier.endsWith(".js")
+      ) {
+        const source = new URL(
+          specifier.replace(/\.js$/, ".ts"),
+          context.parentURL,
+        );
+        if (source.href.startsWith(sourceRoot) && existsSync(source)) {
+          return nextResolve(source.href, context);
+        }
+      }
+      return nextResolve(specifier, context);
+    },
+    load(url, context, nextLoad) {
+      if (!url.startsWith(sourceRoot) || !url.endsWith(".ts")) {
+        return nextLoad(url, context);
+      }
+      return {
+        format: "module",
+        source: stripTypeScriptTypes(readFileSync(new URL(url), "utf8"), {
+          mode: "transform",
+          sourceMap: true,
+          sourceUrl: url,
+        }),
+        shortCircuit: true,
+      };
+    },
+  });
+
+  try {
+    return await importBarrel(url.href);
+  } finally {
+    hooks.deregister();
+  }
+}
 
 const manifest = JSON.parse(
   readFileSync(new URL("../package.json", import.meta.url), "utf8"),
@@ -61,7 +104,7 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
       const original = await importSourceBarrel(
         new URL(source, import.meta.url),
       );
-      const compiled = await importBuiltBarrel(manifest.name + path.slice(1));
+      const compiled = await importBarrel(manifest.name + path.slice(1));
       const names = Object.keys(original).sort();
       expect(names.length).toBeGreaterThan(0);
       expect(Object.keys(compiled).sort()).toEqual(names);
