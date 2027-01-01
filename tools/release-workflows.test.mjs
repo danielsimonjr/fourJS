@@ -2509,10 +2509,10 @@ function assertTrustedCiGate(definition) {
   // runs-on is evaluated by the runner as a label and never reaches a shell, so
   // pull request head data there cannot become script. This exact expression only
   // selects a GitHub-hosted runner for fork pull requests and the self-hosted
-  // a10-gate runner otherwise. Any other runs-on value that carries head data is
+  // CI_GATE_RUNNER runner otherwise. Any other runs-on value that carries head data is
   // still rejected.
   const trustedForkRunsOn =
-    "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || fromJSON('[\"self-hosted\",\"a10-gate\"]') }}";
+    "${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository) && 'ubuntu-latest' || vars.CI_GATE_RUNNER || 'ubuntu-latest' }}";
 
   for (const { key, child, parent } of entries) {
     if (typeof child !== "string" || key === "workflow_run") continue;
