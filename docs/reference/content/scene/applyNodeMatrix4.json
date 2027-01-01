@@ -1,0 +1,47 @@
+{
+  "usage": "applyNodeMatrix4(node, transform)",
+  "definition": "Premultiplies a node’s local matrix and derives authored position, rotation and scale from the result.",
+  "details": [
+    "The function updates the current local matrix before multiplying it on the left by the supplied transform.",
+    "The decomposition uses signed scale and recovers position using the node’s existing pivot.",
+    "The function changes the supplied node and returns it.",
+    "When `matrixAutoUpdate` is true, recomposition from the authored channels can discard shear. Set `matrixAutoUpdate = false` to keep the product in the local matrix."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Apply a translation to the current authored position.",
+      "input": "import { Node, applyNodeMatrix4 } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.position.set(1, 2, 3);\nconst translation = node.transform.localMatrix.clone().makeTranslation(4, 1, -2);\nassert.equal(applyNodeMatrix4(node, translation), node);\nassert.deepEqual(node.position.toArray(), [5, 3, 1]);\nconsole.log(JSON.stringify(node.position.toArray()));",
+      "output": "[5,3,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Premultiplying by a scale also scales the existing translation.",
+      "input": "import { Node, applyNodeMatrix4 } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.position.set(1, 2, 3);\nconst transform = node.transform.localMatrix.clone().makeScale(2, 3, 4);\napplyNodeMatrix4(node, transform);\nassert.deepEqual(node.position.toArray(), [2, 6, 12]);\nassert.deepEqual(node.scale.toArray(), [2, 3, 4]);\nconsole.log(JSON.stringify(node.position.toArray()));",
+      "output": "[2,6,12]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the position channel with the matrix origin after applying a translation to a pivoted node.",
+      "input": "import { Node, applyNodeMatrix4, getNodeWorldPosition } from '@danielsimonjr/fourjs/scene';\nconst node = new Node();\nnode.position.set(1, 0, 0);\nnode.scale.set(2, 1, 1);\nnode.transform.pivot.set(2, 0, 0);\nconst translation = node.transform.localMatrix.clone().makeTranslation(3, 0, 0);\napplyNodeMatrix4(node, translation);\nconst origin = getNodeWorldPosition(node, node.position.clone());\nassert.deepEqual([node.position.x, origin.x], [4, 2]);\nconsole.log(JSON.stringify([node.position.x, origin.x]));",
+      "output": "[4,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Compare automatic recomposition with keeping an explicit matrix when the product needs shear.",
+      "input": "import { Node, applyNodeMatrix4 } from '@danielsimonjr/fourjs/scene';\nconst authored = new Node(), manual = new Node();\nfor (const node of [authored, manual]) {\n  node.rotation.setFromAxisAngle(node.position.clone().set(0, 0, 1), Math.PI / 4);\n  node.transform.updateLocalMatrix();\n}\nmanual.transform.matrixAutoUpdate = false;\nconst scale = authored.transform.localMatrix.clone().makeScale(2, 1, 1);\nconst expected = manual.transform.localMatrix.clone().premultiply(scale).toArray();\napplyNodeMatrix4(manual, scale);\napplyNodeMatrix4(authored, scale);\nauthored.transform.updateLocalMatrix();\nassert.deepEqual(manual.transform.localMatrix.toArray(), expected);\nassert.notDeepEqual(authored.transform.localMatrix.toArray(), expected);\nconst entries = manual.transform.localMatrix.elements;\nconst columnDot = entries[0] * entries[4] + entries[1] * entries[5];\nassert.ok(Math.abs(columnDot + 1.5) < 1e-12);\nconsole.log(columnDot.toFixed(6));",
+      "executed": true,
+      "output": "-1.500000"
+    }
+  ],
+  "seeAlso": [
+    "rotateNodeOnAxis",
+    "translateNodeOnAxis",
+    "setNodeWorldMatrix",
+    "getNodeWorldPosition"
+  ]
+}

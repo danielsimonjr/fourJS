@@ -215,6 +215,27 @@ records both features and the [vertical alignment and word spacing tests](https:
 
 **Specification and hardware evidence.** All 43 §120 MVP requirements ship. The audit links implementation and test evidence for each item. Chromium ran these WebGL2 and WebGPU pixel comparisons with SwiftShader. The §86 frame-rate and scale targets still need measurements on qualifying physical hardware. Headset sessions, physical multitouch, raw pointer permissions and direct WebGPU worker presentation have their own evidence limits. The verified worker WebGPU path presents via readback on the tested software adapter. [Browser adapter settings](../playwright.config.ts) · [Specification §86](SPECIFICATION.md#86-performance-targets) · [§120 verdict](AUDIT-120.md#verdict) · [§86 measurements](../benchmarks/README.md) · [Control hardware cases](guides/three-control-behaviors.md) · [Worker presentation](#offscreen-evidence) · [Platform capabilities](COMPATIBILITY.md)
 
+### TSL post-processing display nodes
+
+The following r187 routes are unavailable in fourJS. The former routes lack the input sampling, history, or output verification that their operations require.
+
+- `three/addons/tsl/display/AfterImageNode.js`
+- `three/addons/tsl/display/BilateralBlurNode.js`
+- `three/addons/tsl/display/BloomNode.js`
+- `three/addons/tsl/display/ChromaticAberrationNode.js`
+- `three/addons/tsl/display/DenoiseNode.js`
+- `three/addons/tsl/display/DepthOfFieldNode.js`
+- `three/addons/tsl/display/DotScreenNode.js`
+- `three/addons/tsl/display/FXAANode.js`
+- `three/addons/tsl/display/FilmNode.js`
+- `three/addons/tsl/display/GaussianBlurNode.js`
+- `three/addons/tsl/display/Lut3DNode.js`
+- `three/addons/tsl/display/OutlineNode.js`
+- `three/addons/tsl/display/PixelationPassNode.js`
+- `three/addons/tsl/display/RGBShiftNode.js`
+- `three/addons/tsl/display/SharpenNode.js`
+- `three/addons/tsl/display/SobelOperatorNode.js`
+
 ### TSL temporal, lighting, and composition nodes
 
 The following r187 routes are unavailable in fourJS. The former routes lack the camera, textures, or frame history that their operations require.

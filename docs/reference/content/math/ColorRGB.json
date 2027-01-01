@@ -1,0 +1,69 @@
+{
+  "usage": "[red, green, blue]",
+  "definition": "`ColorRGB` is a mutable three-element tuple that holds straight (non-premultiplied) red, green and blue components, each nominally in 0 to 1.",
+  "otherImports": [
+    "import type { ColorRGB } from 'fourJS/math';",
+    "import type { ColorRGB } from '@fourjs/math';"
+  ],
+  "details": [
+    "The type is `[red: number, green: number, blue: number]`: a plain array, not a class. It exists only at compile time, so there is nothing to construct and nothing to import at run time.",
+    "It is the tuple for colors that carry no opacity, such as light colors and `StandardMaterial.emissive`. Use `ColorRGBA` when the color needs an alpha.",
+    "The range 0 to 1 is nominal. The type does not enforce it, and the transfer functions do not clamp, so a high-dynamic-range color such as `[4, 2, 1]` is a valid value.",
+    "The tuple carries no color-space tag. The code that holds the value must know whether the components are sRGB-encoded (as `parseColorRGB` returns them) or linear-light (as materials and lights take them).",
+    "In `color.ts`, the functions that produce a `ColorRGB` write into a tuple and return that same tuple. `srgbToLinearRGB`, `linearToSrgbRGB` and `hslToRGB` require `out`; `parseColorRGB` allocates a new tuple when `out` is omitted."
+  ],
+  "exampleImports": "import { parseColorRGB, srgbToLinearRGB, linearToSrgbRGB, hslToRGB, srgbToLinearRGBA } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a CSS color into a `ColorRGB`. The components are sRGB-encoded.",
+      "input": "const rgb = parseColorRGB('#ff8000');\nconsole.log(rgb);\nconsole.log(Array.isArray(rgb), rgb.length);\nassert.deepEqual(rgb, [1, 128 / 255, 0]);\nassert.equal(rgb.length, 3);",
+      "output": "[1,0.5019607843137255,0]\ntrue 3",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Convert an authored color to linear-light in a tuple that the caller owns.",
+      "input": "const linear = [0, 0, 0];\nsrgbToLinearRGB(parseColorRGB('#808080'), linear);\nconsole.log(linear.map((c) => c.toFixed(4)).join(' '));\nassert.equal(linear.map((c) => c.toFixed(4)).join(' '), '0.2159 0.2159 0.2159');",
+      "output": "0.2159 0.2159 0.2159",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Components outside 0 to 1 are valid and pass through a conversion without clamping.",
+      "input": "const emissive = [4, 2, 1];\nconst encoded = linearToSrgbRGB(emissive, [0, 0, 0]);\nconsole.log(encoded.map((c) => c.toFixed(4)).join(' '));\nassert.equal(encoded.map((c) => c.toFixed(4)).join(' '), '1.8248 1.3533 1.0000');",
+      "output": "1.8248 1.3533 1.0000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each converting function returns the `out` tuple itself, so one array can serve a whole frame.",
+      "input": "const out = [0, 0, 0];\nconsole.log(hslToRGB([0, 1, 0.5], out) === out, out);\nconsole.log(srgbToLinearRGB([0, 1, 0], out) === out, out);\nassert.equal(hslToRGB([0, 1, 0.5], out), out);\nassert.deepEqual(out, [1, 0, 0]);\nassert.equal(srgbToLinearRGB([0, 1, 0], out), out);\nassert.deepEqual(out, [0, 1, 0]);",
+      "output": "true [1,0,0]\ntrue [0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The tuple is mutable. When `source` and `out` are the same array, the conversion overwrites the authored value.",
+      "input": "const color = [0.5, 0.5, 0.5];\nsrgbToLinearRGB(color, color);\nconsole.log(color.map((c) => c.toFixed(4)).join(' '));\nassert.equal(color.map((c) => c.toFixed(4)).join(' '), '0.2140 0.2140 0.2140');",
+      "output": "0.2140 0.2140 0.2140",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `ColorRGB` has no alpha. If plain JavaScript passes one to an RGBA function, the alpha becomes `undefined`.",
+      "input": "const out = [0, 0, 0, 1];\nsrgbToLinearRGBA([1, 0, 0], out);\nconsole.log(String(out[3]));\nassert.equal(out[3], undefined);",
+      "output": "undefined",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ColorRGBA",
+    "ColorHSL",
+    "ColorSpace",
+    "parseColorRGB",
+    "srgbToLinearRGB",
+    "linearToSrgbRGB",
+    "hslToRGB"
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "usage": "beginOwnedTransformWrite()",
+  "definition": "Opens a scope for a transform write by its owner.",
+  "otherImports": [
+    "import { beginOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+    "import { beginOwnedTransformWrite } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "Each call increases the active owned-write depth.",
+    "Check the node’s authority before entering the scope.",
+    "Pair the call with `endOwnedTransformWrite()` in a `finally` block.",
+    "Inside the scope, `Transform.markDirty` skips the application-write warning. Transform writes still apply."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { endOwnedTransformWrite, isOwnedTransformWrite, runOwnedTransformWrite } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Open an owned-write scope.",
+      "input": "beginOwnedTransformWrite();\ntry {\n  assert.equal(isOwnedTransformWrite(), true);\n  console.log(isOwnedTransformWrite());\n} finally {\n  endOwnedTransformWrite();\n}",
+      "executed": true,
+      "output": "true"
+    },
+    {
+      "section": "Scope",
+      "description": "Open a scope inside a callback scope.",
+      "input": "const active = runOwnedTransformWrite(() => {\n  beginOwnedTransformWrite();\n  try {\n    assert.equal(isOwnedTransformWrite(), true);\n  } finally {\n    endOwnedTransformWrite();\n  }\n  return isOwnedTransformWrite();\n});\nassert.equal(active, true);\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(active, isOwnedTransformWrite());",
+      "executed": true,
+      "output": "true false"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Read the scope after a balanced pair.",
+      "input": "beginOwnedTransformWrite();\ntry {\n  assert.equal(isOwnedTransformWrite(), true);\n} finally {\n  endOwnedTransformWrite();\n}\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Close the scope after an exception.",
+      "input": "assert.throws(() => {\n  beginOwnedTransformWrite();\n  try {\n    throw new Error('write failed');\n  } finally {\n    endOwnedTransformWrite();\n  }\n}, /write failed/);\nassert.equal(isOwnedTransformWrite(), false);\nconsole.log(isOwnedTransformWrite());",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "endOwnedTransformWrite",
+    "isOwnedTransformWrite",
+    "runOwnedTransformWrite"
+  ]
+}

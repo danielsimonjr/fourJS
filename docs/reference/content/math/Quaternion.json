@@ -1,0 +1,42 @@
+{
+  "usage": "new Quaternion(x, y, z, w)",
+  "definition": "Stores a mutable quaternion in x, y, z, w order. A unit quaternion represents a rotation.",
+  "details": [
+    "The default components represent the identity rotation.",
+    "`setFromAxisAngle` normalizes an axis with a positive, finite squared length in the normal floating-point range and uses half the angle in radians.",
+    "`toArray` writes x, y, z, w in order.",
+    "For a positive, finite squared length in the normal floating-point range, `invert` divides the conjugate by the squared length."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the components of the identity rotation.",
+      "input": "import { Quaternion } from '@danielsimonjr/fourjs/math';\nconst identity = new Quaternion().toArray();\nassert.deepEqual(identity, [0, 0, 0, 1]);\nconsole.log(JSON.stringify(identity));",
+      "output": "[0,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Rotate the x direction by a quarter turn around the z axis.",
+      "input": "import { Quaternion, Vector3 } from '@danielsimonjr/fourjs/math';\nconst rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 10), Math.PI / 2);\nconst direction = new Vector3(1, 0, 0).applyQuaternion(rotation);\nassert.ok(Math.abs(direction.x) < 1e-12);\nassert.ok(Math.abs(direction.y - 1) < 1e-12);\nassert.equal(direction.z, 0);\nconsole.log(JSON.stringify(direction.toArray().map((component) => Math.round(component) || 0)));",
+      "output": "[0,1,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Multiply a nonzero quaternion by its inverse.",
+      "input": "import { Quaternion } from '@danielsimonjr/fourjs/math';\nconst value = new Quaternion(0, 0, 0, 2);\nconst product = value.clone().multiply(value.clone().invert()).toArray();\nassert.deepEqual(product, [0, 0, 0, 1]);\nconsole.log(JSON.stringify(product));",
+      "output": "[0,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Normalize a scaled quaternion before using it as a unit rotation.",
+      "input": "import { Quaternion } from '@danielsimonjr/fourjs/math';\nconst rotation = new Quaternion(0, 0, 3, 4);\nassert.equal(rotation.length(), 5);\nrotation.normalize();\nconst length = rotation.length();\nassert.ok(Math.abs(length - 1) < 1e-12);\nconsole.log(length.toFixed(6));",
+      "output": "1.000000",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Euler", "Matrix4", "Vector3", "setQuaternionFromProperEuler"]
+}

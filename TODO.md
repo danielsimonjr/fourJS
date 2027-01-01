@@ -66,6 +66,23 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [ ] Implement and verify the [unavailable TSL post-processing display nodes](docs/R187-PARITY-STATUS.md#tsl-post-processing-display-nodes).
+  - `three/addons/tsl/display/AfterImageNode.js`
+  - `three/addons/tsl/display/BilateralBlurNode.js`
+  - `three/addons/tsl/display/BloomNode.js`
+  - `three/addons/tsl/display/ChromaticAberrationNode.js`
+  - `three/addons/tsl/display/DenoiseNode.js`
+  - `three/addons/tsl/display/DepthOfFieldNode.js`
+  - `three/addons/tsl/display/DotScreenNode.js`
+  - `three/addons/tsl/display/FXAANode.js`
+  - `three/addons/tsl/display/FilmNode.js`
+  - `three/addons/tsl/display/GaussianBlurNode.js`
+  - `three/addons/tsl/display/Lut3DNode.js`
+  - `three/addons/tsl/display/OutlineNode.js`
+  - `three/addons/tsl/display/PixelationPassNode.js`
+  - `three/addons/tsl/display/RGBShiftNode.js`
+  - `three/addons/tsl/display/SharpenNode.js`
+  - `three/addons/tsl/display/SobelOperatorNode.js`
 - [ ] Implement and verify the [unavailable TSL temporal, lighting, and composition nodes](docs/R187-PARITY-STATUS.md#tsl-temporal-lighting-and-composition-nodes).
   - `three/addons/tsl/display/AnaglyphPassNode.js`
   - `three/addons/tsl/display/FSR1Node.js`

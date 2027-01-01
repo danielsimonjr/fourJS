@@ -1,0 +1,46 @@
+{
+  "usage": "ConnectedTopology",
+  "definition": "`ConnectedTopology` is the union of the four connected primitive topologies accepted by `expandDrawIndices`: `\"line-loop\"`, `\"line-strip\"`, `\"triangle-strip\"`, and `\"triangle-fan\"`.",
+  "otherImports": [
+    "import type { ConnectedTopology } from '@danielsimonjr/fourjs/core';",
+    "import type { ConnectedTopology } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`\"line-strip\"`: expands `N` vertices (`N >= 2`) into `N - 1` independent line segments (`2 * (N - 1)` indices).",
+    "`\"line-loop\"`: expands `N` vertices (`N >= 2`) into `N` line segments (`2 * N` indices), closing the last vertex back to the first.",
+    "`\"triangle-strip\"`: expands `N` vertices (`N >= 3`) into `N - 2` independent triangles (`3 * (N - 2)` indices), swapping the first two vertices on odd triangles to preserve consistent winding.",
+    "`\"triangle-fan\"`: expands `N` vertices (`N >= 3`) into `N - 2` independent triangles (`3 * (N - 2)` indices) sharing vertex `0` (or `source[0]`)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { expandDrawIndices } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Expand a 4-vertex stream using each `ConnectedTopology` mode.",
+      "input": "const modes = ['line-strip', 'line-loop', 'triangle-strip', 'triangle-fan'];\nconst out = Object.fromEntries(modes.map((m) => [m, Array.from(expandDrawIndices(m, 4))]));\nassert.deepEqual(out['line-strip'], [0, 1, 1, 2, 2, 3]);\nassert.deepEqual(out['line-loop'], [0, 1, 1, 2, 2, 3, 3, 0]);\nassert.deepEqual(out['triangle-strip'], [0, 1, 2, 2, 1, 3]);\nassert.deepEqual(out['triangle-fan'], [0, 1, 2, 0, 2, 3]);\nconsole.log(out);",
+      "output": "{\"line-strip\":[0,1,1,2,2,3],\"line-loop\":[0,1,1,2,2,3,3,0],\"triangle-strip\":[0,1,2,2,1,3],\"triangle-fan\":[0,1,2,0,2,3]}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check output index counts for `N = 5` across all four connected topologies.",
+      "input": "const counts = {\n  'line-strip': expandDrawIndices('line-strip', 5).length,\n  'line-loop': expandDrawIndices('line-loop', 5).length,\n  'triangle-strip': expandDrawIndices('triangle-strip', 5).length,\n  'triangle-fan': expandDrawIndices('triangle-fan', 5).length\n};\nassert.deepEqual(counts, { 'line-strip': 8, 'line-loop': 10, 'triangle-strip': 9, 'triangle-fan': 9 });\nconsole.log(counts);",
+      "output": "{\"line-strip\":8,\"line-loop\":10,\"triangle-strip\":9,\"triangle-fan\":9}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every topology expands an indexed `source` buffer without duplicating vertex attributes.",
+      "input": "const src = [10, 20, 30, 40];\nconst fan = Array.from(expandDrawIndices('triangle-fan', 50, src));\nconst strip = Array.from(expandDrawIndices('triangle-strip', 50, src));\nconst lineStrip = Array.from(expandDrawIndices('line-strip', 50, src));\nconst lineLoop = Array.from(expandDrawIndices('line-loop', 50, src));\nassert.deepEqual(fan, [10, 20, 30, 10, 30, 40]);\nassert.deepEqual(strip, [10, 20, 30, 30, 20, 40]);\nassert.deepEqual(lineStrip, [10, 20, 20, 30, 30, 40]);\nassert.deepEqual(lineLoop, [10, 20, 20, 30, 30, 40, 40, 10]);\nconsole.log(fan, strip, lineStrip, lineLoop);",
+      "output": "[10,20,30,10,30,40] [10,20,30,30,20,40] [10,20,20,30,30,40] [10,20,20,30,30,40,40,10]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Passing any topology name outside the four `ConnectedTopology` strings throws `RangeError`.",
+      "input": "let errName = '';\ntry {\n  expandDrawIndices('triangle-list', 3);\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'RangeError');\nconsole.log(errName);",
+      "output": "RangeError",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["expandDrawIndices"]
+}
