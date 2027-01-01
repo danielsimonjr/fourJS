@@ -1,97 +1,113 @@
-import { radixSort } from "@fourjs/core";
+import { BufferAttribute } from "../../attributes.js";
 
 /** Configuration for {@link CountingSort}. */
 export interface CountingSortOptions {
-  readonly count?: number;
+  /** Number of bins. Default `4096`. */
   readonly binCount?: number;
-  readonly descending?: boolean;
+  /** Stored for r187 compatibility; the CPU sort does not use it. Default `256`. */
+  readonly workgroupSize?: number;
 }
 
-/** Callback mapping an input item value and index to a non-negative integer bin. */
-export type BinExtractor = (value: number, index: number) => number;
+/** Maps an element index to an integer bin in `[0, binCount)`. */
+export type CountingSortBinFunction = (index: number) => number;
+
+function requireCount(name: string, value: number, minimum: number): number {
+  if (!Number.isSafeInteger(value) || value < minimum) {
+    throw new RangeError(
+      `CountingSort: ${name} must be an integer of at least ${minimum}.`,
+    );
+  }
+  return value;
+}
+
+function unsupported(member: string): never {
+  throw new Error(
+    `CountingSort.${member} needs TSL storage buffers and compute passes, which the compatibility layer does not provide. Use computeCPU() and orderAttribute.`,
+  );
+}
 
 /**
- * Stable linear-time counting and radix index sorter backed by native
- * `@fourjs/core` {@link radixSort}.
+ * Stable counting sort of element indices by bin, with the r187 CPU contract.
+ *
+ * {@link CountingSort.computeCPU} writes the sorted order to
+ * {@link CountingSort.orderAttribute}. The members that need TSL storage
+ * buffers or a compute pass throw.
  */
 export class CountingSort {
-  count: number;
-  binCount: number;
-  descending: boolean;
-  #binNode: BinExtractor | null = null;
-  #webglBuffersEnabled = false;
+  /** Number of elements to sort. */
+  readonly count: number;
+  /** Number of bins. */
+  readonly binCount: number;
+  /** Requested compute workgroup size. */
+  readonly workgroupSize: number;
+  /** Sorted order: a permutation of `[0, count)`, initially the identity. */
+  readonly orderAttribute: BufferAttribute<Uint32Array>;
+  readonly #bins: Uint32Array;
+  readonly #offsets: Uint32Array;
 
-  constructor(options: CountingSortOptions = {}) {
-    this.count = options.count ?? 0;
-    this.binCount = options.binCount ?? 256;
-    this.descending = options.descending ?? false;
+  constructor(
+    count: number,
+    { binCount = 4096, workgroupSize = 256 }: CountingSortOptions = {},
+  ) {
+    this.count = requireCount("count", count, 0);
+    this.binCount = requireCount("binCount", binCount, 1);
+    this.workgroupSize = requireCount("workgroupSize", workgroupSize, 1);
+    this.orderAttribute = new BufferAttribute(
+      Uint32Array.from({ length: count }, (_, index) => index),
+      1,
+    );
+    this.#bins = new Uint32Array(count);
+    this.#offsets = new Uint32Array(binCount);
   }
 
-  /** Whether WebGL-compatible buffer staging is enabled. */
-  get webglBuffersEnabled(): boolean {
-    return this.#webglBuffersEnabled;
-  }
-
-  /** Configures a custom bin mapping function applied to each key before sorting. */
-  setBinNode(binFn: BinExtractor | null): this {
-    this.#binNode = binFn;
-    return this;
-  }
-
-  /** Toggles WebGL buffer compatibility mode for downstream consumers. */
-  enableWebGLBuffers(enabled = true): this {
-    this.#webglBuffersEnabled = Boolean(enabled);
-    return this;
+  /** Unsupported TSL storage node of the sorted order. Throws. */
+  get orderRead(): never {
+    return unsupported("orderRead");
   }
 
   /**
-   * Computes a stable sorted index permutation on CPU using prefix-sum histogram
-   * bins (or native `@fourjs/core` radix sort when keys exceed `binCount`).
+   * Sorts on the CPU and marks {@link CountingSort.orderAttribute} for upload.
+   * An invalid bin throws a `RangeError` and keeps the previous order.
    */
-  computeCPU(keys: ArrayLike<number>, out?: Uint32Array): Uint32Array {
-    const n = keys.length;
-    const indices = out && out.length >= n ? out : new Uint32Array(n);
-    if (n === 0) return indices;
-    const bins = new Uint32Array(n);
-    let maxBin = 0;
-    for (let i = 0; i < n; i++) {
-      const raw = this.#binNode ? this.#binNode(keys[i], i) : keys[i];
-      const b = raw > 0 ? Math.floor(raw) >>> 0 : 0;
-      bins[i] = b;
-      if (b > maxBin) maxBin = b;
-    }
-    if (maxBin < Math.max(1, this.binCount) && maxBin <= 65536) {
-      const hist = new Uint32Array(maxBin + 1);
-      for (let i = 0; i < n; i++) hist[bins[i]]++;
-      let offset = 0;
-      if (this.descending) {
-        for (let b = maxBin; b >= 0; b--) {
-          const c = hist[b];
-          hist[b] = offset;
-          offset += c;
-        }
-      } else {
-        for (let b = 0; b <= maxBin; b++) {
-          const c = hist[b];
-          hist[b] = offset;
-          offset += c;
-        }
+  computeCPU(binFn: CountingSortBinFunction): void {
+    const { binCount, count } = this;
+    const bins = this.#bins;
+    const offsets = this.#offsets.fill(0);
+    for (let index = 0; index < count; index++) {
+      const bin = binFn(index);
+      if (!Number.isInteger(bin) || bin < 0 || bin >= binCount) {
+        throw new RangeError(
+          `CountingSort: bin ${bin} of element ${index} is not an integer in [0, ${binCount}).`,
+        );
       }
-      for (let i = 0; i < n; i++) {
-        indices[hist[bins[i]]++] = i;
-      }
-      return indices;
+      bins[index] = bin;
+      offsets[bin]++;
     }
-    for (let i = 0; i < n; i++) indices[i] = i;
-    radixSort(indices, {
-      descending: this.descending,
-      key: (idx: number) => bins[idx],
-    });
-    return indices;
+    let start = 0;
+    for (let bin = 0; bin < binCount; bin++) {
+      const size = offsets[bin];
+      offsets[bin] = start;
+      start += size;
+    }
+    const order = this.orderAttribute.array;
+    for (let index = 0; index < count; index++) {
+      order[offsets[bins[index]]++] = index;
+    }
+    this.orderAttribute.needsUpdate = true;
   }
 
-  /** Runs the sort and returns the sorted index permutation. */
-  compute(keys: ArrayLike<number>, out?: Uint32Array): Uint32Array {
-    return this.computeCPU(keys, out);
+  /** Unsupported TSL bin expression. Throws. */
+  setBinNode(_binNode: unknown): never {
+    return unsupported("setBinNode()");
+  }
+
+  /** Unsupported GPU sort. Throws. */
+  compute(_renderer: unknown): never {
+    return unsupported("compute()");
+  }
+
+  /** Unsupported WebGL storage buffer path. Throws. */
+  enableWebGLBuffers(): never {
+    return unsupported("enableWebGLBuffers()");
   }
 }

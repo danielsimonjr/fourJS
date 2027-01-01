@@ -10,7 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-31 — **Compat lighting, VXGI, GPGPU sorting & meshlet pipelines:** Added 12 native-backed `three/addons/*` routes (`lighting/{ClusteredLighting,DynamicLighting,LightMapper,vxgi/*}`, `gpgpu/{BitonicSort,CountingSort}`, `pipelines/{MeshletDrawingPipeline,VisibilityBufferDrawingPipeline}`) over `@fourjs/render` (`assignClusteredLights`, `packStandardLightClusters`, `LightMapper`, `VoxelConeTracer`), `@fourjs/geometry` (`buildMeshletLODs`), `@fourjs/core` (`radixSort`), and `fourJS` (`createSceneVoxelVolume`, `collectVoxelSceneTriangles`, `voxelSolidInterior`, `MeshletDraw`).
+- 2026-12-31 — **Compat `CountingSort` only:** `three/addons/gpgpu/CountingSort.js` implements the r187 CPU contract. The r187 `lighting/{ClusteredLighting,DynamicLighting,LightMapper,vxgi/*}`, `gpgpu/BitonicSort` and `pipelines/*` add-ons have no route: they attach to `renderer.lighting`, `renderer.compute` or TSL storage and scene nodes, which the compat renderer does not have. Use the native `@fourjs/render`, `@fourjs/render-webgpu` and `fourJS` features. Add a route only with the renderer hook behind it.
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-09 — **#1411c plan (rich spans), revised after challenge:** r187

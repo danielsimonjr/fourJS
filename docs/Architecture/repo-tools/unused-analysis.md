@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 213
+- **Potentially unused exports**: 195
   - **Unreferenced anywhere**: 12
-  - **Referenced in their own module**: 201
+  - **Referenced in their own module**: 183
   - **Not classified**: 0
 
 ## Caveats
@@ -128,19 +128,9 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/csm/CSM.ts`: `CSMParameters`, `CSMSplitMode`
 - `packages/fourjs/src/compat/addons/csm/CSMFrustum.ts`: `CSMFrustumParameters`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
-- `packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts`: `BitonicPair`, `BitonicSortOptions`, `SortableKeyBuffer`, `SortableValueBuffer`
-- `packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts`: `BinExtractor`, `CountingSortOptions`
-- `packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts`: `ClusteredLightNode`, `ClusteredLightingOptions`
-- `packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts`: `DynamicLightsState`
-- `packages/fourjs/src/compat/addons/lighting/LightMapper.ts`: `CompatLightMapperOptions`
-- `packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts`: `VXGIGatherOptions`, `VXGIGatherResult`
-- `packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts`: `VXGIIrradianceHandle`, `VXGIIrradianceOptions`
-- `packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts`: `VXGINodeOptions`
-- `packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts`: `CollectedSceneTriangles`
+- `packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts`: `CountingSortBinFunction`, `CountingSortOptions`
 - `packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts`: `CubeFaceImage`, `CubePixelReader`, `CubeRenderTargetLike`, `CubeTextureLike`
 - `packages/fourjs/src/compat/addons/misc/ConvexObjectBreaker.ts`: `BreakableMesh`, `CutByPlaneOutput`
-- `packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts`: `CachedMeshletAttributes`, `MeshletOcclusionState`, `PulledMeshletContext`
-- `packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts`: `VisibilityBufferView`
 - `packages/fourjs/src/compat/addons/renderers/Projector.ts`: `ProjectedRenderData`
 - `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts`: `SvgElementLike`
 - `packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts`: `GLSLToken`

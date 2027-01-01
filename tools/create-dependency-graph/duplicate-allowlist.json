@@ -971,14 +971,6 @@
         "packages/input/src/transform-controls.ts"
       ],
       "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
-    },
-    {
-      "names": ["LightMapper"],
-      "filesGlob": [
-        "packages/fourjs/src/compat/addons/lighting/LightMapper.ts",
-        "packages/render/src/light-mapper.ts"
-      ],
-      "reason": "The r187 add-on accepts compat Object3D meshes and lights and wraps the native @fourjs/render LightMapper atlas baker."
     }
   ]
 }

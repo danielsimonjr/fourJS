@@ -57,41 +57,7 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { ARButton } from "three/addons/webxr/ARButton.js";
 import { XRButton } from "three/addons/webxr/XRButton.js";
 import { createText } from "three/addons/webxr/Text2D.js";
-import { ClusteredLighting } from "three/addons/lighting/ClusteredLighting.js";
-import DynamicLightingDefault, {
-  DynamicLighting,
-} from "three/addons/lighting/DynamicLighting.js";
-import { LightMapper } from "three/addons/lighting/LightMapper.js";
-import {
-  createConeTracer,
-  gather,
-  intersectVolume,
-  sampleDirectional,
-} from "three/addons/lighting/vxgi/VXGIConeTracer.js";
-import { vxgiIrradiance } from "three/addons/lighting/vxgi/VXGIIrradiance.js";
-import VXGINode, { vxgi } from "three/addons/lighting/vxgi/VXGINode.js";
-import {
-  TRIANGLE_STRIDE,
-  collectSceneTriangles,
-  computeSceneBounds,
-  computeSolidVoxels,
-} from "three/addons/lighting/vxgi/VXGISceneCollector.js";
-import { VXGIVolume } from "three/addons/lighting/vxgi/VXGIVolume.js";
-import {
-  BitonicSort,
-  getBitonicDisperseIndices,
-  getBitonicFlipIndices,
-} from "three/addons/gpgpu/BitonicSort.js";
 import { CountingSort } from "three/addons/gpgpu/CountingSort.js";
-import {
-  MeshletBatch,
-  MeshletDrawingPipeline,
-  cacheAttributes,
-  createDebugMaterial,
-  createDrawMaterial,
-  createOcclusion,
-} from "three/addons/pipelines/MeshletDrawingPipeline.js";
-import { VisibilityBufferDrawingPipeline } from "three/addons/pipelines/VisibilityBufferDrawingPipeline.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -220,44 +186,8 @@ export function verifyWebxrSvgSplats() {
   };
 }
 
-export function checkLightingVxgiGpgpuPipelines() {
-  const scene = new Scene();
-  const clustered = new ClusteredLighting();
-  const dynamic = new DynamicLighting();
-  const mapper = new LightMapper(16);
-  const volume = new VXGIVolume({ resolution: 8 });
-  const node = vxgi(scene, { resolution: 8 });
-  const bitonic = new BitonicSort(new Float32Array([2, 1]));
-  const counting = new CountingSort({ count: 2, binCount: 4 });
-  const meshlet = new MeshletDrawingPipeline();
-  const visibility = new VisibilityBufferDrawingPipeline();
-  return {
-    clustered,
-    dynamic,
-    DynamicLightingDefault,
-    mapper,
-    volume,
-    node,
-    VXGINode,
-    TRIANGLE_STRIDE,
-    collectSceneTriangles,
-    computeSceneBounds,
-    computeSolidVoxels,
-    createConeTracer,
-    gather,
-    intersectVolume,
-    sampleDirectional,
-    vxgiIrradiance,
-    bitonic,
-    getBitonicDisperseIndices,
-    getBitonicFlipIndices,
-    counting,
-    meshlet,
-    MeshletBatch,
-    cacheAttributes,
-    createDebugMaterial,
-    createDrawMaterial,
-    createOcclusion,
-    visibility,
-  };
+export function checkCountingSort(): ArrayLike<number> {
+  const sort = new CountingSort(2, { binCount: 4, workgroupSize: 64 });
+  sort.computeCPU((index) => 1 - index);
+  return sort.orderAttribute.array;
 }

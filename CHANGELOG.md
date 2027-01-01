@@ -8,9 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-### 2026-12-31 — Lighting, VXGI, GPGPU sorting and meshlet pipelines compatibility add-ons
+### 2026-12-31 — CountingSort compatibility add-on
 
-- Add 12 native-backed `three/addons/*` routes: `lighting/{ClusteredLighting,DynamicLighting,LightMapper}`, `lighting/vxgi/{VXGIConeTracer,VXGIIrradiance,VXGINode,VXGISceneCollector,VXGIVolume}`, `gpgpu/{BitonicSort,CountingSort}`, and `pipelines/{MeshletDrawingPipeline,VisibilityBufferDrawingPipeline}` backed by `@fourjs/render`, `@fourjs/geometry`, `@fourjs/core`, and `fourJS` voxel/meshlet pipelines.
+- Add `three/addons/gpgpu/CountingSort.js` with the r187 constructor, `computeCPU(binFn)` and `orderAttribute`. An invalid bin throws and keeps the previous order. The members that need TSL storage buffers or a compute pass throw.
+- The compatibility guide lists the r187 lighting, VXGI, `BitonicSort` and drawing pipeline add-ons as unavailable and names the native replacements.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

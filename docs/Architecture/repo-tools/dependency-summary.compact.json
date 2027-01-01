@@ -2,19 +2,19 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4479,
-    "e": 14775,
+    "f": 4468,
+    "e": 14730,
     "re": 5335
   },
   "s": {
-    "loc": 1162290,
-    "cls": 885,
-    "int": 2035,
-    "fn": 3782,
+    "loc": 1160618,
+    "cls": 877,
+    "int": 2016,
+    "fn": 3767,
     "tg": 78,
     "en": 25,
-    "co": 2090,
-    "toi": 2246
+    "co": 2089,
+    "toi": 2229
   },
   "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 88,
+      "f": 77,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -366,17 +366,17 @@
         "CSMFrustum",
         "CSMHelper",
         "GLTFExporter",
-        "getBitonicFlipIndices",
-        "getBitonicDisperseIndices",
-        "BitonicSort",
         "CountingSort",
-        "ClusteredLighting",
-        "DynamicLighting",
-        "LightMapper",
-        "createConeTracer",
-        "intersectVolume",
-        "sampleDirectional",
-        "gather"
+        "LightProbeGenerator",
+        "GLTF",
+        "GLTFLoader",
+        "PLYLoader",
+        "STLLoader",
+        "TTFLoader",
+        "XYZLoader",
+        "geometryWithRgb",
+        "convertGltf",
+        "gltfExtras"
       ],
       "cls": [
         "MapControls",
@@ -388,12 +388,7 @@
         "CSMFrustum",
         "CSMHelper",
         "GLTFExporter",
-        "BitonicSort",
         "CountingSort",
-        "ClusteredLighting",
-        "DynamicLighting",
-        "LightMapper",
-        "VXGIVolume",
         "LightProbeGenerator",
         "GLTFLoader",
         "PLYLoader",
@@ -404,9 +399,6 @@
         "SimplexNoise",
         "ConvexObjectBreaker",
         "GaussianSplat",
-        "MeshletBatch",
-        "MeshletDrawingPipeline",
-        "VisibilityBufferDrawingPipeline",
         "RenderableObject",
         "RenderableFace",
         "RenderableVertex",
@@ -590,11 +582,11 @@
         "GLTFExporterOptions",
         "GLTFWriter",
         "GLTFExporterPlugin",
-        "BitonicPair",
-        "BitonicSortOptions",
         "CountingSortOptions",
-        "ClusteredLightNode",
-        "ClusteredLightingOptions"
+        "CubeFaceImage",
+        "CubeTextureLike",
+        "CubePixelReader",
+        "CubeRenderTargetLike"
       ]
     },
     "packages/fourjs/exports": {

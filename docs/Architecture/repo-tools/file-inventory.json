@@ -1,8 +1,8 @@
 {
-  "totalFiles": 4479,
+  "totalFiles": 4468,
   "byDisposition": {
     "reachable": 1426,
-    "build-entry": 121,
+    "build-entry": 110,
     "test-only": 4,
     "orphan": 12,
     "test": 2632,
@@ -16,7 +16,7 @@
     "examples": 155,
     "config": 22,
     "tests": 2632,
-    "src": 1563,
+    "src": 1552,
     "tools": 74
   },
   "byPackage": {
@@ -25,7 +25,7 @@
     "@fourjs/assets": 391,
     "@fourjs/core": 48,
     "@fourjs/diagnostics": 33,
-    "fourJS": 736,
+    "fourJS": 725,
     "@fourjs/geometry": 260,
     "@fourjs/input": 57,
     "@fourjs/materials": 207,
@@ -5707,74 +5707,11 @@
       "loc": 319
     },
     {
-      "file": "packages/fourjs/src/compat/addons/gpgpu/BitonicSort.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 124
-    },
-    {
       "file": "packages/fourjs/src/compat/addons/gpgpu/CountingSort.ts",
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 97
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/ClusteredLighting.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 111
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/DynamicLighting.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 39
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/LightMapper.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 122
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIConeTracer.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 128
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIIrradiance.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 56
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGINode.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 132
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGISceneCollector.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 88
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/lighting/vxgi/VXGIVolume.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 109
+      "loc": 113
     },
     {
       "file": "packages/fourjs/src/compat/addons/lights/LightProbeGenerator.ts",
@@ -5866,20 +5803,6 @@
       "area": "src",
       "disposition": "build-entry",
       "loc": 133
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/pipelines/MeshletDrawingPipeline.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 364
-    },
-    {
-      "file": "packages/fourjs/src/compat/addons/pipelines/VisibilityBufferDrawingPipeline.ts",
-      "package": "fourJS",
-      "area": "src",
-      "disposition": "build-entry",
-      "loc": 69
     },
     {
       "file": "packages/fourjs/src/compat/addons/renderers/Projector.ts",
@@ -6019,7 +5942,7 @@
       "package": "fourJS",
       "area": "src",
       "disposition": "build-entry",
-      "loc": 101
+      "loc": 80
     },
     {
       "file": "packages/fourjs/src/compat/animation.ts",
@@ -8311,6 +8234,13 @@
       "loc": 58
     },
     {
+      "file": "packages/fourjs/tests/compat-counting-sort.test.mjs",
+      "package": "fourJS",
+      "area": "tests",
+      "disposition": "test",
+      "loc": 76
+    },
+    {
       "file": "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs",
       "package": "fourJS",
       "area": "tests",
@@ -8386,13 +8316,6 @@
       "area": "tests",
       "disposition": "test",
       "loc": 176
-    },
-    {
-      "file": "packages/fourjs/tests/compat-lighting-vxgi-gpgpu-pipelines.test.mjs",
-      "package": "fourJS",
-      "area": "tests",
-      "disposition": "test",
-      "loc": 401
     },
     {
       "file": "packages/fourjs/tests/compat-lights.test.mjs",
