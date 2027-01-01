@@ -332,6 +332,34 @@ describe("SplitPane", () => {
 });
 
 describe("scene-authoring widget edge cases", () => {
+  it("accumulates small scrub deltas and resets them after an external edit", () => {
+    const vector = new VectorInput({
+      value: [0, 0],
+      step: 1,
+      scrubSensitivity: 0.1,
+    });
+    for (let i = 0; i < 10; i++) vector.scrubComponent(0, 1);
+    expect(vector.value).toEqual([1, 0]);
+
+    vector.scrubComponent(0, 4);
+    vector.setComponent(0, 1);
+    vector.scrubComponent(0, 2);
+    expect(vector.value).toEqual([1, 0]);
+  });
+
+  it.each([0, Number.NEGATIVE_INFINITY])(
+    "keeps an aligned decimal component at the upper bound with minimum %s",
+    (min) => {
+      const vector = new VectorInput({
+        value: [0.3],
+        min,
+        max: 0.3,
+        step: 0.1,
+      });
+      expect(vector.value).toEqual([0.3]);
+    },
+  );
+
   it("keeps snapped and linked vector values inside the bounds", () => {
     expect(new VectorInput({ value: [10], max: 0.8, step: 1 }).value).toEqual([
       0,
@@ -422,6 +450,30 @@ describe("scene-authoring widget edge cases", () => {
     expect(interior.points[1].x).toBe(5);
   });
 
+  it("keeps the point and change event unchanged when a move is invalid", () => {
+    const curve = new CurveEditorWidget({
+      points: [0, 0.5, 1].map((x) => ({ x, y: x })),
+    });
+    const previous = curve.points;
+    const onChange = vi.fn();
+    curve.on("uivaluechange", onChange);
+
+    expect(() => curve.movePoint(1, 0.75, Number.NaN)).toThrow(RangeError);
+    expect(curve.points).toEqual(previous);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("interpolates across the full span of a short segment", () => {
+    const curve = new CurveEditorWidget({
+      domainX: [0, 1e-13],
+      points: [
+        { x: 0, y: 0 },
+        { x: 1e-13, y: 1 },
+      ],
+    });
+    expect(curve.evaluate(5e-14)).toBe(0.5);
+  });
+
   it("changes a step segment at its key", () => {
     const curve = new CurveEditorWidget({
       points: [
@@ -479,6 +531,17 @@ describe("scene-authoring widget edge cases", () => {
     expect(kbSplit.ratio).toBeCloseTo(0.1, 6);
   });
 
+  it("uses the measured divider position for accessibility and keyboard movement", () => {
+    const split = new SplitPane({ ratio: 0, minFirst: 100, gutterSize: 0 });
+    split.setMeasuredSize(1000, 10);
+    expect(split.computePanes(1000, 10).first.width).toBe(100);
+    expect(split.accessibilityValue.now).toBe(10);
+
+    pressKey(split, "ArrowRight");
+    expect(split.computePanes(1000, 10).first.width).toBe(120);
+    expect(split.accessibilityValue.now).toBe(12);
+  });
+
   it("reports the divider position to assistive technology", () => {
     const split = new SplitPane({ ratio: 0.3 });
     expect(split.accessibilityValue).toEqual({
@@ -533,7 +596,7 @@ describe("scene-authoring widget edge cases", () => {
         this.notifyContentChange();
       }
     }
-    const split = new SplitPane({ ratio: 0.25 });
+    const split = new SplitPane({ ratio: 0.25, minFirst: 100, gutterSize: 0 });
     const list = new Rows({ focusable: true, role: "listbox" });
     const mirror = installAccessibilityMirror([split, list], {
       document: {
@@ -545,6 +608,8 @@ describe("scene-authoring widget edge cases", () => {
     const divider = mirror.elementFor(split) as Element;
     expect(divider.attributes.get("aria-valuenow")).toBe("25");
     expect(divider.attributes.get("aria-orientation")).toBe("vertical");
+    split.setMeasuredSize(200, 10);
+    expect(divider.attributes.get("aria-valuenow")).toBe("50");
 
     const box = mirror.elementFor(list) as Element;
     const labels = () =>

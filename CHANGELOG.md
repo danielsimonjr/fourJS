@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add tree-shakeable `VectorInput` (multi-component tuple editor with linked uniform scaling, pointer scrub, and keyboard navigation), `CurveEditorWidget` (2D linear/step/cubic Hermite curve authoring and sampling), and `SplitPane` (resizable horizontal/vertical 2-pane splitter with min-size clamping and pane collapsing) to `@fourjs/ui`.
 - The accessibility mirror projects the position and axis of a `SplitPane` divider. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
+- Accumulate small vector scrub deltas and preserve aligned decimal bounds. Keep curve points intact after an invalid move and interpolate short segments. Use the visible split divider position for keyboard movement and accessibility.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

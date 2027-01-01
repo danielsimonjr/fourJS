@@ -44,24 +44,9 @@ export interface VectorInputOptions extends UIWidgetOptions {
 
 const DEFAULT_COMPONENT_LABELS = ["X", "Y", "Z", "W"] as const;
 
-function clampSnapComponent(
-  next: number,
-  min: number,
-  max: number,
-  step: number,
-): number {
-  if (Number.isFinite(min) && Number.isFinite(max)) {
-    return resolveValue(next, min, max, step);
-  }
-  let resolved = next;
-  if (resolved < min) resolved = min;
-  if (resolved > max) resolved = max;
-  if (step > 0) {
-    const anchor = Number.isFinite(min) ? min : 0;
-    resolved = anchor + Math.round((resolved - anchor) / step) * step;
-    if (resolved > max) resolved -= step;
-  }
-  return resolved;
+interface VectorScrub {
+  index: number;
+  position: number;
 }
 
 /**
@@ -80,6 +65,7 @@ export class VectorInput extends UIWidget {
   readonly #initial: readonly number[];
   #values: number[];
   #activeIndex = 0;
+  #scrub: VectorScrub | undefined;
 
   constructor(options: VectorInputOptions = {}) {
     super({ focusable: true, role: "group", ...options });
@@ -127,12 +113,7 @@ export class VectorInput extends UIWidget {
     this.scrubSensitivity = scrubSensitivity;
     this.linked = options.linked ?? false;
     this.#values = raw.map((v) =>
-      clampSnapComponent(
-        requireFinite("VectorInput", "value", v),
-        min,
-        max,
-        step,
-      ),
+      resolveValue(requireFinite("VectorInput", "value", v), min, max, step),
     );
     this.#initial = [...this.#values];
 
@@ -169,7 +150,7 @@ export class VectorInput extends UIWidget {
       throw new RangeError("VectorInput: tuple length mismatch.");
     }
     const resolved = next.map((v) =>
-      clampSnapComponent(
+      resolveValue(
         requireFinite("VectorInput", "value", v),
         this.min,
         this.max,
@@ -188,11 +169,16 @@ export class VectorInput extends UIWidget {
     this.#setComponent(index, nextValue, this.step);
   }
 
-  #setComponent(index: number, nextValue: number, step: number): void {
+  #setComponent(
+    index: number,
+    nextValue: number,
+    step: number,
+    scrubbing = false,
+  ): void {
     if (!Number.isInteger(index) || index < 0 || index >= this.#values.length) {
       throw new RangeError("VectorInput: component index out of range.");
     }
-    const target = clampSnapComponent(
+    const target = resolveValue(
       requireFinite("VectorInput", "value", nextValue),
       this.min,
       this.max,
@@ -210,7 +196,7 @@ export class VectorInput extends UIWidget {
           factor = clampRange(factor, Math.min(a, b), Math.max(a, b));
         }
         for (let i = 0; i < updated.length; i++) {
-          updated[i] = clampSnapComponent(
+          updated[i] = resolveValue(
             this.#values[i] * factor,
             this.min,
             this.max,
@@ -223,7 +209,18 @@ export class VectorInput extends UIWidget {
     } else {
       updated[index] = target;
     }
-    this.#commit(updated);
+    this.#commit(
+      updated,
+      scrubbing
+        ? {
+            index,
+            position:
+              updated[index] === target
+                ? clampRange(nextValue, this.min, this.max)
+                : updated[index],
+          }
+        : undefined,
+    );
   }
 
   /** Scrubs a component by a pointer delta in logical pixels. */
@@ -231,9 +228,13 @@ export class VectorInput extends UIWidget {
     requireFinite("VectorInput", "deltaPixels", deltaPixels);
     if (this.disabled || !this.enabled || this.disposed) return;
     const unitStep = this.step > 0 ? this.step : 0.1;
-    this.setComponent(
+    const position =
+      this.#scrub?.index === index ? this.#scrub.position : this.#values[index];
+    this.#setComponent(
       index,
-      this.#values[index] + deltaPixels * unitStep * this.scrubSensitivity,
+      position + deltaPixels * unitStep * this.scrubSensitivity,
+      this.step,
+      true,
     );
   }
 
@@ -242,7 +243,8 @@ export class VectorInput extends UIWidget {
     this.#commit([...this.#initial]);
   }
 
-  #commit(next: number[]): void {
+  #commit(next: number[], scrub?: VectorScrub): void {
+    this.#scrub = scrub;
     let changedIndex = -1;
     for (let i = 0; i < next.length; i++) {
       if (next[i] !== this.#values[i]) {
@@ -501,6 +503,11 @@ export class CurveEditorWidget extends UIWidget {
     if (!Number.isInteger(index) || index < 0 || index >= this.#points.length) {
       throw new RangeError("CurveEditorWidget: point index out of range.");
     }
+    const nextY = clampRange(
+      requireFinite("CurveEditorWidget", "y", y),
+      this.domainY[0],
+      this.domainY[1],
+    );
     const pt = this.#points[index];
     if (index === 0) {
       pt.x = this.domainX[0];
@@ -519,11 +526,7 @@ export class CurveEditorWidget extends UIWidget {
         after - gap,
       );
     }
-    pt.y = clampRange(
-      requireFinite("CurveEditorWidget", "y", y),
-      this.domainY[0],
-      this.domainY[1],
-    );
+    pt.y = nextY;
     this.#emitChange();
   }
 
@@ -548,7 +551,8 @@ export class CurveEditorWidget extends UIWidget {
     const a = pts[i];
     const b = pts[i + 1];
     if (a.mode === "step") return a.y;
-    const dx = Math.max(1e-12, b.x - a.x);
+    const dx = b.x - a.x;
+    if (dx === 0) return b.y;
     const t = (x - a.x) / dx;
     if (a.mode === "linear") {
       return a.y + (b.y - a.y) * t;
@@ -748,20 +752,60 @@ export class SplitPane extends UIWidget {
 
   /** The size of the first pane in percent, and the axis of the divider line. */
   override get accessibilityValue(): WidgetAccessibilityValue {
-    const ratio =
-      this.#collapsed === "first"
-        ? 0
-        : this.#collapsed === "second"
-          ? 1
-          : this.#ratio;
     return {
       min: 0,
       max: 100,
-      now: Math.round(ratio * 100),
+      now: this.#dividerPercent(),
       // A left/right split has a vertical divider.
       orientation:
         this.orientation === "horizontal" ? "vertical" : "horizontal",
     };
+  }
+
+  /** Updates the divider announcement when its measured position changes. */
+  override setMeasuredSize(width: number, height: number): void {
+    const previous = this.#dividerPercent();
+    super.setMeasuredSize(width, height);
+    if (this.#dividerPercent() !== previous) this.notifyAccessibility();
+  }
+
+  #measuredAvailable(): number {
+    const size =
+      this.orientation === "horizontal"
+        ? this.measuredWidth
+        : this.measuredHeight;
+    return Math.max(0, size - this.gutterSize);
+  }
+
+  #dividerPercent(): number {
+    return Math.round(this.#shownRatio(this.#measuredAvailable()) * 100);
+  }
+
+  #shownRatio(available: number, round = true): number {
+    if (available > 0) return this.#firstPaneSize(available, round) / available;
+    if (this.#collapsed === "first") return 0;
+    if (this.#collapsed === "second") return 1;
+    return this.#ratio;
+  }
+
+  #clampFirstSize(size: number, available: number): number {
+    const min = Math.min(this.minFirst, available);
+    return clampRange(size, min, Math.max(min, available - this.minSecond));
+  }
+
+  #firstPaneSize(available: number, round = true): number {
+    if (this.#collapsed === "first") return 0;
+    if (this.#collapsed === "second") return available;
+    const size = available * this.#ratio;
+    return this.#clampFirstSize(round ? Math.round(size) : size, available);
+  }
+
+  #adjustRatio(amount: number, available: number): void {
+    const next = this.#shownRatio(available, false) + amount;
+    this.ratio =
+      available > 0
+        ? this.#clampFirstSize(next * available, available) / available
+        : next;
   }
 
   /** Which pane is currently collapsed (`"none"`, `"first"`, or `"second"`). */
@@ -792,19 +836,7 @@ export class SplitPane extends UIWidget {
     )
       return;
     const available = Math.max(1, totalSize - this.gutterSize);
-    const minRatio = Math.min(1, this.minFirst / available);
-    const maxRatio = Math.max(minRatio, 1 - this.minSecond / available);
-    const shown =
-      this.#collapsed === "first"
-        ? 0
-        : this.#collapsed === "second"
-          ? 1
-          : clampRange(this.#ratio, minRatio, maxRatio);
-    this.ratio = clampRange(
-      shown + deltaPixels / available,
-      minRatio,
-      maxRatio,
-    );
+    this.#adjustRatio(deltaPixels / available, available);
   }
 
   /** Computes pixel rectangles for the first pane, divider gutter, and second pane. */
@@ -823,16 +855,7 @@ export class SplitPane extends UIWidget {
     const total = horizontal ? width : height;
     const gutter = Math.min(this.gutterSize, total);
     const available = Math.max(0, total - gutter);
-    let firstSize: number;
-    if (this.#collapsed === "first") {
-      firstSize = 0;
-    } else if (this.#collapsed === "second") {
-      firstSize = available;
-    } else {
-      const lo = Math.min(this.minFirst, available);
-      const hi = Math.max(lo, available - this.minSecond);
-      firstSize = clampRange(Math.round(available * this.#ratio), lo, hi);
-    }
+    const firstSize = this.#firstPaneSize(available);
     const secondSize = Math.max(0, available - firstSize);
     if (horizontal) {
       return {
@@ -856,22 +879,16 @@ export class SplitPane extends UIWidget {
     const decKey = this.orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
     const incKey =
       this.orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
-    const shown =
-      this.#collapsed === "first"
-        ? 0
-        : this.#collapsed === "second"
-          ? 1
-          : this.#ratio;
     if (event.key === decKey) {
       if (this.#collapsed !== "first") {
-        this.ratio = shown - step;
+        this.#adjustRatio(-step, this.#measuredAvailable());
       }
       consume(event);
       return;
     }
     if (event.key === incKey) {
       if (this.#collapsed !== "second") {
-        this.ratio = shown + step;
+        this.#adjustRatio(step, this.#measuredAvailable());
       }
       consume(event);
       return;
