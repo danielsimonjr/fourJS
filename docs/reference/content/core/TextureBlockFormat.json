@@ -1,0 +1,49 @@
+{
+  "usage": "TextureBlockFormat",
+  "definition": "`TextureBlockFormat` is the union of all 31 native block-compressed 2D texture format identifiers supported across `@fourjs/core` (3 base formats plus 28 extended formats enabled by `registerExtendedTextureFormats`).",
+  "otherImports": [
+    "import type { TextureBlockFormat } from 'fourJS/core';",
+    "import type { TextureBlockFormat } from '@fourjs/core';"
+  ],
+  "details": [
+    "Includes 3 built-in formats always present in `textureBlockLayouts`: `\"bc7-rgba-unorm\"`, `\"etc2-rgba8unorm\"`, and `\"astc-4x4-unorm\"`.",
+    "Includes 28 extended formats registered by `registerExtendedTextureFormats()`: 9 BC formats (`bc1-rgba-unorm`, `bc2-rgba-unorm`, `bc3-rgba-unorm`, `bc4-r-unorm`, `bc4-r-snorm`, `bc5-rg-unorm`, `bc5-rg-snorm`, `bc6h-rgb-ufloat`, `bc6h-rgb-float`), 2 ETC2 formats (`etc2-rgb8unorm`, `etc2-rgb8a1unorm`), 4 EAC formats (`eac-r11unorm`, `eac-r11snorm`, `eac-rg11unorm`, `eac-rg11snorm`), and 13 ASTC formats (`astc-5x4-unorm` through `astc-12x12-unorm`).",
+    "Used as the key type of `textureBlockLayouts`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { registerExtendedTextureFormats, textureBlockLayouts } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "List the 3 built-in `TextureBlockFormat` entries present before extended registration.",
+      "input": "const baseFormats = Object.keys(textureBlockLayouts);\nassert.deepEqual(baseFormats, ['bc7-rgba-unorm', 'etc2-rgba8unorm', 'astc-4x4-unorm']);\nconsole.log(baseFormats.length, baseFormats.join(', '));",
+      "output": "3 bc7-rgba-unorm, etc2-rgba8unorm, astc-4x4-unorm",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Register extended formats and verify all 31 `TextureBlockFormat` keys are populated in `textureBlockLayouts`.",
+      "input": "registerExtendedTextureFormats();\nconst allFormats = Object.keys(textureBlockLayouts);\nconst families = {\n  bc: allFormats.filter((f) => f.startsWith('bc')).length,\n  etc2: allFormats.filter((f) => f.startsWith('etc2')).length,\n  eac: allFormats.filter((f) => f.startsWith('eac')).length,\n  astc: allFormats.filter((f) => f.startsWith('astc')).length\n};\nassert.equal(allFormats.length, 31);\nassert.deepEqual(families, { bc: 10, etc2: 3, eac: 4, astc: 14 });\nconsole.log(allFormats.length, families.bc, families.etc2, families.eac, families.astc);",
+      "output": "31 10 3 4 14",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every registered `TextureBlockFormat` maps to a `TextureBlockLayout` with positive block byte size and block width.",
+      "input": "registerExtendedTextureFormats();\nconst entries = Object.entries(textureBlockLayouts);\nconst allValid = entries.every(([, layout]) => layout[1] > 0 && layout[2] >= 4 && typeof layout[5] === 'string');\nassert.equal(entries.length, 31);\nassert.equal(allValid, true);\nconsole.log(entries.length, allValid);",
+      "output": "31 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An extended `TextureBlockFormat` key such as `\"bc1-rgba-unorm\"` resolves to `undefined` in `textureBlockLayouts` until `registerExtendedTextureFormats()` has been called.",
+      "input": "const before = textureBlockLayouts['bc1-rgba-unorm'];\nregisterExtendedTextureFormats();\nconst after = textureBlockLayouts['bc1-rgba-unorm'];\nassert.equal(before, undefined);\nassert.equal(after[0], 133);\nconsole.log(before, after[0]);",
+      "output": "undefined 133",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "TextureBlockLayout",
+    "textureBlockLayouts",
+    "registerExtendedTextureFormats"
+  ]
+}

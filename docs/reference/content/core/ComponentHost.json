@@ -1,0 +1,51 @@
+{
+  "usage": "ComponentHost",
+  "definition": "`ComponentHost` is the structural host interface exposed to attached `Component` instances, providing `addComponent`, `getComponent`, and `removeComponent` without coupling `@fourjs/core` to `@fourjs/scene`.",
+  "otherImports": [
+    "import type { ComponentHost } from 'fourJS/core';",
+    "import type { ComponentHost } from '@fourjs/core';"
+  ],
+  "details": [
+    "`addComponent<T extends Component>(component: T): T`: attaches a component to the host and returns it. In `ComponentRegistry`, adding a different instance with an already-attached `typeName` detaches the old instance without disposing it, and a missing string `typeName` throws `FourError` (`\"INVALID_SCENE_GRAPH\"`).",
+    "`getComponent<T extends Component>(type: ComponentType<T>): T | undefined`: looks up the attached component for `type.typeName`, or `undefined` if none is attached.",
+    "`removeComponent(component: Component): boolean`: detaches `component` and returns whether it was removed; `ComponentRegistry` removes `component` only when it is the exact instance currently attached for its `typeName`.",
+    "`ComponentRegistry` implements `ComponentHost` directly and passes itself as the host when constructed without an argument; scene nodes pass themselves to `new ComponentRegistry(this)` so components see the node as `component.host`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ComponentRegistry } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Use a `ComponentRegistry` directly through the `ComponentHost` methods.",
+      "input": "class Tag {\n  static typeName = 'Tag';\n  host = null;\n  constructor(name) { this.name = name; }\n}\nconst host = new ComponentRegistry();\nconst tag = host.addComponent(new Tag('player'));\nassert.equal(host.getComponent(Tag)?.name, 'player');\nassert.equal(host.removeComponent(tag), true);\nassert.equal(host.getComponent(Tag), undefined);\nconsole.log(tag.name, host.getComponent(Tag));",
+      "output": "player undefined",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Delegate a custom host wrapper to an internal `ComponentRegistry` so attached components see the wrapper as `host`.",
+      "input": "class CustomNode {\n  constructor(id) {\n    this.id = id;\n    this._reg = new ComponentRegistry(this);\n  }\n  addComponent(c) { return this._reg.add(c); }\n  getComponent(t) { return this._reg.get(t); }\n  removeComponent(c) { return this._reg.remove(c); }\n}\nclass Speed {\n  static typeName = 'Speed';\n  host = null;\n  constructor(v) { this.v = v; }\n}\nconst node = new CustomNode('ship-1');\nconst speed = node.addComponent(new Speed(12));\nassert.equal(speed.host, node);\nassert.equal(node.getComponent(Speed)?.v, 12);\nconsole.log(speed.host.id, speed.v);",
+      "output": "ship-1 12",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A component can query sibling components already attached to its `host` during `onAttach` (`Mass` is visible to `Thruster` because `Mass` was added first).",
+      "input": "class Mass {\n  static typeName = 'Mass';\n  host = null;\n  constructor(kg) { this.kg = kg; }\n}\nclass Thruster {\n  static typeName = 'Thruster';\n  host = null;\n  foundMass = 0;\n  onAttach(host) { this.foundMass = host.getComponent(Mass)?.kg ?? 0; }\n}\nconst host = new ComponentRegistry();\nhost.addComponent(new Mass(5));\nconst thruster = host.addComponent(new Thruster());\nassert.equal(thruster.foundMass, 5);\nconsole.log(thruster.foundMass);",
+      "output": "5",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`removeComponent` returns `false` when called with a different instance of the same component type.",
+      "input": "class Flag {\n  static typeName = 'Flag';\n  host = null;\n}\nconst host = new ComponentRegistry();\nconst attached = host.addComponent(new Flag());\nconst other = new Flag();\nconst removed = host.removeComponent(other);\nassert.equal(removed, false);\nassert.equal(host.getComponent(Flag), attached);\nconsole.log(removed, host.getComponent(Flag) === attached);",
+      "output": "false true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Component",
+    "ComponentRegistry",
+    "ComponentType",
+    "ComponentHostBinding"
+  ]
+}

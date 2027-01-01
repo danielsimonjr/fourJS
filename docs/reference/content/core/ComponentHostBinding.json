@@ -1,0 +1,51 @@
+{
+  "usage": "ComponentHostBinding",
+  "definition": "`ComponentHostBinding` is the mutable `{ host: ComponentHost | null }` view of `Component.host` used by `ComponentRegistry` to bind a component on attach and clear it on detach.",
+  "otherImports": [
+    "import type { ComponentHostBinding } from 'fourJS/core';",
+    "import type { ComponentHostBinding } from '@fourjs/core';"
+  ],
+  "details": [
+    "Declares a single writable property `host: ComponentHost | null`, mirroring the `readonly host` property on `Component`.",
+    "Exists so `ComponentRegistry` can assign `host` through a named, typed internal helper (`bindHost`) while keeping `Component.host` read-only in public contracts. Even though this interface is exported, only `ComponentRegistry` should write `host`; application code must not use `ComponentHostBinding` to assign it.",
+    "Because `ComponentRegistry.add` stores the entry in its map before calling `bindHost`, a component whose `host` field cannot be assigned (frozen object or getter-only property) throws `TypeError` while leaving partial state: the component stays registered (`size` increments only when no component of that `typeName` was already attached), `host` is left unchanged, `onAttach` never runs, and any replaced component has already been detached.",
+    "During detachment, `host` is cleared to `null` after `onDetach` returns normally; if `onDetach` throws, the registry entry is already deleted but `host` is not cleared. If an unassignable component was left registered, a subsequent `remove`, replacement, or `disposeAll` deletes the entry and runs `onDetach`, then throws `TypeError` at `bindHost(component, null)` (even when `host` is already `null` on a frozen object), aborting a replacement before registering the new component or skipping that component's `dispose` and remaining entries in `disposeAll`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ComponentRegistry } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Observe `ComponentRegistry` writing `host` on attach and clearing it to `null` on detach.",
+      "input": "class Sensor {\n  static typeName = 'Sensor';\n  host = null;\n}\nconst registry = new ComponentRegistry();\nconst sensor = new Sensor();\nassert.equal(sensor.host, null);\nregistry.add(sensor);\nassert.equal(sensor.host, registry);\nregistry.remove(sensor);\nassert.equal(sensor.host, null);\nconsole.log(sensor.host);",
+      "output": "null",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "When `ComponentRegistry` is constructed with an explicit host, `host` is bound to that host object.",
+      "input": "const owner = { name: 'EntityA', addComponent() {}, getComponent() {}, removeComponent() {} };\nclass Light {\n  static typeName = 'Light';\n  host = null;\n}\nconst registry = new ComponentRegistry(owner);\nconst light = registry.add(new Light());\nassert.equal(light.host, owner);\nassert.equal(light.host.name, 'EntityA');\nconsole.log(light.host.name);",
+      "output": "EntityA",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "During `onDetach`, `component.host` is still bound to the host; it is cleared to `null` after `onDetach` returns normally (if `onDetach` throws, `host` is not cleared).",
+      "input": "let hostDuringDetach = null;\nclass Probe {\n  static typeName = 'Probe';\n  host = null;\n  onDetach() { hostDuringDetach = this.host; }\n}\nconst registry = new ComponentRegistry();\nconst probe = registry.add(new Probe());\nregistry.remove(probe);\nassert.equal(hostDuringDetach, registry);\nassert.equal(probe.host, null);\nconsole.log(hostDuringDetach === registry, probe.host);",
+      "output": "true null",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Adding a frozen component whose `host` field cannot be assigned throws `TypeError` in strict mode while leaving the component registered with `host === null`.",
+      "input": "class FrozenComp {\n  static typeName = 'FrozenComp';\n  host = null;\n  constructor() { Object.freeze(this); }\n}\nconst registry = new ComponentRegistry();\nconst comp = new FrozenComp();\nlet errName = '';\ntry {\n  registry.add(comp);\n} catch (e) {\n  errName = e.name;\n}\nassert.equal(errName, 'TypeError');\nassert.equal(registry.size, 1);\nassert.equal(comp.host, null);\nconsole.log(errName, registry.size, comp.host);",
+      "output": "TypeError 1 null",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Component",
+    "ComponentHost",
+    "ComponentRegistry",
+    "ComponentType"
+  ]
+}

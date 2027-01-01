@@ -1,0 +1,50 @@
+{
+  "usage": "PoolWorker<Input, Output, Transfer>",
+  "definition": "`PoolWorker<Input, Output, Transfer>` is the minimal structural worker interface required by `WorkerPool` and `SplitSimulation`, matching the request/reply subset of a browser `Worker`.",
+  "otherImports": [
+    "import type { PoolWorker } from 'fourJS/core';",
+    "import type { PoolWorker } from '@fourjs/core';"
+  ],
+  "details": [
+    "`postMessage(message: Input, transfer: Transfer[]): void`: sends one request payload and its transferable list to the worker.",
+    "`addEventListener(type: \"message\", listener: (event: { data: Output }) => void): void` and `addEventListener(type: \"error\" | \"messageerror\", listener: (event: unknown) => void): void`: registers reply and failure listeners. Implementers must emit exactly one `message` per `postMessage`, because `WorkerPool` does not correlate replies to requests by id and an extra message can resolve a later job.",
+    "`terminate(): void`: stops the worker when the pool shrinks, disposes, or discards a failed worker.",
+    "`Transfer` defaults to `ArrayBuffer`. Browser `Worker` instances satisfy this interface when `Transfer` is a DOM `Transferable` type (such as the default `ArrayBuffer`), and lightweight in-process mocks satisfy it as well."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { WorkerPool } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Implement a minimal in-process `PoolWorker` and run a request through `WorkerPool`.",
+      "input": "function createSquareWorker() {\n  const messageHandlers = [];\n  return {\n    postMessage(n, _transfer) {\n      queueMicrotask(() => {\n        for (const fn of messageHandlers) fn({ data: n * n });\n      });\n    },\n    addEventListener(type, fn) { if (type === 'message') messageHandlers.push(fn); },\n    terminate() {}\n  };\n}\nconst pool = new WorkerPool(createSquareWorker, 1);\nconst result = await pool.run(7);\nassert.equal(result, 49);\npool.dispose();\nconsole.log(result);",
+      "output": "49",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Receive a custom transfer list via `postMessage(message, transfer)`.",
+      "input": "let transferByteLength = 0;\nfunction createBufferWorker() {\n  const messageHandlers = [];\n  return {\n    postMessage(buf, transfer) {\n      transferByteLength = transfer[0].byteLength;\n      for (const fn of messageHandlers) fn({ data: buf.byteLength });\n    },\n    addEventListener(type, fn) { if (type === 'message') messageHandlers.push(fn); },\n    terminate() {}\n  };\n}\nconst pool = new WorkerPool(createBufferWorker, 1);\nconst buf = new ArrayBuffer(16);\nconst size = await pool.run(buf, [buf]);\nassert.equal(size, 16);\nassert.equal(transferByteLength, 16);\npool.dispose();\nconsole.log(size, transferByteLength);",
+      "output": "16 16",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Emit `messageerror` on a `PoolWorker` to verify `WorkerPool` terminates the worker and rejects with the event as `cause`.",
+      "input": "let terminated = false;\nconst sentinel = { kind: 'deserialization-error' };\nfunction createFailingWorker() {\n  const handlers = { message: [], error: [], messageerror: [] };\n  return {\n    postMessage() {\n      queueMicrotask(() => {\n        for (const fn of handlers.messageerror) fn(sentinel);\n      });\n    },\n    addEventListener(type, fn) { handlers[type].push(fn); },\n    terminate() { terminated = true; }\n  };\n}\nconst pool = new WorkerPool(createFailingWorker, 1);\nlet err = null;\ntry { await pool.run('x'); } catch (e) { err = e; }\nassert.equal(terminated, true);\nassert.equal(err.message, 'Worker request failed.');\nassert.equal(err.cause, sentinel);\npool.dispose();\nconsole.log(terminated, err.message, err.cause.kind);",
+      "output": "true Worker request failed. deserialization-error",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Returning the same `PoolWorker` instance twice from a worker creator rejects the second concurrent job.",
+      "input": "const sharedWorker = {\n  postMessage() {},\n  addEventListener() {},\n  terminate() {}\n};\nconst pool = new WorkerPool(() => sharedWorker, 2);\nconst p1 = pool.run(1);\nlet dupMsg = '';\ntry { await pool.run(2); } catch (e) { dupMsg = e.message; }\npool.dispose();\nawait p1.catch(() => {});\nassert.equal(dupMsg, 'Worker creator must return a new worker.');\nconsole.log(dupMsg);",
+      "output": "Worker creator must return a new worker.",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "WorkerPool",
+    "SplitSimulation",
+    "SimulationStep"
+  ]
+}

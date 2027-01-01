@@ -1,0 +1,48 @@
+{
+  "usage": "DEFAULT_SPACE_MODE",
+  "definition": "`DEFAULT_SPACE_MODE` is the `SpaceMode` value `\"world\"`, the mode assumed when none is declared.",
+  "otherImports": [
+    "import { DEFAULT_SPACE_MODE } from 'fourJS/core';",
+    "import { DEFAULT_SPACE_MODE } from '@fourjs/core';"
+  ],
+  "details": [
+    "Equals the string literal `\"world\"`.",
+    "Matches the first entry of `SPACE_MODES` (`SPACE_MODES[0]`) and satisfies `isSimulationSpaceMode(DEFAULT_SPACE_MODE) === true`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { SPACE_MODES, isSimulationSpaceMode } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the default space mode value.",
+      "input": "assert.equal(DEFAULT_SPACE_MODE, 'world');\nconsole.log(DEFAULT_SPACE_MODE);",
+      "output": "world",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use `DEFAULT_SPACE_MODE` as a fallback when resolving an optional configuration field.",
+      "input": "function resolveSpace(config) {\n  return config.space ?? DEFAULT_SPACE_MODE;\n}\nconst a = resolveSpace({});\nconst b = resolveSpace({ space: 'screen' });\nassert.equal(a, 'world');\nassert.equal(b, 'screen');\nconsole.log(a, b);",
+      "output": "world screen",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Confirm `DEFAULT_SPACE_MODE` is the first entry of `SPACE_MODES` and is a simulation space mode.",
+      "input": "assert.equal(SPACE_MODES[0], DEFAULT_SPACE_MODE);\nassert.equal(isSimulationSpaceMode(DEFAULT_SPACE_MODE), true);\nconsole.log(SPACE_MODES[0], isSimulationSpaceMode(DEFAULT_SPACE_MODE));",
+      "output": "world true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Comparing against `DEFAULT_SPACE_MODE` is case-sensitive.",
+      "input": "assert.equal('WORLD' === DEFAULT_SPACE_MODE, false);\nassert.equal('world' === DEFAULT_SPACE_MODE, true);\nconsole.log('WORLD' === DEFAULT_SPACE_MODE, 'world' === DEFAULT_SPACE_MODE);",
+      "output": "false true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "SpaceMode",
+    "SPACE_MODES",
+    "isSimulationSpaceMode"
+  ]
+}

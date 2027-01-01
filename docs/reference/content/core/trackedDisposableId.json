@@ -1,0 +1,51 @@
+{
+  "usage": "trackedDisposableId(resource)",
+  "definition": "`trackedDisposableId(resource)` returns the positive numeric leak-tracking id assigned to `resource` by `trackDisposable`, or `0` if `resource` is untracked, already disposed, or running in a production build.",
+  "otherImports": [
+    "import { trackedDisposableId } from 'fourJS/core';",
+    "import { trackedDisposableId } from '@fourjs/core';"
+  ],
+  "details": [
+    "Returns `0` when `DEV` is `false`.",
+    "Designed as a test hook for resources whose constructors register themselves with `trackDisposable` internally without returning the numeric id, allowing test suites to look up the id for `reportFinalized(id)`.",
+    "Returns `0` after `disposeTracked(resource)`, until the object is tracked again with `trackDisposable`, which assigns a new id."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { disposeTracked, resetLeakRegistry, trackDisposable } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Retrieve the tracking id for a resource registered inside a constructor.",
+      "input": "resetLeakRegistry();\nclass FakeTexture {\n  constructor(name) {\n    trackDisposable(this, name, 'FakeTexture');\n  }\n}\nconst tex = new FakeTexture('albedo');\nconst id = trackedDisposableId(tex);\nassert.equal(id, 1);\ndisposeTracked(tex);\nconsole.log(id);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Inspect ids for untracked, tracked, and disposed objects.",
+      "input": "resetLeakRegistry();\nconst a = {};\nconst b = {};\nassert.equal(trackedDisposableId(a), 0);\nconst idA = trackDisposable(a, 'a', 'site');\nconst idB = trackDisposable(b, 'b', 'site');\nassert.equal(idA, 1);\nassert.equal(idB, 2);\nassert.equal(trackedDisposableId(a), idA);\nassert.equal(trackedDisposableId(b), idB);\ndisposeTracked(a);\nassert.equal(trackedDisposableId(a), 0);\nassert.equal(trackedDisposableId(b), idB);\ndisposeTracked(b);\nconsole.log(idA, idB, trackedDisposableId(a));",
+      "output": "1 2 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Pair `trackedDisposableId` with `reportFinalized` and `auditFinalizedLeaks` to test leak detection without forcing GC.",
+      "input": "resetLeakRegistry();\nimport { auditFinalizedLeaks, reportFinalized, resetDevWarnings, setDevConsoleFunction } from '@danielsimonjr/fourjs/core';\nresetDevWarnings();\nconst logs = [];\nsetDevConsoleFunction((_lvl, msg) => logs.push(msg));\ntry {\n  const obj = {};\n  trackDisposable(obj, 'mesh', 'scene.ts:5');\n  const id = trackedDisposableId(obj);\n  reportFinalized(id);\n  const leaks = auditFinalizedLeaks();\n  assert.equal(id, 1);\n  assert.equal(leaks, 1);\n  console.log(id, leaks);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`resetLeakRegistry()` does not clear the internal `WeakMap`, so a still-undisposed object retains its previous `trackedDisposableId` even after reset.",
+      "input": "resetLeakRegistry();\nconst obj = {};\nconst idBefore = trackDisposable(obj, 'lingering', 'test.ts:1');\nresetLeakRegistry();\nconst idAfterReset = trackedDisposableId(obj);\nassert.equal(idBefore, 1);\nassert.equal(idAfterReset, 1);\ndisposeTracked(obj);\nassert.equal(trackedDisposableId(obj), 0);\nconsole.log(idBefore, idAfterReset, trackedDisposableId(obj));",
+      "output": "1 1 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "trackDisposable",
+    "disposeTracked",
+    "reportFinalized",
+    "auditFinalizedLeaks",
+    "resetLeakRegistry"
+  ]
+}

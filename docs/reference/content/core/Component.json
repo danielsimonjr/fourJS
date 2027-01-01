@@ -1,0 +1,52 @@
+{
+  "usage": "Component",
+  "definition": "`Component` is the structural interface for typed behavior and state attached to a `ComponentHost` via `ComponentRegistry`, with explicit attach, detach, and optional disposal lifecycle hooks.",
+  "otherImports": [
+    "import type { Component } from 'fourJS/core';",
+    "import type { Component } from '@fourjs/core';"
+  ],
+  "details": [
+    "`readonly host: ComponentHost | null`: initialized to `null` by implementations and assigned/cleared exclusively by `ComponentRegistry` (via `ComponentHostBinding`). Application code must not assign `host` directly.",
+    "`onAttach?(host: ComponentHost): void`: optional callback invoked by `ComponentRegistry.add` immediately after the component is registered and its `host` is bound, so a host that delegates `getComponent` to this registry (including the standalone registry) already finds it. If `onAttach` throws, the component remains registered with `host` bound.",
+    "`onDetach?(host: ComponentHost): void`: optional callback invoked by `ComponentRegistry.remove`, replacement in `add`, or `disposeAll` after removing the entry from the registry and before `host` is cleared to `null`. If `onDetach` throws, the entry has already been removed but `host` is not cleared.",
+    "`dispose?(): void`: optional teardown method. Detaching a component never calls `dispose()`; only an explicit call or `ComponentRegistry.disposeAll()` invokes it.",
+    "Concrete classes added to a `ComponentRegistry` must also declare `static readonly typeName: string` (see `ComponentType<T>`); otherwise `ComponentRegistry.add` throws a `FourError` with code `\"INVALID_SCENE_GRAPH\"`. `ComponentRegistry.add` does not check prior ownership, so remove a component from one registry before adding it to another."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { ComponentRegistry } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Define a `Component` class with `static typeName` and lifecycle hooks and attach it to a `ComponentRegistry`.",
+      "input": "const events = [];\nclass Health {\n  static typeName = 'Health';\n  host = null;\n  constructor(hp) { this.hp = hp; }\n  onAttach(host) { events.push('attach:' + (this.host === host)); }\n  onDetach(host) { events.push('detach:' + (this.host === host)); }\n}\nconst registry = new ComponentRegistry();\nconst health = registry.add(new Health(100));\nassert.equal(health.host, registry);\nassert.equal(registry.get(Health).hp, 100);\nregistry.remove(health);\nassert.equal(health.host, null);\nassert.deepEqual(events, ['attach:true', 'detach:true']);\nconsole.log(events, health.host);",
+      "output": "[\"attach:true\",\"detach:true\"] null",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Inside `onAttach`, the component is already visible via `host.getComponent`.",
+      "input": "let selfSeenInAttach = false;\nclass Marker {\n  static typeName = 'Marker';\n  host = null;\n  onAttach(host) { selfSeenInAttach = host.getComponent(Marker) === this; }\n}\nconst registry = new ComponentRegistry();\nregistry.add(new Marker());\nassert.equal(selfSeenInAttach, true);\nconsole.log(selfSeenInAttach);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Detaching via `remove` invokes `onDetach` without calling `dispose`, whereas `disposeAll` runs `onDetach` then `dispose`.",
+      "input": "const trace = [];\nclass Resource {\n  static typeName = 'Resource';\n  host = null;\n  onDetach() { trace.push('detach'); }\n  dispose() { trace.push('dispose'); }\n}\nconst registry = new ComponentRegistry();\nconst a = registry.add(new Resource());\nregistry.remove(a);\nassert.deepEqual(trace, ['detach']);\nconst b = registry.add(new Resource());\nregistry.disposeAll();\nassert.equal(b.host, null);\nassert.deepEqual(trace, ['detach', 'detach', 'dispose']);\nconsole.log(trace);",
+      "output": "[\"detach\",\"detach\",\"dispose\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Adding a component whose class omits `static typeName` throws a `FourError` with code `\"INVALID_SCENE_GRAPH\"`.",
+      "input": "class MissingTypeName {\n  host = null;\n}\nconst registry = new ComponentRegistry();\nlet code = '';\ntry {\n  registry.add(new MissingTypeName());\n} catch (e) {\n  code = e.code;\n}\nassert.equal(code, 'INVALID_SCENE_GRAPH');\nconsole.log(code);",
+      "output": "INVALID_SCENE_GRAPH",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ComponentRegistry",
+    "ComponentHost",
+    "ComponentHostBinding",
+    "ComponentType"
+  ]
+}

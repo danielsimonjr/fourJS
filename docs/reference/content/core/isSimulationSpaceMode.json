@@ -1,0 +1,49 @@
+{
+  "usage": "isSimulationSpaceMode(mode)",
+  "definition": "`isSimulationSpaceMode(mode)` returns `true` if and only if `mode` is `\"world\"` or `\"local-plane\"`, the two `SpaceMode` values in which physics simulation normally operates.",
+  "otherImports": [
+    "import { isSimulationSpaceMode } from 'fourJS/core';",
+    "import { isSimulationSpaceMode } from '@fourjs/core';"
+  ],
+  "details": [
+    "Evaluates `mode === \"world\" || mode === \"local-plane\"`.",
+    "Returns `false` for `\"screen\"`, `\"viewport\"`, `\"camera\"`, and `\"billboard\"`. The result depends only on the mode name: `\"screen\"` and `\"viewport\"` still return `false` even though `PhysicsWorld.addBody` handles bodies in those spaces when given an explicit plane mapping.",
+    "Acts strictly as a vocabulary predicate: returning `true` does not by itself construct or verify a physics solver plane mapping."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { DEFAULT_SPACE_MODE, SPACE_MODES } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test `\"world\"`, `\"local-plane\"`, and `\"screen\"`.",
+      "input": "const w = isSimulationSpaceMode('world');\nconst lp = isSimulationSpaceMode('local-plane');\nconst sc = isSimulationSpaceMode('screen');\nassert.equal(w, true);\nassert.equal(lp, true);\nassert.equal(sc, false);\nconsole.log(w, lp, sc);",
+      "output": "true true false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Evaluate `isSimulationSpaceMode` across every mode in `SPACE_MODES`.",
+      "input": "const results = Object.fromEntries(SPACE_MODES.map((m) => [m, isSimulationSpaceMode(m)]));\nassert.deepEqual(results, {\n  world: true,\n  screen: false,\n  viewport: false,\n  camera: false,\n  billboard: false,\n  'local-plane': true\n});\nconsole.log(results);",
+      "output": "{\"world\":true,\"screen\":false,\"viewport\":false,\"camera\":false,\"billboard\":false,\"local-plane\":true}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`DEFAULT_SPACE_MODE` is always a simulation space mode.",
+      "input": "assert.equal(isSimulationSpaceMode(DEFAULT_SPACE_MODE), true);\nconsole.log(isSimulationSpaceMode(DEFAULT_SPACE_MODE));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The predicate uses strict equality and returns `false` rather than throwing for unknown or differently cased strings.",
+      "input": "const upper = isSimulationSpaceMode('WORLD');\nconst unknown = isSimulationSpaceMode('custom');\nassert.equal(upper, false);\nassert.equal(unknown, false);\nconsole.log(upper, unknown);",
+      "output": "false false",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "SpaceMode",
+    "DEFAULT_SPACE_MODE",
+    "SPACE_MODES"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "usage": "SPACE_MODES",
+  "definition": "`SPACE_MODES` is the frozen array of all six `SpaceMode` names in declaration order: `[\"world\", \"screen\", \"viewport\", \"camera\", \"billboard\", \"local-plane\"]`.",
+  "otherImports": [
+    "import { SPACE_MODES } from 'fourJS/core';",
+    "import { SPACE_MODES } from '@fourjs/core';"
+  ],
+  "details": [
+    "Created with `Object.freeze([...])` so callers cannot mutate, sort, or splice the shared array.",
+    "Lists the modes in declaration order for validators and editors that enumerate them."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { DEFAULT_SPACE_MODE, isSimulationSpaceMode } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect the full list of space modes and its length.",
+      "input": "assert.deepEqual(SPACE_MODES, ['world', 'screen', 'viewport', 'camera', 'billboard', 'local-plane']);\nassert.equal(SPACE_MODES.length, 6);\nconsole.log(SPACE_MODES.length, SPACE_MODES);",
+      "output": "6 [\"world\",\"screen\",\"viewport\",\"camera\",\"billboard\",\"local-plane\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Validate external string input against `SPACE_MODES`.",
+      "input": "const validSet = new Set(SPACE_MODES);\nassert.equal(validSet.has('billboard'), true);\nassert.equal(validSet.has('local-plane'), true);\nassert.equal(validSet.has('ndc'), false);\nconsole.log(validSet.has('billboard'), validSet.has('ndc'));",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Verify `SPACE_MODES` starts with `DEFAULT_SPACE_MODE` and contains exactly two simulation space modes.",
+      "input": "const simCount = SPACE_MODES.filter(isSimulationSpaceMode).length;\nassert.equal(SPACE_MODES[0], DEFAULT_SPACE_MODE);\nassert.equal(simCount, 2);\nassert.equal(Object.isFrozen(SPACE_MODES), true);\nconsole.log(SPACE_MODES[0], simCount, Object.isFrozen(SPACE_MODES));",
+      "output": "world 2 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`SPACE_MODES` is frozen; attempting to sort or push into it in place throws `TypeError` — copy it first if sorting.",
+      "input": "let errName = '';\ntry { SPACE_MODES.push('custom'); } catch (e) { errName = e.name; }\nconst sorted = [...SPACE_MODES].sort();\nassert.equal(errName, 'TypeError');\nassert.equal(sorted[0], 'billboard');\nassert.equal(SPACE_MODES[0], 'world');\nconsole.log(errName, sorted[0], SPACE_MODES[0]);",
+      "output": "TypeError billboard world",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "SpaceMode",
+    "DEFAULT_SPACE_MODE",
+    "isSimulationSpaceMode"
+  ]
+}

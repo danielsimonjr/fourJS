@@ -1,0 +1,49 @@
+{
+  "usage": "textureBlockLayouts",
+  "definition": "`textureBlockLayouts` is the null-prototype lookup table mapping active `TextureBlockFormat` names to their `TextureBlockLayout` descriptors, pre-populated with `bc7-rgba-unorm`, `etc2-rgba8unorm`, and `astc-4x4-unorm` and extensible via `registerExtendedTextureFormats()`.",
+  "otherImports": [
+    "import { textureBlockLayouts } from 'fourJS/core';",
+    "import { textureBlockLayouts } from '@fourjs/core';"
+  ],
+  "details": [
+    "Created with `__proto__: null` so prototype property names like `\"toString\"` or `\"constructor\"` cannot collide with format lookups.",
+    "Initially contains 3 core 4x4, 16-byte formats: `bc7-rgba-unorm` (VkFormat `145`), `etc2-rgba8unorm` (VkFormat `151`), and `astc-4x4-unorm` (VkFormat `157`).",
+    "Typed as `Readonly<Partial<Record<TextureBlockFormat, TextureBlockLayout>>>` to discourage direct caller mutation, while backed by the live module registry that `registerExtendedTextureFormats()` extends in place to 31 formats."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { registerExtendedTextureFormats } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Look up the built-in `etc2-rgba8unorm` layout descriptor.",
+      "input": "const layout = textureBlockLayouts['etc2-rgba8unorm'];\nassert.deepEqual(layout, [151, 16, 4, 0x9278, 0x9279, 'WEBGL_compressed_texture_etc']);\nconsole.log(layout[0], layout[1], layout[2], layout[5]);",
+      "output": "151 16 4 WEBGL_compressed_texture_etc",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compare entries before and after calling `registerExtendedTextureFormats()`.",
+      "input": "const initialCount = Object.keys(textureBlockLayouts).length;\nregisterExtendedTextureFormats();\nconst extendedCount = Object.keys(textureBlockLayouts).length;\nassert.equal(initialCount, 3);\nassert.equal(extendedCount, 31);\nassert.equal(textureBlockLayouts['astc-12x12-unorm'][2], 12);\nconsole.log(initialCount, extendedCount, textureBlockLayouts['astc-12x12-unorm'][2]);",
+      "output": "3 31 12",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Verify the lookup table has a `null` prototype so `Object.prototype` keys resolve to `undefined`.",
+      "input": "assert.equal(Object.getPrototypeOf(textureBlockLayouts), null);\nassert.equal(textureBlockLayouts['toString'], undefined);\nassert.equal(textureBlockLayouts['constructor'], undefined);\nconsole.log(Object.getPrototypeOf(textureBlockLayouts), textureBlockLayouts['toString']);",
+      "output": "null undefined",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Because `textureBlockLayouts` has a `null` prototype, calling `textureBlockLayouts.hasOwnProperty(...)` throws `TypeError`; use `Object.hasOwn` or direct property lookup instead.",
+      "input": "let errName = '';\ntry {\n  textureBlockLayouts.hasOwnProperty('bc7-rgba-unorm');\n} catch (e) {\n  errName = e.name;\n}\nconst present = Object.hasOwn(textureBlockLayouts, 'bc7-rgba-unorm');\nassert.equal(errName, 'TypeError');\nassert.equal(present, true);\nconsole.log(errName, present);",
+      "output": "TypeError true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "TextureBlockFormat",
+    "TextureBlockLayout",
+    "registerExtendedTextureFormats"
+  ]
+}

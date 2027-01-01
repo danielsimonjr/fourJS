@@ -1,0 +1,52 @@
+{
+  "usage": "disposeTracked(resource)",
+  "definition": "`disposeTracked(resource)` marks a tracked object as properly disposed and unregisters it from the `FinalizationRegistry`, preventing a later finalization from reporting a leak.",
+  "otherImports": [
+    "import { disposeTracked } from 'fourJS/core';",
+    "import { disposeTracked } from '@fourjs/core';"
+  ],
+  "details": [
+    "No-op in production (`DEV` is `false`) and when `resource` is not currently tracked.",
+    "Sets `record.disposed = true`, deletes `resource` from the internal `WeakMap` (so `trackedDisposableId(resource)` subsequently returns `0`), and calls `registry?.unregister(resource)` on the current `FinalizationRegistry`. For an object tracked before `resetLeakRegistry()`, `disposeTracked` cannot unregister it from the dropped registry, so a late callback from that old registry could match a newer record if the id was reused.",
+    "Safe to call more than once on the same object; subsequent calls are no-ops.",
+    "If `reportFinalized(id)` is later invoked with the object's previously assigned id (provided the registry has not been reset and the id reused since), the disposed flag suppresses queueing any leak warning. A record already queued by `reportFinalized` stays queued even if `disposeTracked` is called afterwards."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { auditFinalizedLeaks, reportFinalized, resetDevWarnings, resetLeakRegistry, trackDisposable, trackedDisposableId } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Dispose a tracked resource and confirm `reportFinalized` plus `auditFinalizedLeaks` report zero leaks.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nconst gpuBuf = {};\nconst id = trackDisposable(gpuBuf, 'vertex-buffer', 'demo.ts:10');\ndisposeTracked(gpuBuf);\nassert.equal(trackedDisposableId(gpuBuf), 0);\nreportFinalized(id);\nconst leaks = auditFinalizedLeaks();\nassert.equal(leaks, 0);\nconsole.log(trackedDisposableId(gpuBuf), leaks);",
+      "output": "0 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Calling `disposeTracked` on an untracked object or repeating it on an already-disposed object is a safe no-op.",
+      "input": "resetLeakRegistry();\nconst unknown = {};\ndisposeTracked(unknown);\nconst tracked = {};\nconst id = trackDisposable(tracked, 'shader', 'demo.ts:20');\ndisposeTracked(tracked);\ndisposeTracked(tracked);\nassert.equal(id, 1);\nassert.equal(trackedDisposableId(tracked), 0);\nconsole.log(id, trackedDisposableId(tracked));",
+      "output": "1 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Disposing one resource does not affect leak tracking of other live resources.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nimport { setDevConsoleFunction } from '@danielsimonjr/fourjs/core';\nconst msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  const kept = {};\n  const leaked = {};\n  const idA = trackDisposable(kept, 'kept-tex', 'a.ts:1');\n  const idB = trackDisposable(leaked, 'leaked-tex', 'b.ts:2');\n  disposeTracked(kept);\n  reportFinalized(idA);\n  reportFinalized(idB);\n  const emitted = auditFinalizedLeaks();\n  assert.equal(emitted, 1);\n  assert.equal(msgs.length, 1);\n  assert.ok(msgs[0].includes('\"leaked-tex\"'));\n  console.log(emitted, msgs.length);\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Calling `disposeTracked` after `reportFinalized(id)` has already queued the leak record does not remove it from the pending audit queue.",
+      "input": "resetLeakRegistry();\nresetDevWarnings();\nimport { setDevConsoleFunction } from '@danielsimonjr/fourjs/core';\nconst msgs = [];\nsetDevConsoleFunction((_lvl, msg) => msgs.push(msg));\ntry {\n  const obj = {};\n  const id = trackDisposable(obj, 'late-dispose', 'c.ts:3');\n  reportFinalized(id);\n  disposeTracked(obj);\n  const emitted = auditFinalizedLeaks();\n  assert.equal(emitted, 1);\n  assert.equal(trackedDisposableId(obj), 0);\n  console.log(emitted, trackedDisposableId(obj));\n} finally {\n  setDevConsoleFunction(null);\n}",
+      "output": "1 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "trackDisposable",
+    "trackedDisposableId",
+    "reportFinalized",
+    "auditFinalizedLeaks",
+    "resetLeakRegistry"
+  ]
+}

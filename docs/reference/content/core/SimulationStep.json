@@ -1,0 +1,49 @@
+{
+  "usage": "SimulationStep<Input>",
+  "definition": "`SimulationStep<Input>` is the request payload delivered by `SplitSimulation.step(input)` to its simulation worker, pairing the caller's step `input` with the mutable `Float64Array` `state` buffer.",
+  "otherImports": [
+    "import type { SimulationStep } from 'fourJS/core';",
+    "import type { SimulationStep } from '@fourjs/core';"
+  ],
+  "details": [
+    "`readonly input: Input`: the input value supplied by the host to `SplitSimulation.step(input)`.",
+    "`readonly state: Float64Array`: the full simulation state vector of the length configured on `SplitSimulation`. The worker contract is to write updated values into `state` and post that same `Float64Array` back as its reply; at runtime `SplitSimulation.step` validates array type (`Float64Array`), exact `length`, and buffer kind (`ArrayBuffer` vs `SharedArrayBuffer`), not object identity.",
+    "When `SplitSimulation.shared` is `false`, `state.buffer` is an `ArrayBuffer` transferred in the `postMessage` transfer list; when `shared` is `true`, `state.buffer` is a `SharedArrayBuffer` and the transfer list is empty."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { SplitSimulation } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Consume `input` and `state` from a `SimulationStep` message inside a mock simulation worker.",
+      "input": "function createWorker() {\n  const onMessage = [];\n  return {\n    addEventListener(type, fn) { if (type === 'message') onMessage.push(fn); },\n    postMessage(step) {\n      step.state[0] = step.input.x * 2;\n      step.state[1] = step.input.y * 2;\n      for (const fn of onMessage) fn({ data: step.state });\n    },\n    terminate() {}\n  };\n}\nconst sim = new SplitSimulation(createWorker, 2, false);\nconst out = await sim.step({ x: 3, y: 5 });\nassert.deepEqual(Array.from(out), [6, 10]);\nsim.dispose();\nconsole.log(Array.from(out));",
+      "output": "[6,10]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Verify the `state` buffer length matches the `SplitSimulation` state length across multiple steps.",
+      "input": "const seenLengths = [];\nfunction createWorker() {\n  const onMessage = [];\n  return {\n    addEventListener(type, fn) { if (type === 'message') onMessage.push(fn); },\n    postMessage(step) {\n      seenLengths.push(step.state.length);\n      step.state[0] += step.input;\n      for (const fn of onMessage) fn({ data: step.state });\n    },\n    terminate() {}\n  };\n}\nconst sim = new SplitSimulation(createWorker, 4, false);\nconst a = await sim.step(1.5);\nconst b = await sim.step(2.5);\nassert.deepEqual(seenLengths, [4, 4]);\nassert.equal(a[0], 1.5);\nassert.equal(b[0], 4);\nsim.dispose();\nconsole.log(seenLengths, a[0], b[0]);",
+      "output": "[4,4] 1.5 4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "In non-shared mode, `SplitSimulation` passes `[step.state.buffer]` as the `postMessage` transfer list.",
+      "input": "let transferredSameBuffer = false;\nfunction createWorker() {\n  const onMessage = [];\n  return {\n    addEventListener(type, fn) { if (type === 'message') onMessage.push(fn); },\n    postMessage(step, transfer) {\n      transferredSameBuffer = transfer.length === 1 && transfer[0] === step.state.buffer;\n      step.state[0] = 7;\n      for (const fn of onMessage) fn({ data: step.state });\n    },\n    terminate() {}\n  };\n}\nconst sim = new SplitSimulation(createWorker, 1, false);\nconst res = await sim.step(null);\nassert.equal(transferredSameBuffer, true);\nassert.equal(res[0], 7);\nsim.dispose();\nconsole.log(transferredSameBuffer, res[0]);",
+      "output": "true 7",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Posting back something other than a `Float64Array` fails reply validation with `TypeError(\"Invalid simulation worker reply\")` and disposes the simulation.",
+      "input": "function createBadWorker() {\n  const onMessage = [];\n  return {\n    addEventListener(type, fn) { if (type === 'message') onMessage.push(fn); },\n    postMessage(step) {\n      for (const fn of onMessage) fn({ data: [step.state[0]] });\n    },\n    terminate() {}\n  };\n}\nconst sim = new SplitSimulation(createBadWorker, 1, false);\nlet errName = '';\nlet errMsg = '';\ntry { await sim.step(1); } catch (e) { errName = e.name; errMsg = e.message; }\nassert.equal(errName, 'TypeError');\nassert.equal(errMsg, 'Invalid simulation worker reply');\nconsole.log(errName, '|', errMsg);",
+      "output": "TypeError | Invalid simulation worker reply",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "SplitSimulation",
+    "PoolWorker",
+    "WorkerPool"
+  ]
+}
