@@ -4,7 +4,7 @@
  * tracking, and validated JSON serialization.
  */
 
-import type { Unsubscribe } from "@fourjs/core";
+import { parseUntrustedJson, type Unsubscribe } from "@fourjs/core";
 import type { Vector2 } from "@fourjs/math";
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
 
@@ -268,6 +268,9 @@ export class MaterialSwatchWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
   }
 
   /** Display name of the edited material. */
@@ -364,14 +367,15 @@ export class MaterialSwatchWidget extends UIWidget {
   }
 
   /**
-   * Imports parameters from JSON produced by {@link toJson}. Numbers are
-   * clamped to their range. A parameter of the wrong type throws, and the
+   * Imports parameters from JSON produced by {@link toJson}, or from an object
+   * that holds the parameters directly. Numbers are clamped to their range. A
+   * name, `parameters` object or parameter of the wrong type throws, and the
    * current material stays unchanged.
    */
   fromJson(json: string): void {
     let parsed: unknown;
     try {
-      parsed = JSON.parse(json);
+      parsed = parseUntrustedJson(json, "Material swatch JSON");
     } catch (err) {
       throw new Error("Invalid material swatch JSON payload.", { cause: err });
     }
@@ -383,16 +387,21 @@ export class MaterialSwatchWidget extends UIWidget {
       throw new Error("Expected a JSON object for material swatch.");
     }
     const obj = parsed as Record<string, unknown>;
-    const rawParams =
-      typeof obj.parameters === "object" &&
-      obj.parameters !== null &&
-      !Array.isArray(obj.parameters)
-        ? (obj.parameters as Record<string, unknown>)
-        : obj;
-    requireParameterTypes(rawParams);
-    if (typeof obj.name === "string" && obj.name.trim().length > 0) {
-      this.#materialName = obj.name.trim();
+    const wrapper = obj.parameters;
+    if (
+      wrapper !== undefined &&
+      (typeof wrapper !== "object" ||
+        wrapper === null ||
+        Array.isArray(wrapper))
+    ) {
+      throw new TypeError('Invalid "parameters" in material swatch JSON.');
     }
+    if (obj.name !== undefined && typeof obj.name !== "string") {
+      throw new TypeError('Invalid "name" in material swatch JSON.');
+    }
+    const rawParams = (wrapper ?? obj) as Record<string, unknown>;
+    requireParameterTypes(rawParams);
+    this.#materialName = obj.name?.trim() || this.#materialName;
     this.#current = normalizeParameters(rawParams, this.#current);
     this.#emit("import");
   }

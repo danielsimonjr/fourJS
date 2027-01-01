@@ -368,3 +368,74 @@ describe("@fourjs/ui CameraRigWidget", () => {
     expect(reasons).toContain("lens");
   });
 });
+
+describe("studio widget isolation", () => {
+  it("keeps saved bookmarks apart from the returned copies", () => {
+    const rig = new CameraRigWidget();
+    const saved = rig.saveBookmark({
+      id: "a",
+      name: "A",
+      position: [1, 2, 3],
+      target: [0, 0, 0],
+    });
+    for (const copy of [
+      saved,
+      rig.recallBookmark("a"),
+      rig.listBookmarks()[0],
+    ]) {
+      (copy?.position as number[])[0] = 99;
+      Object.assign(copy as object, { fovDeg: 1 });
+    }
+    const [stored] = rig.listBookmarks();
+    expect(stored.position).toEqual([1, 2, 3]);
+    expect(stored.fovDeg).toBe(50);
+  });
+
+  it("rejects a wrong wrapper or name and keeps the material", () => {
+    const swatch = new MaterialSwatchWidget({ name: "Steel" });
+    const before = swatch.toJson();
+    for (const bad of [
+      { name: "Other", parameters: [] },
+      { name: "Other", parameters: null },
+      { name: 5, parameters: {} },
+    ]) {
+      expect(() => swatch.fromJson(JSON.stringify(bad))).toThrow(TypeError);
+    }
+    expect(swatch.toJson()).toBe(before);
+    swatch.fromJson('{"name":" ","metalness":1}');
+    expect(swatch.materialName).toBe("Steel");
+    expect(swatch.parameters.metalness).toBe(1);
+  });
+
+  it("returns no sample for a coordinate that is not a number", () => {
+    const preview = new TexturePreviewWidget({
+      texture: {
+        name: "t",
+        width: 1,
+        height: 1,
+        mipLevels: 1,
+        format: "rgba8unorm",
+        colorSpace: "linear",
+      },
+    });
+    const pixels = new Uint8Array(4);
+    expect(preview.samplePixel(Number.NaN, 0, pixels)).toBeNull();
+    expect(preview.samplePixel(0, Number.NaN, pixels)).toBeNull();
+    expect(preview.lastSample).toBeNull();
+  });
+
+  it("releases change listeners on dispose", () => {
+    let calls = 0;
+    const onChange = (): void => {
+      calls++;
+    };
+    const rig = new CameraRigWidget({ onChange });
+    const swatch = new MaterialSwatchWidget({ onChange });
+    const preview = new TexturePreviewWidget({ onChange });
+    for (const widget of [rig, swatch, preview]) widget.dispose();
+    rig.setFovDeg(20);
+    swatch.setBaseColor(0, 0, 0);
+    preview.setZoom(2);
+    expect(calls).toBe(0);
+  });
+});

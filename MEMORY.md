@@ -10,7 +10,7 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
-- 2026-12-31 — **Studio material, texture, and camera widgets in `@fourjs/ui`:** Added `TexturePreviewWidget`, `MaterialSwatchWidget`, and `CameraRigWidget` in `@fourjs/ui` (`fourJS/ui`), keeping `ui-demo` bundle size unchanged and `@fourjs/ui` coverage >=95%.
+- 2026-12-31 — **Studio material, texture, and camera widgets in `@fourjs/ui`:** Added `TexturePreviewWidget`, `MaterialSwatchWidget`, and `CameraRigWidget` in `@fourjs/ui` (`fourJS/ui`).
 
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 

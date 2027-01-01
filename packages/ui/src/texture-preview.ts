@@ -115,6 +115,9 @@ export class TexturePreviewWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
   }
 
   /** Currently inspected texture metadata, or `null` when detached. */
@@ -279,16 +282,8 @@ export class TexturePreviewWidget extends UIWidget {
     const { width, height } = this.mipDimensions;
     const ix = Math.floor(x);
     const iy = Math.floor(y);
-    if (
-      width <= 0 ||
-      height <= 0 ||
-      ix < 0 ||
-      iy < 0 ||
-      ix >= width ||
-      iy >= height
-    ) {
-      return null;
-    }
+    // Written so that a NaN coordinate is rejected too.
+    if (!(ix >= 0 && iy >= 0 && ix < width && iy < height)) return null;
     const offset = (iy * width + ix) * 4;
     if (offset + 3 >= pixels.length) return null;
 

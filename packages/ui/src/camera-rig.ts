@@ -115,6 +115,15 @@ function requireClipPlanes(near: number, far: number): void {
   }
 }
 
+/** Copies a bookmark, so that a caller cannot change the stored one. */
+function copyBookmark(bookmark: CameraBookmark): CameraBookmark {
+  return {
+    ...bookmark,
+    position: [...bookmark.position],
+    target: [...bookmark.target],
+  };
+}
+
 /** Retained-mode studio camera lens and view-bookmark controller widget. */
 export class CameraRigWidget extends UIWidget {
   readonly #listeners = new Set<(event: CameraRigChangeEvent) => void>();
@@ -148,6 +157,9 @@ export class CameraRigWidget extends UIWidget {
     if (options.onChange) {
       this.#listeners.add(options.onChange);
     }
+    this.addSubscription(() => {
+      this.#listeners.clear();
+    });
   }
 
   /** Active projection mode (`"perspective"` or `"orthographic"`). */
@@ -280,7 +292,7 @@ export class CameraRigWidget extends UIWidget {
     this.#bookmarks.set(id, bookmark);
     this.#activeBookmarkId = id;
     this.#emit("bookmark-save");
-    return bookmark;
+    return copyBookmark(bookmark);
   }
 
   /** Recalls a saved bookmark, restoring its projection, FOV, and ortho height. */
@@ -292,7 +304,7 @@ export class CameraRigWidget extends UIWidget {
     this.#orthoHeight = bm.orthoHeight;
     this.#activeBookmarkId = bm.id;
     this.#emit("bookmark-recall");
-    return bm;
+    return copyBookmark(bm);
   }
 
   /** Removes a saved bookmark by ID; returns `true` when deleted. */
@@ -306,9 +318,9 @@ export class CameraRigWidget extends UIWidget {
     return true;
   }
 
-  /** Lists all saved view bookmarks in insertion order. */
+  /** Lists copies of all saved view bookmarks in insertion order. */
   listBookmarks(): readonly CameraBookmark[] {
-    return Array.from(this.#bookmarks.values());
+    return Array.from(this.#bookmarks.values(), copyBookmark);
   }
 
   public override measureIntrinsic(out: Vector2): void {
