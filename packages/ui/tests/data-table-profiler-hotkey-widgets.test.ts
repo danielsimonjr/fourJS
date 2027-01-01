@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SceneKeyEvent } from "@fourjs/input";
+import { SceneKeyEvent } from "@fourjs/input";
 import {
   DataTableWidget,
   FlameGraphWidget,
@@ -12,20 +12,14 @@ import {
 } from "../src/index.js";
 
 function makeKey(target: UIWidget, key: string): SceneKeyEvent {
-  return {
+  return new SceneKeyEvent({
     type: "keydown",
     key,
     code: key,
     repeat: false,
     modifiers: { alt: false, ctrl: false, meta: false, shift: false },
     target,
-    currentTarget: target,
-    phase: "target",
-    propagationStopped: false,
-    defaultPrevented: false,
-    stopPropagation() {},
-    preventDefault() {},
-  };
+  });
 }
 
 describe("DataTableWidget", () => {
