@@ -132,6 +132,65 @@ describe("@fourjs/ui TexturePreviewWidget", () => {
   });
 });
 
+describe("@fourjs/ui TexturePreviewWidget color space", () => {
+  // Byte 188 is 0.737 encoded and 0.503 in linear light.
+  const gray = new Uint8Array([188, 188, 188, 255]);
+  const texture = { name: "gray.png", width: 1, height: 1, mipLevels: 1 };
+
+  it("applies exposure and luminance to sRGB pixels in linear light", () => {
+    const widget = new TexturePreviewWidget({
+      texture: { ...texture, colorSpace: "srgb" },
+    });
+    const neutral = widget.samplePixel(0, 0, gray);
+    expect(neutral?.r).toBeCloseTo(188 / 255, 6);
+    expect(neutral?.luminance).toBeCloseTo(0.503, 3);
+    expect(neutral?.displayValue[0]).toBeCloseTo(188 / 255, 5);
+
+    widget.setExposureEv(-1);
+    const darker = widget.samplePixel(0, 0, gray);
+    expect(darker?.luminance).toBeCloseTo(0.2515, 3);
+    expect(darker?.displayValue[0]).toBeCloseTo(0.5385, 3);
+  });
+
+  it("leaves linear pixels unconverted", () => {
+    const widget = new TexturePreviewWidget({
+      texture: { ...texture, colorSpace: "linear" },
+      exposureEv: -1,
+    });
+    const sample = widget.samplePixel(0, 0, gray);
+    expect(sample?.luminance).toBeCloseTo(94 / 255, 5);
+    expect(sample?.displayValue[0]).toBeCloseTo(94 / 255, 5);
+  });
+});
+
+describe("@fourjs/ui MaterialSwatchWidget import validation", () => {
+  it.each([
+    ["metalness", "0.5"],
+    ["roughness", null],
+    ["baseColor", 5],
+    ["baseColor", [1, 0]],
+    ["emissive", [0, "1", 0]],
+    ["alphaMode", "additive"],
+    ["doubleSided", "false"],
+  ])("rejects %s = %j and keeps the current material", (key, value) => {
+    const reasons: string[] = [];
+    const widget = new MaterialSwatchWidget({
+      name: "Paint",
+      initial: { metalness: 0.9, baseColor: [0.8, 0.1, 0.05] },
+      onChange: (e) => reasons.push(e.reason),
+    });
+    const before = widget.parameters;
+    expect(() =>
+      widget.fromJson(
+        JSON.stringify({ name: "Other", parameters: { [key]: value } }),
+      ),
+    ).toThrow(key);
+    expect(widget.parameters).toEqual(before);
+    expect(widget.materialName).toBe("Paint");
+    expect(reasons).toEqual([]);
+  });
+});
+
 describe("@fourjs/ui MaterialSwatchWidget", () => {
   it("edits PBR parameters, applies presets, tracks dirty keys, and serializes safely", () => {
     const reasons: string[] = [];
@@ -248,6 +307,8 @@ describe("@fourjs/ui CameraRigWidget", () => {
     expect(widget.far).toBe(2000);
     expect(() => widget.setClipPlanes(10, 5)).toThrow();
     expect(() => widget.setClipPlanes(0, 100)).toThrow();
+    expect(() => new CameraRigWidget({ near: Number.NaN })).toThrow(RangeError);
+    expect(() => new CameraRigWidget({ near: 10, far: 5 })).toThrow(RangeError);
 
     widget.setProjection("orthographic");
     widget.setOrthoHeight(12);

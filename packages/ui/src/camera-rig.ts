@@ -102,6 +102,19 @@ export function verticalFovDegToFocalLength(
   return sh / (2 * Math.tan(halfRad));
 }
 
+function requireClipPlanes(near: number, far: number): void {
+  if (
+    !Number.isFinite(near) ||
+    !Number.isFinite(far) ||
+    near <= 0 ||
+    far <= near
+  ) {
+    throw new RangeError(
+      "Camera clip planes require finite values with 0 < near < far.",
+    );
+  }
+}
+
 /** Retained-mode studio camera lens and view-bookmark controller widget. */
 export class CameraRigWidget extends UIWidget {
   readonly #listeners = new Set<(event: CameraRigChangeEvent) => void>();
@@ -128,8 +141,9 @@ export class CameraRigWidget extends UIWidget {
     this.#fovDeg = clamp(options.fovDeg ?? 50, 1, 175);
     this.#sensorHeightMm = clamp(options.sensorHeightMm ?? 24, 1, 200);
     this.#orthoHeight = clamp(options.orthoHeight ?? 10, 0.01, 100_000);
-    this.#near = Math.max(1e-4, options.near ?? 0.1);
-    this.#far = Math.max(this.#near + 0.1, options.far ?? 1000);
+    this.#near = options.near ?? 0.1;
+    this.#far = options.far ?? 1000;
+    requireClipPlanes(this.#near, this.#far);
     this.#aspectPreset = options.aspectPreset ?? "16:9";
     if (options.onChange) {
       this.#listeners.add(options.onChange);
@@ -235,16 +249,7 @@ export class CameraRigWidget extends UIWidget {
 
   /** Sets near and far clipping planes, rejecting non-positive or inverted planes. */
   setClipPlanes(near: number, far: number): void {
-    if (
-      !Number.isFinite(near) ||
-      !Number.isFinite(far) ||
-      near <= 0 ||
-      far <= near
-    ) {
-      throw new RangeError(
-        "Camera clip planes require finite values with 0 < near < far.",
-      );
-    }
+    requireClipPlanes(near, far);
     this.#near = near;
     this.#far = far;
     this.#emit("clip");

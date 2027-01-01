@@ -221,6 +221,27 @@ function normalizeParameters(
   };
 }
 
+function isRgb(value: unknown): boolean {
+  return (
+    Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
+  );
+}
+
+/** Throws when a known parameter in `raw` has the wrong type. */
+function requireParameterTypes(raw: Record<string, unknown>): void {
+  for (const key of Object.keys(MATERIAL_SWATCH_PRESETS.matte)) {
+    if (!(key in raw)) continue;
+    const value = raw[key];
+    let valid: boolean;
+    if (key === "baseColor" || key === "emissive") valid = isRgb(value);
+    else if (key === "alphaMode")
+      valid = value === "opaque" || value === "mask" || value === "blend";
+    else if (key === "doubleSided") valid = typeof value === "boolean";
+    else valid = Number.isFinite(value);
+    if (!valid) throw new TypeError(`Invalid material parameter "${key}".`);
+  }
+}
+
 function tuplesEqual(a: MaterialRgbTuple, b: MaterialRgbTuple): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
@@ -342,7 +363,11 @@ export class MaterialSwatchWidget extends UIWidget {
     );
   }
 
-  /** Imports and validates parameters from untrusted JSON produced by {@link toJson}. */
+  /**
+   * Imports parameters from JSON produced by {@link toJson}. Numbers are
+   * clamped to their range. A parameter of the wrong type throws, and the
+   * current material stays unchanged.
+   */
   fromJson(json: string): void {
     let parsed: unknown;
     try {
@@ -358,15 +383,16 @@ export class MaterialSwatchWidget extends UIWidget {
       throw new Error("Expected a JSON object for material swatch.");
     }
     const obj = parsed as Record<string, unknown>;
-    if (typeof obj.name === "string" && obj.name.trim().length > 0) {
-      this.#materialName = obj.name.trim();
-    }
     const rawParams =
       typeof obj.parameters === "object" &&
       obj.parameters !== null &&
       !Array.isArray(obj.parameters)
-        ? (obj.parameters as Partial<MaterialSwatchParameters>)
-        : (obj as Partial<MaterialSwatchParameters>);
+        ? (obj.parameters as Record<string, unknown>)
+        : obj;
+    requireParameterTypes(rawParams);
+    if (typeof obj.name === "string" && obj.name.trim().length > 0) {
+      this.#materialName = obj.name.trim();
+    }
     this.#current = normalizeParameters(rawParams, this.#current);
     this.#emit("import");
   }

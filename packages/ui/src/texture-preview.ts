@@ -73,6 +73,18 @@ function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
 }
 
+function srgbToLinear(v: number): number {
+  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+}
+
+function linearToSrgb(v: number): number {
+  return v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+}
+
+function identity(v: number): number {
+  return v;
+}
+
 /** Retained-mode texture inspector widget with channel isolation and pixel sampling. */
 export class TexturePreviewWidget extends UIWidget {
   readonly #listeners = new Set<(event: TexturePreviewChangeEvent) => void>();
@@ -254,6 +266,10 @@ export class TexturePreviewWidget extends UIWidget {
   /**
    * Samples pixel `(x, y)` from an RGBA `Uint8Array` (normalized `[0, 1]`) or
    * `Float32Array` buffer matching the active mip dimensions.
+   *
+   * `r`, `g`, `b` and `a` are the stored values. For an `"srgb"` texture,
+   * exposure and `luminance` use linear light, and `displayValue` is encoded
+   * to sRGB again.
    */
   samplePixel(
     x: number,
@@ -282,10 +298,17 @@ export class TexturePreviewWidget extends UIWidget {
     const b = pixels[offset + 2] * scale;
     const a = pixels[offset + 3] * scale;
     const gain = this.exposureGain;
-    const er = r * gain;
-    const eg = g * gain;
-    const eb = b * gain;
-    const luminance = 0.2126 * er + 0.7152 * eg + 0.0722 * eb;
+    const srgb = this.#texture?.colorSpace === "srgb";
+    const decode = srgb ? srgbToLinear : identity;
+    const encode = srgb ? linearToSrgb : identity;
+    const lr = decode(r) * gain;
+    const lg = decode(g) * gain;
+    const lb = decode(b) * gain;
+    const luminance = 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+    const er = encode(lr);
+    const eg = encode(lg);
+    const eb = encode(lb);
+    const gray = encode(luminance);
 
     let displayValue: readonly [number, number, number, number];
     switch (this.#channelMode) {
@@ -305,7 +328,7 @@ export class TexturePreviewWidget extends UIWidget {
         displayValue = [a, a, a, 1];
         break;
       case "luminance":
-        displayValue = [luminance, luminance, luminance, 1];
+        displayValue = [gray, gray, gray, 1];
         break;
       default:
         displayValue = [er, eg, eb, a];
