@@ -405,6 +405,8 @@ export interface WidgetAccessibilityValue {
   readonly now: number;
   /** Text that a screen reader says instead of the number. */
   readonly text?: string;
+  /** Axis of the control. Omit it when the role default is right. */
+  readonly orientation?: "horizontal" | "vertical";
 }
 
 /** One row that a control draws itself, such as an item of a tree. */

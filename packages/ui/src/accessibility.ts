@@ -639,6 +639,7 @@ function writeValue(element: ElementLike, widget: UIWidget): void {
   writeAttribute(element, "aria-valuemax", value?.max);
   writeAttribute(element, "aria-valuenow", value?.now);
   writeAttribute(element, "aria-valuetext", value?.text);
+  writeAttribute(element, "aria-orientation", value?.orientation);
 }
 
 /** Writes an attribute, or removes it when `value` is `undefined`. */
