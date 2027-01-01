@@ -400,8 +400,13 @@ describe("workspace widget edge cases", () => {
   });
 
   it("ignores keys that bubble from a child control", () => {
+    const ran: string[] = [];
     const section = new AccordionSection({ title: "S" });
     const tl = new TimelineWidget();
+    const palette = new CommandPalette({
+      commands: [{ id: "run", label: "Run", run: () => ran.push("run") }],
+      open: true,
+    });
     for (const parent of [section, tl]) {
       const child = new Panel({});
       parent.add(child);
@@ -409,7 +414,46 @@ describe("workspace widget edge cases", () => {
       parent.emit("keydown", event);
       expect(event.defaultPrevented).toBe(false);
     }
+    const paletteChild = new Panel({});
+    palette.add(paletteChild);
+    const enter = keyEvent(paletteChild, "Enter");
+    palette.emit("keydown", enter);
+    expect(enter.defaultPrevented).toBe(false);
+    expect(ran).toEqual([]);
+    expect(palette.open).toBe(true);
     expect(section.expanded).toBe(true);
     expect(tl.playing).toBe(false);
+  });
+
+  it("handles exact duration boundary in tick() and defends track snapshots from mutation", () => {
+    const tl = new TimelineWidget({ duration: 2, loop: false });
+    tl.togglePlay();
+    tl.tick(2);
+    expect(tl.currentTime).toBe(2);
+    expect(tl.playing).toBe(false);
+
+    tl.loop = true;
+    tl.setTime(1);
+    tl.togglePlay();
+    tl.tick(1);
+    expect(tl.currentTime).toBe(0);
+    expect(tl.playing).toBe(true);
+
+    const returned = tl.addTrack({
+      id: "locked",
+      label: "Locked",
+      locked: true,
+      keyframes: [{ id: "k1", time: 0.5 }],
+    });
+    returned.locked = false;
+    returned.keyframes.push({ id: "k2", time: 1.5 });
+    returned.keyframes[0].time = 1.9;
+    const exposed = tl.tracks[0];
+    exposed.locked = false;
+    exposed.keyframes.length = 0;
+
+    expect(tl.tracks[0]?.locked).toBe(true);
+    expect(tl.tracks[0]?.keyframes).toEqual([{ id: "k1", time: 0.5 }]);
+    expect(tl.addKeyframe("locked", { id: "k3", time: 1 })).toBe(false);
   });
 });

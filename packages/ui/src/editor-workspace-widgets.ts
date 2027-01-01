@@ -173,9 +173,9 @@ export class TimelineWidget extends UIWidget {
     return this.#scrollOffset;
   }
 
-  /** Read-only view of all tracks in insertion order. */
+  /** Read-only snapshot of all tracks in insertion order. */
   get tracks(): readonly TimelineTrack[] {
-    return this.#tracks;
+    return this.#tracks.map((track) => this.#cloneTrack(track));
   }
 
   /** Currently selected keyframe identifier, or `null`. */
@@ -227,7 +227,7 @@ export class TimelineWidget extends UIWidget {
       return;
     }
     const raw = this.#currentTime + deltaSeconds;
-    if (raw > this.duration) {
+    if (raw >= this.duration) {
       if (this.loop) {
         this.#advanceTo(raw % this.duration);
       } else {
@@ -299,7 +299,17 @@ export class TimelineWidget extends UIWidget {
     };
     this.#tracks.push(track);
     this.notifyContentChange();
-    return track;
+    return this.#cloneTrack(track);
+  }
+
+  #cloneTrack(track: TimelineTrack): TimelineTrack {
+    return {
+      id: track.id,
+      label: track.label,
+      keyframes: track.keyframes.map((kf) => ({ ...kf })),
+      muted: track.muted,
+      locked: track.locked,
+    };
   }
 
   /** Removes a track by ID, clearing selection if it belonged to the track. */
@@ -639,7 +649,8 @@ export class CommandPalette extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (this.disabled || !this.#open) return;
+    // A key of a child control bubbles up to this widget.
+    if (event.target !== this || this.disabled || !this.#open) return;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
