@@ -1,0 +1,52 @@
+{
+  "usage": "new PluginHost(capabilities?)",
+  "definition": "`new PluginHost(capabilities?)` creates a standalone host for capability bindings and explicit plugin installation and removal.",
+  "otherImports": [
+    "import { PluginHost } from 'fourJS/core';",
+    "import { PluginHost } from '@fourjs/core';"
+  ],
+  "details": [
+    "`provide(capability, value)` and `add(plugin)` append a binding or plugin and return the host for chaining. `added` lists all added plugins in insertion order.",
+    "`install()` validates the plugin set, resolves dependencies using addition order to break ties, and awaits the callbacks in the resulting order.",
+    "`installed` reports whether the host has created its runtime. It becomes `true` before the callbacks complete and stays `true` after validation or callback failure. The host refuses another `install`, `add`, or `provide` after runtime creation.",
+    "`context` throws before the runtime exists. After successful installation, the context lists the installed plugins and capability names and seals capability lookup outside an uninstall callback.",
+    "`uninstall(name)` refuses an unknown name, a plugin with an installed dependent, or a plugin pinned by a non-revocable capability. On an allowed uninstall, the host removes the plugin even if its optional cleanup callback throws."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { defineCapability } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Provide a capability, add a plugin, and install it.",
+      "input": "const theme = defineCapability('app:theme');\nconst grid = {\n  name: 'grid', version: '1.0.0',\n  install(context) { assert.equal(context.require(theme), 'light'); },\n};\nconst host = new PluginHost().provide(theme, 'light').add(grid);\nassert.deepEqual(host.added, [grid]);\nassert.equal(host.installed, false);\nawait host.install();\nassert.equal(host.installed, true);\nassert.deepEqual(host.context.plugins, [grid]);\nconsole.log(host.context.plugins[0].name);",
+      "output": "grid",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Install a dependency first and remove the dependent first.",
+      "input": "const host = new PluginHost();\nhost.add({ name: 'grid', version: '1.0.0', dependencies: [{ name: 'base', range: '*' }], install() {} });\nhost.add({ name: 'base', version: '1.0.0', install() {} });\nawait host.install();\nassert.deepEqual(host.context.plugins.map(plugin => plugin.name), ['base', 'grid']);\nassert.throws(() => host.uninstall('base'), { code: 'INVALID_APPLICATION_STATE' });\nhost.uninstall('grid');\nhost.uninstall('base');\nassert.deepEqual(host.context.plugins, []);\nconsole.log(host.context.plugins);",
+      "output": "[]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A failed install leaves the host in its one-shot state.",
+      "input": "const failure = new Error('setup failed');\nconst host = new PluginHost().add({ name: 'grid', version: '1.0.0', install() { throw failure; } });\nawait assert.rejects(host.install(), error => error === failure);\nassert.equal(host.installed, true);\nassert.deepEqual(host.context.plugins, []);\nawait assert.rejects(host.install(), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log(host.installed, host.context.plugins);",
+      "output": "true []",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A cleanup exception propagates and the host still removes the plugin.",
+      "input": "const failure = new Error('cleanup failed');\nconst host = new PluginHost().add({\n  name: 'grid', version: '1.0.0', install() {}, uninstall() { throw failure; },\n});\nawait host.install();\nassert.throws(() => host.uninstall('grid'), error => error === failure);\nassert.deepEqual(host.context.plugins, []);\nconsole.log(host.context.plugins);",
+      "output": "[]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "FourPlugin",
+    "PluginContext",
+    "PluginCapabilityBinding",
+    "installPlugins"
+  ]
+}

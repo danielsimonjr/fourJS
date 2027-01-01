@@ -1,0 +1,51 @@
+{
+  "usage": "{ name, range }",
+  "definition": "`PluginDependency` names another plugin that must install first and specifies the versions of that plugin the dependent accepts.",
+  "otherImports": [
+    "import type { PluginDependency } from 'fourJS/core';",
+    "import type { PluginDependency } from '@fourjs/core';"
+  ],
+  "details": [
+    "`name` is the other plugin's `FourPlugin.name`. The host looks for that exact name in the same installation set.",
+    "`range` uses the grammar of `satisfiesPluginRange`. The host compares it with the other plugin's `version`.",
+    "A missing or out-of-range dependency prevents all install callbacks in the set from running.",
+    "An installed dependent blocks removal of its dependency from a `PluginHost`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PluginHost, installPlugins } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Declare a dependency and observe its install order.",
+      "input": "const order = [];\nconst grid = { name: 'grid', version: '1.0.0', dependencies: [{ name: 'base', range: '^1.0.0' }], install() { order.push('grid'); } };\nconst base = { name: 'base', version: '1.2.0', install() { order.push('base'); } };\nawait installPlugins([grid, base]);\nassert.deepEqual(order, ['base', 'grid']);\nconsole.log(order);",
+      "output": "[\"base\",\"grid\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Accept any valid version of a required plugin with the wildcard.",
+      "input": "const base = { name: 'base', version: '4.1.0', install() {} };\nconst grid = { name: 'grid', version: '1.0.0', dependencies: [{ name: 'base', range: '*' }], install() {} };\nconst context = await installPlugins([grid, base]);\nconst names = context.plugins.map(plugin => plugin.name);\nassert.deepEqual(names, ['base', 'grid']);\nconsole.log(names);",
+      "output": "[\"base\",\"grid\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Remove the dependent before removing its dependency.",
+      "input": "const host = new PluginHost();\nhost.add({ name: 'base', version: '1.0.0', install() {} });\nhost.add({ name: 'grid', version: '1.0.0', dependencies: [{ name: 'base', range: '*' }], install() {} });\nawait host.install();\nassert.throws(() => host.uninstall('base'), { code: 'INVALID_APPLICATION_STATE' });\nhost.uninstall('grid');\nhost.uninstall('base');\nassert.deepEqual(host.context.plugins, []);\nconsole.log(host.context.plugins);",
+      "output": "[]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A dependency can be present and still fail its version check.",
+      "input": "const base = { name: 'base', version: '1.2.0', install() { assert.fail('install ran'); } };\nconst grid = { name: 'grid', version: '1.0.0', dependencies: [{ name: 'base', range: '>=2.0.0' }], install() {} };\nawait assert.rejects(installPlugins([grid, base]), error => {\n  assert.equal(error.code, 'INVALID_APPLICATION_STATE');\n  assert.equal(error.context.dependency, 'base');\n  assert.equal(error.context.version, '1.2.0');\n  return true;\n});\nconsole.log('version refused');",
+      "output": "version refused",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "FourPlugin",
+    "PluginHost",
+    "satisfiesPluginRange",
+    "installPlugins"
+  ]
+}

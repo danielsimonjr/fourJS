@@ -1,0 +1,51 @@
+{
+  "usage": "defineCapability(name, options?)",
+  "definition": "`defineCapability(name, options?)` creates a token for a capability the host can provide to a plugin.",
+  "otherImports": [
+    "import { defineCapability } from 'fourJS/core';",
+    "import { defineCapability } from '@fourjs/core';"
+  ],
+  "details": [
+    "The result has `name` and `revocable` fields. The function uses `false` when `options.revocable` is omitted.",
+    "The generic type parameter connects the token to the value type used by `bindCapability`, `PluginHost.provide`, `PluginContext.get`, and `PluginContext.require`.",
+    "Each call creates a new object. Hosts match tokens by name, so tokens for distinct capabilities need different names.",
+    "Use `{ revocable: true }` for a capability that a plugin can access during its uninstall callback."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { bindCapability, installPlugins } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Create a token with the default revocability.",
+      "input": "const token = defineCapability('app:theme');\nassert.deepEqual(token, { name: 'app:theme', revocable: false });\nconsole.log(token);",
+      "output": "{\"name\":\"app:theme\",\"revocable\":false}",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Create a revocable token.",
+      "input": "const token = defineCapability('app:items', { revocable: true });\nassert.deepEqual(token, { name: 'app:items', revocable: true });\nconsole.log(token);",
+      "output": "{\"name\":\"app:items\",\"revocable\":true}",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Bind a value and retrieve it from a plugin.",
+      "input": "const theme = defineCapability('app:theme');\nconst plugin = {\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const value = context.require(theme);\n    assert.equal(value, 'light');\n    console.log(value);\n  },\n};\nawait installPlugins([plugin], [bindCapability(theme, 'light')]);",
+      "output": "light",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Two tokens with the same name address the same host slot.",
+      "input": "const primary = defineCapability('app:theme');\nconst duplicate = defineCapability('app:theme');\nassert.notEqual(primary, duplicate);\nawait installPlugins([{\n  name: 'grid', version: '1.0.0',\n  install(context) {\n    const value = context.require(primary);\n    assert.equal(value, 'dark');\n    console.log(value);\n  },\n}], [bindCapability(primary, 'light'), bindCapability(duplicate, 'dark')]);",
+      "output": "dark",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "PluginCapability",
+    "DefineCapabilityOptions",
+    "bindCapability",
+    "PluginContext"
+  ]
+}
