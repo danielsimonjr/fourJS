@@ -12,6 +12,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add all 10 remaining `three/addons/misc/*` compatibility routes (`RollerCoaster`, `Sculptor`, `SculptorMesh`, `SculptorTools`, `SculptorUtils`, `MD2Character`, `MD2CharacterComplex`, `ProgressiveLightMap`, `ProgressiveLightMapGPU`, `GPUComputationRenderer`) backed by native `@fourjs/geometry`, `@fourjs/render`, and `fourJS`.
 
+### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
+
+- `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.
+
 ### 2026-12-31 — Relative tolerance for sRGB reference comparisons
 
 sRGB transfer tests compare with the r187 recording within four ULP (relative),
