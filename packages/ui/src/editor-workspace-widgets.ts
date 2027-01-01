@@ -6,6 +6,7 @@
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
+import type { Node } from "@fourjs/scene";
 
 import { requireFinite, requireNonNegative, resolveValue } from "./numbers.js";
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
@@ -78,6 +79,27 @@ function requirePositive(owner: string, name: string, value: number): number {
   return n;
 }
 
+function requireZoom(value: number): number {
+  const zoom = requireFinite("TimelineWidget", "zoom", value);
+  if (zoom < 1)
+    throw new RangeError(
+      `TimelineWidget: zoom must be >= 1; got ${String(value)} (§85).`,
+    );
+  return zoom;
+}
+
+/** Throws when two entries share an `id`. */
+function requireUniqueIds(
+  owner: string,
+  entries: readonly { readonly id: string }[],
+): void {
+  const seen = new Set<string>();
+  for (const { id } of entries) {
+    if (seen.has(id)) throw new RangeError(`${owner} "${id}".`);
+    seen.add(id);
+  }
+}
+
 /**
  * Retained-mode animation timeline and keyframe scrubber for 3D scene editors.
  */
@@ -108,7 +130,7 @@ export class TimelineWidget extends UIWidget {
       options.snapInterval ?? 0,
     );
     this.loop = options.loop ?? false;
-    this.#zoom = requirePositive("TimelineWidget", "zoom", options.zoom ?? 1);
+    this.#zoom = requireZoom(options.zoom ?? 1);
     this.#scrollOffset = Math.min(
       1,
       requireNonNegative(
@@ -163,7 +185,15 @@ export class TimelineWidget extends UIWidget {
 
   /** Sets the playhead position in seconds (clamped and snapped). */
   setTime(seconds: number): void {
-    const next = this.#resolveTime(seconds);
+    this.#moveTo(this.#resolveTime(seconds));
+  }
+
+  /** Moves the playhead without snapping, so that small steps add up. */
+  #advanceTo(seconds: number): void {
+    this.#moveTo(resolveValue(seconds, 0, this.duration, 0));
+  }
+
+  #moveTo(next: number): void {
     if (next === this.#currentTime) return;
     const previous = this.#currentTime;
     this.#currentTime = next;
@@ -173,9 +203,9 @@ export class TimelineWidget extends UIWidget {
     }
   }
 
-  /** Steps the playhead by `deltaFrames` frames at {@link TimelineWidget.fps}. */
+  /** Steps the playhead by `deltaFrames` frames at {@link TimelineWidget.fps}, without snapping. */
   stepFrame(deltaFrames: number): void {
-    this.setTime(this.#currentTime + deltaFrames / this.fps);
+    this.#advanceTo(this.#currentTime + deltaFrames / this.fps);
   }
 
   /** Toggles play/pause state and emits `uiactivate`. */
@@ -191,7 +221,7 @@ export class TimelineWidget extends UIWidget {
     }
   }
 
-  /** Advances the playhead by `deltaSeconds` while {@link playing} is true. */
+  /** Advances the playhead by `deltaSeconds` while {@link playing} is true, without snapping. */
   tick(deltaSeconds: number): void {
     if (!this.#playing || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) {
       return;
@@ -199,19 +229,19 @@ export class TimelineWidget extends UIWidget {
     const raw = this.#currentTime + deltaSeconds;
     if (raw > this.duration) {
       if (this.loop) {
-        this.setTime(raw % this.duration);
+        this.#advanceTo(raw % this.duration);
       } else {
         this.#playing = false;
-        this.setTime(this.duration);
+        this.#advanceTo(this.duration);
       }
       return;
     }
-    this.setTime(raw);
+    this.#advanceTo(raw);
   }
 
-  /** Sets the horizontal zoom factor (`> 0`). */
+  /** Sets the horizontal zoom factor (`>= 1`). */
   setZoom(zoom: number): void {
-    this.#zoom = requirePositive("TimelineWidget", "zoom", zoom);
+    this.#zoom = requireZoom(zoom);
     this.notifyContentChange();
   }
 
@@ -224,18 +254,21 @@ export class TimelineWidget extends UIWidget {
     this.notifyContentChange();
   }
 
+  /** First visible time. An offset of 1 shows the end of the timeline. */
+  get #viewStart(): number {
+    return this.#scrollOffset * (this.duration - this.duration / this.#zoom);
+  }
+
   /** Maps a time value in seconds into a `[0, 1]` viewport coordinate. */
   timeToNormalized(time: number): number {
     const visibleSpan = this.duration / this.#zoom;
-    const start = this.#scrollOffset * this.duration;
-    return (time - start) / visibleSpan;
+    return (time - this.#viewStart) / visibleSpan;
   }
 
   /** Maps a `[0, 1]` viewport coordinate into a time value in seconds. */
   normalizedToTime(fraction: number): number {
     const visibleSpan = this.duration / this.#zoom;
-    const start = this.#scrollOffset * this.duration;
-    return start + fraction * visibleSpan;
+    return this.#viewStart + fraction * visibleSpan;
   }
 
   /** Scrubs the playhead to the time corresponding to a normalized viewport coordinate. */
@@ -243,11 +276,15 @@ export class TimelineWidget extends UIWidget {
     this.setTime(this.normalizedToTime(fraction));
   }
 
-  /** Adds a new track with sorted keyframes. Throws on duplicate track IDs. */
+  /** Adds a new track with sorted keyframes. Throws on a duplicate track or keyframe ID. */
   addTrack(init: TimelineTrackInit): TimelineTrack {
     if (this.#tracks.some((t) => t.id === init.id)) {
       throw new RangeError(`TimelineWidget: duplicate track "${init.id}".`);
     }
+    requireUniqueIds(
+      `TimelineWidget: track "${init.id}" has duplicate keyframe`,
+      init.keyframes ?? [],
+    );
     const keyframes = (init.keyframes ?? []).map((kf) => ({
       ...kf,
       time: this.#resolveTime(kf.time),
@@ -345,7 +382,8 @@ export class TimelineWidget extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (this.disabled) return;
+    // A key of a child control bubbles up to this widget.
+    if (event.target !== this || this.disabled) return;
     const step = event.modifiers.shift ? 10 : 1;
     switch (event.key) {
       case "ArrowRight":
@@ -457,6 +495,10 @@ export class CommandPalette extends UIWidget {
     super({ focusable: true, role: "listbox", ...options });
     this.#open = options.open ?? true;
     this.visible = this.#open;
+    requireUniqueIds(
+      "CommandPalette: duplicate command",
+      options.commands ?? [],
+    );
     for (const cmd of options.commands ?? []) {
       this.#commands.push(cmd);
     }
@@ -663,6 +705,8 @@ export class AccordionSection extends UIWidget {
   #title: string;
   #badge: string;
   #expanded: boolean;
+  /** Own visibility of each child while the section is collapsed. */
+  readonly #hidden = new Map<Node, boolean>();
 
   constructor(options: AccordionSectionOptions) {
     super({
@@ -685,6 +729,16 @@ export class AccordionSection extends UIWidget {
     this.#badge = options.badge ?? "";
     this.#expanded = options.expanded ?? true;
 
+    this.addSubscription(
+      this.on("childadded", ({ node }) => {
+        if (node.parent === this && !this.#expanded) this.#hide(node);
+      }),
+    );
+    this.addSubscription(
+      this.on("childremoved", ({ node }) => {
+        this.#restore(node);
+      }),
+    );
     this.addSubscription(
       this.on("keydown", (event) => {
         this.#handleKey(event);
@@ -714,12 +768,12 @@ export class AccordionSection extends UIWidget {
       : this.headerHeight;
   }
 
-  /** Expands the section and reveals direct child nodes. */
+  /** Expands the section and gives each direct child its own visibility back. */
   expand(): void {
     this.#setExpanded(true);
   }
 
-  /** Collapses the section and hides direct child nodes. */
+  /** Collapses the section and hides its direct children, also those added later. */
   collapse(): void {
     this.#setExpanded(false);
   }
@@ -743,12 +797,25 @@ export class AccordionSection extends UIWidget {
     this.notifyContentChange();
   }
 
+  #hide(child: Node): void {
+    if (!this.#hidden.has(child)) this.#hidden.set(child, child.visible);
+    child.visible = false;
+  }
+
+  #restore(child: Node): void {
+    const visible = this.#hidden.get(child);
+    if (visible === undefined) return;
+    this.#hidden.delete(child);
+    child.visible = visible;
+  }
+
   #setExpanded(next: boolean): void {
     if (next === this.#expanded) return;
     const previous = this.#expanded ? 1 : 0;
     this.#expanded = next;
     for (const child of this.children) {
-      child.visible = next;
+      if (next) this.#restore(child);
+      else this.#hide(child);
     }
     this.notifyContentChange();
     if (this.listenerCount("uivaluechange") > 0) {
@@ -761,7 +828,8 @@ export class AccordionSection extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (this.disabled) return;
+    // A key of a child control bubbles up to this widget.
+    if (event.target !== this || this.disabled) return;
     switch (event.key) {
       case "Enter":
       case " ":

@@ -58,9 +58,9 @@ describe("TimelineWidget", () => {
 
     // Zoom and scroll normalized coordinate conversions
     tl.setZoom(2);
-    tl.setScrollOffset(0.25);
+    tl.setScrollOffset(0.5); // half of the 2 s that zoom 2 hides
     expect(tl.zoom).toBe(2);
-    expect(tl.scrollOffset).toBe(0.25);
+    expect(tl.scrollOffset).toBe(0.5);
     expect(tl.timeToNormalized(2)).toBeCloseTo(0.5, 6);
     expect(tl.normalizedToTime(0.5)).toBeCloseTo(2, 6);
     tl.scrubNormalized(0.75);
@@ -337,5 +337,79 @@ describe("AccordionSection", () => {
     expect(section.expanded).toBe(true);
 
     section.dispose();
+  });
+});
+
+describe("workspace widget edge cases", () => {
+  it("plays and steps frames between snap positions", () => {
+    const tl = new TimelineWidget({ duration: 1, fps: 30, snapInterval: 0.25 });
+    for (let i = 0; i < 3; i++) tl.stepFrame(1);
+    expect(tl.currentTime).toBeCloseTo(0.1, 9);
+    tl.togglePlay();
+    for (let i = 0; i < 6; i++) tl.tick(1 / 60);
+    expect(tl.currentTime).toBeCloseTo(0.2, 9);
+    tl.stepFrame(-100);
+    expect(tl.currentTime).toBe(0);
+    tl.setTime(0.3);
+    expect(tl.currentTime).toBe(0.25);
+  });
+
+  it("keeps the viewport inside the timeline", () => {
+    expect(() => new TimelineWidget({ zoom: 0.5 })).toThrow(RangeError);
+    const tl = new TimelineWidget({ duration: 8, scrollOffset: 1 });
+    expect(() => tl.setZoom(0.99)).toThrow(RangeError);
+    expect(tl.normalizedToTime(0)).toBe(0);
+    expect(tl.normalizedToTime(1)).toBe(8);
+    tl.setZoom(4);
+    expect(tl.normalizedToTime(0)).toBe(6);
+    expect(tl.normalizedToTime(1)).toBe(8);
+    expect(tl.timeToNormalized(7)).toBe(0.5);
+  });
+
+  it("rejects duplicate initial IDs", () => {
+    const tl = new TimelineWidget();
+    const keyframes = [
+      { id: "k", time: 0 },
+      { id: "k", time: 1 },
+    ];
+    expect(() => tl.addTrack({ id: "t", label: "T", keyframes })).toThrow(
+      /"k"/,
+    );
+    expect(tl.tracks).toHaveLength(0);
+    const commands = [
+      { id: "c", label: "One" },
+      { id: "c", label: "Two" },
+    ];
+    expect(() => new CommandPalette({ commands })).toThrow(/"c"/);
+  });
+
+  it("hides children added to a collapsed section and keeps their own state", () => {
+    const section = new AccordionSection({ title: "S", expanded: false });
+    const late = new Panel({});
+    const off = new Panel({});
+    off.visible = false;
+    section.add(late, off);
+    expect(late.visible).toBe(false);
+    section.expand();
+    expect([late.visible, off.visible]).toEqual([true, false]);
+    section.collapse();
+    section.remove(late);
+    expect(late.visible).toBe(true);
+    section.expand();
+    expect(off.visible).toBe(false);
+  });
+
+  it("ignores keys that bubble from a child control", () => {
+    const section = new AccordionSection({ title: "S" });
+    const tl = new TimelineWidget();
+    for (const parent of [section, tl]) {
+      const child = new Panel({});
+      parent.add(child);
+      const event = keyEvent(child, " ");
+      parent.emit("keydown", event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(section.expanded).toBe(true);
+    expect(tl.playing).toBe(false);
   });
 });

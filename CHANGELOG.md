@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — `@fourjs/ui` TimelineWidget, CommandPalette, and AccordionSection widgets
 
 - Add tree-shakeable `TimelineWidget` (multi-track keyframe scrubbing, playback, zoom/scroll, keyboard stepping), `CommandPalette` (fuzzy search, shortcut metadata, keyboard execution), and `AccordionSection` (collapsible inspector disclosure section) to `@fourjs/ui`.
+- `TimelineWidget` playback and frame steps do not snap, its zoom is at least 1, and a scroll offset of 1 shows the end of the timeline. `AccordionSection` also hides children that are added while it is collapsed.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
