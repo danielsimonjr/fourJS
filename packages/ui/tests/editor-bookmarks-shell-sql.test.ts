@@ -211,6 +211,79 @@ describe("@fourjs/ui/editor Shell language service", () => {
   });
 });
 
+describe("@fourjs/ui/editor Shell analysis of valid scripts", () => {
+  it.each([
+    ["a multi-line string", 'echo "one\nif two\n# three\nfour"\nexit 0'],
+    ["an escaped quote", 'echo "a \\" b"'],
+    ["a heredoc", "cat <<EOF\ndon't stop if done\nEOF\necho ok"],
+    ["a quoted heredoc", "cat <<'END'\n\"\nEND"],
+    ["an indented heredoc", "cat <<-EOF\n\tit's\n\tEOF\necho ok"],
+    ["a here-string", "cat <<< word\necho ok"],
+    ["a shift", "x=$((1 << y))\ny=1"],
+    ["keywords as arguments", "echo waiting for done\ngit log --until now"],
+    ["keywords in file names", "./run-if.sh\nsource for.sh"],
+    ["an argument after an expansion", "echo $(date) done\necho ${x} fi"],
+    ["a keyword as a case pattern", "case $1 in\n  done) echo x;;\nesac"],
+    ["one-line blocks", "if a; then b; fi; for i in 1; do c; done"],
+    ["nested blocks", "while ! a; do if b; then (if c; then d; fi); fi; done"],
+  ])("reports nothing for %s", (_name, text) => {
+    expect(analyzeShellText(text).diagnostics).toEqual([]);
+  });
+
+  it("reports an unclosed string on its first line and continues", () => {
+    const found = analyzeShellText('echo "open\nif true; then').diagnostics;
+    expect(found.map((d) => [d.startLineNumber, d.message])).toEqual([
+      [1, "Unterminated double-quoted string."],
+      [2, "Unclosed 'if' block starting on line 2."],
+    ]);
+  });
+
+  it("records one-line and nested functions with their own ranges", () => {
+    const text = "a() { echo; }\nb() {\n  c() {\n    :\n  }\n}\nd() { :; }";
+    const spans = analyzeShellText(text).functions.map((f) => [
+      f.name,
+      f.lineNumber,
+      f.endLine,
+    ]);
+    expect(spans).toEqual([
+      ["a", 1, 1],
+      ["c", 3, 5],
+      ["b", 2, 6],
+      ["d", 7, 7],
+    ]);
+  });
+});
+
+describe("@fourjs/ui/editor SQL text fidelity", () => {
+  it.each([
+    ["quoted identifiers", 'SELECT "order", `key`, [index] FROM "table";'],
+    ["a multi-line string", "SELECT 'first  \nselect from  \nlast';"],
+    ["a dollar-quoted body", "AS $fn$ select 'x  \n from $fn$;"],
+    ["bind parameters", "SELECT a FROM b WHERE c = :limit AND d = @set;"],
+    ["a block comment", "/* select  \n from */"],
+    ["line endings", "SELECT 1;\r\nSELECT 2;\r\n"],
+  ])("does not change %s", (_name, text) => {
+    expect(formatSqlText(text)).toBe(text);
+  });
+
+  it("formats code around protected text", () => {
+    expect(formatSqlText('select "from" from t  \n\n\n')).toBe(
+      'SELECT "from" FROM t\n',
+    );
+    expect(formatSqlText("select 1  -- from  \r\nfrom t")).toBe(
+      "SELECT 1  -- from\r\nFROM t",
+    );
+  });
+
+  it.each([
+    ["a multi-line string", "INSERT INTO t VALUES ('a\n;(b');"],
+    ["punctuation in an identifier", 'SELECT "a;(b" FROM t;'],
+    ["a dollar-quoted body", "DO $$ BEGIN; (; END $$;"],
+  ])("reports nothing for %s", (_name, text) => {
+    expect(analyzeSqlText(text).diagnostics).toEqual([]);
+  });
+});
+
 describe("@fourjs/ui/editor SQL language service", () => {
   it("analyzes tables, views, folds, formatting, and SQL safety diagnostics", () => {
     const sql = [

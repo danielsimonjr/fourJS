@@ -172,6 +172,75 @@ export function registerSqlLanguage(
   };
 }
 
+interface SqlSpan {
+  readonly kind:
+    "code" | "string" | "identifier" | "line-comment" | "block-comment";
+  readonly start: number;
+  readonly end: number;
+  readonly closed: boolean;
+}
+
+/** Offset after the quote that closes the one at `open`, or -1. */
+function quoteEnd(text: string, open: number): number {
+  const quote = text[open];
+  let close = text.indexOf(quote, open + 1);
+  while (close !== -1 && text[close + 1] === quote) {
+    close = text.indexOf(quote, close + 2);
+  }
+  return close === -1 ? -1 : close + 1;
+}
+
+/**
+ * Splits `text` into code and the parts that are not code. An unclosed string
+ * or identifier ends with its line, so later lines are still analyzed.
+ */
+function scanSql(text: string): SqlSpan[] {
+  const opener =
+    /--|\/\*|['"`]|\[(?=[A-Za-z_][^\]\r\n]*\])|\$(?:[A-Za-z_]\w*)?\$/g;
+  const spans: SqlSpan[] = [];
+  const lineEnd = (from: number) => {
+    const length = text.slice(from).search(/\r?\n/);
+    return length === -1 ? text.length : from + length;
+  };
+  let pos = 0;
+  for (let m = opener.exec(text); m; m = opener.exec(text)) {
+    const open = m[0];
+    const start = m.index;
+    let kind: SqlSpan["kind"] = "string";
+    let end: number;
+    if (open === "--") {
+      kind = "line-comment";
+      end = lineEnd(start);
+    } else if (open === "/*") {
+      kind = "block-comment";
+      end = text.indexOf("*/", start + 2);
+      if (end !== -1) end += 2;
+    } else if (open === "[") {
+      kind = "identifier";
+      end = text.indexOf("]", start) + 1;
+    } else if (open.startsWith("$")) {
+      end = text.indexOf(open, opener.lastIndex);
+      // A lone tag is not a quote.
+      if (end === -1) continue;
+      end += open.length;
+    } else {
+      if (open !== "'") kind = "identifier";
+      end = quoteEnd(text, start);
+    }
+    const closed = end !== -1;
+    if (!closed) end = kind === "block-comment" ? text.length : lineEnd(start);
+    if (start > pos)
+      spans.push({ kind: "code", start: pos, end: start, closed });
+    spans.push({ kind, start, end, closed });
+    pos = end;
+    opener.lastIndex = end;
+  }
+  if (pos < text.length) {
+    spans.push({ kind: "code", start: pos, end: text.length, closed: true });
+  }
+  return spans;
+}
+
 /** Analyzes SQL source text for schema objects, folds, and syntax/safety diagnostics. */
 export function analyzeSqlText(text: string): SqlAnalysisResult {
   const lines = text.split(/\r?\n/);
@@ -181,108 +250,58 @@ export function analyzeSqlText(text: string): SqlAnalysisResult {
   const objects: SqlSchemaObject[] = [];
   const seenObjects = new Map<string, number>();
 
-  let inBlockComment = false;
-  let blockCommentStartLine = 0;
-  let commentRunStart: number | null = null;
-  let commentRunEnd = 0;
+  const commentLines: number[] = [];
+  let masked = "";
+  let lineNumber = 1;
+  for (const { kind, start, end, closed } of scanSql(text)) {
+    const part = text.slice(start, end);
+    const endLine = lineNumber + part.split("\n").length - 1;
+    if (kind === "code") masked += part;
+    else if (kind === "identifier") masked += part.replace(/[;()]/g, " ");
+    else masked += part.replace(/[^\r\n]/g, " ");
 
-  const flushCommentRun = () => {
-    if (commentRunStart !== null && commentRunEnd > commentRunStart) {
+    if (kind === "line-comment") {
+      const lineStart = text.lastIndexOf("\n", start) + 1;
+      if (text.slice(lineStart, start).trim() === "") {
+        commentLines.push(lineNumber);
+      }
+    } else if (kind === "block-comment" && closed && endLine > lineNumber) {
       foldingRanges.push({
-        start: commentRunStart,
-        end: commentRunEnd,
+        start: lineNumber,
+        end: endLine,
         kind: FoldingRangeKind.Comment,
       });
     }
-    commentRunStart = null;
-    commentRunEnd = 0;
-  };
-
-  // Strip comments/strings line by line while validating lexical state.
-  const strippedLines: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const lineNumber = i + 1;
-    const raw = lines[i];
-    const trimmed = raw.trim();
-
-    if (!inBlockComment && trimmed.startsWith("--")) {
-      if (commentRunStart === null) commentRunStart = lineNumber;
-      commentRunEnd = lineNumber;
-      strippedLines.push("");
-      continue;
-    }
-    flushCommentRun();
-
-    let out = "";
-    let inString = false;
-    for (let j = 0; j < raw.length; j++) {
-      const ch = raw[j];
-      const next = raw[j + 1];
-      if (inBlockComment) {
-        if (ch === "*" && next === "/") {
-          inBlockComment = false;
-          if (lineNumber > blockCommentStartLine) {
-            foldingRanges.push({
-              start: blockCommentStartLine,
-              end: lineNumber,
-              kind: FoldingRangeKind.Comment,
-            });
-          }
-          j++;
-        }
-        continue;
-      }
-      if (inString) {
-        if (ch === "'") {
-          if (next === "'") {
-            j++;
-          } else {
-            inString = false;
-          }
-        }
-        out += " ";
-        continue;
-      }
-      if (ch === "-" && next === "-") {
-        break;
-      }
-      if (ch === "/" && next === "*") {
-        inBlockComment = true;
-        blockCommentStartLine = lineNumber;
-        j++;
-        continue;
-      }
-      if (ch === "'") {
-        inString = true;
-        out += " ";
-        continue;
-      }
-      out += ch;
-    }
-    if (inString) {
+    if (!closed && kind !== "code") {
       diagnostics.push({
         severity: MarkerSeverity.Error,
-        message: "Unterminated string literal.",
+        message:
+          kind === "block-comment"
+            ? `Unclosed block comment starting on line ${lineNumber}.`
+            : kind === "string"
+              ? "Unterminated string literal."
+              : "Unterminated quoted identifier.",
         startLineNumber: lineNumber,
         startColumn: 1,
         endLineNumber: lineNumber,
-        endColumn: raw.length + 1,
+        endColumn: lines[lineNumber - 1].length + 1,
       });
     }
-    strippedLines.push(out);
+    lineNumber = endLine;
   }
-  flushCommentRun();
-
-  if (inBlockComment) {
-    diagnostics.push({
-      severity: MarkerSeverity.Error,
-      message: `Unclosed block comment starting on line ${blockCommentStartLine}.`,
-      startLineNumber: blockCommentStartLine,
-      startColumn: 1,
-      endLineNumber: blockCommentStartLine,
-      endColumn: (lines[blockCommentStartLine - 1]?.length ?? 0) + 1,
-    });
+  for (let first = 0; first < commentLines.length;) {
+    let last = first;
+    while (commentLines[last + 1] === commentLines[last] + 1) last++;
+    if (last > first) {
+      foldingRanges.push({
+        start: commentLines[first],
+        end: commentLines[last],
+        kind: FoldingRangeKind.Comment,
+      });
+    }
+    first = last + 1;
   }
+  const strippedLines = masked.split(/\r?\n/);
 
   // Split stripped lines into semicolon-delimited statements tracking line spans.
   let stmtText = "";
@@ -424,80 +443,32 @@ export function analyzeSqlText(text: string): SqlAnalysisResult {
 }
 
 /**
- * Formats SQL text by trimming trailing whitespace and uppercasing SQL keywords
- * outside string literals and comments.
+ * Formats SQL text by trimming trailing whitespace and uppercasing SQL keywords.
+ * Strings, quoted identifiers, comments, bind parameters, the line ending and a
+ * final newline are preserved.
  */
 export function formatSqlText(text: string): string {
-  const lines = text.split(/\r?\n/);
-  const outLines: string[] = [];
-  let inBlockComment = false;
-
-  for (const raw of lines) {
-    let out = "";
-    let inString = false;
-    let i = 0;
-    while (i < raw.length) {
-      const ch = raw[i];
-      const next = raw[i + 1];
-      if (inBlockComment) {
-        out += ch;
-        if (ch === "*" && next === "/") {
-          out += "/";
-          inBlockComment = false;
-          i += 2;
-          continue;
-        }
-        i++;
-        continue;
-      }
-      if (inString) {
-        out += ch;
-        if (ch === "'") {
-          if (next === "'") {
-            out += "'";
-            i += 2;
-            continue;
-          }
-          inString = false;
-        }
-        i++;
-        continue;
-      }
-      if (ch === "-" && next === "-") {
-        out += raw.slice(i);
-        break;
-      }
-      if (ch === "/" && next === "*") {
-        inBlockComment = true;
-        out += "/*";
-        i += 2;
-        continue;
-      }
-      if (ch === "'") {
-        inString = true;
-        out += ch;
-        i++;
-        continue;
-      }
-      if (/[A-Za-z_]/.test(ch)) {
-        let end = i + 1;
-        while (end < raw.length && /[A-Za-z0-9_]/.test(raw[end])) end++;
-        const word = raw.slice(i, end);
-        const upper = word.toUpperCase();
-        out += FORMAT_KEYWORDS.has(upper) ? upper : word;
-        i = end;
-        continue;
-      }
-      out += ch;
-      i++;
+  let out = "";
+  for (const { kind, start, end } of scanSql(text)) {
+    const part = text.slice(start, end);
+    if (kind === "line-comment") out += part.trimEnd();
+    else if (kind !== "code") out += part;
+    else {
+      out += part
+        .replace(/(?<![\w.:@$])[A-Za-z_]\w*/g, (word) => {
+          const upper = word.toUpperCase();
+          return FORMAT_KEYWORDS.has(upper) ? upper : word;
+        })
+        .replace(
+          /[^\S\r\n]+(\r?\n)?/g,
+          (space: string, newline?: string) => newline ?? space,
+        );
     }
-    outLines.push(out.trimEnd());
   }
-
-  while (outLines.length > 0 && outLines[outLines.length - 1] === "") {
-    outLines.pop();
-  }
-  return outLines.join("\n");
+  const body = out.trimEnd();
+  const hasFinalNewline = text.slice(text.trimEnd().length).includes("\n");
+  if (body === "" || !hasFinalNewline) return body;
+  return body + (text.includes("\r\n") ? "\r\n" : "\n");
 }
 
 function sqlWordAt(

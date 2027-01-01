@@ -135,48 +135,154 @@ interface OpenBlock {
   readonly lineNumber: number;
 }
 
-function checkLineQuotes(line: string): {
-  readonly stripped: string;
-  readonly unterminated: "single" | "double" | null;
+type ShellQuote = "'" | '"';
+
+/**
+ * Blanks quoted text and drops the comment of one line. Columns are preserved.
+ * `open` is the quote that is open at the start of the line.
+ */
+function maskShellLine(
+  line: string,
+  open: ShellQuote | null,
+): {
+  readonly text: string;
+  readonly open: ShellQuote | null;
+  /** Whether the open quote started on this line. */
+  readonly openedHere: boolean;
 } {
-  let inSingle = false;
-  let inDouble = false;
-  let escaped = false;
-  let out = "";
+  let quote = open;
+  let openedHere = false;
+  let text = "";
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
-    if (escaped) {
-      escaped = false;
-      out += " ";
-      continue;
-    }
-    if (ch === "\\" && !inSingle) {
-      escaped = true;
-      out += " ";
-      continue;
-    }
-    if (ch === "'" && !inDouble) {
-      inSingle = !inSingle;
-      out += " ";
-      continue;
-    }
-    if (ch === '"' && !inSingle) {
-      inDouble = !inDouble;
-      out += " ";
-      continue;
-    }
-    if (
-      ch === "#" &&
-      !inSingle &&
-      !inDouble &&
-      (i === 0 || /\s/.test(line[i - 1]))
-    ) {
+    if (ch === "\\" && quote !== "'") {
+      text += i + 1 < line.length ? "  " : " ";
+      i++;
+    } else if (quote) {
+      if (ch === quote) quote = null;
+      text += " ";
+    } else if (ch === "'" || ch === '"') {
+      quote = ch;
+      openedHere = true;
+      text += " ";
+    } else if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]))) {
       break;
+    } else {
+      text += ch;
     }
-    out += inSingle || inDouble ? " " : ch;
   }
-  const unterminated = inDouble ? "double" : inSingle ? "single" : null;
-  return { stripped: out, unterminated };
+  return { text, open: quote, openedHere };
+}
+
+/** Index of the line that ends the heredoc opened on line `from`, or -1. */
+function heredocEnd(
+  lines: readonly string[],
+  from: number,
+  masked: string,
+): number {
+  const m = /(?:^|[^<])<<(-?)(?!<)/.exec(masked);
+  if (!m || masked.slice(0, m.index).includes("((")) return -1;
+  const word = /^\s*(?:'([^']+)'|"([^"]+)"|\\?([A-Za-z_]\w*))/.exec(
+    lines[from].slice(m.index + m[0].length),
+  );
+  if (!word) return -1;
+  const delimiter = word[1] ?? word[2] ?? word[3];
+  return lines.findIndex(
+    (line, i) =>
+      i > from && (m[1] ? line.replace(/^\t+/, "") : line) === delimiter,
+  );
+}
+
+interface MaskedShellLine {
+  readonly text: string;
+  /** False when the line starts inside a string or a heredoc. */
+  readonly startsInCode: boolean;
+  readonly unterminated: ShellQuote | null;
+}
+
+/** Masks strings and heredocs, including those that span lines. */
+function maskShellLines(lines: readonly string[]): MaskedShellLine[] {
+  const out: MaskedShellLine[] = [];
+  let quote: ShellQuote | null = null;
+  while (out.length < lines.length) {
+    const index = out.length;
+    const startsInCode = quote === null;
+    const line = maskShellLine(lines[index], quote);
+    quote = line.open;
+    let unterminated: ShellQuote | null = null;
+    if (quote && line.openedHere) {
+      const open: ShellQuote = quote;
+      const closes = lines
+        .slice(index + 1)
+        .some((next) => maskShellLine(next, open).open !== open);
+      // Without a closing quote, treat the next line as code again.
+      if (!closes) {
+        unterminated = open;
+        quote = null;
+      }
+    }
+    out.push({ text: line.text, startsInCode, unterminated });
+    const end = heredocEnd(lines, index, line.text);
+    while (out.length <= end) {
+      out.push({ text: "", startsInCode: false, unterminated: null });
+    }
+  }
+  return out;
+}
+
+const BLOCK_WORDS = new Set([
+  "if",
+  "fi",
+  "for",
+  "while",
+  "until",
+  "done",
+  "case",
+  "esac",
+]);
+
+/** Words that a command follows. */
+const COMMAND_PREFIXES = new Set([
+  "if",
+  "then",
+  "elif",
+  "else",
+  "while",
+  "until",
+  "do",
+  "!",
+  "time",
+]);
+
+/** Lists the block keywords that stand where the shell reads a command. */
+function blockKeywords(
+  masked: string,
+): { readonly word: string; readonly beforeParen: boolean }[] {
+  const text = masked.replace(/\$\{[^}]*\}/g, (m) => "_".repeat(m.length));
+  const found: { word: string; beforeParen: boolean }[] = [];
+  const resume: boolean[] = [];
+  let command = true;
+  for (const m of text.matchAll(/[;&|(){}`]|[^\s;&|(){}`]+/g)) {
+    const word = m[0];
+    if (word === "(") {
+      // The arguments of a command go on after "$(...)".
+      resume.push(text[m.index - 1] !== "$");
+      command = true;
+    } else if (word === ")") {
+      command = resume.pop() ?? true;
+    } else if (";&|`".includes(word)) {
+      command = true;
+    } else if (word === "}") {
+      command = false;
+    } else if (word !== "{") {
+      if (command && BLOCK_WORDS.has(word)) {
+        const rest = text.slice(m.index + word.length);
+        found.push({ word, beforeParen: rest.trimStart().startsWith(")") });
+      }
+      command = command && COMMAND_PREFIXES.has(word);
+    }
+  }
+  return found;
 }
 
 /** Registers the built-in `"shell"` language, grammar, and configuration on `registry`. */
@@ -216,8 +322,10 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
 
   let commentStart: number | null = null;
   let commentEnd = 0;
-  let openFunction: { name: string; startLine: number; depth: number } | null =
-    null;
+  const openFunctions: { name: string; startLine: number; depth: number }[] =
+    [];
+  let braceDepth = 0;
+  const masked = maskShellLines(lines);
 
   const flushComment = () => {
     if (commentStart !== null && commentEnd > commentStart) {
@@ -240,18 +348,18 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
       flushComment();
       continue;
     }
-    if (trimmed.startsWith("#")) {
+    const { text: stripped, startsInCode, unterminated } = masked[i];
+    if (startsInCode && trimmed.startsWith("#")) {
       if (commentStart === null) commentStart = lineNumber;
       commentEnd = lineNumber;
       continue;
     }
     flushComment();
 
-    const { stripped, unterminated } = checkLineQuotes(raw);
     if (unterminated) {
       diagnostics.push({
         severity: MarkerSeverity.Error,
-        message: `Unterminated ${unterminated}-quoted string.`,
+        message: `Unterminated ${unterminated === "'" ? "single" : "double"}-quoted string.`,
         startLineNumber: lineNumber,
         startColumn: 1,
         endLineNumber: lineNumber,
@@ -278,8 +386,9 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
       } else {
         seenFunctions.set(name, lineNumber);
       }
-      openFunction = { name, startLine: lineNumber, depth: fnMatch[3] ? 1 : 0 };
-      if (!fnMatch[3]) {
+      if (fnMatch[3]) {
+        openFunctions.push({ name, startLine: lineNumber, depth: braceDepth });
+      } else {
         functions.push({ name, lineNumber, endLine: lineNumber });
         symbols.push({
           name,
@@ -288,41 +397,40 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
           range: new Range(lineNumber, 1, lineNumber, raw.length + 1),
           selectionRange: new Range(lineNumber, 1, lineNumber, raw.length + 1),
         });
-        openFunction = null;
       }
-    } else if (openFunction) {
-      for (const ch of stripped) {
-        if (ch === "{") openFunction.depth++;
-        else if (ch === "}") openFunction.depth--;
-      }
-      if (openFunction.depth <= 0) {
-        const decl: ShellFunctionDecl = {
-          name: openFunction.name,
-          lineNumber: openFunction.startLine,
-          endLine: lineNumber,
-        };
-        functions.push(decl);
-        if (decl.endLine > decl.lineNumber) {
-          foldingRanges.push({
-            start: decl.lineNumber,
-            end: decl.endLine,
-            kind: FoldingRangeKind.Region,
-          });
-        }
-        symbols.push({
-          name: decl.name,
-          detail: "function",
-          kind: SymbolKind.Function,
-          range: new Range(decl.lineNumber, 1, decl.endLine, raw.length + 1),
-          selectionRange: new Range(
-            decl.lineNumber,
-            1,
-            decl.lineNumber,
-            (lines[decl.lineNumber - 1]?.length ?? 0) + 1,
-          ),
+    }
+
+    for (const ch of stripped) {
+      if (ch === "{") braceDepth++;
+      else if (ch === "}") braceDepth = Math.max(0, braceDepth - 1);
+    }
+    for (
+      let open = openFunctions.at(-1);
+      open && braceDepth <= open.depth;
+      open = openFunctions.at(-1)
+    ) {
+      openFunctions.pop();
+      const { name, startLine } = open;
+      functions.push({ name, lineNumber: startLine, endLine: lineNumber });
+      if (lineNumber > startLine) {
+        foldingRanges.push({
+          start: startLine,
+          end: lineNumber,
+          kind: FoldingRangeKind.Region,
         });
-        openFunction = null;
       }
+      symbols.push({
+        name,
+        detail: "function",
+        kind: SymbolKind.Function,
+        range: new Range(startLine, 1, lineNumber, raw.length + 1),
+        selectionRange: new Range(
+          startLine,
+          1,
+          startLine,
+          lines[startLine - 1].length + 1,
+        ),
+      });
     }
 
     const varMatch =
@@ -342,40 +450,36 @@ export function analyzeShellText(text: string): ShellAnalysisResult {
       });
     }
 
-    const tokens = stripped.match(
-      /\b(?:if|fi|for|while|until|done|case|esac)\b/g,
-    );
-    if (tokens) {
-      for (const tok of tokens) {
-        if (tok === "if") {
-          blockStack.push({ kind: "if", keyword: "if", lineNumber });
-        } else if (tok === "for" || tok === "while" || tok === "until") {
-          blockStack.push({ kind: "loop", keyword: tok, lineNumber });
-        } else if (tok === "case") {
-          blockStack.push({ kind: "case", keyword: "case", lineNumber });
-        } else if (tok === "fi" || tok === "done" || tok === "esac") {
-          const expectedKind =
-            tok === "fi" ? "if" : tok === "done" ? "loop" : "case";
-          const top = blockStack[blockStack.length - 1];
-          if (top && top.kind === expectedKind) {
-            blockStack.pop();
-            if (lineNumber > top.lineNumber) {
-              foldingRanges.push({
-                start: top.lineNumber,
-                end: lineNumber,
-                kind: FoldingRangeKind.Region,
-              });
-            }
-          } else {
-            diagnostics.push({
-              severity: MarkerSeverity.Error,
-              message: `Unexpected '${tok}' without matching opening block.`,
-              startLineNumber: lineNumber,
-              startColumn: 1,
-              endLineNumber: lineNumber,
-              endColumn: raw.length + 1,
+    for (const { word, beforeParen } of blockKeywords(stripped)) {
+      const top = blockStack.at(-1);
+      if (word === "if") {
+        blockStack.push({ kind: "if", keyword: word, lineNumber });
+      } else if (word === "for" || word === "while" || word === "until") {
+        blockStack.push({ kind: "loop", keyword: word, lineNumber });
+      } else if (word === "case") {
+        blockStack.push({ kind: "case", keyword: word, lineNumber });
+      } else {
+        const expectedKind =
+          word === "fi" ? "if" : word === "done" ? "loop" : "case";
+        if (top?.kind === expectedKind) {
+          blockStack.pop();
+          if (lineNumber > top.lineNumber) {
+            foldingRanges.push({
+              start: top.lineNumber,
+              end: lineNumber,
+              kind: FoldingRangeKind.Region,
             });
           }
+        } else if (top?.kind !== "case" || !beforeParen) {
+          // "done)" inside a case block is a pattern.
+          diagnostics.push({
+            severity: MarkerSeverity.Error,
+            message: `Unexpected '${word}' without matching opening block.`,
+            startLineNumber: lineNumber,
+            startColumn: 1,
+            endLineNumber: lineNumber,
+            endColumn: raw.length + 1,
+          });
         }
       }
     }
