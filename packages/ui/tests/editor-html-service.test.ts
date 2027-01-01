@@ -97,7 +97,7 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
     expect(formatHtmlText("<!-- unclosed")).toBeNull();
   });
 
-  it("registers live diagnostics, formatting, symbols, hover, completions, linked editing, and folding", () => {
+  it("registers live diagnostics, formatting, symbols, hover, completions, linked editing, and folding", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
     const markerService = new MarkerService();
@@ -127,11 +127,16 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
     });
 
     // Live markers
-    expect(markerService.getModelMarkers(htmlModel, "html")).toHaveLength(0);
-    expect(markerService.getModelMarkers(jsModel, "html")).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: htmlModel.uri, owner: "html" }),
+    ).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: jsModel.uri, owner: "html" }),
+    ).toHaveLength(0);
     htmlModel.setValue("<div><span></div>");
     expect(
-      markerService.getModelMarkers(htmlModel, "html").length,
+      markerService.getModelMarkers({ resource: htmlModel.uri, owner: "html" })
+        .length,
     ).toBeGreaterThan(0);
     htmlModel.setValue(
       [
@@ -142,7 +147,9 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
         "</section>",
       ].join("\n"),
     );
-    expect(markerService.getModelMarkers(htmlModel, "html")).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: htmlModel.uri, owner: "html" }),
+    ).toHaveLength(0);
 
     // Formatting provider
     const [fmtProvider] = registry.getDocumentFormattingEditProviders("html");
@@ -204,13 +211,13 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
 
     // Hover provider (tag name & attribute name)
     const [hoverProvider] = registry.getHoverProviders("html");
-    const tagHover = hoverProvider.provideHover(
+    const tagHover = await hoverProvider.provideHover(
       htmlModel,
       new Position(2, 5),
       cts.token,
     );
     expect(tagHover?.contents[0].value).toContain("button");
-    const attrHover = hoverProvider.provideHover(
+    const attrHover = await hoverProvider.provideHover(
       htmlModel,
       new Position(2, 12),
       cts.token,
@@ -230,7 +237,7 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
     const tagItems = compProvider.provideCompletionItems(
       tagModel,
       new Position(1, 4),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -247,7 +254,7 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
     const closeItems = compProvider.provideCompletionItems(
       closeModel,
       new Position(1, 17),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -264,7 +271,7 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
     const attrItems = compProvider.provideCompletionItems(
       attrModel,
       new Position(1, 10),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -281,7 +288,7 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
     const valItems = compProvider.provideCompletionItems(
       valModel,
       new Position(1, 18),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -293,7 +300,9 @@ describe("built-in HTML language service (@fourjs/ui/editor)", () => {
     // Disposal clears markers & stops tracking
     for (const m of [tagModel, closeModel, attrModel, valModel]) m.dispose();
     registration.dispose();
-    expect(markerService.getModelMarkers(htmlModel, "html")).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: htmlModel.uri, owner: "html" }),
+    ).toHaveLength(0);
     htmlModel.dispose();
     jsModel.dispose();
     cts.dispose();

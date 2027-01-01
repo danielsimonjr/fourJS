@@ -4,7 +4,7 @@
 
 # fourjs-monorepo - Dependency Graph
 
-**Version**: 0.0.0 | **Last Updated**: 2026-12-31
+**Version**: 0.0.0 | **Last Updated**: 2027-01-01
 
 This document provides a comprehensive dependency graph of all files, components, imports, functions, and variables in the codebase.
 
@@ -65,7 +65,7 @@ The codebase is organized into the following modules:
 - **packages/core**: 22 files
 - **packages/diagnostics**: 14 files
 - **packages/fourjs**: 268 files
-- **packages/fourjs/compat**: 67 files
+- **packages/fourjs/compat**: 76 files
 - **packages/fourjs/exports**: 13 files
 - **packages/fourjs/text**: 1 file
 - **packages/fourjs/ui**: 1 file
@@ -91,7 +91,7 @@ The codebase is organized into the following modules:
 - **packages/text**: 22 files
 - **packages/text/sfnt**: 19 files
 - **packages/ui**: 26 files
-- **packages/ui/editor**: 71 files
+- **packages/ui/editor**: 72 files
 - **packages/wasm-kernels**: 22 files
 
 ---
@@ -106,7 +106,7 @@ The codebase is organized into the following modules:
 | `@fourjs/assets` (`packages/assets/`)                 | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 192            | 0               |
 | `@fourjs/core` (`packages/core/`)                     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs/diagnostics` (`packages/diagnostics/`)       | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 14             | 1               |
-| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg`, `@fourjs/text` | 350            | 0               |
+| `fourJS` (`packages/fourjs/`)                         | `@fourjs/assets`, `@fourjs/geometry`, `@fourjs/materials`, `@fourjs/render`, `@fourjs/scene`, `@fourjs/animation`, `@fourjs/math`, `@fourjs/core`, `@fourjs/diagnostics`, `@fourjs/motion`, `@fourjs/physics`, `@fourjs/input`, `@fourjs/text`, `@fourjs/render-canvas`, `@fourjs/render-webgl`, `@fourjs/render-webgpu`, `@fourjs/particles`, `@fourjs/physics-box2d`, `@fourjs/physics-physjs`, `@fourjs/physics-rapier`, `@fourjs/physics-soft`, `@fourjs/serialization`, `@fourjs/ui`, `@fourjs/render-svg` | 359            | 0               |
 | `@fourjs/geometry` (`packages/geometry/`)             | `@fourjs/math`, `@fourjs/wasm-kernels`, `@fourjs/core`                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 112            | 1               |
 | `@fourjs/input` (`packages/input/`)                   | `@fourjs/core`, `@fourjs/math`, `@fourjs/scene`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                             | 24             | 0               |
 | `@fourjs/materials` (`packages/materials/`)           | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 92             | 0               |
@@ -126,7 +126,7 @@ The codebase is organized into the following modules:
 | `@fourjs/scene` (`packages/scene/`)                   | `@fourjs/core`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | 37             | 0               |
 | `@fourjs/serialization` (`packages/serialization/`)   | `@fourjs/core`, `@fourjs/scene`, `@fourjs/math`                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 9              | 0               |
 | `@fourjs/text` (`packages/text/`)                     | `@fourjs/core`, `@fourjs/geometry`                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 42             | 3               |
-| `@fourjs/ui` (`packages/ui/`)                         | `@fourjs/core`, `@fourjs/scene`, `@fourjs/input`, `@fourjs/math`, `@fourjs/text`                                                                                                                                                                                                                                                                                                                                                                                                                                | 97             | 0               |
+| `@fourjs/ui` (`packages/ui/`)                         | `@fourjs/core`, `@fourjs/scene`, `@fourjs/input`, `@fourjs/math`, `@fourjs/text`                                                                                                                                                                                                                                                                                                                                                                                                                                | 98             | 0               |
 | `@fourjs/wasm-kernels` (`packages/wasm-kernels/`)     | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 22             | 0               |
 | `@fourjs-tools/docs` (`tools/docs/`)                  | (none)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | 0              | 0               |
 
@@ -181,6 +181,7 @@ graph LR
     P4 --> P9
     P4 --> P11
     P4 --> P6
+    P4 --> P23
     P4 --> P17
     P4 --> P19
     P4 --> P20
@@ -192,7 +193,6 @@ graph LR
     P4 --> P22
     P4 --> P24
     P4 --> P18
-    P4 --> P23
     P5 --> P8
     P5 --> P25
     P5 --> P2
@@ -10675,6 +10675,27 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/loaders/TTFLoader.ts` - TTFLoader module
+
+**Workspace Dependencies:**
+
+| Package        | Import                                            |
+| -------------- | ------------------------------------------------- |
+| `@fourjs/text` | `parseOpenTypeTypefaceData, OpenTypeTypefaceData` |
+
+**Internal Dependencies:**
+
+| File                       | Imports              | Type               |
+| -------------------------- | -------------------- | ------------------ |
+| `../../file-loader.js`     | `FileLoader, Loader` | Import             |
+| `../../loading-manager.js` | `LoadingManager`     | Import (type-only) |
+
+**Exports:**
+
+- Classes: `TTFLoader`
+
+---
+
 ### `packages/fourjs/src/compat/addons/loaders/XYZLoader.ts` - XYZLoader module
 
 **Workspace Dependencies:**
@@ -10747,6 +10768,68 @@ graph LR
 - Classes: `ConvexObjectBreaker`
 - Interfaces: `CutByPlaneOutput`
 - Types: `BreakableMesh`
+
+---
+
+### `packages/fourjs/src/compat/addons/objects/GaussianSplat.ts` - GaussianSplat module
+
+**Workspace Dependencies:**
+
+| Package          | Import                                    |
+| ---------------- | ----------------------------------------- |
+| `@fourjs/render` | `GaussianSplatMesh, GaussianRasterSource` |
+
+**Internal Dependencies:**
+
+| File                             | Imports                   | Type               |
+| -------------------------------- | ------------------------- | ------------------ |
+| `../../cameras.js`               | `Camera`                  | Import (type-only) |
+| `../../geometry.js`              | `BufferGeometry`          | Import (type-only) |
+| `../../math.js`                  | `Box3, Sphere, Vector3`   | Import             |
+| `../../object3d.js`              | `Object3D`                | Import             |
+| `../../raycaster.js`             | `Intersection, Raycaster` | Import (type-only) |
+| `../utils/GaussianSplatUtils.js` | `writeCovariance`         | Import             |
+
+**Exports:**
+
+- Classes: `GaussianSplat`
+
+---
+
+### `packages/fourjs/src/compat/addons/renderers/Projector.ts` - Projector module
+
+**Internal Dependencies:**
+
+| File                | Imports                              | Type               |
+| ------------------- | ------------------------------------ | ------------------ |
+| `../../basic.js`    | `Color`                              | Import             |
+| `../../cameras.js`  | `Camera`                             | Import (type-only) |
+| `../../math.js`     | `Matrix4, Vector2, Vector3, Vector4` | Import             |
+| `../../mesh.js`     | `Mesh`                               | Import             |
+| `../../object3d.js` | `Object3D`                           | Import (type-only) |
+
+**Exports:**
+
+- Classes: `RenderableObject`, `RenderableFace`, `RenderableVertex`, `RenderableLine`, `RenderableSprite`, `Projector`
+- Interfaces: `ProjectedRenderData`
+
+---
+
+### `packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts` - SVGRenderer module
+
+**Internal Dependencies:**
+
+| File                | Imports                      | Type               |
+| ------------------- | ---------------------------- | ------------------ |
+| `../../basic.js`    | `Color, ColorRepresentation` | Import             |
+| `../../cameras.js`  | `Camera`                     | Import (type-only) |
+| `../../object3d.js` | `Object3D`                   | Import             |
+| `./Projector.js`    | `Projector, RenderableFace`  | Import             |
+
+**Exports:**
+
+- Classes: `SVGObject`, `SVGRenderer`
+- Interfaces: `SvgElementLike`
 
 ---
 
@@ -10876,6 +10959,22 @@ graph LR
 
 ---
 
+### `packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts` - GaussianSplatUtils module
+
+**Internal Dependencies:**
+
+| File                | Imports                                                        | Type   |
+| ------------------- | -------------------------------------------------------------- | ------ |
+| `../../geometry.js` | `BufferGeometry, Float32BufferAttribute, Uint8BufferAttribute` | Import |
+
+**Exports:**
+
+- Interfaces: `GaussianSplatGeometryInput`
+- Functions: `sigmoid`, `sh0ToLinear`, `linearToSH0`, `getSphericalHarmonicsDegree`, `createPackedSphericalHarmonicsBand`, `writeColorBytes`, `writeColorBytesFromSH0`, `writeCovariance`, `createGaussianSplatGeometry`
+- Constants: `SH_C0`, `SH_BAND_COMPONENTS`, `SH_BAND_WORDS`
+
+---
+
 ### `packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts` - GeometryCompressionUtils module
 
 **Workspace Dependencies:**
@@ -10937,6 +11036,60 @@ graph LR
 
 - Interfaces: `UVsDebugCanvas`
 - Functions: `UVsDebug`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/ARButton.ts` - ARButton module
+
+**Internal Dependencies:**
+
+| File            | Imports                           | Type               |
+| --------------- | --------------------------------- | ------------------ |
+| `./VRButton.js` | `XRButtonElement, XRRendererLike` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `ARButton`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/Text2D.ts` - Text2D module
+
+**Internal Dependencies:**
+
+| File                | Imports                                  | Type   |
+| ------------------- | ---------------------------------------- | ------ |
+| `../../basic.js`    | `MeshBasicMaterial`                      | Import |
+| `../../geometry.js` | `PlaneGeometry`                          | Import |
+| `../../mesh.js`     | `Mesh`                                   | Import |
+| `../../texture.js`  | `CanvasTexture, DataTexture, RGBAFormat` | Import |
+
+**Exports:**
+
+- Functions: `createText`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/VRButton.ts` - VRButton module
+
+**Exports:**
+
+- Classes: `VRButton`
+- Interfaces: `XRButtonElement`, `XRRendererLike`
+
+---
+
+### `packages/fourjs/src/compat/addons/webxr/XRButton.ts` - XRButton module
+
+**Internal Dependencies:**
+
+| File            | Imports                           | Type               |
+| --------------- | --------------------------------- | ------------------ |
+| `./VRButton.js` | `XRButtonElement, XRRendererLike` | Import (type-only) |
+
+**Exports:**
+
+- Classes: `XRButton`
 
 ---
 
@@ -28154,8 +28307,8 @@ graph LR
 
 **Exports:**
 
-- Interfaces: `OpenTypeTypefaceOptions`, `OpenTypeMsdfAtlasOptions`, `TexelSegment`, `OpenTypeGlyphOutline`
-- Functions: `curveSubdivisionsForPixelsPerEm`, `parseOpenTypeTypeface`, `edgeSubsets`, `openTypeGlyphOutline`, `createOpenTypeMsdfAtlas`
+- Interfaces: `OpenTypeTypefaceOptions`, `OpenTypeMsdfAtlasOptions`, `TexelSegment`, `OpenTypeTypefaceData`, `OpenTypeGlyphOutline`
+- Functions: `curveSubdivisionsForPixelsPerEm`, `parseOpenTypeTypefaceData`, `parseOpenTypeTypeface`, `edgeSubsets`, `openTypeGlyphOutline`, `createOpenTypeMsdfAtlas`
 - Constants: `DEFAULT_MAXIMUM_ATLAS_FIELD_WORK`
 - Re-exports: `OpenTypePathCommand`
 
@@ -29492,11 +29645,12 @@ graph LR
 | `./language/js-language-service.js`       | `analyzeJsText, registerJsLanguageFeatures, JsAnalysisResult, JsLanguageServiceOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 | `./language/markdown-language-service.js` | `analyzeMarkdownText, formatMarkdownText, registerMarkdownLanguageFeatures, MarkdownAnalysisResult, MarkdownHeading, MarkdownLanguageFeaturesHandle, MarkdownLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Re-export             |
 | `./language/python-language-service.js`   | `analyzePythonText, registerPythonLanguageFeatures, PythonAnalysisResult, PythonDeclaration, PythonLanguageFeaturesHandle, PythonLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Re-export             |
+| `./language/shader-language-service.js`   | `analyzeShaderText, formatShaderText, registerShaderLanguageFeatures, ShaderAnalysisResult, ShaderDialect, ShaderLanguageFeaturesHandle, ShaderLanguageFeaturesOptions`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Re-export             |
 
 **Exports:**
 
 - Constants: `editor`
-- Re-exports: `SceneEditorSession`, `SceneEditorProject`, `SceneEditorSnapshot`, `Position`, `Range`, `Selection`, `SelectionDirection`, `IPosition`, `IRange`, `ISelection`, `CancellationTokenSource`, `EndOfLinePreference`, `EndOfLineSequence`, `EventSignal`, `GlyphMarginLane`, `MarkerSeverity`, `MarkerTag`, `OverviewRulerLane`, `TrackedRangeStickiness`, `Uri`, `CancellationToken`, `CursorStateComputer`, `EditorDisposable`, `FindMatch`, `IEvent`, `IIdentifiedSingleEditOperation`, `IMarkdownString`, `IModelContentChange`, `IModelContentChangedEvent`, `ITextModelUpdateOptions`, `ITextSnapshot`, `IValidEditOperation`, `TextModelResolvedOptions`, `UriComponents`, `WordAtPosition`, `PieceTreeBuffer`, `PieceTreeBuilder`, `PieceTreeChunk`, `DEFAULT_MAX_UNDO_STACK_SIZE`, `UndoRedoStack`, `UndoRedoEditRecord`, `UndoRedoEolChange`, `UndoRedoEolSequence`, `UndoRedoOptions`, `UndoRedoStackElement`, `UndoRedoStepResult`, `DecorationStore`, `IEditorDecorationsCollection`, `IModelDecoration`, `IModelDecorationGlyphMarginOptions`, `IModelDecorationMinimapOptions`, `IModelDecorationOptions`, `IModelDecorationOverviewRulerOptions`, `IModelDecorationsChangedEvent`, `IModelDeltaDecoration`, `InjectedTextOptions`, `IModelLanguageChangedEvent`, `IModelOptionsChangedEvent`, `ITextModel`, `ITextModelOptions`, `TextModel`, `ModelRegistry`, `createModel`, `getDefaultModelRegistry`, `getModel`, `getModels`, `onDidCreateModel`, `onWillDisposeModel`, `setModelLanguage`, `MarkerService`, `getDefaultMarkerService`, `getModelMarkers`, `onDidChangeMarkers`, `removeAllMarkers`, `setModelMarkers`, `IMarker`, `IMarkerCode`, `IMarkerData`, `IMarkerFilter`, `IRelatedInformation`, `computeLineDiff`, `computeUnchangedRegions`, `DiffComputationOptions`, `DiffComputationResult`, `ICharChange`, `ILineChange`, `UnchangedRegion`, `CursorChangeReason`, `DEFAULT_WORD_SEPARATORS`, `CursorControllerOptions`, `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent`, `CursorController`, `KeyCode`, `KeyMod`, `decodeKeybinding`, `encodeKeybinding`, `formatKeybinding`, `keyCodeFromKey`, `DecodedKeybinding`, `KeybindingModifierFlags`, `ContextKeyService`, `ContextKeyValue`, `IContextKey`, `ActionRegistry`, `CommandPaletteModel`, `CommandRegistry`, `KeybindingService`, `CommandHandler`, `CommandPaletteItem`, `IActionDescriptor`, `ICommandExecutedEvent`, `IEditorAction`, `IKeybindingRule`, `KeyEventLike`, `KeybindingResolution`, `ClipboardController`, `IMEController`, `MemoryClipboardAdapter`, `ClipboardAdapter`, `ClipboardPasteEdits`, `ClipboardPayloadMetadata`, `ClipboardResult`, `IMECompositionCommitResult`, `IMECompositionEvent`, `IMECompositionState`, `AccessibilitySupportMode`, `AutoClosingBehavior`, `AutoIndentMode`, `AutoSurroundBehavior`, `ComputedEditorOptions`, `CursorBlinkingStyle`, `CursorStyle`, `EditorFontInfo`, `IEditorBracketPairColorizationOptions`, `IEditorFindOptions`, `IEditorGuidesOptions`, `IEditorHoverOptions`, `IEditorInlayHintsOptions`, `IEditorLightbulbOptions`, `IEditorMinimapOptions`, `IEditorOptions`, `IEditorPaddingOptions`, `IEditorParameterHintOptions`, `IEditorQuickSuggestionsOptions`, `IEditorScrollbarOptions`, `IEditorStickyScrollOptions`, `IRulerOption`, `IStandaloneEditorConstructionOptions`, `LineNumbersType`, `RenderLineHighlightMode`, `RenderWhitespaceMode`, `ResolvedBracketPairColorizationOptions`, `ResolvedFindOptions`, `ResolvedGuidesOptions`, `ResolvedHoverOptions`, `ResolvedInlayHintsOptions`, `ResolvedLightbulbOptions`, `ResolvedMinimapOptions`, `ResolvedPaddingOptions`, `ResolvedParameterHintOptions`, `ResolvedQuickSuggestionsOptions`, `ResolvedRulerOption`, `ResolvedScrollbarOptions`, `ResolvedStickyScrollOptions`, `WordWrapMode`, `WrappingIndent`, `DEFAULT_EDITOR_FONT_FAMILY`, `DEFAULT_EDITOR_OPTIONS`, `diffComputedOptions`, `mergeEditorOptions`, `resolveEditorOptions`, `DEFAULT_FIND_MATCH_LIMIT`, `FIND_CURRENT_MATCH_CLASS_NAME`, `FIND_MATCH_CLASS_NAME`, `expandRegexReplacement`, `preserveCaseReplace`, `FindControllerOptions`, `FindState`, `FindStateSnapshot`, `FindStateUpdate`, `FindController`, `DEFAULT_EDITOR_ARIA_LABEL`, `DEFAULT_SCREEN_READER_PAGE_SIZE`, `EditorAccessibilityController`, `MAX_ANNOUNCEMENT_HISTORY`, `AccessibilityAnnouncement`, `AriaLivePoliteness`, `EditorAccessibilityOptions`, `EditorAriaAttributes`, `EditorAriaContext`, `ScreenReaderPage`, `ScrollType`, `WordWrapLayout`, `EditorLayoutInfo`, `EditorPositionCoordinates`, `HiddenLineRange`, `IScrollEvent`, `ScrollPositionInput`, `StickyScrollScope`, `ViewLineMapping`, `VisibleViewportSlice`, `WrappedLineSegment`, `ViewportManager`, `MinimapModel`, `MinimapLineRun`, `MinimapLineStrip`, `MinimapLineTokenizer`, `MinimapSliderGeometry`, `MinimapViewportInput`, `OverviewRulerMarker`, `buildEditorViewSnapshot`, `formatLineNumber`, `ControlCharMarker`, `CursorRect`, `EditorViewRenderInput`, `EditorViewSnapshot`, `FoldGutterState`, `IndentGuide`, `RenderGutterLine`, `RenderInlineSpan`, `RenderLineModel`, `RenderTokenSpan`, `RenderedRuler`, `SelectionRect`, `StickyScrollLineModel`, `WhitespaceMarker`, `EDITOR_BASE_CSS`, `EditorDOMRenderer`, `EditorDOMDocumentLike`, `EditorDOMElementLike`, `EditorDOMHost`, `EditorDOMRendererOptions`, `EditorDOMStyleLike`, `BUILTIN_THEMES`, `ThemeService`, `defineTheme`, `getDefaultThemeService`, `getTheme`, `normalizeHexColor`, `onDidChangeTheme`, `setTheme`, `BuiltinTheme`, `IStandaloneThemeData`, `ITokenThemeRule`, `ResolvedTheme`, `ResolvedTokenStyle`, `MonarchState`, `MonarchTokenizer`, `IMonarchLanguage`, `IMonarchLanguageAction`, `IMonarchLanguageActionObject`, `IMonarchLanguageBracket`, `IMonarchLanguageRule`, `ITokenizationState`, `ITokenizeLineResult`, `ITokensProvider`, `LineToken`, `TokenizationController`, `ITokensChangedEvent`, `ITokensChangedRange`, `RevalidationResult`, `BUILTIN_MONARCH_LANGUAGES`, `getBuiltinMonarchLanguage`, `tokenizeText`, `SemanticTokensController`, `SemanticLineToken`, `SemanticTokens`, `SemanticTokensEdit`, `SemanticTokensEdits`, `SemanticTokensLegend`, `DEFAULT_FOLDING_MARKERS`, `FoldingRangeKind`, `computeIndentFoldingRanges`, `FoldingContext`, `FoldingControllerOptions`, `FoldingMarkers`, `FoldingRange`, `FoldingRangeProvider`, `FoldingRegion`, `IFoldingChangedEvent`, `IndentFoldingOptions`, `FoldingController`, `BUILTIN_LANGUAGE_CONFIGURATIONS`, `IndentAction`, `getBuiltinLanguageConfiguration`, `AutoClosingEditPlan`, `AutoIndentEnterResult`, `BracketColorizationOptions`, `BracketGuideRange`, `BracketMatchResult`, `BracketTokenScopeChecker`, `CharacterPair`, `ColorizedBracketToken`, `CommentRule`, `DocumentFormattingEditProvider`, `DocumentRangeFormattingEditProvider`, `EnterAction`, `FormattingOptions`, `IAutoClosingPair`, `IndentationRule`, `LanguageConfiguration`, `OnEnterRule`, `OnTypeFormattingEditProvider`, `TextEdit`, `BracketController`, `AutoClosingController`, `AutoIndentController`, `CodeActionKind`, `CodeActionTriggerType`, `CompletionItemInsertTextRule`, `CompletionItemKind`, `CompletionItemTag`, `CompletionTriggerKind`, `DocumentHighlightKind`, `InlayHintKind`, `SignatureHelpTriggerKind`, `SymbolKind`, `SymbolTag`, `CodeAction`, `CodeActionContext`, `CodeActionDiagnostic`, `CodeActionList`, `CodeActionProvider`, `CodeLens`, `CodeLensList`, `CodeLensProvider`, `ColorInformation`, `ColorPresentation`, `CompletionContext`, `CompletionItem`, `CompletionItemLabel`, `CompletionItemProvider`, `CompletionItemRanges`, `CompletionList`, `DeclarationProvider`, `Definition`, `DefinitionProvider`, `DocumentColor`, `DocumentColorProvider`, `DocumentHighlight`, `DocumentHighlightProvider`, `DocumentRangeSemanticTokensProvider`, `DocumentSemanticTokensProvider`, `DocumentSymbol`, `DocumentSymbolProvider`, `EditorCommandRef`, `Hover`, `HoverProvider`, `ILanguageExtensionPoint`, `ILink`, `ILinksList`, `ImplementationProvider`, `InlayHint`, `InlayHintLabelPart`, `InlayHintList`, `InlayHintsProvider`, `LanguageSelector`, `LinkProvider`, `Location`, `LocationLink`, `ParameterInformation`, `ProviderResult`, `ReferenceContext`, `ReferenceProvider`, `RenameLocation`, `RenameProvider`, `SignatureHelp`, `SignatureHelpContext`, `SignatureHelpProvider`, `SignatureHelpResult`, `SignatureInformation`, `TypeDefinitionProvider`, `WorkspaceEdit`, `WorkspaceTextEdit`, `SnippetController`, `parseSnippet`, `ParsedSnippet`, `SnippetTabstop`, `SnippetVariables`, `LanguageRegistry`, `getDefaultLanguageRegistry`, `languages`, `ContentWidgetManager`, `ContentWidgetPositionPreference`, `OverlayWidgetManager`, `OverlayWidgetPositionPreference`, `ViewZoneManager`, `applyWorkspaceEdit`, `IContentWidget`, `IContentWidgetPosition`, `IOverlayWidget`, `IOverlayWidgetPosition`, `IViewZone`, `IViewZoneChangeAccessor`, `ManagedViewZone`, `HoverController`, `SignatureHelpController`, `SuggestController`, `HoverWidgetState`, `SignatureHelpWidgetState`, `SuggestAcceptResult`, `SuggestItemModel`, `SuggestWidgetState`, `CodeActionController`, `CodeLensController`, `InlayHintsController`, `CodeActionWidgetState`, `CommandPaletteController`, `PeekController`, `RenameController`, `CommandPaletteWidgetState`, `PeekResultItem`, `PeekWidgetState`, `RenameCommitResult`, `RenameWidgetState`, `ContextMenuController`, `ContextMenuItem`, `ContextMenuWidgetState`, `renderMarkdownToElement`, `EditorPopupSurfaceWidget`, `EditorWidgetsHost`, `EditorPopupSurfaceKind`, `EditorWidgetSurfaceMap`, `EditorWidgetsHostCallbacks`, `EditorWidgetsSyncSnapshot`, `CodeEditorServices`, `EditorDimension`, `EditorGetValueOptions`, `EditorMouseEventOptions`, `ICodeEditorViewState`, `IConfigurationChangedEvent`, `IEditorMouseEvent`, `IModelChangedEvent`, `IStandaloneCodeEditor`, `CodeEditor`, `createEditor`, `DiffInlineDeletedZoneData`, `DiffSpacerZoneData`, `IDiffEditorHideUnchangedRegionsOptions`, `IDiffEditorModel`, `IDiffEditorOptions`, `IDiffEditorViewState`, `IDiffUpdateEvent`, `IStandaloneDiffEditor`, `IStandaloneDiffEditorConstructionOptions`, `ResolvedDiffEditorOptions`, `ResolvedHideUnchangedRegionsOptions`, `DiffEditor`, `createDiffEditor`, `analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`, `JsonAnalysisOptions`, `JsonFormatOptions`, `JsonLanguageServiceOptions`, `JsonSchemaNode`, `JsonValidationResult`, `JsonValueType`, `analyzeCssText`, `formatCssText`, `registerCssLanguageFeatures`, `CssAnalysisResult`, `CssFormatOptions`, `CssLanguageServiceOptions`, `analyzeHtmlText`, `formatHtmlText`, `registerHtmlLanguageFeatures`, `HtmlAnalysisResult`, `HtmlFormatOptions`, `HtmlLanguageServiceOptions`, `analyzeJsText`, `registerJsLanguageFeatures`, `JsAnalysisResult`, `JsLanguageServiceOptions`, `analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`, `MarkdownAnalysisResult`, `MarkdownHeading`, `MarkdownLanguageFeaturesHandle`, `MarkdownLanguageFeaturesOptions`, `analyzePythonText`, `registerPythonLanguageFeatures`, `PythonAnalysisResult`, `PythonDeclaration`, `PythonLanguageFeaturesHandle`, `PythonLanguageFeaturesOptions`
+- Re-exports: `SceneEditorSession`, `SceneEditorProject`, `SceneEditorSnapshot`, `Position`, `Range`, `Selection`, `SelectionDirection`, `IPosition`, `IRange`, `ISelection`, `CancellationTokenSource`, `EndOfLinePreference`, `EndOfLineSequence`, `EventSignal`, `GlyphMarginLane`, `MarkerSeverity`, `MarkerTag`, `OverviewRulerLane`, `TrackedRangeStickiness`, `Uri`, `CancellationToken`, `CursorStateComputer`, `EditorDisposable`, `FindMatch`, `IEvent`, `IIdentifiedSingleEditOperation`, `IMarkdownString`, `IModelContentChange`, `IModelContentChangedEvent`, `ITextModelUpdateOptions`, `ITextSnapshot`, `IValidEditOperation`, `TextModelResolvedOptions`, `UriComponents`, `WordAtPosition`, `PieceTreeBuffer`, `PieceTreeBuilder`, `PieceTreeChunk`, `DEFAULT_MAX_UNDO_STACK_SIZE`, `UndoRedoStack`, `UndoRedoEditRecord`, `UndoRedoEolChange`, `UndoRedoEolSequence`, `UndoRedoOptions`, `UndoRedoStackElement`, `UndoRedoStepResult`, `DecorationStore`, `IEditorDecorationsCollection`, `IModelDecoration`, `IModelDecorationGlyphMarginOptions`, `IModelDecorationMinimapOptions`, `IModelDecorationOptions`, `IModelDecorationOverviewRulerOptions`, `IModelDecorationsChangedEvent`, `IModelDeltaDecoration`, `InjectedTextOptions`, `IModelLanguageChangedEvent`, `IModelOptionsChangedEvent`, `ITextModel`, `ITextModelOptions`, `TextModel`, `ModelRegistry`, `createModel`, `getDefaultModelRegistry`, `getModel`, `getModels`, `onDidCreateModel`, `onWillDisposeModel`, `setModelLanguage`, `MarkerService`, `getDefaultMarkerService`, `getModelMarkers`, `onDidChangeMarkers`, `removeAllMarkers`, `setModelMarkers`, `IMarker`, `IMarkerCode`, `IMarkerData`, `IMarkerFilter`, `IRelatedInformation`, `computeLineDiff`, `computeUnchangedRegions`, `DiffComputationOptions`, `DiffComputationResult`, `ICharChange`, `ILineChange`, `UnchangedRegion`, `CursorChangeReason`, `DEFAULT_WORD_SEPARATORS`, `CursorControllerOptions`, `ICursorPositionChangedEvent`, `ICursorSelectionChangedEvent`, `CursorController`, `KeyCode`, `KeyMod`, `decodeKeybinding`, `encodeKeybinding`, `formatKeybinding`, `keyCodeFromKey`, `DecodedKeybinding`, `KeybindingModifierFlags`, `ContextKeyService`, `ContextKeyValue`, `IContextKey`, `ActionRegistry`, `CommandPaletteModel`, `CommandRegistry`, `KeybindingService`, `CommandHandler`, `CommandPaletteItem`, `IActionDescriptor`, `ICommandExecutedEvent`, `IEditorAction`, `IKeybindingRule`, `KeyEventLike`, `KeybindingResolution`, `ClipboardController`, `IMEController`, `MemoryClipboardAdapter`, `ClipboardAdapter`, `ClipboardPasteEdits`, `ClipboardPayloadMetadata`, `ClipboardResult`, `IMECompositionCommitResult`, `IMECompositionEvent`, `IMECompositionState`, `AccessibilitySupportMode`, `AutoClosingBehavior`, `AutoIndentMode`, `AutoSurroundBehavior`, `ComputedEditorOptions`, `CursorBlinkingStyle`, `CursorStyle`, `EditorFontInfo`, `IEditorBracketPairColorizationOptions`, `IEditorFindOptions`, `IEditorGuidesOptions`, `IEditorHoverOptions`, `IEditorInlayHintsOptions`, `IEditorLightbulbOptions`, `IEditorMinimapOptions`, `IEditorOptions`, `IEditorPaddingOptions`, `IEditorParameterHintOptions`, `IEditorQuickSuggestionsOptions`, `IEditorScrollbarOptions`, `IEditorStickyScrollOptions`, `IRulerOption`, `IStandaloneEditorConstructionOptions`, `LineNumbersType`, `RenderLineHighlightMode`, `RenderWhitespaceMode`, `ResolvedBracketPairColorizationOptions`, `ResolvedFindOptions`, `ResolvedGuidesOptions`, `ResolvedHoverOptions`, `ResolvedInlayHintsOptions`, `ResolvedLightbulbOptions`, `ResolvedMinimapOptions`, `ResolvedPaddingOptions`, `ResolvedParameterHintOptions`, `ResolvedQuickSuggestionsOptions`, `ResolvedRulerOption`, `ResolvedScrollbarOptions`, `ResolvedStickyScrollOptions`, `WordWrapMode`, `WrappingIndent`, `DEFAULT_EDITOR_FONT_FAMILY`, `DEFAULT_EDITOR_OPTIONS`, `diffComputedOptions`, `mergeEditorOptions`, `resolveEditorOptions`, `DEFAULT_FIND_MATCH_LIMIT`, `FIND_CURRENT_MATCH_CLASS_NAME`, `FIND_MATCH_CLASS_NAME`, `expandRegexReplacement`, `preserveCaseReplace`, `FindControllerOptions`, `FindState`, `FindStateSnapshot`, `FindStateUpdate`, `FindController`, `DEFAULT_EDITOR_ARIA_LABEL`, `DEFAULT_SCREEN_READER_PAGE_SIZE`, `EditorAccessibilityController`, `MAX_ANNOUNCEMENT_HISTORY`, `AccessibilityAnnouncement`, `AriaLivePoliteness`, `EditorAccessibilityOptions`, `EditorAriaAttributes`, `EditorAriaContext`, `ScreenReaderPage`, `ScrollType`, `WordWrapLayout`, `EditorLayoutInfo`, `EditorPositionCoordinates`, `HiddenLineRange`, `IScrollEvent`, `ScrollPositionInput`, `StickyScrollScope`, `ViewLineMapping`, `VisibleViewportSlice`, `WrappedLineSegment`, `ViewportManager`, `MinimapModel`, `MinimapLineRun`, `MinimapLineStrip`, `MinimapLineTokenizer`, `MinimapSliderGeometry`, `MinimapViewportInput`, `OverviewRulerMarker`, `buildEditorViewSnapshot`, `formatLineNumber`, `ControlCharMarker`, `CursorRect`, `EditorViewRenderInput`, `EditorViewSnapshot`, `FoldGutterState`, `IndentGuide`, `RenderGutterLine`, `RenderInlineSpan`, `RenderLineModel`, `RenderTokenSpan`, `RenderedRuler`, `SelectionRect`, `StickyScrollLineModel`, `WhitespaceMarker`, `EDITOR_BASE_CSS`, `EditorDOMRenderer`, `EditorDOMDocumentLike`, `EditorDOMElementLike`, `EditorDOMHost`, `EditorDOMRendererOptions`, `EditorDOMStyleLike`, `BUILTIN_THEMES`, `ThemeService`, `defineTheme`, `getDefaultThemeService`, `getTheme`, `normalizeHexColor`, `onDidChangeTheme`, `setTheme`, `BuiltinTheme`, `IStandaloneThemeData`, `ITokenThemeRule`, `ResolvedTheme`, `ResolvedTokenStyle`, `MonarchState`, `MonarchTokenizer`, `IMonarchLanguage`, `IMonarchLanguageAction`, `IMonarchLanguageActionObject`, `IMonarchLanguageBracket`, `IMonarchLanguageRule`, `ITokenizationState`, `ITokenizeLineResult`, `ITokensProvider`, `LineToken`, `TokenizationController`, `ITokensChangedEvent`, `ITokensChangedRange`, `RevalidationResult`, `BUILTIN_MONARCH_LANGUAGES`, `getBuiltinMonarchLanguage`, `tokenizeText`, `SemanticTokensController`, `SemanticLineToken`, `SemanticTokens`, `SemanticTokensEdit`, `SemanticTokensEdits`, `SemanticTokensLegend`, `DEFAULT_FOLDING_MARKERS`, `FoldingRangeKind`, `computeIndentFoldingRanges`, `FoldingContext`, `FoldingControllerOptions`, `FoldingMarkers`, `FoldingRange`, `FoldingRangeProvider`, `FoldingRegion`, `IFoldingChangedEvent`, `IndentFoldingOptions`, `FoldingController`, `BUILTIN_LANGUAGE_CONFIGURATIONS`, `IndentAction`, `getBuiltinLanguageConfiguration`, `AutoClosingEditPlan`, `AutoIndentEnterResult`, `BracketColorizationOptions`, `BracketGuideRange`, `BracketMatchResult`, `BracketTokenScopeChecker`, `CharacterPair`, `ColorizedBracketToken`, `CommentRule`, `DocumentFormattingEditProvider`, `DocumentRangeFormattingEditProvider`, `EnterAction`, `FormattingOptions`, `IAutoClosingPair`, `IndentationRule`, `LanguageConfiguration`, `OnEnterRule`, `OnTypeFormattingEditProvider`, `TextEdit`, `BracketController`, `AutoClosingController`, `AutoIndentController`, `CodeActionKind`, `CodeActionTriggerType`, `CompletionItemInsertTextRule`, `CompletionItemKind`, `CompletionItemTag`, `CompletionTriggerKind`, `DocumentHighlightKind`, `InlayHintKind`, `SignatureHelpTriggerKind`, `SymbolKind`, `SymbolTag`, `CodeAction`, `CodeActionContext`, `CodeActionDiagnostic`, `CodeActionList`, `CodeActionProvider`, `CodeLens`, `CodeLensList`, `CodeLensProvider`, `ColorInformation`, `ColorPresentation`, `CompletionContext`, `CompletionItem`, `CompletionItemLabel`, `CompletionItemProvider`, `CompletionItemRanges`, `CompletionList`, `DeclarationProvider`, `Definition`, `DefinitionProvider`, `DocumentColor`, `DocumentColorProvider`, `DocumentHighlight`, `DocumentHighlightProvider`, `DocumentRangeSemanticTokensProvider`, `DocumentSemanticTokensProvider`, `DocumentSymbol`, `DocumentSymbolProvider`, `EditorCommandRef`, `Hover`, `HoverProvider`, `ILanguageExtensionPoint`, `ILink`, `ILinksList`, `ImplementationProvider`, `InlayHint`, `InlayHintLabelPart`, `InlayHintList`, `InlayHintsProvider`, `LanguageSelector`, `LinkProvider`, `Location`, `LocationLink`, `ParameterInformation`, `ProviderResult`, `ReferenceContext`, `ReferenceProvider`, `RenameLocation`, `RenameProvider`, `SignatureHelp`, `SignatureHelpContext`, `SignatureHelpProvider`, `SignatureHelpResult`, `SignatureInformation`, `TypeDefinitionProvider`, `WorkspaceEdit`, `WorkspaceTextEdit`, `SnippetController`, `parseSnippet`, `ParsedSnippet`, `SnippetTabstop`, `SnippetVariables`, `LanguageRegistry`, `getDefaultLanguageRegistry`, `languages`, `ContentWidgetManager`, `ContentWidgetPositionPreference`, `OverlayWidgetManager`, `OverlayWidgetPositionPreference`, `ViewZoneManager`, `applyWorkspaceEdit`, `IContentWidget`, `IContentWidgetPosition`, `IOverlayWidget`, `IOverlayWidgetPosition`, `IViewZone`, `IViewZoneChangeAccessor`, `ManagedViewZone`, `HoverController`, `SignatureHelpController`, `SuggestController`, `HoverWidgetState`, `SignatureHelpWidgetState`, `SuggestAcceptResult`, `SuggestItemModel`, `SuggestWidgetState`, `CodeActionController`, `CodeLensController`, `InlayHintsController`, `CodeActionWidgetState`, `CommandPaletteController`, `PeekController`, `RenameController`, `CommandPaletteWidgetState`, `PeekResultItem`, `PeekWidgetState`, `RenameCommitResult`, `RenameWidgetState`, `ContextMenuController`, `ContextMenuItem`, `ContextMenuWidgetState`, `renderMarkdownToElement`, `EditorPopupSurfaceWidget`, `EditorWidgetsHost`, `EditorPopupSurfaceKind`, `EditorWidgetSurfaceMap`, `EditorWidgetsHostCallbacks`, `EditorWidgetsSyncSnapshot`, `CodeEditorServices`, `EditorDimension`, `EditorGetValueOptions`, `EditorMouseEventOptions`, `ICodeEditorViewState`, `IConfigurationChangedEvent`, `IEditorMouseEvent`, `IModelChangedEvent`, `IStandaloneCodeEditor`, `CodeEditor`, `createEditor`, `DiffInlineDeletedZoneData`, `DiffSpacerZoneData`, `IDiffEditorHideUnchangedRegionsOptions`, `IDiffEditorModel`, `IDiffEditorOptions`, `IDiffEditorViewState`, `IDiffUpdateEvent`, `IStandaloneDiffEditor`, `IStandaloneDiffEditorConstructionOptions`, `ResolvedDiffEditorOptions`, `ResolvedHideUnchangedRegionsOptions`, `DiffEditor`, `createDiffEditor`, `analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`, `JsonAnalysisOptions`, `JsonFormatOptions`, `JsonLanguageServiceOptions`, `JsonSchemaNode`, `JsonValidationResult`, `JsonValueType`, `analyzeCssText`, `formatCssText`, `registerCssLanguageFeatures`, `CssAnalysisResult`, `CssFormatOptions`, `CssLanguageServiceOptions`, `analyzeHtmlText`, `formatHtmlText`, `registerHtmlLanguageFeatures`, `HtmlAnalysisResult`, `HtmlFormatOptions`, `HtmlLanguageServiceOptions`, `analyzeJsText`, `registerJsLanguageFeatures`, `JsAnalysisResult`, `JsLanguageServiceOptions`, `analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`, `MarkdownAnalysisResult`, `MarkdownHeading`, `MarkdownLanguageFeaturesHandle`, `MarkdownLanguageFeaturesOptions`, `analyzePythonText`, `registerPythonLanguageFeatures`, `PythonAnalysisResult`, `PythonDeclaration`, `PythonLanguageFeaturesHandle`, `PythonLanguageFeaturesOptions`, `analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`, `ShaderAnalysisResult`, `ShaderDialect`, `ShaderLanguageFeaturesHandle`, `ShaderLanguageFeaturesOptions`
 
 ---
 
@@ -30066,6 +30220,30 @@ graph LR
 
 - Classes: `SemanticTokensController`
 - Interfaces: `SemanticTokensLegend`, `SemanticTokens`, `SemanticTokensEdit`, `SemanticTokensEdits`, `SemanticLineToken`
+
+---
+
+### `packages/ui/src/editor/language/shader-language-service.ts` - Pure TypeScript built-in WGSL & GLSL shader language service for
+
+**Internal Dependencies:**
+
+| File                           | Imports                                                                                        | Type               |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------ |
+| `../model/markers.js`          | `getDefaultMarkerService, IMarkerData, MarkerService`                                          | Import             |
+| `../model/primitives.js`       | `Range, IPosition, IRange`                                                                     | Import             |
+| `../model/text-model-types.js` | `ITextModel`                                                                                   | Import (type-only) |
+| `../model/uri-events.js`       | `MarkerSeverity, EditorDisposable`                                                             | Import             |
+| `./folding-indent.js`          | `FoldingRangeKind, FoldingRange`                                                               | Import             |
+| `./language-config.js`         | `FormattingOptions, TextEdit`                                                                  | Import (type-only) |
+| `./language-registry.js`       | `LanguageRegistry`                                                                             | Import (type-only) |
+| `./languages-facade.js`        | `getDefaultLanguageRegistry`                                                                   | Import             |
+| `./provider-types.js`          | `CompletionItemInsertTextRule, CompletionItemKind, SymbolKind, CompletionItem, DocumentSymbol` | Import             |
+
+**Exports:**
+
+- Interfaces: `ShaderAnalysisResult`, `ShaderLanguageFeaturesOptions`, `ShaderLanguageFeaturesHandle`
+- Types: `ShaderDialect`
+- Functions: `analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`
 
 ---
 
@@ -31041,20 +31219,20 @@ graph LR
 | `packages/geometry/src/buffer-geometry`             | 4 files      | 70 files   |
 | `packages/materials/src/node-material-builder`      | 5 files      | 59 files   |
 | `packages/render/src/render-target`                 | 3 files      | 60 files   |
+| `packages/ui/src/editor/index`                      | 60 files     | 0 files    |
 | `packages/render-webgl/src/gl-program`              | 7 files      | 52 files   |
-| `packages/ui/src/editor/index`                      | 59 files     | 0 files    |
+| `packages/ui/src/editor/model/uri-events`           | 1 file       | 58 files   |
 | `packages/assets/src/asset-manager`                 | 5 files      | 53 files   |
-| `packages/ui/src/editor/model/uri-events`           | 1 file       | 57 files   |
 | `packages/render/src/texture`                       | 3 files      | 53 files   |
 | `packages/assets/src/model-package`                 | 0 files      | 52 files   |
 | `packages/render/src/effect-pass`                   | 3 files      | 47 files   |
 | `packages/render-webgpu/src/index`                  | 50 files     | 0 files    |
 | `packages/render-webgpu/src/webgpu-device`          | 0 files      | 48 files   |
 | `packages/render-webgpu/src/webgpu-renderer`        | 36 files     | 12 files   |
-| `packages/ui/src/editor/model/text-model-types`     | 4 files      | 42 files   |
+| `packages/ui/src/editor/model/text-model-types`     | 4 files      | 43 files   |
+| `packages/ui/src/editor/model/primitives`           | 0 files      | 45 files   |
 | `packages/assets/src/bounded-body`                  | 0 files      | 44 files   |
 | `packages/math/src/index`                           | 44 files     | 0 files    |
-| `packages/ui/src/editor/model/primitives`           | 0 files      | 44 files   |
 | `packages/ui/src/editor/code-editor`                | 40 files     | 3 files    |
 | `packages/assets/src/mesh-loader-support`           | 2 files      | 38 files   |
 | `packages/render-webgl/src/index`                   | 40 files     | 0 files    |
@@ -31068,12 +31246,12 @@ graph LR
 | `packages/math/src/vector3`                         | 5 files      | 24 files   |
 | `packages/motion/src/index`                         | 29 files     | 0 files    |
 | `packages/geometry/src/primitives-3d`               | 8 files      | 19 files   |
+| `packages/ui/src/editor/language/language-registry` | 10 files     | 16 files   |
 | `packages/fourjs/src/compat/three`                  | 24 files     | 1 file     |
 | `packages/materials/src/shader-graph`               | 1 file       | 24 files   |
 | `packages/physics/src/index`                        | 25 files     | 0 files    |
-| `packages/ui/src/editor/language/language-registry` | 10 files     | 15 files   |
-| `packages/physics/src/world`                        | 18 files     | 6 files    |
-| `packages/render-webgpu/src/wgpu-pipeline-cache`    | 15 files     | 9 files    |
+| `packages/fourjs/src/compat/geometry`               | 7 files      | 17 files   |
+| `packages/fourjs/src/compat/math`                   | 0 files      | 24 files   |
 
 ---
 
@@ -31191,7 +31369,7 @@ graph TD
         N62[LightProbeGenerator]
         N63[geometry-loader]
         N64[gltf-scene]
-        N65[...57 more]
+        N65[...66 more]
     end
 
     subgraph Packages/fourjs/exports
@@ -31491,7 +31669,7 @@ graph TD
         N284[index]
         N285[accessibility]
         N286[clipboard-ime]
-        N287[...61 more]
+        N287[...62 more]
     end
 
     subgraph Packages/wasm-kernels
@@ -31593,21 +31771,21 @@ graph TD
 
 | Category                | Count  |
 | ----------------------- | ------ |
-| Total TypeScript Files  | 1532   |
+| Total TypeScript Files  | 1542   |
 | Total Modules           | 33     |
-| Total Lines of Code     | 486761 |
-| Total Exports           | 9932   |
-| Total Re-exports        | 5281   |
-| Total Classes           | 840    |
-| Total Interfaces        | 1849   |
-| Total Functions         | 2656   |
+| Total Lines of Code     | 488998 |
+| Total Exports           | 9969   |
+| Total Re-exports        | 5288   |
+| Total Classes           | 853    |
+| Total Interfaces        | 1858   |
+| Total Functions         | 2670   |
 | Total Type Guards       | 73     |
 | Total Enums             | 25     |
-| Type-only Imports       | 1466   |
+| Type-only Imports       | 1478   |
 | Runtime Circular Deps   | 0      |
 | Type-only Circular Deps | 17     |
 
 ---
 
-_Last Updated_: 2026-12-31
+_Last Updated_: 2027-01-01
 _Version_: 0.0.0

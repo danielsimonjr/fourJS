@@ -210,8 +210,6 @@ function mountEditor(
     container,
     {
       model,
-      width: 720,
-      height: 300,
       ...options,
     },
     { languages },

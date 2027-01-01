@@ -2,9 +2,9 @@ metadata:
   name: fourjs-monorepo
   schemaVersion: 2.0.0
   language: typescript
-  totalFiles: 4488
+  totalFiles: 4468
   totalModules: 6
-  totalExports: 14832
+  totalExports: 14741
 modules:
   benchmarks:
     benchmarks/animation-sampling.mjs:
@@ -1183,22 +1183,12 @@ modules:
             - byId
             - ui
           typeOnly: false
-        - file: examples/editor/clip-editor.ts
-          imports:
-            - clipEditor
-          typeOnly: false
         - file: examples/editor/clip-playback.ts
           imports:
             - playbackRange
           typeOnly: false
-        - file: examples/editor/curve-interchange.ts
-          imports:
-            - exportCurves
-          typeOnly: false
         - file: examples/editor/motion.ts
           imports:
-            - held
-            - keyTangents
             - outgoing
             - pose
           typeOnly: false
@@ -1206,7 +1196,7 @@ modules:
           imports:
             - initialSettings
             - Session
-            - Item
+            - Vec
             - KeyModes
           typeOnly: false
       exports:
@@ -1215,12 +1205,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - meshUV
-            - transformed
-            - uvMatrix
-          typeOnly: false
         - file: packages/fourjs/src/index.ts
           imports:
             - createVertexDirectionGuide
@@ -1247,6 +1231,7 @@ modules:
           typeOnly: false
         - file: packages/fourjs/src/math.ts
           imports:
+            - Quaternion
             - Vector3
             - linearToSrgbRGBA
             - parseColor
@@ -1260,10 +1245,12 @@ modules:
           imports:
             - Group
             - getNodeWorldPosition
+            - getNodeWorldQuaternion
             - getNodeWorldScale
             - resolveWorldTransform
             - setNodeWorldMatrix
             - Node
+            - Camera
           typeOnly: false
         - file: examples/editor/scene-nodes.ts
           imports:
@@ -1280,10 +1267,6 @@ modules:
         - file: examples/editor/morph-targets.ts
           imports:
             - morphPlayback
-          typeOnly: false
-        - file: examples/editor/sprite-display.ts
-          imports:
-            - EditorSprite
           typeOnly: false
         - file: examples/editor/point-display.ts
           imports:
@@ -1311,30 +1294,6 @@ modules:
           typeOnly: true
       exports:
         - createAssembly
-    examples/editor/bake-layers.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - clipMix
-            - validateLayers
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - held
-            - pose
-            - rotationQuaternion
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - ClipLayer
-            - ClipRange
-            - Item
-            - Keyframe
-          typeOnly: true
-      exports:
-        - layerBaker
     examples/editor/basis-module.d.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -1350,74 +1309,10 @@ modules:
           typeOnly: true
       exports:
         - cameraLens
-    examples/editor/clip-editor.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: examples/editor/controls.ts
-          imports:
-            - action
-            - notify
-            - ui
-          typeOnly: false
-        - file: examples/editor/clip-playback.ts
-          imports:
-            - drawClip
-            - markerTime
-            - reorderClip
-            - saveClip
-            - splitClip
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - initialSettings
-            - ClipRange
-            - EditorSettings
-            - Session
-          typeOnly: false
-      exports:
-        - clipEditor
-    examples/editor/clip-layers.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: examples/editor/motion.ts
-          imports:
-            - addLocalRotation
-            - paintHex
-            - pose
-            - spherical
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - ClipLayer
-            - ClipRange
-            - EditorSettings
-            - Item
-            - Vec
-          typeOnly: true
-      exports:
-        - maxLayers
-        - maxLayerTargets
-        - layerMask
-        - layerRoots
-        - validateLayers
-        - layerExportNotice
-        - updateLayers
-        - relinkLayerTargets
-        - relinkLayers
-        - sliceLayers
-        - clipMix
-        - clipSampler
     examples/editor/clip-playback.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - relinkLayers
-            - sliceLayers
-          typeOnly: false
         - file: examples/editor/types.ts
           imports:
             - ClipRange
@@ -1429,10 +1324,6 @@ modules:
         - playbackFrame
         - videoDuration
         - saveClip
-        - drawClip
-        - splitClip
-        - reorderClip
-        - markerTime
     examples/editor/controls.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -1448,35 +1339,6 @@ modules:
         - Entry
         - dropdown
         - notify
-    examples/editor/curve-interchange.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/animation.ts
-          imports:
-            - AnimationTrack
-            - BezierKeyframeTrack
-            - AnimationTrackLike
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - Vector3
-          typeOnly: false
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - cubicSlope
-            - curveChannels
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - Keyframe
-            - TransformChannel
-            - Vec
-          typeOnly: true
-      exports:
-        - vectorCurves
-        - attachCurves
-        - exportCurves
     examples/editor/desktop/main.cjs:
       externalDependencies: []
       nodeDependencies: []
@@ -1541,36 +1403,6 @@ modules:
             - EncoderModule
           typeOnly: true
       exports: []
-    examples/editor/fbx-weights.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/index.ts
-          imports:
-            - FbxInstance
-          typeOnly: true
-        - file: packages/fourjs/src/animation.ts
-          imports:
-            - AnimationTrack
-            - numberAdapter
-          typeOnly: false
-        - file: packages/fourjs/src/assets.ts
-          imports:
-            - setFbxMorphWeights
-            - FbxAsset
-            - FbxCurve
-            - FbxMorphChannel
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Node
-          typeOnly: true
-      exports:
-        - fbxWeightTracks
     examples/editor/formats.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -1583,33 +1415,6 @@ modules:
             - exportMeshScenePly
             - exportMeshSceneStl
             - exportMeshSceneUsdz
-          typeOnly: false
-        - file: examples/editor/model-world-write.ts
-          imports:
-            - writeWorld
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - load
-            - maxBytes
-            - Project
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-            - Texture
-          typeOnly: false
-        - file: examples/editor/material-options.ts
-          imports:
-            - requirePackedFactors
-          typeOnly: false
-        - file: examples/editor/sprite-display.ts
-          imports:
-            - requireMeshExport
           typeOnly: false
         - file: examples/editor/model-json.ts
           imports:
@@ -1624,15 +1429,10 @@ modules:
           imports:
             - sceneAnimations
           typeOnly: false
-        - file: examples/editor/obj-mtl.ts
-          imports:
-            - exportObjMtlArchive
-          typeOnly: false
         - file: examples/editor/types.ts
           imports:
             - ClipRange
             - Item
-            - ViewSettings
           typeOnly: true
         - file: examples/editor/model-readers.ts
           imports:
@@ -1641,7 +1441,6 @@ modules:
       exports:
         - modelExtensions
         - exportExtensions
-        - openProject
         - importModels
         - exportModel
     examples/editor/geometry-modifiers.ts:
@@ -1747,14 +1546,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - relinkLayerTargets
-          typeOnly: false
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - checkCurves
-          typeOnly: false
         - file: packages/fourjs/src/math.ts
           imports:
             - Euler
@@ -1771,12 +1562,9 @@ modules:
         - file: examples/editor/motion.ts
           imports:
             - authoredPose
-            - held
             - pose
-            - appearanceKey
             - outgoing
             - previousKeyTime
-            - rotationQuaternion
           typeOnly: false
         - file: examples/editor/types.ts
           imports:
@@ -1840,10 +1628,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - CurveEdit
-          typeOnly: true
         - file: examples/editor/types.ts
           imports:
             - Session
@@ -1859,9 +1643,6 @@ modules:
         - file: examples/editor/motion.ts
           imports:
             - authoredPose
-            - hasPaint
-            - outgoing
-            - AppearanceEdit
           typeOnly: false
         - file: examples/editor/types.ts
           imports:
@@ -1938,16 +1719,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - layerExportNotice
-          typeOnly: false
-        - file: examples/editor/model-folders.ts
-          imports:
-            - droppedFiles
-            - folderFiles
-            - inCollection
-          typeOnly: false
         - file: examples/editor/resources.ts
           imports:
             - readResource
@@ -2052,7 +1823,6 @@ modules:
             - exportExtensions
             - exportModel
             - importModels
-            - openProject
             - modelExtensions
           typeOnly: false
         - file: examples/editor/render-dialog.ts
@@ -2080,24 +1850,13 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - meshUV
-            - readSampling
-            - Bindings
-          typeOnly: false
         - file: examples/editor/node-graphs.ts
           imports:
             - readNodeGraph
           typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Texture
-          typeOnly: true
         - file: packages/fourjs/src/materials.ts
           imports:
             - ShaderGraph
-            - StandardMaterial
           typeOnly: true
       exports:
         - materials
@@ -2109,10 +1868,6 @@ modules:
         - materialNumbers
         - materialColors
         - SurfaceOptions
-        - bindFactors
-        - requirePackedFactors
-        - factorMaps
-        - pointStyle
         - MaterialFields
         - readMaterial
         - materialImageBytes
@@ -2140,7 +1895,6 @@ modules:
             - materialColors
             - materialNumbers
             - materials
-            - pointStyle
             - readMaterial
             - textureSlots
             - MapSlot
@@ -2172,53 +1926,8 @@ modules:
             - options
             - swatch
           typeOnly: false
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - meshUV
-            - filters
-            - minFilters
-            - wraps
-            - uvNumbers
-            - MapSampling
-            - UvSlot
-          typeOnly: false
       exports:
         - materialInspector
-    examples/editor/md2-import.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/assets.ts
-          imports:
-            - Md2Asset
-          typeOnly: true
-        - file: packages/fourjs/src/geometry.ts
-          imports:
-            - BufferGeometry
-            - MAX_MORPH_TARGETS
-            - MorphTargetStreams
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-            - Texture
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - MorphWeights
-            - Node
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - ClipRange
-            - Keyframe
-          typeOnly: true
-      exports:
-        - buildMd2Import
     examples/editor/meshopt-attributes.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2269,27 +1978,8 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/bake-layers.ts
-          imports:
-            - layerBaker
-          typeOnly: false
-        - file: examples/editor/curve-interchange.ts
-          imports:
-            - vectorCurves
-            - exportCurves
-            - attachCurves
-          typeOnly: false
-        - file: examples/editor/fbx-weights.ts
-          imports:
-            - fbxWeightTracks
-          typeOnly: false
-        - file: packages/fourjs/src/assets.ts
-          imports:
-            - FbxAsset
-          typeOnly: true
         - file: packages/fourjs/src/index.ts
           imports:
-            - FbxInstance
             - GltfInstance
             - MeshSceneClip
             - ThreeObjectAsset
@@ -2298,8 +1988,6 @@ modules:
           imports:
             - AnimationClip
             - AnimationTrack
-            - booleanAdapter
-            - colorAdapter
             - findAnimationNode
             - numberAdapter
             - quaternionAdapter
@@ -2315,12 +2003,6 @@ modules:
         - file: packages/fourjs/src/render.ts
           imports:
             - Mesh
-            - PointCloud
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-            - UnlitMaterial
           typeOnly: false
         - file: packages/fourjs/src/scene.ts
           imports:
@@ -2329,13 +2011,9 @@ modules:
           typeOnly: false
         - file: examples/editor/motion.ts
           imports:
-            - appearanceKey
-            - held
-            - keyTangents
             - outgoing
             - pose
             - previousKeyTime
-            - rotationQuaternion
           typeOnly: false
         - file: examples/editor/types.ts
           imports:
@@ -2347,7 +2025,6 @@ modules:
           typeOnly: true
       exports:
         - sceneAnimations
-        - fbxAnimation
         - importedAnimation
         - threeAnimation
     examples/editor/model-basis.ts:
@@ -2377,28 +2054,12 @@ modules:
             - probeMaterialImage
             - tgaBitmap
           typeOnly: false
-        - file: examples/editor/model-folders.ts
-          imports:
-            - inCollection
-            - modelPath
-          typeOnly: false
         - file: examples/editor/model-snapshot.ts
           imports:
             - ModelSnapshot
           typeOnly: true
       exports:
         - ModelFiles
-    examples/editor/model-folders.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies: []
-      exports:
-        - located
-        - modelPath
-        - inCollection
-        - visiblePath
-        - folderFiles
-        - droppedFiles
     examples/editor/model-images.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2454,20 +2115,6 @@ modules:
           imports:
             - dashPattern
             - lineWarning
-          typeOnly: false
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - objectUV
-            - UvSlot
-          typeOnly: false
-        - file: examples/editor/sprite-display.ts
-          imports:
-            - EditorSprite
-          typeOnly: false
-        - file: examples/editor/material-options.ts
-          imports:
-            - factorMaps
-            - pointStyle
           typeOnly: false
         - file: examples/editor/types.ts
           imports:
@@ -2559,28 +2206,14 @@ modules:
           imports:
             - probeMaterialImage
           typeOnly: false
-        - file: examples/editor/model-world.ts
-          imports:
-            - readWorld
-          typeOnly: false
-        - file: examples/editor/model-folders.ts
-          imports:
-            - located
-            - visiblePath
-          typeOnly: false
         - file: examples/editor/model-files.ts
           imports:
             - ModelFiles
           typeOnly: false
         - file: examples/editor/model-animation.ts
           imports:
-            - fbxAnimation
             - importedAnimation
             - threeAnimation
-          typeOnly: false
-        - file: examples/editor/md2-import.ts
-          imports:
-            - buildMd2Import
           typeOnly: false
         - file: examples/editor/model-snapshot.ts
           imports:
@@ -2590,9 +2223,6 @@ modules:
           imports:
             - checkCapacity
             - readItem
-            - load
-            - save
-            - Project
           typeOnly: false
         - file: examples/editor/types.ts
           imports:
@@ -2614,7 +2244,6 @@ modules:
           typeOnly: false
       exports:
         - readModels
-        - readObjectProject
     examples/editor/model-snapshot.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2627,7 +2256,6 @@ modules:
           typeOnly: false
         - file: packages/fourjs/src/materials.ts
           imports:
-            - PointMaterial
             - StandardMaterial
             - UnlitMaterial
             - Material
@@ -2636,18 +2264,10 @@ modules:
           imports:
             - Euler
             - linearToSrgb
-            - Matrix3
-          typeOnly: false
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - nativeSampling
-            - UvSlot
           typeOnly: false
         - file: packages/fourjs/src/render.ts
           imports:
-            - CameraFacingSprite
             - Mesh
-            - PointCloud
             - Texture
           typeOnly: false
         - file: packages/fourjs/src/scene.ts
@@ -2664,13 +2284,9 @@ modules:
           typeOnly: false
         - file: examples/editor/material-options.ts
           imports:
-            - factorMaps
+            - MapSlot
             - SurfaceOptions
-          typeOnly: false
-        - file: examples/editor/sprite-display.ts
-          imports:
-            - spriteBlending
-          typeOnly: false
+          typeOnly: true
         - file: examples/editor/morph-targets.ts
           imports:
             - rememberMorphs
@@ -2691,66 +2307,6 @@ modules:
           typeOnly: true
       exports:
         - ModelSnapshot
-    examples/editor/model-world-write.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - encodeFloat16
-            - Texture
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - newId
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - ViewSettings
-          typeOnly: true
-      exports:
-        - writeWorld
-    examples/editor/model-world.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/assets.ts
-          imports:
-            - exportRgbe
-            - DecodedTexels
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - linearToSrgb
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - decodeFloat16
-            - encodeFloat16
-            - float16Words
-            - getCubeBackgroundSettings
-            - getEnvironmentIntensity
-            - getEnvironmentLight
-            - getSceneBackgroundColor
-            - getSceneBackgroundDefaults
-            - getSceneFog
-            - Texture
-          typeOnly: false
-        - file: packages/fourjs/src/index.ts
-          imports:
-            - ThreeObjectAsset
-          typeOnly: true
-        - file: examples/editor/model-json.ts
-          imports:
-            - textureImage
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - initialSettings
-            - EditorSettings
-          typeOnly: false
-      exports:
-        - readWorld
     examples/editor/morph-controls.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2821,45 +2377,24 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - checkCurves
-            - cubicVector
-            - cutTangents
-          typeOnly: false
         - file: packages/fourjs/src/math.ts
           imports:
             - Euler
             - Quaternion
-            - linearToSrgb
-            - srgbToLinear
           typeOnly: false
         - file: examples/editor/types.ts
           imports:
             - Item
             - Keyframe
-            - KeyModes
             - Vec
           typeOnly: true
       exports:
         - outgoing
-        - keyTangents
         - previousKeyTime
-        - rotationQuaternion
-        - addLocalRotation
-        - spherical
-        - held
-        - hasPaint
-        - paintRGB
-        - paintHex
-        - appearanceKey
-        - restoreAppearance
         - pose
         - authoredPose
         - keyTime
         - keyed
-        - AppearanceEdit
-        - editAppearance
     examples/editor/node-graphs.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2875,38 +2410,6 @@ modules:
         - graphPresets
         - readNodeGraph
         - initialGraph
-    examples/editor/obj-mtl.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/index.ts
-          imports:
-            - exportMeshSceneObj
-          typeOnly: false
-        - file: packages/fourjs/src/assets.ts
-          imports:
-            - writeModelArchive
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - Material
-            - StandardMaterial
-            - UnlitMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - linearToSrgb
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Node
-          typeOnly: true
-      exports:
-        - exportObjMtlArchive
     examples/editor/objects.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -2986,15 +2489,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - layerExportNotice
-            - maxLayerTargets
-            - layerRoots
-            - maxLayers
-            - relinkLayers
-            - updateLayers
-          typeOnly: false
         - file: examples/editor/texture-library.ts
           imports:
             - textureLibrary
@@ -3028,7 +2522,6 @@ modules:
             - initialSettings
             - EditorSettings
             - Item
-            - ClipLayer
           typeOnly: false
         - file: examples/editor/widgets.ts
           imports:
@@ -3089,14 +2582,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/trace-material.ts
-          imports:
-            - channel
-            - colorMap
-            - detailNormal
-            - hitUV
-            - hitUVLod
-          typeOnly: false
         - file: examples/editor/ray-index.ts
           imports:
             - rayIndex
@@ -3188,9 +2673,9 @@ modules:
             - firstTime
             - playbackFrame
           typeOnly: false
-        - file: examples/editor/clip-layers.ts
+        - file: examples/editor/motion.ts
           imports:
-            - clipSampler
+            - pose
           typeOnly: false
         - file: examples/editor/project.ts
           imports:
@@ -3233,9 +2718,8 @@ modules:
           typeOnly: true
         - file: examples/editor/material-options.ts
           imports:
-            - pointStyle
             - SurfaceOptions
-          typeOnly: false
+          typeOnly: true
         - file: examples/editor/surface-state.ts
           imports:
             - renderState
@@ -3331,21 +2815,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - layerMask
-            - maxLayers
-            - validateLayers
-          typeOnly: false
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - checkCurves
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - hasPaint
-            - restoreAppearance
-          typeOnly: false
         - file: examples/editor/material-options.ts
           imports:
             - readMaterial
@@ -3359,7 +2828,6 @@ modules:
           imports:
             - kinds
             - initialSettings
-            - ClipRange
             - EditorSettings
             - MeshData
             - Item
@@ -3513,13 +2981,12 @@ modules:
           typeOnly: false
         - file: examples/editor/clip-playback.ts
           imports:
-            - firstTime
             - playbackFrame
             - videoDuration
           typeOnly: false
-        - file: examples/editor/clip-layers.ts
+        - file: examples/editor/motion.ts
           imports:
-            - clipSampler
+            - pose
           typeOnly: false
         - file: examples/editor/script-runtime.ts
           imports:
@@ -3642,10 +3109,6 @@ modules:
             - getNodeWorldPosition
             - Node
           typeOnly: false
-        - file: examples/editor/sprite-display.ts
-          imports:
-            - spriteNode
-          typeOnly: false
         - file: examples/editor/camera-lens.ts
           imports:
             - cameraLens
@@ -3671,27 +3134,6 @@ modules:
         - updateNode
         - createGuide
         - lighting
-    examples/editor/script-intellisense.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/ui/editor.ts
-          imports:
-            - CompletionItemInsertTextRule
-            - CompletionItemKind
-            - Range
-            - getDefaultLanguageRegistry
-            - getDefaultMarkerService
-            - getDefaultModelRegistry
-            - registerJsLanguageFeatures
-            - CompletionItem
-            - EditorDisposable
-            - LanguageRegistry
-            - MarkerService
-            - ModelRegistry
-          typeOnly: false
-      exports:
-        - registerEditorScriptIntelliSense
     examples/editor/script-runtime.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -3699,12 +3141,6 @@ modules:
         - file: examples/editor/camera-lens.ts
           imports:
             - cameraLens
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - hasPaint
-            - paintHex
-            - paintRGB
           typeOnly: false
         - file: examples/editor/types.ts
           imports:
@@ -3727,10 +3163,6 @@ modules:
             - action
             - ui
           typeOnly: false
-        - file: examples/editor/script-intellisense.ts
-          imports:
-            - registerEditorScriptIntelliSense
-          typeOnly: false
         - file: examples/editor/types.ts
           imports:
             - Item
@@ -3745,42 +3177,6 @@ modules:
         - startScripts
         - ScriptPlayback
         - scriptsPanel
-    examples/editor/sprite-display.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - customBlending
-            - SpriteMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - parseColor
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - CameraFacingSprite
-            - Texture
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-            - Node
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - Item
-          typeOnly: true
-        - file: examples/editor/material-options.ts
-          imports:
-            - SurfaceOptions
-          typeOnly: true
-      exports:
-        - spriteBlending
-        - EditorSprite
-        - spriteNode
-        - requireMeshExport
     examples/editor/studio.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -3835,17 +3231,10 @@ modules:
           typeOnly: true
         - file: examples/editor/material-options.ts
           imports:
-            - bindFactors
             - materialColors
             - materialNumbers
             - MapSlot
             - SurfaceOptions
-          typeOnly: false
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - applySampling
-            - meshUV
-            - MapSampling
           typeOnly: false
         - file: examples/editor/objects.ts
           imports:
@@ -3906,10 +3295,6 @@ modules:
           imports:
             - Texture
           typeOnly: false
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - MapSampling
-          typeOnly: true
         - file: examples/editor/panorama.ts
           imports:
             - decodeHDR
@@ -3950,61 +3335,10 @@ modules:
           typeOnly: false
       exports:
         - textureLibrary
-    examples/editor/texture-uv.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - Matrix3
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - STANDARD_TEXTURE_SLOTS
-            - StandardMaterial
-            - StandardTextureSlot
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Texture
-            - TextureFilter
-            - TextureMinFilter
-            - TextureWrap
-          typeOnly: true
-        - file: examples/editor/material-options.ts
-          imports:
-            - MapSlot
-          typeOnly: true
-      exports:
-        - MapSampling
-        - UvSlot
-        - Bindings
-        - meshUV
-        - wraps
-        - filters
-        - minFilters
-        - uvNumbers
-        - readSampling
-        - uvMatrix
-        - transformed
-        - applySampling
-        - nativeSampling
-        - objectUV
     examples/editor/timeline.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - clipSampler
-            - updateLayers
-          typeOnly: false
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - editCurve
-            - removeKey
-            - CurveEdit
-          typeOnly: false
         - file: examples/editor/controls.ts
           imports:
             - action
@@ -4021,11 +3355,9 @@ modules:
           typeOnly: false
         - file: examples/editor/motion.ts
           imports:
-            - editAppearance
             - keyed
             - keyTime
             - pose
-            - AppearanceEdit
           typeOnly: false
         - file: examples/editor/script-runtime.ts
           imports:
@@ -4066,52 +3398,12 @@ modules:
         - sampleTraceMap
         - incidentLight
         - fogOpacity
-    examples/editor/trace-material.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: examples/editor/ray-index.ts
-          imports:
-            - SurfaceHit
-          typeOnly: true
-        - file: examples/editor/trace-types.ts
-          imports:
-            - TraceTexture
-          typeOnly: true
-        - file: examples/editor/types.ts
-          imports:
-            - Vec
-          typeOnly: true
-      exports:
-        - channel
-        - colorMap
-        - hitUVLod
-        - transformUV
-        - hitUV
-        - detailNormal
     examples/editor/trace-scene.ts:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/material-options.ts
-          imports:
-            - factorMaps
-          typeOnly: false
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - nativeSampling
-            - transformed
-            - uvMatrix
-            - UvSlot
-          typeOnly: false
-        - file: examples/editor/trace-material.ts
-          imports:
-            - channel
-            - transformUV
-          typeOnly: false
         - file: packages/fourjs/src/materials.ts
           imports:
-            - ShaderPointMaterial
             - StandardMaterial
           typeOnly: false
         - file: packages/fourjs/src/math.ts
@@ -4120,13 +3412,10 @@ modules:
             - Matrix4
             - Vector3
             - parseColor
-            - srgbToLinear
           typeOnly: false
         - file: packages/fourjs/src/render.ts
           imports:
-            - CameraFacingSprite
             - Mesh
-            - PointCloud
             - Texture
             - float16Words
           typeOnly: false
@@ -4152,7 +3441,6 @@ modules:
             - TraceWorld
             - TraceMesh
             - TraceScene
-            - TraceTexture
           typeOnly: true
         - file: examples/editor/types.ts
           imports:
@@ -4170,27 +3458,15 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - Bindings
-          typeOnly: true
         - file: packages/fourjs/src/render.ts
           imports:
             - Texture
-            - TextureWrap
-            - TextureFilter
-          typeOnly: true
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Node
           typeOnly: true
         - file: examples/editor/types.ts
           imports:
             - Vec
           typeOnly: true
       exports:
-        - TraceTexture
-        - TraceDetail
         - TraceMesh
         - TraceLight
         - TraceCamera
@@ -4236,27 +3512,6 @@ modules:
           typeOnly: true
       exports:
         - tracedImage
-    examples/editor/transform-curves.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: examples/editor/types.ts
-          imports:
-            - Item
-            - Keyframe
-            - KeyTangents
-            - TransformChannel
-            - Vec
-          typeOnly: true
-      exports:
-        - curveChannels
-        - cubicVector
-        - cubicSlope
-        - cutTangents
-        - checkCurves
-        - CurveEdit
-        - editCurve
-        - removeKey
     examples/editor/types.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -4277,11 +3532,8 @@ modules:
         - defaults
         - MeshData
         - KeyModes
-        - TransformChannel
-        - KeyTangents
         - Keyframe
         - Item
-        - ClipLayer
         - ClipRange
         - EditorSettings
         - initialSettings
@@ -4290,10 +3542,6 @@ modules:
       externalDependencies: []
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/motion.ts
-          imports:
-            - restoreAppearance
-          typeOnly: false
         - file: examples/editor/xr-preview.ts
           imports:
             - presentXR
@@ -4375,10 +3623,6 @@ modules:
             - lighting
             - updateLens
           typeOnly: false
-        - file: examples/editor/sprite-display.ts
-          imports:
-            - requireMeshExport
-          typeOnly: false
         - file: examples/editor/surface-state.ts
           imports:
             - materialMaps
@@ -4386,7 +3630,6 @@ modules:
         - file: examples/editor/trace-types.ts
           imports:
             - TraceMaps
-            - TraceDetail
           typeOnly: true
         - file: examples/editor/texture-cache.ts
           imports:
@@ -12279,6 +11522,10 @@ modules:
         - node:path
         - node:url
       internalDependencies:
+        - file: tools/reference/expect-srgb-close.mjs
+          imports:
+            - expectSRGBClose
+          typeOnly: false
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
@@ -15009,6 +14256,82 @@ modules:
         - file: packages/fourjs/src/compat/aliases.ts
           imports:
             - threeAliases
+          typeOnly: false
+      exports: []
+    packages/fourjs/tests/compat-webxr-svg-splats.test.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies:
+        - node:fs
+      internalDependencies:
+        - file: packages/fourjs/src/compat/three.ts
+          imports:
+            - BoxGeometry
+            - BufferGeometry
+            - Cache
+            - Color
+            - DirectionalLight
+            - Float32BufferAttribute
+            - Mesh
+            - MeshBasicMaterial
+            - PerspectiveCamera
+            - Raycaster
+            - Scene
+            - Uint8BufferAttribute
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/VRButton.ts
+          imports:
+            - VRButton
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/ARButton.ts
+          imports:
+            - ARButton
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/XRButton.ts
+          imports:
+            - XRButton
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/webxr/Text2D.ts
+          imports:
+            - createText
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/renderers/Projector.ts
+          imports:
+            - Projector
+            - RenderableFace
+            - RenderableLine
+            - RenderableObject
+            - RenderableSprite
+            - RenderableVertex
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts
+          imports:
+            - SVGObject
+            - SVGRenderer
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/objects/GaussianSplat.ts
+          imports:
+            - GaussianSplat
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts
+          imports:
+            - SH_BAND_COMPONENTS
+            - SH_BAND_WORDS
+            - SH_C0
+            - createGaussianSplatGeometry
+            - createPackedSphericalHarmonicsBand
+            - getSphericalHarmonicsDegree
+            - linearToSH0
+            - sh0ToLinear
+            - sigmoid
+            - writeColorBytes
+            - writeColorBytesFromSH0
+            - writeCovariance
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/loaders/TTFLoader.ts
+          imports:
+            - TTFLoader
           typeOnly: false
       exports: []
     packages/fourjs/tests/composite-tube-reference.test.mjs:
@@ -27914,6 +27237,10 @@ modules:
             - ColorRGB
             - "*"
           typeOnly: false
+        - file: tools/reference/expect-srgb-close.mjs
+          imports:
+            - expectSRGBClose
+          typeOnly: false
         - file: tools/reference/recorded.mjs
           imports:
             - recorded
@@ -27992,6 +27319,10 @@ modules:
             - Matrix4
             - Spherical
             - Vector3
+          typeOnly: false
+        - file: tools/reference/expect-srgb-close.mjs
+          imports:
+            - expectSRGBClose
           typeOnly: false
         - file: tools/reference/recorded.mjs
           imports:
@@ -42303,6 +41634,7 @@ modules:
         - file: packages/text/src/opentype.ts
           imports:
             - parseOpenTypeTypeface
+            - parseOpenTypeTypefaceData
           typeOnly: false
         - file: packages/text/src/index.ts
           imports:
@@ -43224,26 +42556,6 @@ modules:
             - WidgetSkin
           typeOnly: true
       exports: []
-    packages/ui/tests/editor-css-service.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/index.ts
-          imports:
-            - CancellationTokenSource
-            - CompletionTriggerKind
-            - LanguageRegistry
-            - MarkerService
-            - MarkerSeverity
-            - ModelRegistry
-            - Position
-            - Uri
-            - analyzeCssText
-            - formatCssText
-            - registerCssLanguageFeatures
-          typeOnly: false
-      exports: []
     packages/ui/tests/editor-cursor.test.ts:
       externalDependencies:
         - vitest
@@ -43345,25 +42657,6 @@ modules:
             - UIWidget
           typeOnly: false
       exports: []
-    packages/ui/tests/editor-dom-pointer-polish.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/index.ts
-          imports:
-            - CodeActionKind
-            - LanguageRegistry
-            - ModelRegistry
-            - Position
-            - Range
-            - Uri
-            - createEditor
-            - EditorDOMDocumentLike
-            - EditorDOMElementLike
-            - EditorDOMStyleLike
-          typeOnly: false
-      exports: []
     packages/ui/tests/editor-find-replace.test.ts:
       externalDependencies:
         - vitest
@@ -43429,26 +42722,6 @@ modules:
             - ViewportManager
           typeOnly: false
       exports: []
-    packages/ui/tests/editor-html-service.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/index.ts
-          imports:
-            - CancellationTokenSource
-            - CompletionTriggerKind
-            - LanguageRegistry
-            - MarkerService
-            - MarkerSeverity
-            - ModelRegistry
-            - Position
-            - Uri
-            - analyzeHtmlText
-            - formatHtmlText
-            - registerHtmlLanguageFeatures
-          typeOnly: false
-      exports: []
     packages/ui/tests/editor-interactive-widgets.test.ts:
       externalDependencies:
         - vitest
@@ -43496,50 +42769,6 @@ modules:
           imports:
             - WidgetSkin
           typeOnly: true
-      exports: []
-    packages/ui/tests/editor-js-service.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/index.ts
-          imports:
-            - CancellationTokenSource
-            - CompletionTriggerKind
-            - DocumentHighlightKind
-            - LanguageRegistry
-            - MarkerService
-            - MarkerSeverity
-            - ModelRegistry
-            - Position
-            - SymbolKind
-            - Uri
-            - analyzeJsText
-            - registerJsLanguageFeatures
-          typeOnly: false
-      exports: []
-    packages/ui/tests/editor-json-service.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/index.ts
-          imports:
-            - CancellationTokenSource
-            - CompletionItemKind
-            - CompletionTriggerKind
-            - LanguageRegistry
-            - MarkerService
-            - MarkerSeverity
-            - ModelRegistry
-            - Position
-            - SymbolKind
-            - Uri
-            - analyzeJsonText
-            - formatJsonText
-            - registerJsonLanguageFeatures
-            - JsonSchemaNode
-          typeOnly: false
       exports: []
     packages/ui/tests/editor-keybindings.test.ts:
       externalDependencies:
@@ -43791,6 +43020,25 @@ modules:
             - EndOfLineSequence
             - Position
             - Range
+          typeOnly: false
+      exports: []
+    packages/ui/tests/editor-shader-service.test.ts:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/index.ts
+          imports:
+            - CancellationTokenSource
+            - LanguageRegistry
+            - MarkerService
+            - MarkerSeverity
+            - Position
+            - SymbolKind
+            - TextModel
+            - analyzeShaderText
+            - formatShaderText
+            - registerShaderLanguageFeatures
           typeOnly: false
       exports: []
     packages/ui/tests/editor-text-model.test.ts:
@@ -44842,7 +44090,6 @@ modules:
         - "@playwright/test"
       nodeDependencies:
         - node:fs/promises
-        - node:path
       internalDependencies:
         - file: packages/fourjs/src/assets.ts
           imports:
@@ -67534,112 +66781,13 @@ modules:
         - node:path
       internalDependencies: []
       exports: []
-    tests/integration/editor-appearance.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-            - PerspectiveCamera
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-            - Texture
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-            - NodeMaterial
-          typeOnly: false
-        - file: examples/editor/assemblies.ts
-          imports:
-            - createAssembly
-          typeOnly: false
-        - file: examples/editor/scene-nodes.ts
-          imports:
-            - lighting
-          typeOnly: false
-        - file: examples/editor/trace-scene.ts
-          imports:
-            - traceScene
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - defaults
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - importModels
-            - exportModel
-          typeOnly: false
-        - file: examples/editor/imported-mesh.ts
-          imports:
-            - buildImportedMesh
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - authoredPose
-            - editAppearance
-            - keyed
-            - pose
-          typeOnly: false
-        - file: examples/editor/model-animation.ts
-          imports:
-            - sceneAnimations
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - object
-            - load
-            - save
-            - readItem
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - Item
-            - Keyframe
-          typeOnly: true
-      exports: []
     tests/integration/editor-clips.test.ts:
       externalDependencies:
         - vitest
       nodeDependencies: []
       internalDependencies:
-        - file: packages/fourjs/src/ui/editor.ts
-          imports:
-            - SceneEditorSession
-          typeOnly: false
-        - file: examples/editor/hierarchy.ts
-          imports:
-            - hierarchy
-          typeOnly: false
-        - file: examples/editor/bake-layers.ts
-          imports:
-            - layerBaker
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-          typeOnly: false
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - clipSampler
-            - updateLayers
-            - relinkLayers
-          typeOnly: false
-        - file: examples/editor/model-animation.ts
-          imports:
-            - sceneAnimations
-          typeOnly: false
         - file: examples/editor/clip-playback.ts
           imports:
-            - drawClip
-            - markerTime
-            - reorderClip
-            - splitClip
             - firstTime
             - playbackFrame
             - playbackRange
@@ -67650,8 +66798,6 @@ modules:
           imports:
             - keyed
             - pose
-            - addLocalRotation
-            - rotationQuaternion
           typeOnly: false
         - file: examples/editor/project.ts
           imports:
@@ -67662,64 +66808,6 @@ modules:
         - file: examples/editor/types.ts
           imports:
             - initialSettings
-            - ClipLayer
-            - EditorSettings
-            - Item
-          typeOnly: false
-      exports: []
-    tests/integration/editor-fbx.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies:
-        - node:fs
-      internalDependencies:
-        - file: packages/fourjs/src/geometry.ts
-          imports:
-            - liveGeometryCount
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - liveMaterialCount
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - importModels
-            - exportModel
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - load
-            - save
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - initialSettings
-            - ClipRange
-            - Item
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - pose
-            - rotationQuaternion
-          typeOnly: false
-        - file: examples/editor/imported-mesh.ts
-          imports:
-            - bindSkins
-            - buildImportedMesh
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-            - Bone
-            - resolveWorldTransform
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - Vector3
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
           typeOnly: false
       exports: []
     tests/integration/editor-interpolation.test.ts:
@@ -67757,11 +66845,6 @@ modules:
         - file: examples/editor/imported-mesh.ts
           imports:
             - buildImportedMesh
-          typeOnly: false
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - editCurve
-            - removeKey
           typeOnly: false
         - file: examples/editor/motion.ts
           imports:
@@ -67832,52 +66915,6 @@ modules:
             - MeshData
           typeOnly: true
       exports: []
-    tests/integration/editor-md2-obj-mtl.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/assets.ts
-          imports:
-            - readModelArchive
-          typeOnly: false
-        - file: packages/fourjs/src/geometry.ts
-          imports:
-            - boxGeometry
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-            - UnlitMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - linearToSrgb
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - exportExtensions
-            - exportModel
-            - importModels
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - pose
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - initialSettings
-            - ClipRange
-          typeOnly: false
-      exports: []
     tests/integration/editor-meshopt.test.ts:
       externalDependencies:
         - vitest
@@ -67924,7 +66961,6 @@ modules:
             - Group
             - Skeleton
             - MorphWeights
-            - OrthographicCamera
           typeOnly: false
         - file: examples/editor/formats.ts
           imports:
@@ -67943,30 +66979,10 @@ modules:
             - object
             - save
           typeOnly: false
-        - file: examples/editor/model-folders.ts
-          imports:
-            - droppedFiles
-            - located
-          typeOnly: false
-        - file: examples/editor/camera-lens.ts
-          imports:
-            - cameraLens
-          typeOnly: false
         - file: examples/editor/types.ts
           imports:
-            - initialSettings
             - ClipRange
-            - ClipLayer
-          typeOnly: false
-        - file: examples/editor/clip-layers.ts
-          imports:
-            - clipSampler
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - pose
-            - rotationQuaternion
-          typeOnly: false
+          typeOnly: true
       exports: []
     tests/integration/editor-morphs.test.ts:
       externalDependencies:
@@ -68057,29 +67073,10 @@ modules:
         - file: examples/editor/project.ts
           imports:
             - object
-            - save
-          typeOnly: false
-        - file: examples/editor/motion.ts
-          imports:
-            - pose
-            - restoreAppearance
           typeOnly: false
         - file: examples/editor/script-runtime.ts
           imports:
             - startScripts
-          typeOnly: false
-        - file: examples/editor/script-intellisense.ts
-          imports:
-            - registerEditorScriptIntelliSense
-          typeOnly: false
-        - file: packages/fourjs/src/ui/editor.ts
-          imports:
-            - CancellationTokenSource
-            - CompletionTriggerKind
-            - LanguageRegistry
-            - ModelRegistry
-            - Position
-            - Uri
           typeOnly: false
       exports: []
     tests/integration/editor-primitives.test.ts:
@@ -68118,14 +67115,6 @@ modules:
         - vitest
       nodeDependencies: []
       internalDependencies:
-        - file: examples/editor/transform-curves.ts
-          imports:
-            - editCurve
-          typeOnly: false
-        - file: examples/editor/controls.ts
-          imports:
-            - "*"
-          typeOnly: false
         - file: packages/fourjs/src/ui/editor.ts
           imports:
             - SceneEditorSession
@@ -68160,113 +67149,6 @@ modules:
         - file: examples/editor/gltf-extension.ts
           imports:
             - usesDraco
-          typeOnly: false
-      exports: []
-    tests/integration/editor-script-diagnostics-and-trace-parity.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/ui/editor.ts
-          imports:
-            - CancellationTokenSource
-            - LanguageRegistry
-            - MarkerService
-            - MarkerSeverity
-            - ModelRegistry
-            - Uri
-          typeOnly: false
-        - file: examples/editor/script-intellisense.ts
-          imports:
-            - registerEditorScriptIntelliSense
-          typeOnly: false
-        - file: examples/editor/path-tracer.ts
-          imports:
-            - traceImage
-            - TraceJob
-          typeOnly: false
-        - file: examples/editor/trace-scene.ts
-          imports:
-            - traceWorld
-          typeOnly: false
-        - file: examples/editor/trace-types.ts
-          imports:
-            - TraceMesh
-            - TraceWorld
-          typeOnly: true
-        - file: examples/editor/types.ts
-          imports:
-            - defaults
-            - Vec
-            - ViewSettings
-          typeOnly: false
-      exports: []
-    tests/integration/editor-sprites.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/geometry.ts
-          imports:
-            - liveGeometryCount
-          typeOnly: false
-        - file: packages/fourjs/src/input.ts
-          imports:
-            - pick
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - liveMaterialCount
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - CameraFacingSprite
-            - Texture
-            - liveTextureCount
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-            - PerspectiveCamera
-          typeOnly: false
-        - file: examples/editor/assemblies.ts
-          imports:
-            - createAssembly
-          typeOnly: false
-        - file: examples/editor/geometry-modifiers.ts
-          imports:
-            - modifyGeometry
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - exportExtensions
-            - exportModel
-            - importModels
-            - openProject
-          typeOnly: false
-        - file: examples/editor/material-options.ts
-          imports:
-            - blends
-            - textureSlots
-          typeOnly: false
-        - file: examples/editor/scene-nodes.ts
-          imports:
-            - lighting
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - initialSettings
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - load
-            - object
-            - readItem
-            - save
-          typeOnly: false
-        - file: examples/editor/trace-scene.ts
-          imports:
-            - traceScene
           typeOnly: false
       exports: []
     tests/integration/editor-trace-environment.test.ts:
@@ -68319,168 +67201,11 @@ modules:
             - Vec
           typeOnly: false
       exports: []
-    tests/integration/editor-trace-physical.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/geometry.ts
-          imports:
-            - planeGeometry
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - Vector3
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-            - Texture
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - DirectionalLight
-            - Group
-            - OrthographicCamera
-          typeOnly: false
-        - file: examples/editor/path-tracer.ts
-          imports:
-            - traceImage
-          typeOnly: false
-        - file: examples/editor/trace-scene.ts
-          imports:
-            - traceScene
-          typeOnly: false
-      exports: []
-    tests/integration/editor-trace-primitives-and-cube-world.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/core.ts
-          imports:
-            - encodeFloat16
-          typeOnly: false
-        - file: packages/fourjs/src/geometry.ts
-          imports:
-            - BufferGeometry
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - Vector3
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-            - Texture
-            - liveTextureCount
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-            - PerspectiveCamera
-          typeOnly: false
-        - file: examples/editor/assemblies.ts
-          imports:
-            - createAssembly
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - openProject
-          typeOnly: false
-        - file: examples/editor/panorama.ts
-          imports:
-            - decodeHDR
-          typeOnly: false
-        - file: examples/editor/path-tracer.ts
-          imports:
-            - traceImage
-          typeOnly: false
-        - file: examples/editor/point-display.ts
-          imports:
-            - pointDisplay
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - object
-          typeOnly: false
-        - file: examples/editor/trace-scene.ts
-          imports:
-            - traceScene
-            - traceWorld
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - initialSettings
-          typeOnly: false
-      exports: []
     tests/integration/editor-tracing.test.ts:
       externalDependencies:
         - vitest
       nodeDependencies: []
       internalDependencies:
-        - file: packages/fourjs/src/math.ts
-          imports:
-            - Matrix3
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - exportModel
-          typeOnly: false
-        - file: examples/editor/texture-uv.ts
-          imports:
-            - nativeSampling
-            - objectUV
-            - uvMatrix
-          typeOnly: false
-        - file: packages/fourjs/src/geometry.ts
-          imports:
-            - BufferGeometry
-          typeOnly: false
-        - file: packages/fourjs/src/materials.ts
-          imports:
-            - StandardMaterial
-          typeOnly: false
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Mesh
-            - Texture
-          typeOnly: false
-        - file: examples/editor/model-snapshot.ts
-          imports:
-            - ModelSnapshot
-          typeOnly: false
-        - file: examples/editor/trace-material.ts
-          imports:
-            - channel
-            - detailNormal
-          typeOnly: false
-        - file: examples/editor/material-options.ts
-          imports:
-            - factorMaps
-            - readMaterial
-          typeOnly: false
-        - file: examples/editor/surface-state.ts
-          imports:
-            - authoredFinish
-            - surfaceUniforms
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - object
-          typeOnly: false
-        - file: examples/editor/trace-types.ts
-          imports:
-            - TraceTexture
-          typeOnly: true
         - file: packages/fourjs/src/scene.ts
           imports:
             - Group
@@ -68542,91 +67267,6 @@ modules:
           imports:
             - Keyframe
           typeOnly: true
-      exports: []
-    tests/integration/editor-world-rotation-and-mips.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - Texture
-            - encodeFloat16
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - exportModel
-            - openProject
-          typeOnly: false
-        - file: examples/editor/path-tracer.ts
-          imports:
-            - traceImage
-            - TraceJob
-          typeOnly: false
-        - file: examples/editor/trace-environment.ts
-          imports:
-            - sampleTraceMap
-          typeOnly: false
-        - file: examples/editor/trace-material.ts
-          imports:
-            - channel
-            - colorMap
-          typeOnly: false
-        - file: examples/editor/trace-scene.ts
-          imports:
-            - traceWorld
-          typeOnly: false
-        - file: examples/editor/trace-types.ts
-          imports:
-            - TraceMesh
-            - TraceTexture
-          typeOnly: true
-        - file: examples/editor/types.ts
-          imports:
-            - defaults
-            - initialSettings
-            - Vec
-            - ViewSettings
-          typeOnly: false
-      exports: []
-    tests/integration/editor-world.test.ts:
-      externalDependencies:
-        - vitest
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/fourjs/src/render.ts
-          imports:
-            - liveTextureCount
-            - Texture
-          typeOnly: false
-        - file: packages/fourjs/src/scene.ts
-          imports:
-            - Group
-          typeOnly: false
-        - file: examples/editor/formats.ts
-          imports:
-            - exportModel
-            - importModels
-            - openProject
-          typeOnly: false
-        - file: examples/editor/panorama.ts
-          imports:
-            - decodeHDR
-          typeOnly: false
-        - file: examples/editor/project.ts
-          imports:
-            - save
-            - sample
-          typeOnly: false
-        - file: examples/editor/types.ts
-          imports:
-            - initialSettings
-            - ViewSettings
-          typeOnly: false
       exports: []
     tests/integration/examples-build-coverage.test.ts:
       externalDependencies:
@@ -83494,6 +82134,26 @@ modules:
           typeOnly: false
       exports:
         - STLLoader
+    packages/fourjs/src/compat/addons/loaders/TTFLoader.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/text/src/opentype.ts
+          imports:
+            - parseOpenTypeTypefaceData
+            - OpenTypeTypefaceData
+          typeOnly: false
+        - file: packages/fourjs/src/compat/file-loader.ts
+          imports:
+            - FileLoader
+            - Loader
+          typeOnly: false
+        - file: packages/fourjs/src/compat/loading-manager.ts
+          imports:
+            - LoadingManager
+          typeOnly: true
+      exports:
+        - TTFLoader
     packages/fourjs/src/compat/addons/loaders/XYZLoader.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -83734,6 +82394,105 @@ modules:
         - BreakableMesh
         - CutByPlaneOutput
         - ConvexObjectBreaker
+    packages/fourjs/src/compat/addons/objects/GaussianSplat.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/render/src/index.ts
+          imports:
+            - GaussianSplatMesh
+            - GaussianRasterSource
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Box3
+            - Sphere
+            - Vector3
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/raycaster.ts
+          imports:
+            - Intersection
+            - Raycaster
+          typeOnly: true
+        - file: packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts
+          imports:
+            - writeCovariance
+          typeOnly: false
+      exports:
+        - GaussianSplat
+    packages/fourjs/src/compat/addons/renderers/Projector.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/math.ts
+          imports:
+            - Matrix4
+            - Vector2
+            - Vector3
+            - Vector4
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: true
+      exports:
+        - RenderableObject
+        - RenderableFace
+        - RenderableVertex
+        - RenderableLine
+        - RenderableSprite
+        - ProjectedRenderData
+        - Projector
+    packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - Color
+            - ColorRepresentation
+          typeOnly: false
+        - file: packages/fourjs/src/compat/cameras.ts
+          imports:
+            - Camera
+          typeOnly: true
+        - file: packages/fourjs/src/compat/object3d.ts
+          imports:
+            - Object3D
+          typeOnly: false
+        - file: packages/fourjs/src/compat/addons/renderers/Projector.ts
+          imports:
+            - Projector
+            - RenderableFace
+          typeOnly: false
+      exports:
+        - SvgElementLike
+        - SVGObject
+        - SVGRenderer
     packages/fourjs/src/compat/addons/textures/FlakesTexture.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -83968,6 +82727,30 @@ modules:
             - While
           typeOnly: false
       exports: []
+    packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - BufferGeometry
+            - Float32BufferAttribute
+            - Uint8BufferAttribute
+          typeOnly: false
+      exports:
+        - SH_C0
+        - SH_BAND_COMPONENTS
+        - SH_BAND_WORDS
+        - GaussianSplatGeometryInput
+        - sigmoid
+        - sh0ToLinear
+        - linearToSH0
+        - getSphericalHarmonicsDegree
+        - createPackedSphericalHarmonicsBand
+        - writeColorBytes
+        - writeColorBytesFromSH0
+        - writeCovariance
+        - createGaussianSplatGeometry
     packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -84033,6 +82816,60 @@ modules:
       exports:
         - UVsDebugCanvas
         - UVsDebug
+    packages/fourjs/src/compat/addons/webxr/ARButton.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/webxr/VRButton.ts
+          imports:
+            - XRButtonElement
+            - XRRendererLike
+          typeOnly: true
+      exports:
+        - ARButton
+    packages/fourjs/src/compat/addons/webxr/Text2D.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/basic.ts
+          imports:
+            - MeshBasicMaterial
+          typeOnly: false
+        - file: packages/fourjs/src/compat/geometry.ts
+          imports:
+            - PlaneGeometry
+          typeOnly: false
+        - file: packages/fourjs/src/compat/mesh.ts
+          imports:
+            - Mesh
+          typeOnly: false
+        - file: packages/fourjs/src/compat/texture.ts
+          imports:
+            - CanvasTexture
+            - DataTexture
+            - RGBAFormat
+          typeOnly: false
+      exports:
+        - createText
+    packages/fourjs/src/compat/addons/webxr/VRButton.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - XRButtonElement
+        - XRRendererLike
+        - VRButton
+    packages/fourjs/src/compat/addons/webxr/XRButton.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/fourjs/src/compat/addons/webxr/VRButton.ts
+          imports:
+            - XRButtonElement
+            - XRRendererLike
+          typeOnly: true
+      exports:
+        - XRButton
     packages/fourjs/src/compat/aliases.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -124943,6 +123780,8 @@ modules:
         - TexelSegment
         - DEFAULT_MAXIMUM_ATLAS_FIELD_WORK
         - curveSubdivisionsForPixelsPerEm
+        - OpenTypeTypefaceData
+        - parseOpenTypeTypefaceData
         - parseOpenTypeTypeface
         - edgeSubsets
         - OpenTypeGlyphOutline
@@ -126048,7 +124887,6 @@ modules:
           typeOnly: true
         - file: packages/ui/src/editor/view/dom-renderer.ts
           imports:
-            - EditorDOMElementLike
             - EditorDOMRenderer
           typeOnly: true
         - file: packages/ui/src/editor/widgets/context-menu.ts
@@ -127319,43 +126157,6 @@ modules:
             - DiffEditor
             - createDiffEditor
           typeOnly: false
-        - file: packages/ui/src/editor/language/json-language-service.ts
-          imports:
-            - analyzeJsonText
-            - formatJsonText
-            - registerJsonLanguageFeatures
-            - JsonAnalysisOptions
-            - JsonFormatOptions
-            - JsonLanguageServiceOptions
-            - JsonSchemaNode
-            - JsonValidationResult
-            - JsonValueType
-          typeOnly: false
-        - file: packages/ui/src/editor/language/css-language-service.ts
-          imports:
-            - analyzeCssText
-            - formatCssText
-            - registerCssLanguageFeatures
-            - CssAnalysisResult
-            - CssFormatOptions
-            - CssLanguageServiceOptions
-          typeOnly: false
-        - file: packages/ui/src/editor/language/html-language-service.ts
-          imports:
-            - analyzeHtmlText
-            - formatHtmlText
-            - registerHtmlLanguageFeatures
-            - HtmlAnalysisResult
-            - HtmlFormatOptions
-            - HtmlLanguageServiceOptions
-          typeOnly: false
-        - file: packages/ui/src/editor/language/js-language-service.ts
-          imports:
-            - analyzeJsText
-            - registerJsLanguageFeatures
-            - JsAnalysisResult
-            - JsLanguageServiceOptions
-          typeOnly: false
         - file: packages/ui/src/editor/language/markdown-language-service.ts
           imports:
             - analyzeMarkdownText
@@ -127432,6 +126233,16 @@ modules:
           imports:
             - ContentWidgetPositionPreference
             - OverlayWidgetPositionPreference
+          typeOnly: false
+        - file: packages/ui/src/editor/language/shader-language-service.ts
+          imports:
+            - analyzeShaderText
+            - formatShaderText
+            - registerShaderLanguageFeatures
+            - ShaderAnalysisResult
+            - ShaderDialect
+            - ShaderLanguageFeaturesHandle
+            - ShaderLanguageFeaturesOptions
           typeOnly: false
       exports:
         - SceneEditorSession
@@ -127884,31 +126695,6 @@ modules:
         - ResolvedHideUnchangedRegionsOptions
         - DiffEditor
         - createDiffEditor
-        - analyzeJsonText
-        - formatJsonText
-        - registerJsonLanguageFeatures
-        - JsonAnalysisOptions
-        - JsonFormatOptions
-        - JsonLanguageServiceOptions
-        - JsonSchemaNode
-        - JsonValidationResult
-        - JsonValueType
-        - analyzeCssText
-        - formatCssText
-        - registerCssLanguageFeatures
-        - CssAnalysisResult
-        - CssFormatOptions
-        - CssLanguageServiceOptions
-        - analyzeHtmlText
-        - formatHtmlText
-        - registerHtmlLanguageFeatures
-        - HtmlAnalysisResult
-        - HtmlFormatOptions
-        - HtmlLanguageServiceOptions
-        - analyzeJsText
-        - registerJsLanguageFeatures
-        - JsAnalysisResult
-        - JsLanguageServiceOptions
         - analyzeMarkdownText
         - formatMarkdownText
         - registerMarkdownLanguageFeatures
@@ -127922,6 +126708,13 @@ modules:
         - PythonDeclaration
         - PythonLanguageFeaturesHandle
         - PythonLanguageFeaturesOptions
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
+        - ShaderAnalysisResult
+        - ShaderDialect
+        - ShaderLanguageFeaturesHandle
+        - ShaderLanguageFeaturesOptions
         - editor
     packages/ui/src/editor/interaction/accessibility.ts:
       externalDependencies: []
@@ -128536,59 +127329,6 @@ modules:
           typeOnly: false
       exports:
         - BracketController
-    packages/ui/src/editor/language/css-language-service.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/model/markers.ts
-          imports:
-            - getDefaultMarkerService
-            - IMarkerData
-            - MarkerService
-          typeOnly: false
-        - file: packages/ui/src/editor/model/model-registry.ts
-          imports:
-            - getDefaultModelRegistry
-            - ModelRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/model/primitives.ts
-          imports:
-            - Range
-            - IRange
-          typeOnly: false
-        - file: packages/ui/src/editor/model/text-model-types.ts
-          imports:
-            - ITextModel
-          typeOnly: true
-        - file: packages/ui/src/editor/model/uri-events.ts
-          imports:
-            - MarkerSeverity
-            - EditorDisposable
-          typeOnly: false
-        - file: packages/ui/src/editor/language/languages-facade.ts
-          imports:
-            - getDefaultLanguageRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/language/language-registry.ts
-          imports:
-            - LanguageRegistry
-          typeOnly: true
-        - file: packages/ui/src/editor/language/provider-types.ts
-          imports:
-            - CompletionItemKind
-            - SymbolKind
-            - ColorInformation
-            - ColorPresentation
-            - CompletionItem
-            - DocumentSymbol
-          typeOnly: false
-      exports:
-        - CssFormatOptions
-        - CssAnalysisResult
-        - CssLanguageServiceOptions
-        - analyzeCssText
-        - formatCssText
-        - registerCssLanguageFeatures
     packages/ui/src/editor/language/folding-indent.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -128663,172 +127403,6 @@ modules:
           typeOnly: false
       exports:
         - FoldingController
-    packages/ui/src/editor/language/html-language-service.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/model/markers.ts
-          imports:
-            - getDefaultMarkerService
-            - IMarkerData
-            - MarkerService
-          typeOnly: false
-        - file: packages/ui/src/editor/model/model-registry.ts
-          imports:
-            - getDefaultModelRegistry
-            - ModelRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/model/primitives.ts
-          imports:
-            - Range
-            - IRange
-          typeOnly: false
-        - file: packages/ui/src/editor/model/text-model-types.ts
-          imports:
-            - ITextModel
-          typeOnly: true
-        - file: packages/ui/src/editor/model/uri-events.ts
-          imports:
-            - MarkerSeverity
-            - EditorDisposable
-          typeOnly: false
-        - file: packages/ui/src/editor/language/folding-indent.ts
-          imports:
-            - FoldingRange
-          typeOnly: true
-        - file: packages/ui/src/editor/language/languages-facade.ts
-          imports:
-            - getDefaultLanguageRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/language/language-registry.ts
-          imports:
-            - LanguageRegistry
-          typeOnly: true
-        - file: packages/ui/src/editor/language/provider-types.ts
-          imports:
-            - CompletionItemKind
-            - DocumentHighlightKind
-            - SymbolKind
-            - CompletionItem
-            - DocumentSymbol
-          typeOnly: false
-      exports:
-        - HtmlFormatOptions
-        - HtmlAnalysisResult
-        - HtmlLanguageServiceOptions
-        - analyzeHtmlText
-        - formatHtmlText
-        - registerHtmlLanguageFeatures
-    packages/ui/src/editor/language/js-language-service.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/model/markers.ts
-          imports:
-            - getDefaultMarkerService
-            - IMarkerData
-            - MarkerService
-          typeOnly: false
-        - file: packages/ui/src/editor/model/model-registry.ts
-          imports:
-            - getDefaultModelRegistry
-            - ModelRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/model/primitives.ts
-          imports:
-            - Range
-            - IRange
-          typeOnly: false
-        - file: packages/ui/src/editor/model/text-model-types.ts
-          imports:
-            - ITextModel
-          typeOnly: true
-        - file: packages/ui/src/editor/model/uri-events.ts
-          imports:
-            - MarkerSeverity
-            - EditorDisposable
-          typeOnly: false
-        - file: packages/ui/src/editor/language/folding-indent.ts
-          imports:
-            - FoldingRangeKind
-            - FoldingRange
-          typeOnly: false
-        - file: packages/ui/src/editor/language/languages-facade.ts
-          imports:
-            - getDefaultLanguageRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/language/language-registry.ts
-          imports:
-            - LanguageRegistry
-          typeOnly: true
-        - file: packages/ui/src/editor/language/provider-types.ts
-          imports:
-            - CompletionItemKind
-            - DocumentHighlightKind
-            - SymbolKind
-            - CompletionItem
-            - DocumentSymbol
-          typeOnly: false
-      exports:
-        - JsAnalysisResult
-        - JsLanguageServiceOptions
-        - analyzeJsText
-        - registerJsLanguageFeatures
-    packages/ui/src/editor/language/json-language-service.ts:
-      externalDependencies: []
-      nodeDependencies: []
-      internalDependencies:
-        - file: packages/ui/src/editor/model/markers.ts
-          imports:
-            - getDefaultMarkerService
-            - IMarkerData
-            - MarkerService
-          typeOnly: false
-        - file: packages/ui/src/editor/model/model-registry.ts
-          imports:
-            - getDefaultModelRegistry
-            - ModelRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/model/primitives.ts
-          imports:
-            - Range
-            - IRange
-          typeOnly: false
-        - file: packages/ui/src/editor/model/text-model-types.ts
-          imports:
-            - ITextModel
-          typeOnly: true
-        - file: packages/ui/src/editor/model/uri-events.ts
-          imports:
-            - MarkerSeverity
-            - EditorDisposable
-          typeOnly: false
-        - file: packages/ui/src/editor/language/languages-facade.ts
-          imports:
-            - getDefaultLanguageRegistry
-          typeOnly: false
-        - file: packages/ui/src/editor/language/language-registry.ts
-          imports:
-            - LanguageRegistry
-          typeOnly: true
-        - file: packages/ui/src/editor/language/provider-types.ts
-          imports:
-            - CompletionItemInsertTextRule
-            - CompletionItemKind
-            - SymbolKind
-            - CompletionItem
-            - DocumentSymbol
-          typeOnly: false
-      exports:
-        - JsonValueType
-        - JsonSchemaNode
-        - JsonAnalysisOptions
-        - JsonValidationResult
-        - JsonFormatOptions
-        - JsonLanguageServiceOptions
-        - analyzeJsonText
-        - formatJsonText
-        - registerJsonLanguageFeatures
     packages/ui/src/editor/language/language-config.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -129350,6 +127924,65 @@ modules:
         - SemanticTokensEdits
         - SemanticLineToken
         - SemanticTokensController
+    packages/ui/src/editor/language/shader-language-service.ts:
+      externalDependencies: []
+      nodeDependencies: []
+      internalDependencies:
+        - file: packages/ui/src/editor/model/markers.ts
+          imports:
+            - getDefaultMarkerService
+            - IMarkerData
+            - MarkerService
+          typeOnly: false
+        - file: packages/ui/src/editor/model/primitives.ts
+          imports:
+            - Range
+            - IPosition
+            - IRange
+          typeOnly: false
+        - file: packages/ui/src/editor/model/text-model-types.ts
+          imports:
+            - ITextModel
+          typeOnly: true
+        - file: packages/ui/src/editor/model/uri-events.ts
+          imports:
+            - MarkerSeverity
+            - EditorDisposable
+          typeOnly: false
+        - file: packages/ui/src/editor/language/folding-indent.ts
+          imports:
+            - FoldingRangeKind
+            - FoldingRange
+          typeOnly: false
+        - file: packages/ui/src/editor/language/language-config.ts
+          imports:
+            - FormattingOptions
+            - TextEdit
+          typeOnly: true
+        - file: packages/ui/src/editor/language/language-registry.ts
+          imports:
+            - LanguageRegistry
+          typeOnly: true
+        - file: packages/ui/src/editor/language/languages-facade.ts
+          imports:
+            - getDefaultLanguageRegistry
+          typeOnly: false
+        - file: packages/ui/src/editor/language/provider-types.ts
+          imports:
+            - CompletionItemInsertTextRule
+            - CompletionItemKind
+            - SymbolKind
+            - CompletionItem
+            - DocumentSymbol
+          typeOnly: false
+      exports:
+        - ShaderDialect
+        - ShaderAnalysisResult
+        - ShaderLanguageFeaturesOptions
+        - ShaderLanguageFeaturesHandle
+        - analyzeShaderText
+        - formatShaderText
+        - registerShaderLanguageFeatures
     packages/ui/src/editor/language/snippets.ts:
       externalDependencies: []
       nodeDependencies: []
@@ -132784,6 +131417,13 @@ modules:
         - pack
         - toBase64
         - fromBase64
+    tools/reference/expect-srgb-close.mjs:
+      externalDependencies:
+        - vitest
+      nodeDependencies: []
+      internalDependencies: []
+      exports:
+        - expectSRGBClose
     tools/reference/inflate.mjs:
       externalDependencies: []
       nodeDependencies: []
@@ -132990,33 +131630,33 @@ modules:
         - mappingEntry
         - parseYaml
 statistics:
-  totalTypeScriptFiles: 4488
-  totalSourceFiles: 4488
+  totalTypeScriptFiles: 4468
+  totalSourceFiles: 4468
   totalModules: 6
-  totalLinesOfCode: 1180039
-  totalExports: 14832
-  entryRoots: 99
-  reachableFiles: 1530
+  totalLinesOfCode: 1161601
+  totalExports: 14741
+  entryRoots: 108
+  reachableFiles: 1536
   dormantFiles: 16
   orphanedFiles: 12
   testOnlyFiles: 4
   runtimeCircularDeps: 0
-  typeOnlyCircularDeps: 24
-  totalTypeOnlyImports: 2254
+  typeOnlyCircularDeps: 23
+  totalTypeOnlyImports: 2232
   noImporterFileCount: 12
-  unusedExportsCount: 190
+  unusedExportsCount: 193
   circularDepsTruncated: false
   runtimeCyclicComponents: 0
-  typeOnlyCyclicComponents: 13
+  typeOnlyCyclicComponents: 12
   runtimeFilesInCycles: 0
-  typeOnlyFilesInCycles: 29
-  totalClasses: 864
-  totalInterfaces: 2026
-  totalFunctions: 3836
+  typeOnlyFilesInCycles: 27
+  totalClasses: 876
+  totalInterfaces: 2018
+  totalFunctions: 3770
   totalTypeGuards: 78
   totalEnums: 25
-  totalConstants: 2094
-  totalReExports: 5360
+  totalConstants: 2089
+  totalReExports: 5342
 reachability:
   roots:
     - packages/animation/src/index.ts
@@ -133087,6 +131727,15 @@ reachability:
     - packages/fourjs/src/compat/addons/transpiler/Transpiler.ts
     - packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts
     - packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts
+    - packages/fourjs/src/compat/addons/loaders/TTFLoader.ts
+    - packages/fourjs/src/compat/addons/objects/GaussianSplat.ts
+    - packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts
+    - packages/fourjs/src/compat/addons/renderers/Projector.ts
+    - packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts
+    - packages/fourjs/src/compat/addons/webxr/VRButton.ts
+    - packages/fourjs/src/compat/addons/webxr/ARButton.ts
+    - packages/fourjs/src/compat/addons/webxr/XRButton.ts
+    - packages/fourjs/src/compat/addons/webxr/Text2D.ts
     - packages/geometry/src/index.ts
     - packages/input/src/index.ts
     - packages/materials/src/index.ts
@@ -133118,7 +131767,7 @@ reachability:
     - packages/wasm-kernels/src/particles.ts
     - packages/wasm-kernels/src/physics-soft.ts
     - packages/wasm-kernels/src/render.ts
-  reachableCount: 1530
+  reachableCount: 1536
   dormantCount: 16
   orphaned:
     - packages/geometry/benchmarks/ear-filter.mjs

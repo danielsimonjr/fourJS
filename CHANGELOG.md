@@ -85,6 +85,25 @@ Transform axes and morph weights can now hold their values while neighboring cha
 
 The editor now converts glTF cubic splines and supported Object JSON smooth and Bézier tracks into editable keys. The timeline samples the curve more often where its motion departs from linear or spherical playback. Original handles and tangents are discarded.
 
+### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
+
+- Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers. The formatter ignores braces inside block comments.
+- The shader services ignore declarations and braces inside comments, nest WGSL block comments, and accept only published GLSL `#version` numbers and profiles.
+
+### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
+
+- `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.
+
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
+### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
+
+- Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
+- Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/Projector.js`, `renderers/SVGRenderer.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.
+
 ### 2026-12-31 — Built-in Markdown and Python language services in `@fourjs/ui/editor`
 
 - Add pure TypeScript Markdown (`analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`) and Python (`analyzePythonText`, `registerPythonLanguageFeatures`) language services to `@fourjs/ui/editor` with live diagnostics, nested outline symbols, folding ranges, document links, hover previews, identifier highlights, completions, and formatting without external workers.

@@ -104,7 +104,7 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     expect(formatCssText("/* unclosed")).toBeNull();
   });
 
-  it("registers live diagnostics, formatting, symbols, color, completion, and hover providers", () => {
+  it("registers live diagnostics, formatting, symbols, color, completion, and hover providers", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
     const markerService = new MarkerService();
@@ -128,10 +128,16 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     });
 
     // Live markers update on edit and ignore non-css models
-    expect(markerService.getModelMarkers(pre, "css")).toHaveLength(0);
-    expect(markerService.getModelMarkers(other, "css")).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: pre.uri, owner: "css" }),
+    ).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: other.uri, owner: "css" }),
+    ).toHaveLength(0);
     pre.setValue(".card { color: red; color: blue; }");
-    expect(markerService.getModelMarkers(pre, "css")).toHaveLength(1);
+    expect(
+      markerService.getModelMarkers({ resource: pre.uri, owner: "css" }),
+    ).toHaveLength(1);
     pre.setValue(
       [
         ".card {",
@@ -141,7 +147,9 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
         "}",
       ].join("\n"),
     );
-    expect(markerService.getModelMarkers(pre, "css")).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: pre.uri, owner: "css" }),
+    ).toHaveLength(0);
 
     // Formatting provider
     const [fmtProvider] = registry.getDocumentFormattingEditProviders("css");
@@ -159,25 +167,25 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
 
     // Color provider + presentations
     const [colorProvider] = registry.getColorProviders("css");
-    const colors = colorProvider.provideDocumentColors(pre, cts.token);
+    const colors = await colorProvider.provideDocumentColors(pre, cts.token);
     expect(Array.isArray(colors) && colors.length).toBe(1);
-    const presentations = colorProvider.provideColorPresentations(
+    const presentations = await colorProvider.provideColorPresentations(
       pre,
-      colors[0],
+      colors![0],
       cts.token,
     );
     expect(
       Array.isArray(presentations) && presentations.length,
     ).toBeGreaterThanOrEqual(2);
-    expect(presentations.some((p) => p.label.startsWith("#"))).toBe(true);
-    expect(presentations.some((p) => p.label.startsWith("rgb"))).toBe(true);
+    expect(presentations!.some((p) => p.label.startsWith("#"))).toBe(true);
+    expect(presentations!.some((p) => p.label.startsWith("rgb"))).toBe(true);
 
     // Completion provider (property names, property values, at-rules)
     const [compProvider] = registry.getCompletionItemProviders("css");
     const propItems = compProvider.provideCompletionItems(
       pre,
       new Position(2, 5),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -189,7 +197,7 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     const valItems = compProvider.provideCompletionItems(
       pre,
       new Position(2, 13),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -207,7 +215,7 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     const atItems = compProvider.provideCompletionItems(
       atModel,
       new Position(1, 4),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -218,7 +226,7 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
 
     // Hover provider
     const [hoverProvider] = registry.getHoverProviders("css");
-    const hover = hoverProvider.provideHover(
+    const hover = await hoverProvider.provideHover(
       pre,
       new Position(2, 5),
       cts.token,
@@ -232,13 +240,15 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     // Disposal clears markers & stops tracking
     atModel.dispose();
     registration.dispose();
-    expect(markerService.getModelMarkers(pre, "css")).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: pre.uri, owner: "css" }),
+    ).toHaveLength(0);
     pre.dispose();
     other.dispose();
     cts.dispose();
   });
 
-  it("handles edge cases (comments in declarations, escaped strings, @import, stray selectors, alpha color presentations)", () => {
+  it("handles edge cases (comments in declarations, escaped strings, @import, stray selectors, alpha color presentations)", async () => {
     const css = [
       '@import url("base.css");',
       '.box { content: "a\\"b"; /* inline */ color: #f0a8; ; }',
@@ -303,11 +313,11 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
       Uri.parse("inmemory://edge.css"),
     );
     const [colorProvider] = registry.getColorProviders("css");
-    const colors = colorProvider.provideDocumentColors(m, cts.token);
+    const colors = await colorProvider.provideDocumentColors(m, cts.token);
     expect(Array.isArray(colors) && colors.length).toBe(1);
-    const pres = colorProvider.provideColorPresentations(
+    const pres = await colorProvider.provideColorPresentations(
       m,
-      colors[0],
+      colors![0],
       cts.token,
     );
     expect(
@@ -315,7 +325,7 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     ).toBe(true);
 
     const [hoverProvider] = registry.getHoverProviders("css");
-    const nestedHover = hoverProvider.provideHover(
+    const nestedHover = await hoverProvider.provideHover(
       m,
       new Position(3, 6),
       cts.token,
@@ -329,7 +339,7 @@ describe("built-in CSS language service (@fourjs/ui/editor)", () => {
     const topEmpty = compProvider.provideCompletionItems(
       m,
       new Position(1, 1),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(

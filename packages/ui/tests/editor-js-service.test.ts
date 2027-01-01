@@ -94,7 +94,7 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
     );
   });
 
-  it("registers live diagnostics, outline, folding, highlights, go-to-definition, rename, hover, and completions", () => {
+  it("registers live diagnostics, outline, folding, highlights, go-to-definition, rename, hover, and completions", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
     const markerService = new MarkerService();
@@ -126,20 +126,32 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
     });
 
     // Live markers on typescript, ignored on css
-    expect(markerService.getModelMarkers(tsModel, "javascript")).toHaveLength(
-      0,
-    );
-    expect(markerService.getModelMarkers(cssModel, "javascript")).toHaveLength(
-      0,
-    );
+    expect(
+      markerService.getModelMarkers({
+        resource: tsModel.uri,
+        owner: "javascript",
+      }),
+    ).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({
+        resource: cssModel.uri,
+        owner: "javascript",
+      }),
+    ).toHaveLength(0);
     tsModel.setValue("const broken = [1, 2;");
     expect(
-      markerService.getModelMarkers(tsModel, "javascript").length,
+      markerService.getModelMarkers({
+        resource: tsModel.uri,
+        owner: "javascript",
+      }).length,
     ).toBeGreaterThan(0);
     tsModel.setValue(sample);
-    expect(markerService.getModelMarkers(tsModel, "javascript")).toHaveLength(
-      0,
-    );
+    expect(
+      markerService.getModelMarkers({
+        resource: tsModel.uri,
+        owner: "javascript",
+      }),
+    ).toHaveLength(0);
 
     // Symbols & folding
     const [symProvider] = registry.getDocumentSymbolProviders("typescript");
@@ -177,12 +189,12 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
 
     // Go-to-definition
     const [defProvider] = registry.getDefinitionProviders("typescript");
-    const def = defProvider.provideDefinition(
+    const def = await defProvider.provideDefinition(
       tsModel,
       new Position(5, 20),
       cts.token,
     );
-    expect(def && !Array.isArray(def) && def.range.startLineNumber).toBe(1);
+    expect(def && "range" in def && def.range.startLineNumber).toBe(1);
     expect(
       defProvider.provideDefinition(tsModel, new Position(3, 12), cts.token),
     ).toBeNull();
@@ -215,19 +227,19 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
 
     // Hover docs for built-ins, keywords, and local declarations
     const [hoverProvider] = registry.getHoverProviders("typescript");
-    const mathHover = hoverProvider.provideHover(
+    const mathHover = await hoverProvider.provideHover(
       tsModel,
       new Position(3, 11),
       cts.token,
     );
     expect(mathHover?.contents[0].value).toContain("Math");
-    const localHover = hoverProvider.provideHover(
+    const localHover = await hoverProvider.provideHover(
       tsModel,
       new Position(5, 20),
       cts.token,
     );
     expect(localHover?.contents[0].value).toContain("computeSpeed");
-    const kwHover = hoverProvider.provideHover(
+    const kwHover = await hoverProvider.provideHover(
       tsModel,
       new Position(1, 3),
       cts.token,
@@ -262,7 +274,7 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
     const localComp = compProvider.provideCompletionItems(
       tsModel,
       new Position(5, 22),
-      { triggerKind: CompletionTriggerKind.Invoked },
+      { triggerKind: CompletionTriggerKind.Invoke },
       cts.token,
     );
     expect(
@@ -274,9 +286,12 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
     // Disposal clears markers
     memberModel.dispose();
     registration.dispose();
-    expect(markerService.getModelMarkers(tsModel, "javascript")).toHaveLength(
-      0,
-    );
+    expect(
+      markerService.getModelMarkers({
+        resource: tsModel.uri,
+        owner: "javascript",
+      }),
+    ).toHaveLength(0);
     tsModel.dispose();
     cssModel.dispose();
     cts.dispose();
@@ -348,9 +363,13 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
 
     // Language switch clears JS markers
     m.setValue("const bad = (1;");
-    expect(markerService.getModelMarkers(m, "javascript")).toHaveLength(1);
+    expect(
+      markerService.getModelMarkers({ resource: m.uri, owner: "javascript" }),
+    ).toHaveLength(1);
     modelRegistry.setModelLanguage(m, "plaintext");
-    expect(markerService.getModelMarkers(m, "javascript")).toHaveLength(0);
+    expect(
+      markerService.getModelMarkers({ resource: m.uri, owner: "javascript" }),
+    ).toHaveLength(0);
 
     m.dispose();
     reg.dispose();

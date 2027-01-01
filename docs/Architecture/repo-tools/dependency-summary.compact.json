@@ -2,21 +2,21 @@
   "m": {
     "n": "fourjs-monorepo",
     "v": "0.0.0",
-    "f": 4488,
-    "e": 14832,
-    "re": 5360
+    "f": 4468,
+    "e": 14741,
+    "re": 5342
   },
   "s": {
-    "loc": 1180039,
-    "cls": 864,
-    "int": 2026,
-    "fn": 3836,
+    "loc": 1161601,
+    "cls": 876,
+    "int": 2018,
+    "fn": 3770,
     "tg": 78,
     "en": 25,
-    "co": 2094,
-    "toi": 2254
+    "co": 2089,
+    "toi": 2232
   },
-  "c": { "rtc": 0, "toc": 13, "rtf": 0, "tof": 29, "rtp": [] },
+  "c": { "rtc": 0, "toc": 12, "rtf": 0, "tof": 27, "rtp": [] },
   "mod": {
     "packages/animation": {
       "f": 34,
@@ -355,7 +355,7 @@
       ]
     },
     "packages/fourjs/compat": {
-      "f": 67,
+      "f": 76,
       "exp": [
         "MapControls",
         "OrbitControls",
@@ -371,12 +371,12 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "geometryWithRgb",
         "convertGltf",
         "gltfExtras",
-        "gltfSurface",
-        "ImprovedNoise"
+        "gltfSurface"
       ],
       "cls": [
         "MapControls",
@@ -392,10 +392,20 @@
         "GLTFLoader",
         "PLYLoader",
         "STLLoader",
+        "TTFLoader",
         "XYZLoader",
         "ImprovedNoise",
         "SimplexNoise",
         "ConvexObjectBreaker",
+        "GaussianSplat",
+        "RenderableObject",
+        "RenderableFace",
+        "RenderableVertex",
+        "RenderableLine",
+        "RenderableSprite",
+        "Projector",
+        "SVGObject",
+        "SVGRenderer",
         "FlakesTexture",
         "ASTNode",
         "Program",
@@ -427,6 +437,9 @@
         "Break",
         "Continue",
         "Discard",
+        "ARButton",
+        "VRButton",
+        "XRButton",
         "VectorKeyframeTrack",
         "NumberKeyframeTrack",
         "QuaternionKeyframeTrack",
@@ -1781,7 +1794,7 @@
       ]
     },
     "packages/ui/editor": {
-      "f": 71,
+      "f": 68,
       "exp": [
         "registerDefaultEditorActions",
         "CodeEditorDOMBridge",
@@ -1934,14 +1947,14 @@
     { "p": "src/index.ts", "i": 104, "o": 0 },
     { "p": "src/buffer-geometry.ts", "i": 4, "o": 70 },
     { "p": "src/index.ts", "i": 70, "o": 0 },
-    { "p": "editor/index.ts", "i": 69, "o": 0 },
+    { "p": "editor/index.ts", "i": 66, "o": 0 },
     { "p": "src/node-material-builder.ts", "i": 5, "o": 59 },
     { "p": "src/render-target.ts", "i": 3, "o": 60 },
     { "p": "src/asset-manager.ts", "i": 7, "o": 53 },
     { "p": "src/index.ts", "i": 60, "o": 0 },
     { "p": "src/gl-program.ts", "i": 7, "o": 52 },
-    { "p": "model/uri-events.ts", "i": 1, "o": 57 },
     { "p": "src/texture.ts", "i": 3, "o": 53 },
+    { "p": "model/uri-events.ts", "i": 1, "o": 54 },
     { "p": "src/model-package.ts", "i": 0, "o": 52 }
   ]
 }
