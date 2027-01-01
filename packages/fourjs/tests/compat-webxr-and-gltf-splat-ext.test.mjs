@@ -18,6 +18,7 @@ import { setupWebGLXRFallback } from "../src/compat/addons/webxr/WebGLXRFallback
 import { BufferAttribute } from "../src/compat/geometry.js";
 import { GaussianSplat } from "../src/compat/addons/objects/GaussianSplat.js";
 import { GLTFGaussianSplatLoaderExtension } from "../src/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js";
+import { GLTFLoader } from "../src/compat/addons/loaders/GLTFLoader.js";
 
 function makeMockHandController() {
   const controller = new Object3D();
@@ -373,6 +374,312 @@ describe("three/addons/loaders/GLTFGaussianSplatLoaderExtension", () => {
       splatPrimitive({ [`${KHR}:SH_DEGREE_1_COEF_0`]: 5 }),
     );
   });
+});
+
+describe("WebXR scene traversal and resource lifetime", () => {
+  function connectHand(hand) {
+    hand.dispatchEvent({
+      type: "connected",
+      data: { handedness: "left", hand: hand.joints },
+    });
+  }
+
+  it("updates both hand models and the controller before visiting their children", () => {
+    const scene = new Object3D();
+    const controller = new Object3D();
+    const hand = makeMockHandController();
+    const primitive = new XRHandModelFactory().createHandModel(hand, "boxes");
+    const mesh = new OculusHandModel(hand);
+    const model = new XRControllerModelFactory().createControllerModel(
+      controller,
+    );
+    scene.add(controller, hand, primitive, mesh, model);
+    connectHand(hand);
+    controller.dispatchEvent({
+      type: "connected",
+      data: { gamepad: { buttons: [{ value: 0.6 }] } },
+    });
+
+    hand.joints.wrist.position.x = 0.2;
+    scene.updateMatrixWorld(true);
+    expect(model.motionController.values.trigger).toBe(0.6);
+    for (const view of [primitive, mesh]) {
+      const wrist = view.getObjectByName("wrist");
+      expect(wrist.visible).toBe(true);
+      expect(wrist.matrixWorld.elements[12]).toBeCloseTo(0.2);
+    }
+  });
+
+  it("refreshes the pinch ray when the scene updates the pointer", () => {
+    const scene = new Object3D();
+    const hand = makeMockHandController();
+    const controller = new Object3D();
+    const pointer = new OculusHandPointerModel(hand, controller);
+    scene.add(hand, controller, pointer);
+    controller.position.x = 2;
+
+    scene.updateMatrixWorld(true);
+    expect(pointer.raycaster.ray.origin.x).toBe(2);
+    expect(pointer.isPinched()).toBe(true);
+    hand.joints["index-finger-tip"].visible = false;
+    scene.updateMatrixWorld(true);
+    expect(pointer.isPinched()).toBe(false);
+  });
+
+  it("does not press a button after losing fingertip tracking", () => {
+    const hand = makeMockHandController();
+    const model = new OculusHandModel(hand);
+    const button = new Mesh(
+      new BoxGeometry(0.2, 0.2, 0.2),
+      new MeshBasicMaterial(),
+    );
+    button.position.z = -0.5;
+    button.onPress = vi.fn();
+    expect(model.getPointerPosition().z).toBe(-0.5);
+
+    hand.joints["index-finger-tip"].visible = false;
+    expect(model.getPointerPosition()).toBeNull();
+    model.checkButton(button);
+    expect(button.onPress).not.toHaveBeenCalled();
+  });
+
+  it("disposes the cursor geometry and material once and detaches pinch events", () => {
+    const hand = makeMockHandController();
+    const pointer = new OculusHandPointerModel(hand, new Object3D());
+    pointer.createPointer();
+    const geometry = vi.spyOn(pointer.cursorObject.geometry, "dispose");
+    const material = vi.spyOn(pointer.cursorObject.material, "dispose");
+    pointer.dispose();
+    pointer.dispose();
+    hand.dispatchEvent({ type: "pinchstart" });
+    expect(pointer.isPinched()).toBe(false);
+    expect(geometry).toHaveBeenCalledTimes(1);
+    expect(material).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases owned controller meshes and stops listening after disposal", () => {
+    const controller = new Object3D();
+    const model = new XRControllerModelFactory().createControllerModel(
+      controller,
+    );
+    const connected = { type: "connected", data: { gamepad: {} } };
+    controller.dispatchEvent(connected);
+    const grip = model.children[0].children[0];
+    const geometry = vi.spyOn(grip.geometry, "dispose");
+    const material = vi.spyOn(grip.material, "dispose");
+    controller.dispatchEvent({ type: "disconnected" });
+    expect(geometry).toHaveBeenCalledTimes(1);
+    expect(material).toHaveBeenCalledTimes(1);
+
+    model.dispose();
+    controller.dispatchEvent(connected);
+    expect(model.children).toHaveLength(0);
+    expect(model.motionController).toBeNull();
+  });
+
+  it("releases shared hand resources on disconnect and detaches on disposal", () => {
+    const hand = makeMockHandController();
+    const view = new XRHandModelFactory().createHandModel(hand, "spheres");
+    const oculus = new OculusHandModel(hand);
+    connectHand(hand);
+    const checks = [view, oculus].map((model) => {
+      const joint = model.getObjectByName("wrist");
+      return [
+        vi.spyOn(joint.geometry, "dispose"),
+        vi.spyOn(joint.material, "dispose"),
+      ];
+    });
+
+    hand.dispatchEvent({ type: "disconnected" });
+    for (const [geometry, material] of checks) {
+      expect(geometry).toHaveBeenCalledTimes(1);
+      expect(material).toHaveBeenCalledTimes(1);
+    }
+    view.dispose();
+    oculus.dispose();
+    connectHand(hand);
+    expect(view.children).toHaveLength(0);
+    expect(oculus.children).toHaveLength(0);
+  });
+
+  it("removes an invalid tracked plane and releases its geometry and material", () => {
+    const planes = new XRPlanes({});
+    const plane = {
+      polygon: [
+        { x: 0, y: 0, z: 0 },
+        { x: 1, y: 0, z: 0 },
+        { x: 0, y: 1, z: 0 },
+      ],
+    };
+    planes.updatePlanes([plane]);
+    const [mesh] = planes.children;
+    const geometry = vi.spyOn(mesh.geometry, "dispose");
+    const material = vi.spyOn(mesh.material, "dispose");
+    plane.polygon.pop();
+    planes.updatePlanes([plane]);
+    expect(planes.children).toHaveLength(0);
+    expect(geometry).toHaveBeenCalledTimes(1);
+    expect(material).toHaveBeenCalledTimes(1);
+  });
+
+  it("samples session frames after obtaining a light probe and cancels on session end", async () => {
+    const probe = {};
+    const session = {
+      requestLightProbe: vi.fn(async () => probe),
+      requestAnimationFrame: vi.fn(() => 7),
+      cancelAnimationFrame: vi.fn(),
+    };
+    const xr = new Object3D();
+    xr.getSession = () => session;
+    const light = new XREstimatedLight({ xr });
+    xr.dispatchEvent({ type: "sessionstart" });
+    await Promise.resolve();
+    expect(session.requestLightProbe).toHaveBeenCalledOnce();
+    const getLightEstimate = vi.fn(() => ({
+      primaryLightIntensity: { x: 3, y: 1, z: 1 },
+    }));
+    session.requestAnimationFrame.mock.calls[0][0](0, { getLightEstimate });
+    expect(getLightEstimate).toHaveBeenCalledWith(probe);
+    expect(light.directionalLight.intensity).toBe(3);
+    xr.dispatchEvent({ type: "sessionend" });
+    expect(session.cancelAnimationFrame).toHaveBeenCalledWith(7);
+    session.requestAnimationFrame.mock.calls[1][0](1, { getLightEstimate });
+    expect(getLightEstimate).toHaveBeenCalledTimes(1);
+    light.dispose();
+  });
+
+  it("loads a configured hand asset and binds the tracked joints by name", async () => {
+    const hand = makeMockHandController();
+    const scene = new Object3D();
+    const wrist = new Object3D();
+    wrist.name = "wrist";
+    scene.add(wrist);
+    const asset = { scene, dispose: vi.fn() };
+    const loader = { loadAsync: vi.fn(async () => asset) };
+    const onLoad = vi.fn();
+    const model = new XRHandModelFactory(loader, onLoad)
+      .setPath("/hand-assets/")
+      .createHandModel(hand, "mesh");
+    connectHand(hand);
+    await Promise.resolve();
+    expect(loader.loadAsync).toHaveBeenCalledWith("/hand-assets/left.glb");
+    expect(onLoad).toHaveBeenCalledWith(scene);
+    hand.joints.wrist.position.set(0.1, 0.2, 0.3);
+    model.updateMatrixWorld(true);
+    expect(model.getObjectByName("wrist")).toBe(wrist);
+    expect(wrist.position.toArray()).toEqual([0.1, 0.2, 0.3]);
+    hand.dispatchEvent({ type: "disconnected" });
+    expect(asset.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("disposes a controller asset if its input disconnects during loading", async () => {
+    const controller = new Object3D();
+    let finishLoad;
+    const loader = {
+      loadAsync: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            finishLoad = resolve;
+          }),
+      ),
+    };
+    const asset = { scene: new Object3D(), dispose: vi.fn() };
+    const onLoad = vi.fn();
+    const model = new XRControllerModelFactory(loader, onLoad)
+      .setPath("/input-assets/")
+      .createControllerModel(controller);
+    controller.dispatchEvent({
+      type: "connected",
+      data: { handedness: "right", profiles: ["test-controller"], gamepad: {} },
+    });
+    expect(loader.loadAsync).toHaveBeenCalledWith(
+      "/input-assets/test-controller/right.glb",
+    );
+    controller.dispatchEvent({ type: "disconnected" });
+    finishLoad(asset);
+    await Promise.resolve();
+    expect(model.children).toHaveLength(0);
+    expect(onLoad).not.toHaveBeenCalled();
+    expect(asset.dispose).toHaveBeenCalledOnce();
+  });
+});
+
+it("loads a registered Gaussian splat through the glTF scene parser", async () => {
+  const extension = "KHR_gaussian_splatting";
+  const attributeData = [
+    ["POSITION", "VEC3", [1, 2, 3]],
+    [extension + ":SCALE", "VEC3", [2, 1, 1]],
+    [extension + ":ROTATION", "VEC4", [0, 0, 0, 1]],
+    [extension + ":OPACITY", "SCALAR", [0.5]],
+    [extension + ":SH_DEGREE_0_COEF_0", "VEC3", [0, 0, 0]],
+  ];
+  const bytes = Float32Array.from(
+    attributeData.flatMap(([, , value]) => value),
+  );
+  let byteOffset = 0;
+  const bufferViews = attributeData.map(([, , values]) => {
+    const byteLength = values.length * 4;
+    const view = { buffer: 0, byteLength, byteOffset };
+    byteOffset += byteLength;
+    return view;
+  });
+  const document = {
+    asset: { version: "2.0" },
+    extensionsUsed: [extension],
+    extensionsRequired: [extension],
+    buffers: [
+      {
+        byteLength: bytes.byteLength,
+        uri:
+          "data:application/octet-stream;base64," +
+          Buffer.from(bytes.buffer).toString("base64"),
+      },
+    ],
+    bufferViews,
+    accessors: attributeData.map(([, type], bufferView) => ({
+      bufferView,
+      componentType: 5126,
+      count: 1,
+      type,
+    })),
+    meshes: [
+      {
+        primitives: [
+          {
+            mode: 0,
+            attributes: Object.fromEntries(
+              attributeData.map(([key], index) => [key, index]),
+            ),
+            extensions: {
+              [extension]: {
+                kernel: "ellipse",
+                colorSpace: "srgb_rec709_display",
+              },
+            },
+          },
+        ],
+      },
+    ],
+    nodes: [{ mesh: 0, translation: [4, 0, 0] }],
+    scenes: [{ nodes: [0] }],
+  };
+  const loader = new GLTFLoader().register(
+    (parser) => new GLTFGaussianSplatLoaderExtension(parser),
+  );
+  const result = await loader.parseAsync(document);
+  let cloud;
+  result.scene.traverse((object) => {
+    if (object.isGaussianSplat) cloud = object;
+  });
+  expect(cloud).toBeInstanceOf(GaussianSplat);
+  expect([...cloud.native.splats.positions]).toEqual([1, 2, 3]);
+  expect([...cloud.native.splats.colors]).toEqual([128, 128, 128, 128]);
+  expect(cloud.getWorldPosition(new Vector3()).x).toBe(4);
+  const disposeMesh = vi.spyOn(cloud.native, "dispose");
+  const disposeGeometry = vi.spyOn(cloud.geometry, "dispose");
+  result.dispose();
+  expect(disposeMesh).toHaveBeenCalledOnce();
+  expect(disposeGeometry).toHaveBeenCalledOnce();
 });
 
 describe("WebXR add-on branches", () => {

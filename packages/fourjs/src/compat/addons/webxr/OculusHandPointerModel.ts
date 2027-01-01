@@ -1,6 +1,6 @@
 import { MeshBasicMaterial } from "../../basic.js";
 import { SphereGeometry } from "../../geometry.js";
-import { Matrix4, Vector3 } from "../../math.js";
+import { Matrix4, Quaternion, Vector3 } from "../../math.js";
 import { Mesh } from "../../mesh.js";
 import { Object3D } from "../../object3d.js";
 import { Raycaster, type Intersection } from "../../raycaster.js";
@@ -21,11 +21,13 @@ export class OculusHandPointerModel extends Object3D {
   pointerObject: Object3D | null = null;
   #pinched = false;
   #attached = false;
+  #releaseCursor?: () => void;
   readonly #thumbPos = new Vector3();
   readonly #indexPos = new Vector3();
   readonly #rayOrigin = new Vector3();
   readonly #rayDir = new Vector3();
   readonly #rotMatrix = new Matrix4();
+  readonly #parentRotation = new Quaternion();
   readonly #onPinchStart = () => {
     this.#pinched = true;
   };
@@ -47,6 +49,11 @@ export class OculusHandPointerModel extends Object3D {
     const geometry = new SphereGeometry(0.015, 12, 8);
     const material = new MeshBasicMaterial({ color: 0xffffff });
     const cursor = new Mesh(geometry, material);
+    this.#releaseCursor = () => {
+      this.remove(cursor);
+      geometry.dispose();
+      material.dispose();
+    };
     cursor.name = "oculus-hand-pointer-cursor";
     this.cursorObject = cursor;
     this.pointerObject = cursor;
@@ -77,11 +84,21 @@ export class OculusHandPointerModel extends Object3D {
   }
 
   /** Updates ray pose and evaluates thumb-to-index proximity pinch hysteresis. */
-  override updateMatrixWorld(force?: boolean): void {
-    this.controller.updateMatrixWorld(force);
-    this.position.copy(this.controller.position);
-    this.quaternion.copy(this.controller.quaternion);
-    super.updateMatrixWorld(force);
+  override updateWorldMatrix(
+    updateParents: boolean,
+    updateChildren: boolean,
+    force = false,
+  ): void {
+    this.controller.updateWorldMatrix(true, false, force);
+    this.controller.getWorldPosition(this.position);
+    this.controller.getWorldQuaternion(this.quaternion);
+    const parent = this.parent;
+    if (parent) {
+      parent.worldToLocal(this.position);
+      parent.getWorldQuaternion(this.#parentRotation).invert();
+      this.quaternion.premultiply(this.#parentRotation);
+    }
+    super.updateWorldMatrix(updateParents, updateChildren, force);
 
     const joints = this.hand.joints;
     const thumb = joints?.["thumb-tip"];
@@ -93,6 +110,8 @@ export class OculusHandPointerModel extends Object3D {
       this.#pinched = this.#pinched
         ? dist <= PINCH_END_DISTANCE
         : dist <= PINCH_START_DISTANCE;
+    } else if (joints) {
+      this.#pinched = false;
     }
 
     this.#rotMatrix.identity().extractRotation(this.matrixWorld);
@@ -128,10 +147,10 @@ export class OculusHandPointerModel extends Object3D {
   dispose(): void {
     this.hand.removeEventListener("pinchstart", this.#onPinchStart);
     this.hand.removeEventListener("pinchend", this.#onPinchEnd);
-    if (this.cursorObject) {
-      this.remove(this.cursorObject);
-      this.cursorObject = null;
-      this.pointerObject = null;
-    }
+    this.#pinched = false;
+    this.#releaseCursor?.();
+    this.#releaseCursor = undefined;
+    this.cursorObject = null;
+    this.pointerObject = null;
   }
 }

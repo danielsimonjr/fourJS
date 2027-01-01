@@ -1,3 +1,4 @@
+import { decodeGltfGaussianSplats } from "@fourjs/assets";
 import { Group, type Object3D } from "../../object3d.js";
 import { GaussianSplat } from "../objects/GaussianSplat.js";
 import {
@@ -93,6 +94,11 @@ export class GLTFGaussianSplatLoaderExtension {
 
   constructor(parser: GLTFSplatParserLike) {
     this.parser = parser;
+  }
+
+  /** Supplies the native loader with a bounded decoder for this primitive. */
+  decodePrimitive(...args: Parameters<typeof decodeGltfGaussianSplats>) {
+    return decodeGltfGaussianSplats(...args);
   }
 
   /**

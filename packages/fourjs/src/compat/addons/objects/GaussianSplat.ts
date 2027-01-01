@@ -1,6 +1,6 @@
 import { GaussianSplatMesh, type GaussianRasterSource } from "@fourjs/render";
 import type { Camera } from "../../cameras.js";
-import type { BufferGeometry } from "../../geometry.js";
+import { BufferAttribute, BufferGeometry } from "../../geometry.js";
 import { Box3, Sphere, Vector3 } from "../../math.js";
 import { Object3D } from "../../object3d.js";
 import type { Intersection, Raycaster } from "../../raycaster.js";
@@ -58,10 +58,28 @@ export class GaussianSplat extends Object3D {
   #lastWidth = 512;
   #lastHeight = 512;
 
-  constructor(geometry: BufferGeometry) {
-    const source = extractRasterSource(geometry);
-    super(new GaussianSplatMesh(source));
-    this.geometry = geometry;
+  constructor(source: BufferGeometry | GaussianSplatMesh) {
+    super(
+      source instanceof GaussianSplatMesh
+        ? source
+        : new GaussianSplatMesh(extractRasterSource(source)),
+    );
+    if (source instanceof BufferGeometry) {
+      this.geometry = source;
+    } else {
+      const splats = source.splats;
+      this.geometry = new BufferGeometry();
+      this.geometry.setAttribute(
+        "position",
+        new BufferAttribute(splats.positions, 3),
+      );
+      if (splats.colors)
+        this.geometry.setAttribute(
+          "color",
+          new BufferAttribute(splats.colors, 4, true),
+        );
+      this.geometry.userData.gaussianSplats = splats;
+    }
   }
 
   /** Computes the local-space axis-aligned bounding box enclosing all splat centers and 3-sigma bounds. */

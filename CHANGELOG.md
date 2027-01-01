@@ -12,6 +12,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add the remaining 9 `three/addons/webxr/*` routes (`OculusHandModel`, `OculusHandPointerModel`, `WebGLXRFallback`, `XRControllerModelFactory`, `XREstimatedLight`, `XRHandMeshModel`, `XRHandModelFactory`, `XRHandPrimitiveModel`, `XRPlanes`) and `three/addons/loaders/GLTFGaussianSplatLoaderExtension.js` backed by native `@fourjs/render` `GaussianSplatMesh`.
 - `GLTFGaussianSplatLoaderExtension` reads the `KHR_gaussian_splatting:*` attributes, returns a `GaussianSplat` and rejects incomplete primitives. It does not decode SPZ-compressed splats.
+- Update WebXR poses during scene traversal, release disconnected models, and read light estimates from active XR sessions.
+- Load configured WebXR hand and controller assets and support Gaussian splats in `GLTFLoader` through extension registration.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 

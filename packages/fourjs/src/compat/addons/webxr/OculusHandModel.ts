@@ -24,43 +24,55 @@ export class OculusHandModel extends Object3D {
   readonly path: string | null;
   readonly #pointerPos = new Vector3();
   readonly #box = new Box3();
+  readonly #onConnected = (event: unknown) => {
+    const data = (event as { data?: { handedness?: string; hand?: unknown } })
+      .data;
+    if (data?.hand && !this.motionController) {
+      this.motionController = new XRHandMeshModel(
+        this,
+        this.controller,
+        this.path,
+        data.handedness ?? "left",
+      );
+    }
+    this.visible = true;
+  };
+  readonly #onDisconnected = () => {
+    this.motionController?.dispose();
+    this.motionController = null;
+    this.visible = false;
+  };
 
   constructor(controller: XRHandControllerLike, path: string | null = null) {
     super();
     this.controller = controller;
     this.path = path;
 
-    controller.addEventListener("connected", (event) => {
-      const data = (event as { data?: { handedness?: string; hand?: unknown } })
-        .data;
-      if (data?.hand && !this.motionController) {
-        this.motionController = new XRHandMeshModel(
-          this,
-          controller,
-          this.path,
-          data.handedness ?? "left",
-        );
-      }
-      this.visible = true;
-    });
-
-    controller.addEventListener("disconnected", () => {
-      this.motionController = null;
-      this.clear();
-      this.visible = false;
-    });
+    controller.addEventListener("connected", this.#onConnected);
+    controller.addEventListener("disconnected", this.#onDisconnected);
   }
 
   /** Updates the hand mesh pose before propagating world transforms. */
-  override updateMatrixWorld(force?: boolean): void {
-    super.updateMatrixWorld(force);
+  override updateWorldMatrix(
+    updateParents: boolean,
+    updateChildren: boolean,
+    force = false,
+  ): void {
     this.motionController?.updateMesh();
+    super.updateWorldMatrix(updateParents, updateChildren, force);
+  }
+
+  /** Detaches controller listeners and releases the active hand mesh. */
+  dispose(): void {
+    this.controller.removeEventListener("connected", this.#onConnected);
+    this.controller.removeEventListener("disconnected", this.#onDisconnected);
+    this.#onDisconnected();
   }
 
   /** Returns the world-space position of the index fingertip, or null if untracked. */
   getPointerPosition(): Vector3 | null {
     const indexTip = this.controller.joints?.[POINTING_JOINT];
-    if (!indexTip) return null;
+    if (!indexTip?.visible) return null;
     indexTip.updateMatrixWorld(true);
     return indexTip.getWorldPosition(this.#pointerPos).clone();
   }

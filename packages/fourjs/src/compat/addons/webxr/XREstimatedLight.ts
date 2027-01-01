@@ -25,6 +25,17 @@ export interface XREstimatedLightRendererLike {
   };
 }
 
+interface LightEstimationSession {
+  requestLightProbe?(): Promise<unknown>;
+  requestAnimationFrame?(
+    callback: (
+      time: number,
+      frame: { getLightEstimate?(probe: unknown): XRLightEstimateLike | null },
+    ) => void,
+  ): number;
+  cancelAnimationFrame?(handle: number): void;
+}
+
 /**
  * WebXR estimated lighting rig combining a directional primary light and a
  * 9-band spherical harmonics {@link LightProbe}.
@@ -34,10 +45,40 @@ export class XREstimatedLight extends Group {
   readonly directionalLight: DirectionalLight;
   environment: unknown = null;
   readonly #renderer: XREstimatedLightRendererLike;
+  #stopSampling?: () => void;
   readonly #onSessionStart = () => {
+    this.#stopSampling?.();
+    const session = this.#renderer.xr?.getSession?.() as
+      LightEstimationSession | undefined;
+    if (session?.requestLightProbe && session.requestAnimationFrame) {
+      const schedule = session.requestAnimationFrame.bind(session);
+      let active = true;
+      let handle: number | undefined;
+      this.#stopSampling = () => {
+        active = false;
+        if (handle !== undefined) session.cancelAnimationFrame?.(handle);
+        this.#stopSampling = undefined;
+      };
+      void session.requestLightProbe().then(
+        (probe) => {
+          if (!active) return;
+          const sample: Parameters<typeof schedule>[0] = (_, frame) => {
+            if (!active) return;
+            const estimate = frame.getLightEstimate?.(probe);
+            if (estimate) this.applyEstimate(estimate);
+            if (active) handle = schedule(sample);
+          };
+          handle = schedule(sample);
+        },
+        (error: unknown) => {
+          if (active) this.dispatchEvent({ type: "error", error });
+        },
+      );
+    }
     this.dispatchEvent({ type: "estimationstart" });
   };
   readonly #onSessionEnd = () => {
+    this.#stopSampling?.();
     this.dispatchEvent({ type: "estimationend" });
   };
 
@@ -87,6 +128,7 @@ export class XREstimatedLight extends Group {
 
   /** Detaches XR session listeners and clears owned lights. */
   dispose(): void {
+    this.#stopSampling?.();
     this.#renderer.xr?.removeEventListener?.(
       "sessionstart",
       this.#onSessionStart,

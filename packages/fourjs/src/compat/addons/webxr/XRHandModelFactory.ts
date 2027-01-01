@@ -11,6 +11,7 @@ export type XRHandProfile = "spheres" | "boxes" | "mesh";
 /** Motion controller handle attached to a compat XR hand model node. */
 export interface XRHandMotionController {
   updateMesh(): void;
+  dispose?(): void;
 }
 
 /** Compat Object3D container tracking an active WebXR hand motion model. */
@@ -18,16 +19,27 @@ class XRHandModelNode extends Object3D {
   readonly controller: XRHandControllerLike;
   motionController: XRHandMotionController | null = null;
   envMap: unknown = null;
+  readonly #unbind: () => void;
 
-  constructor(controller: XRHandControllerLike) {
+  constructor(controller: XRHandControllerLike, unbind: () => void) {
     super();
     this.controller = controller;
+    this.#unbind = unbind;
   }
 
   /** Updates the attached hand motion model before computing world matrices. */
-  override updateMatrixWorld(force?: boolean): void {
-    super.updateMatrixWorld(force);
+  override updateWorldMatrix(
+    updateParents: boolean,
+    updateChildren: boolean,
+    force = false,
+  ): void {
     this.motionController?.updateMesh();
+    super.updateWorldMatrix(updateParents, updateChildren, force);
+  }
+
+  /** Detaches the controller listeners and releases the active hand model. */
+  dispose(): void {
+    this.#unbind();
   }
 }
 
@@ -55,7 +67,7 @@ export class XRHandModelFactory {
     this.onLoad = onLoad;
   }
 
-  /** Sets the base asset URL path for custom hand GLB profiles. */
+  /** Sets the directory for the mesh profile's `left.glb` and `right.glb` assets. */
   setPath(path: string): this {
     this.path = path;
     return this;
@@ -66,9 +78,13 @@ export class XRHandModelFactory {
     controller: XRHandControllerLike,
     profile: XRHandProfile = "spheres",
   ): XRHandModel {
-    const handModel = new XRHandModelNode(controller);
+    const handModel = new XRHandModelNode(controller, () => {
+      controller.removeEventListener("connected", connected);
+      controller.removeEventListener("disconnected", disconnected);
+      disconnected();
+    });
 
-    controller.addEventListener("connected", (event) => {
+    const connected = (event: unknown): void => {
       const xrInputSource = (event as XRConnectedEvent).data;
       if (xrInputSource?.hand && !handModel.motionController) {
         const handedness = xrInputSource.handedness ?? "left";
@@ -100,13 +116,15 @@ export class XRHandModelFactory {
         }
       }
       handModel.visible = true;
-    });
+    };
 
-    controller.addEventListener("disconnected", () => {
+    const disconnected = (): void => {
+      handModel.motionController?.dispose?.();
       handModel.motionController = null;
-      handModel.clear();
       handModel.visible = false;
-    });
+    };
+    controller.addEventListener("connected", connected);
+    controller.addEventListener("disconnected", disconnected);
 
     return handModel;
   }

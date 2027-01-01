@@ -56,6 +56,8 @@ export class XRHandPrimitiveModel {
   readonly envMap: unknown;
   readonly handedness: string;
   readonly jointMeshes: Map<string, Mesh> = new Map();
+  readonly #geometry: BoxGeometry | SphereGeometry;
+  readonly #material: MeshBasicMaterial;
 
   constructor(
     handModel: Object3D,
@@ -69,14 +71,14 @@ export class XRHandPrimitiveModel {
     this.envMap = null;
     this.handedness = handedness;
 
-    const geometry =
+    this.#geometry =
       options.primitive === "box"
         ? new BoxGeometry(1, 1, 1)
         : new SphereGeometry(1, 8, 6);
-    const material = new MeshBasicMaterial({ color: 0xdddddd });
+    this.#material = new MeshBasicMaterial({ color: 0xdddddd });
 
     for (const jointName of STANDARD_HAND_JOINTS) {
-      const jointMesh = new Mesh(geometry, material);
+      const jointMesh = new Mesh(this.#geometry, this.#material);
       jointMesh.name = jointName;
       jointMesh.visible = false;
       this.jointMeshes.set(jointName, jointMesh);
@@ -100,5 +102,14 @@ export class XRHandPrimitiveModel {
         mesh.visible = false;
       }
     }
+  }
+
+  /** Removes the joint meshes and releases their shared resources. */
+  dispose(): void {
+    if (this.jointMeshes.size === 0) return;
+    for (const mesh of this.jointMeshes.values()) this.handModel.remove(mesh);
+    this.jointMeshes.clear();
+    this.#geometry.dispose();
+    this.#material.dispose();
   }
 }

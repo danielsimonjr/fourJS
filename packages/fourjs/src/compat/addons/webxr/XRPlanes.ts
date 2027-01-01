@@ -50,8 +50,8 @@ export class XRPlanes extends Object3D {
   updatePlanes(detectedPlanes: Iterable<XRPlaneLike>): void {
     const active = new Set<XRPlaneLike>();
     for (const plane of detectedPlanes) {
-      active.add(plane);
       if (plane.polygon.length < 3) continue;
+      active.add(plane);
       const existing = this.#meshes.get(plane);
       const geometry = buildPlaneGeometry(plane);
       if (existing) {
@@ -72,19 +72,22 @@ export class XRPlanes extends Object3D {
     }
     for (const [plane, mesh] of this.#meshes) {
       if (!active.has(plane)) {
-        mesh.geometry.dispose();
-        this.remove(mesh);
+        this.#removeMesh(mesh);
         this.#meshes.delete(plane);
       }
     }
   }
 
-  /** Releases all plane geometries and clears tracked meshes. */
+  #removeMesh(mesh: Mesh): void {
+    mesh.geometry.dispose();
+    const material = mesh.material;
+    if (!Array.isArray(material)) material.dispose();
+    this.remove(mesh);
+  }
+
+  /** Releases the plane geometries and materials and clears tracked meshes. */
   dispose(): void {
-    for (const mesh of this.#meshes.values()) {
-      mesh.geometry.dispose();
-      this.remove(mesh);
-    }
+    for (const mesh of this.#meshes.values()) this.#removeMesh(mesh);
     this.#meshes.clear();
   }
 }

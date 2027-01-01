@@ -2,6 +2,11 @@ import { MeshBasicMaterial } from "../../basic.js";
 import { BoxGeometry, CylinderGeometry } from "../../geometry.js";
 import { Mesh } from "../../mesh.js";
 import { Group, Object3D } from "../../object3d.js";
+import {
+  xrModelLoader,
+  xrModelUrl,
+  type XRModelAsset,
+} from "./xr-model-assets.js";
 
 /** Gamepad button snapshot read from a WebXR input source. */
 export interface XRGamepadButtonLike {
@@ -39,10 +44,25 @@ export interface XRControllerMotionState {
 class XRControllerModelNode extends Object3D {
   motionController: XRControllerMotionState | null = null;
   envMap: unknown = null;
+  readonly #unbind: () => void;
 
-  override updateMatrixWorld(force?: boolean): void {
-    super.updateMatrixWorld(force);
+  constructor(unbind: () => void) {
+    super();
+    this.#unbind = unbind;
+  }
+
+  override updateWorldMatrix(
+    updateParents: boolean,
+    updateChildren: boolean,
+    force = false,
+  ): void {
     this.motionController?.updateFromGamepad();
+    super.updateWorldMatrix(updateParents, updateChildren, force);
+  }
+
+  /** Detaches controller listeners and releases the active model. */
+  dispose(): void {
+    this.#unbind();
   }
 }
 
@@ -63,7 +83,7 @@ export class XRControllerModelFactory {
     this.onLoad = onLoad;
   }
 
-  /** Sets the base asset URL path for WebXR input profile models. */
+  /** Sets the base directory for `<profile>/<handedness>.glb` assets. */
   setPath(path: string): this {
     this.path = path;
     return this;
@@ -71,11 +91,26 @@ export class XRControllerModelFactory {
 
   /** Creates a controller model container attached to `controller`'s lifecycle. */
   createControllerModel(controller: Object3D): XRControllerModel {
-    const controllerModel = new XRControllerModelNode();
+    let asset: XRModelAsset | undefined;
+    const controllerModel = new XRControllerModelNode(() => {
+      controller.removeEventListener("connected", connected);
+      controller.removeEventListener("disconnected", disconnected);
+      disconnected();
+    });
 
-    controller.addEventListener("connected", (event) => {
+    const disconnected = (): void => {
+      controllerModel.motionController = null;
+      controllerModel.visible = false;
+      if (asset) {
+        controllerModel.remove(asset.scene);
+        asset.dispose();
+        asset = undefined;
+      }
+    };
+    const connected = (event: unknown): void => {
       const source = (event as { data?: XRControllerInputSourceLike }).data;
       if (!source) return;
+      disconnected();
       const handedness = source.handedness ?? "none";
       const profiles = source.profiles ? [...source.profiles] : [];
       const values = {
@@ -84,22 +119,8 @@ export class XRControllerModelFactory {
         thumbstickX: 0,
         thumbstickY: 0,
       };
-      const body = new Group();
-      body.name = `xr-controller-${handedness}`;
-      const grip = new Mesh(
-        new CylinderGeometry(0.018, 0.022, 0.11, 8),
-        new MeshBasicMaterial({ color: 0x22262e }),
-      );
-      const trigger = new Mesh(
-        new BoxGeometry(0.015, 0.025, 0.02),
-        new MeshBasicMaterial({ color: 0x5588ff }),
-      );
-      trigger.position.set(0, 0.02, -0.02);
-      body.add(grip, trigger);
-      controllerModel.clear();
-      controllerModel.add(body);
-
-      controllerModel.motionController = {
+      let trigger: Object3D | undefined;
+      const motion: XRControllerMotionState = {
         handedness,
         profiles,
         values,
@@ -110,18 +131,61 @@ export class XRControllerModelFactory {
           values.squeeze = gp.buttons?.[1]?.value ?? 0;
           values.thumbstickX = gp.axes?.[0] ?? 0;
           values.thumbstickY = gp.axes?.[1] ?? 0;
-          trigger.rotation.x = -values.trigger * 0.5;
+          if (trigger) trigger.rotation.x = -values.trigger * 0.5;
         },
       };
+      controllerModel.motionController = motion;
       controllerModel.visible = true;
-      this.onLoad?.(body);
-    });
 
-    controller.addEventListener("disconnected", () => {
-      controllerModel.motionController = null;
-      controllerModel.clear();
-      controllerModel.visible = false;
-    });
+      const attach = (loaded: XRModelAsset): void => {
+        if (controllerModel.motionController !== motion) {
+          loaded.dispose();
+          return;
+        }
+        asset = loaded;
+        trigger = loaded.scene.getObjectByName("trigger");
+        controllerModel.add(loaded.scene);
+        motion.updateFromGamepad();
+        this.onLoad?.(loaded.scene);
+      };
+      const profile = profiles.find((name) => /^[\w-]+$/.test(name));
+      const loader = profile && xrModelLoader(this.gltfLoader, this.path);
+      if (loader) {
+        const side =
+          handedness === "left" || handedness === "right" ? handedness : "none";
+        void loader
+          .loadAsync(xrModelUrl(this.path, `${profile}/${side}.glb`))
+          .then(attach)
+          .catch((error: unknown) => {
+            if (controllerModel.motionController === motion)
+              controllerModel.dispatchEvent({ type: "error", error });
+          });
+        return;
+      }
+
+      const body = new Group();
+      body.name = `xr-controller-${handedness}`;
+      const gripGeometry = new CylinderGeometry(0.018, 0.022, 0.11, 8);
+      const gripMaterial = new MeshBasicMaterial({ color: 0x22262e });
+      const triggerGeometry = new BoxGeometry(0.015, 0.025, 0.02);
+      const triggerMaterial = new MeshBasicMaterial({ color: 0x5588ff });
+      const grip = new Mesh(gripGeometry, gripMaterial);
+      const triggerMesh = new Mesh(triggerGeometry, triggerMaterial);
+      triggerMesh.name = "trigger";
+      triggerMesh.position.set(0, 0.02, -0.02);
+      body.add(grip, triggerMesh);
+      attach({
+        scene: body,
+        dispose() {
+          gripGeometry.dispose();
+          gripMaterial.dispose();
+          triggerGeometry.dispose();
+          triggerMaterial.dispose();
+        },
+      });
+    };
+    controller.addEventListener("connected", connected);
+    controller.addEventListener("disconnected", disconnected);
 
     return controllerModel;
   }

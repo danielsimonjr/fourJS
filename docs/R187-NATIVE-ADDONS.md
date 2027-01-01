@@ -96,3 +96,12 @@ establish headset support. Device and driver observations stay in
 | XREstimatedLight.js                                                | No environmental light estimation comparison.                                                                                                                          |
 | XRHandModelFactory.js, XRHandMeshModel.js, XRHandPrimitiveModel.js | The factory and its mesh and primitive helpers build visuals. Native input supplies 25 joint poses and radii and invalidates lost poses. Applications supply geometry. |
 | XRPlanes.js                                                        | Surface hits and anchors have lifecycle tests. They do not establish detected-plane mesh support.                                                                      |
+
+The compatibility factories accept application-supplied GLB assets. A hand
+factory loads `left.glb` or `right.glb` from its configured directory.
+It matches nodes in the loaded scene to tracked joints by name. A controller
+factory requests `<profile>/<handedness>.glb` from its configured directory.
+
+Register `GLTFGaussianSplatLoaderExtension` with the compatibility
+`GLTFLoader` to load ellipse splats from glTF. The loader supports uncompressed
+`KHR_gaussian_splatting` primitives.
