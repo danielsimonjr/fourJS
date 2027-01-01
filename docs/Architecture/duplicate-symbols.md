@@ -4,7 +4,7 @@
 
 # Duplicate Symbols
 
-**Generated**: 2026-12-31 (by tools/create-dependency-graph)
+**Generated**: 2027-01-01 (by tools/create-dependency-graph)
 
 Names that are OWN-DEFINED (not merely re-exported) by >= 2 distinct files across the monorepo, then CLASSIFIED (see `DupEntryTag`) so the actionable subset is clear: `TRUE_DUPLICATE` (real merge targets) vs `DISPATCH_VARIANT` (>=2 `mathTyped(...)` registrations of the same public name — distinct dispatch surfaces, Bucket C delegation candidates, not copy-paste bodies), `ALIAS_DELEGATION` (a `const X = importedY` forward, excluded once <2 real bodies remain), and `ALLOWLISTED` (matches `duplicate-allowlist.json`: hot-path `is*` guards, AssemblyScript mirrors, per-package `VERSION` strings).
 
@@ -14,11 +14,11 @@ Names that are OWN-DEFINED (not merely re-exported) by >= 2 distinct files acros
 
 | Category                        | Count |
 | ------------------------------- | ----: |
-| **TRUE_DUPLICATE** (actionable) |     0 |
+| **TRUE_DUPLICATE** (actionable) |     5 |
 | DISPATCH_VARIANT                |     0 |
 | ALIAS_DELEGATION                |     0 |
 | ALLOWLISTED                     |   130 |
-| _Total flagged names_           |   130 |
+| _Total flagged names_           |   135 |
 
 ## Summary — types (interface/type/enum)
 
@@ -34,7 +34,13 @@ Names that are OWN-DEFINED (not merely re-exported) by >= 2 distinct files acros
 
 ### TRUE_DUPLICATE — actionable merge targets
 
-_None._
+| Name       | Category       | Defining files (package, public?, sub-tag)                                                                                                           | Canonical hint |
+| ---------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `Break`    | class+function | `packages/fourjs/src/compat/addons/transpiler/AST.ts` (fourJS, public, PLAIN)<br>`packages/fourjs/src/compat/tsl-control.ts` (fourJS, public, PLAIN) | **AMBIGUOUS**  |
+| `Continue` | class+function | `packages/fourjs/src/compat/addons/transpiler/AST.ts` (fourJS, public, PLAIN)<br>`packages/fourjs/src/compat/tsl-control.ts` (fourJS, public, PLAIN) | **AMBIGUOUS**  |
+| `Discard`  | class+function | `packages/fourjs/src/compat/addons/transpiler/AST.ts` (fourJS, public, PLAIN)<br>`packages/fourjs/src/compat/tsl-control.ts` (fourJS, public, PLAIN) | **AMBIGUOUS**  |
+| `Switch`   | class+function | `packages/fourjs/src/compat/addons/transpiler/AST.ts` (fourJS, public, PLAIN)<br>`packages/fourjs/src/compat/tsl-control.ts` (fourJS, public, PLAIN) | **AMBIGUOUS**  |
+| `Uniform`  | class          | `packages/fourjs/src/compat/addons/transpiler/AST.ts` (fourJS, public, PLAIN)<br>`packages/fourjs/src/compat/uniforms.ts` (fourJS, public, PLAIN)    | **AMBIGUOUS**  |
 
 ### DISPATCH_VARIANT — distinct public typed-dispatch surfaces (Bucket C candidates)
 

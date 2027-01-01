@@ -213,6 +213,23 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/utils/GeometryCompressionUtils.js`      | `./compat/addons/utils/GeometryCompressionUtils.js`      |
 | `three/addons/utils/MeshletGeometryUtils.js`          | `./compat/addons/utils/MeshletGeometryUtils.js`          |
 | `three/addons/utils/UVsDebug.js`                      | `./compat/addons/utils/UVsDebug.js`                      |
+| `three/addons/transpiler/AST.js`                      | `./compat/addons/transpiler/AST.js`                      |
+| `three/addons/transpiler/GLSLDecoder.js`              | `./compat/addons/transpiler/GLSLDecoder.js`              |
+| `three/addons/transpiler/Linker.js`                   | `./compat/addons/transpiler/Linker.js`                   |
+| `three/addons/transpiler/ShaderToyDecoder.js`         | `./compat/addons/transpiler/ShaderToyDecoder.js`         |
+| `three/addons/transpiler/TSLEncoder.js`               | `./compat/addons/transpiler/TSLEncoder.js`               |
+| `three/addons/transpiler/Transpiler.js`               | `./compat/addons/transpiler/Transpiler.js`               |
+| `three/addons/transpiler/TranspilerUtils.js`          | `./compat/addons/transpiler/TranspilerUtils.js`          |
+| `three/addons/transpiler/WGSLEncoder.js`              | `./compat/addons/transpiler/WGSLEncoder.js`              |
+| `three/addons/loaders/TTFLoader.js`                   | `./compat/addons/loaders/TTFLoader.js`                   |
+| `three/addons/objects/GaussianSplat.js`               | `./compat/addons/objects/GaussianSplat.js`               |
+| `three/addons/utils/GaussianSplatUtils.js`            | `./compat/addons/utils/GaussianSplatUtils.js`            |
+| `three/addons/renderers/Projector.js`                 | `./compat/addons/renderers/Projector.js`                 |
+| `three/addons/renderers/SVGRenderer.js`               | `./compat/addons/renderers/SVGRenderer.js`               |
+| `three/addons/webxr/VRButton.js`                      | `./compat/addons/webxr/VRButton.js`                      |
+| `three/addons/webxr/ARButton.js`                      | `./compat/addons/webxr/ARButton.js`                      |
+| `three/addons/webxr/XRButton.js`                      | `./compat/addons/webxr/XRButton.js`                      |
+| `three/addons/webxr/Text2D.js`                        | `./compat/addons/webxr/Text2D.js`                        |
 
 On 2026-12-31 the runtime name inventory found 439 of 443 exports on `three` (the 4 missing names are RFC 0012 shader-source non-goals), 485 of 637 on `three/webgpu` and 574 of 819 on `three/tsl`. All 175 aliased add-on modules expose their recorded named exports with zero type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 

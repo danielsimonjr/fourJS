@@ -148,6 +148,24 @@ Edit and reload shared material settings, render and pick sprites, inspect bone 
 
 - Animate material values and read camera and object transforms with the opt-in shader API. Add typed integer operations, UV mapping, color conversion, blend modes and oscillators.
 
+### 2026-12-31 — Relative tolerance for sRGB reference comparisons
+
+sRGB transfer tests compare with the r187 recording within four ULP (relative),
+because `Math.pow` last bits differ between platforms.
+
+### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
+
+- Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
+- Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/Projector.js`, `renderers/SVGRenderer.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.
+
+### 2026-12-31 — Built-in Markdown and Python language services in `@fourjs/ui/editor`
+
+- Add pure TypeScript Markdown (`analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`) and Python (`analyzePythonText`, `registerPythonLanguageFeatures`) language services to `@fourjs/ui/editor` with live diagnostics, nested outline symbols, folding ranges, document links, hover previews, identifier highlights, completions, and formatting without external workers.
+
+### 2026-12-31 — Compatibility GLSL-to-TSL/WGSL transpiler add-ons
+
+- Add all 8 `three/addons/transpiler/*` compatibility modules directly on `main`: `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `TSLEncoder.js`, `Transpiler.js`, `TranspilerUtils.js`, and `WGSLEncoder.js` for source-level GLSL/ShaderToy to TSL and WGSL transpilation (preserving RFC 0012's closed runtime shader IR).
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.

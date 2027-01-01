@@ -1,19 +1,19 @@
 {
   "metadata": {
-    "totalSourceFiles": 1793,
-    "totalTestFiles": 2132,
-    "testedCount": 1554,
-    "untestedCount": 239,
-    "coveragePercent": "86.7",
+    "totalSourceFiles": 1813,
+    "totalTestFiles": 2135,
+    "testedCount": 1573,
+    "untestedCount": 240,
+    "coveragePercent": "86.8",
     "effectiveCoverage": {
       "policyLoaded": false,
-      "activeFiles": 1793,
-      "testedActive": 1554,
-      "activeUntested": 239,
+      "activeFiles": 1813,
+      "testedActive": 1573,
+      "activeUntested": 240,
       "excludedTotal": 0,
-      "percent": "86.7",
+      "percent": "86.8",
       "breakdown": {
-        "active_untested": 239
+        "active_untested": 240
       }
     }
   },
@@ -76,6 +76,7 @@
     "packages/fourjs/src/compat/batch-layout.ts",
     "packages/fourjs/src/compat/canvas-pixels.ts",
     "packages/fourjs/src/compat/classic-lights.ts",
+    "packages/fourjs/src/compat/compressed-normal.ts",
     "packages/fourjs/src/compat/gl-buffer-attribute.ts",
     "packages/fourjs/src/compat/graph-material.ts",
     "packages/fourjs/src/compat/helper-parts.ts",
@@ -630,6 +631,7 @@
     "packages/fourjs/src/compat/addons/loaders/TDSLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/TGALoader.ts",
     "packages/fourjs/src/compat/addons/loaders/TIFFLoader.ts",
+    "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/USDLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/USDZLoader.ts",
     "packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts",
@@ -653,6 +655,7 @@
     "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts",
     "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts",
     "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts",
+    "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
     "packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts",
     "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
     "packages/fourjs/src/compat/addons/objects/MarchingCubes.ts",
@@ -694,10 +697,21 @@
     "packages/fourjs/src/compat/addons/postprocessing/UnrealBloomPass.ts",
     "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
     "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+    "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+    "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+    "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+    "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+    "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+    "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+    "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+    "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+    "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
     "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
     "packages/fourjs/src/compat/addons/utils/CameraUtils.ts",
     "packages/fourjs/src/compat/addons/utils/ColorUtils.ts",
+    "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
     "packages/fourjs/src/compat/addons/utils/GeometryUtils.ts",
     "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
@@ -710,6 +724,10 @@
     "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
     "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
     "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+    "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+    "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+    "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+    "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
     "packages/fourjs/src/compat/aliases.ts",
     "packages/fourjs/src/compat/animation.ts",
     "packages/fourjs/src/compat/arrow-helper.ts",
@@ -1757,9 +1775,11 @@
     "packages/ui/src/editor/language/language-config.ts",
     "packages/ui/src/editor/language/language-registry.ts",
     "packages/ui/src/editor/language/languages-facade.ts",
+    "packages/ui/src/editor/language/markdown-language-service.ts",
     "packages/ui/src/editor/language/monarch-grammars.ts",
     "packages/ui/src/editor/language/monarch-tokenizer.ts",
     "packages/ui/src/editor/language/provider-types.ts",
+    "packages/ui/src/editor/language/python-language-service.ts",
     "packages/ui/src/editor/language/semantic-tokens.ts",
     "packages/ui/src/editor/language/snippets.ts",
     "packages/ui/src/editor/language/themes.ts",
@@ -32468,6 +32488,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/core-host-r187.test.mjs",
@@ -34450,6 +34471,9 @@
     "packages/fourjs/src/compat/addons/loaders/TIFFLoader.ts": [
       "packages/fourjs/tests/compat-texture-codecs.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/loaders/USDLoader.ts": [
       "packages/fourjs/tests/compat-scene-loaders-and-exporters.test.mjs"
     ],
@@ -34533,6 +34557,9 @@
     ],
     "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts": [
       "packages/fourjs/tests/compat-utils-modifiers.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts": [
       "packages/fourjs/tests/compat-scene-objects-helpers.test.mjs"
@@ -34664,8 +34691,38 @@
     "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts": [
       "packages/fourjs/tests/compat-surfaces-renderers-utils.test.mjs"
     ],
+    "packages/fourjs/src/compat/addons/renderers/Projector.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
     "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/AST.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/Linker.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts": [
+      "packages/fourjs/tests/compat-transpiler.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts": [
       "packages/fourjs/tests/compat-animation-morphs.test.mjs",
@@ -34676,6 +34733,9 @@
     ],
     "packages/fourjs/src/compat/addons/utils/ColorUtils.ts": [
       "packages/fourjs/tests/compat-scene-objects-helpers.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
     ],
     "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": [
       "packages/fourjs/tests/compat-csm-lights-geometry.test.mjs"
@@ -34713,6 +34773,18 @@
     ],
     "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts": [
       "packages/fourjs/tests/compat-scene-objects-helpers.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/ARButton.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/Text2D.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/VRButton.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
+    ],
+    "packages/fourjs/src/compat/addons/webxr/XRButton.ts": [
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs"
     ],
     "packages/fourjs/src/compat/aliases.ts": [
       "packages/fourjs/tests/barrels.test.ts",
@@ -34825,6 +34897,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
@@ -34924,6 +34997,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -35030,6 +35104,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
@@ -35130,6 +35205,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -35236,6 +35312,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/three-material-copy-methods.test.mjs",
@@ -35338,6 +35415,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -35436,6 +35514,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -35539,6 +35618,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -35639,6 +35719,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -35737,6 +35818,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -35835,10 +35917,12 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
     ],
+    "packages/fourjs/src/compat/compressed-normal.ts": [],
     "packages/fourjs/src/compat/compressed-texture.ts": [
       "packages/fourjs/tests/compat-addon-geometries.test.mjs",
       "packages/fourjs/tests/compat-animation-bindings-types.test.ts",
@@ -35933,6 +36017,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36031,6 +36116,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36130,6 +36216,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36228,6 +36315,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/r187-controls-base.test.mjs",
@@ -36327,6 +36415,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36426,6 +36515,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36524,6 +36614,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36622,6 +36713,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36720,6 +36812,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36821,6 +36914,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -36923,6 +37017,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -37021,6 +37116,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -37126,6 +37222,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
@@ -37228,6 +37325,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -37326,6 +37424,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -37425,6 +37524,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -37530,6 +37630,7 @@
       "packages/fourjs/tests/compat-wavefront.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
@@ -37633,6 +37734,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -37738,6 +37840,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
@@ -37842,6 +37945,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
@@ -37943,6 +38047,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -38041,6 +38146,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -38143,6 +38249,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -38243,6 +38350,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -38346,6 +38454,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hierarchy-depth-limit.test.ts",
@@ -38451,6 +38560,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -38549,6 +38659,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -38647,6 +38758,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -38754,6 +38866,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/three-material-copy-methods.test.mjs",
@@ -38861,6 +38974,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
@@ -38965,6 +39079,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
@@ -39212,6 +39327,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
@@ -39318,6 +39434,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/r187-node-flow.test.mjs",
@@ -39424,6 +39541,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -39523,6 +39641,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -39626,6 +39745,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
@@ -39730,6 +39850,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
@@ -39830,6 +39951,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/scene-traversal-depth.test.mjs",
@@ -39933,6 +40055,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/r187-node-flow.test.mjs",
@@ -40038,6 +40161,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40137,6 +40261,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40239,6 +40364,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40339,6 +40465,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40437,6 +40564,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40535,6 +40663,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40633,6 +40762,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40735,6 +40865,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40833,6 +40964,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -40931,6 +41063,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -41036,6 +41169,7 @@
       "packages/fourjs/tests/compat-wavefront.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "packages/fourjs/tests/hostile-side-files.test.ts",
@@ -41136,6 +41270,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -41235,6 +41370,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -42485,6 +42621,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -42583,6 +42720,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -42859,6 +42997,7 @@
       "packages/fourjs/tests/compat-voxel-frames.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-core.test.mjs",
       "packages/fourjs/tests/compat-webgpu-tsl-expansion.test.mjs",
+      "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs",
       "packages/fourjs/tests/compat-wide-lines.test.mjs",
       "packages/fourjs/tests/compat-xr.test.mjs",
       "tests/integration/editor-playback.test.ts"
@@ -269003,6 +269142,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269032,6 +269172,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269061,6 +269202,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269090,6 +269232,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269119,6 +269262,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269148,6 +269292,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269177,6 +269322,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269206,6 +269352,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269236,6 +269383,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269265,6 +269413,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269294,6 +269443,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269323,6 +269473,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269352,6 +269503,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269381,6 +269533,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269410,6 +269563,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269439,6 +269593,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269468,6 +269623,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269497,6 +269653,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269526,6 +269683,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269555,6 +269713,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269584,6 +269743,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269614,6 +269774,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269643,6 +269804,37 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
+      "packages/ui/tests/editor-markers.test.ts",
+      "packages/ui/tests/editor-minimap.test.ts",
+      "packages/ui/tests/editor-monarch.test.ts",
+      "packages/ui/tests/editor-options.test.ts",
+      "packages/ui/tests/editor-piece-tree.test.ts",
+      "packages/ui/tests/editor-text-model.test.ts",
+      "packages/ui/tests/editor-themes.test.ts",
+      "packages/ui/tests/editor-types.test.ts",
+      "packages/ui/tests/editor-undo-redo.test.ts",
+      "packages/ui/tests/editor-view-renderer.test.ts",
+      "packages/ui/tests/editor-viewport.test.ts",
+      "packages/ui/tests/editor-widgets.test.ts",
+      "packages/ui/tests/scene-editor.test.ts",
+      "packages/ui/tests/smoke.test.ts"
+    ],
+    "packages/ui/src/editor/language/markdown-language-service.ts": [
+      "packages/ui/tests/editor-accessibility.test.ts",
+      "packages/ui/tests/editor-brackets-indent.test.ts",
+      "packages/ui/tests/editor-clipboard-ime.test.ts",
+      "packages/ui/tests/editor-code-editor.test.ts",
+      "packages/ui/tests/editor-cursor.test.ts",
+      "packages/ui/tests/editor-decorations.test.ts",
+      "packages/ui/tests/editor-diff-algorithm.test.ts",
+      "packages/ui/tests/editor-diff-editor.test.ts",
+      "packages/ui/tests/editor-find-replace.test.ts",
+      "packages/ui/tests/editor-folding.test.ts",
+      "packages/ui/tests/editor-interactive-widgets.test.ts",
+      "packages/ui/tests/editor-keybindings.test.ts",
+      "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269672,6 +269864,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269701,6 +269894,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269730,6 +269924,37 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
+      "packages/ui/tests/editor-markers.test.ts",
+      "packages/ui/tests/editor-minimap.test.ts",
+      "packages/ui/tests/editor-monarch.test.ts",
+      "packages/ui/tests/editor-options.test.ts",
+      "packages/ui/tests/editor-piece-tree.test.ts",
+      "packages/ui/tests/editor-text-model.test.ts",
+      "packages/ui/tests/editor-themes.test.ts",
+      "packages/ui/tests/editor-types.test.ts",
+      "packages/ui/tests/editor-undo-redo.test.ts",
+      "packages/ui/tests/editor-view-renderer.test.ts",
+      "packages/ui/tests/editor-viewport.test.ts",
+      "packages/ui/tests/editor-widgets.test.ts",
+      "packages/ui/tests/scene-editor.test.ts",
+      "packages/ui/tests/smoke.test.ts"
+    ],
+    "packages/ui/src/editor/language/python-language-service.ts": [
+      "packages/ui/tests/editor-accessibility.test.ts",
+      "packages/ui/tests/editor-brackets-indent.test.ts",
+      "packages/ui/tests/editor-clipboard-ime.test.ts",
+      "packages/ui/tests/editor-code-editor.test.ts",
+      "packages/ui/tests/editor-cursor.test.ts",
+      "packages/ui/tests/editor-decorations.test.ts",
+      "packages/ui/tests/editor-diff-algorithm.test.ts",
+      "packages/ui/tests/editor-diff-editor.test.ts",
+      "packages/ui/tests/editor-find-replace.test.ts",
+      "packages/ui/tests/editor-folding.test.ts",
+      "packages/ui/tests/editor-interactive-widgets.test.ts",
+      "packages/ui/tests/editor-keybindings.test.ts",
+      "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269759,6 +269984,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269788,6 +270014,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269817,6 +270044,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269846,6 +270074,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269875,6 +270104,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269904,6 +270134,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269933,6 +270164,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269962,6 +270194,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -269991,6 +270224,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270020,6 +270254,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270049,6 +270284,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270078,6 +270314,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270107,6 +270344,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270136,6 +270374,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270165,6 +270404,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270194,6 +270434,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270223,6 +270464,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270252,6 +270494,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270281,6 +270524,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270311,6 +270555,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270341,6 +270586,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270370,6 +270616,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270399,6 +270646,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270428,6 +270676,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270458,6 +270707,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270489,6 +270739,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270518,6 +270769,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270547,6 +270799,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -270576,6 +270829,7 @@
       "packages/ui/tests/editor-interactive-widgets.test.ts",
       "packages/ui/tests/editor-keybindings.test.ts",
       "packages/ui/tests/editor-languages.test.ts",
+      "packages/ui/tests/editor-markdown-python-service.test.ts",
       "packages/ui/tests/editor-markers.test.ts",
       "packages/ui/tests/editor-minimap.test.ts",
       "packages/ui/tests/editor-monarch.test.ts",
@@ -314909,6 +315163,16 @@
       "packages/fourjs/src/compat/object3d.ts",
       "packages/fourjs/src/compat/math.ts"
     ],
+    "packages/fourjs/tests/compat-transpiler.test.mjs": [
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+      "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts"
+    ],
     "packages/fourjs/tests/compat-tsl-attributes.test.mjs": [
       "packages/fourjs/src/compat/webgpu.ts",
       "packages/fourjs/src/compat/three.ts",
@@ -319397,6 +319661,84 @@
       "packages/render-webgpu/src/skinning-compute.ts",
       "packages/render-webgpu/src/shader-compute-class.ts",
       "packages/render-webgpu/src/shader-compute-dispatch.ts"
+    ],
+    "packages/fourjs/tests/compat-webxr-svg-splats.test.mjs": [
+      "packages/fourjs/src/compat/three.ts",
+      "packages/fourjs/src/compat/constants.ts",
+      "packages/fourjs/src/compat/console.ts",
+      "packages/fourjs/src/compat/material.ts",
+      "packages/fourjs/src/compat/math.ts",
+      "packages/fourjs/src/compat/events.ts",
+      "packages/fourjs/src/compat/uniforms.ts",
+      "packages/fourjs/src/compat/object3d.ts",
+      "packages/fourjs/src/compat/lod.ts",
+      "packages/fourjs/src/compat/cameras.ts",
+      "packages/fourjs/src/compat/basic.ts",
+      "packages/fourjs/src/compat/shadow-material.ts",
+      "packages/fourjs/src/compat/geometry.ts",
+      "packages/fourjs/src/compat/curves.ts",
+      "packages/fourjs/src/compat/shapes.ts",
+      "packages/fourjs/src/compat/lights.ts",
+      "packages/fourjs/src/compat/mesh.ts",
+      "packages/fourjs/src/compat/batched-mesh.ts",
+      "packages/fourjs/src/compat/instanced-mesh.ts",
+      "packages/fourjs/src/compat/primitives.ts",
+      "packages/fourjs/src/compat/sprite.ts",
+      "packages/fourjs/src/compat/skinning.ts",
+      "packages/fourjs/src/compat/helpers.ts",
+      "packages/fourjs/src/compat/light-helpers.ts",
+      "packages/fourjs/src/compat/camera-helper.ts",
+      "packages/fourjs/src/compat/arrow-helper.ts",
+      "packages/fourjs/src/compat/primitive-materials.ts",
+      "packages/fourjs/src/compat/renderer.ts",
+      "packages/fourjs/src/compat/layered-render-target.ts",
+      "packages/fourjs/src/compat/cube-camera.ts",
+      "packages/fourjs/src/compat/xr-controller.ts",
+      "packages/fourjs/src/compat/raycaster.ts",
+      "packages/fourjs/src/compat/animation.ts",
+      "packages/fourjs/src/compat/standard.ts",
+      "packages/fourjs/src/compat/texture.ts",
+      "packages/fourjs/src/compat/depth-texture.ts",
+      "packages/fourjs/src/compat/compressed-texture.ts",
+      "packages/fourjs/src/compat/compressed-loader.ts",
+      "packages/fourjs/src/compat/pmrem.ts",
+      "packages/fourjs/src/compat/loaders.ts",
+      "packages/fourjs/src/compat/controls.ts",
+      "packages/fourjs/src/compat/loading-manager.ts",
+      "packages/fourjs/src/compat/file-loader.ts",
+      "packages/fourjs/src/compat/image-loaders.ts",
+      "packages/fourjs/src/compat/audio.ts",
+      "packages/fourjs/src/compat/time.ts",
+      "packages/fourjs/src/compat/loader-utils.ts",
+      "packages/fourjs/src/compat/color-management.ts",
+      "packages/fourjs/src/canvas-element.ts",
+      "packages/fourjs/src/compat/texture-utils.ts",
+      "packages/fourjs/src/compat/html-texture.ts",
+      "packages/fourjs/src/compat/webgl-utils.ts",
+      "packages/fourjs/src/compat/external-texture.ts",
+      "packages/fourjs/src/compat/framebuffer-texture.ts",
+      "packages/fourjs/src/compat/surface-materials.ts",
+      "packages/fourjs/src/compat/matcap.ts",
+      "packages/fourjs/src/compat/classic-materials.ts",
+      "packages/fourjs/src/compat/image-utils.ts",
+      "packages/fourjs/src/compat/attributes.ts",
+      "packages/fourjs/src/compat/interleaved.ts",
+      "packages/fourjs/src/compat/fog.ts",
+      "packages/fourjs/src/compat/shadows.ts",
+      "packages/fourjs/src/compat/skeleton.ts",
+      "packages/fourjs/src/compat/render-target.ts",
+      "packages/fourjs/src/compat/property-binding.ts",
+      "packages/fourjs/src/compat/property-mixer.ts",
+      "packages/fourjs/src/compat/interpolant.ts",
+      "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
+      "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
+      "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts"
     ],
     "packages/fourjs/tests/compat-wide-lines.test.mjs": [
       "packages/fourjs/src/compat/webgpu.ts",
@@ -504785,6 +505127,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/ui/src/panel.ts"
     ],
@@ -504843,6 +505187,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-clipboard-ime.test.ts": [
@@ -504900,6 +505246,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-code-editor.test.ts": [
@@ -504957,6 +505305,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/ui/src/panel.ts",
       "packages/ui/src/widget.ts",
@@ -505040,6 +505390,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-decorations.test.ts": [
@@ -505097,6 +505449,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-diff-algorithm.test.ts": [
@@ -505154,6 +505508,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-diff-editor.test.ts": [
@@ -505211,6 +505567,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/ui/src/widget.ts"
     ],
@@ -505269,6 +505627,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-folding.test.ts": [
@@ -505326,6 +505686,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-interactive-widgets.test.ts": [
@@ -505383,6 +505745,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/ui/src/accessibility.ts",
       "packages/ui/src/panel.ts",
@@ -505443,6 +505807,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/core/src/index.ts",
       "packages/core/src/split-simulation.ts",
@@ -505546,6 +505912,67 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
+      "packages/ui/src/editor/model/piece-tree-node.ts"
+    ],
+    "packages/ui/tests/editor-markdown-python-service.test.ts": [
+      "packages/ui/src/editor/index.ts",
+      "packages/ui/src/editor/scene-editor.ts",
+      "packages/ui/src/editor/model/primitives.ts",
+      "packages/ui/src/editor/model/uri-events.ts",
+      "packages/ui/src/editor/model/piece-tree.ts",
+      "packages/ui/src/editor/model/undo-redo.ts",
+      "packages/ui/src/editor/model/decorations.ts",
+      "packages/ui/src/editor/model/text-model-types.ts",
+      "packages/ui/src/editor/model/text-model.ts",
+      "packages/ui/src/editor/model/model-registry.ts",
+      "packages/ui/src/editor/model/markers.ts",
+      "packages/ui/src/editor/model/diff-algorithm.ts",
+      "packages/ui/src/editor/interaction/cursor-helpers.ts",
+      "packages/ui/src/editor/interaction/cursor.ts",
+      "packages/ui/src/editor/interaction/keycodes.ts",
+      "packages/ui/src/editor/interaction/context-keys.ts",
+      "packages/ui/src/editor/interaction/keybindings.ts",
+      "packages/ui/src/editor/interaction/clipboard-ime.ts",
+      "packages/ui/src/editor/interaction/options-types.ts",
+      "packages/ui/src/editor/interaction/options.ts",
+      "packages/ui/src/editor/interaction/find-helpers.ts",
+      "packages/ui/src/editor/interaction/find-replace.ts",
+      "packages/ui/src/editor/interaction/accessibility.ts",
+      "packages/ui/src/editor/view/word-wrap.ts",
+      "packages/ui/src/editor/view/viewport.ts",
+      "packages/ui/src/editor/view/minimap.ts",
+      "packages/ui/src/editor/view/view-snapshot.ts",
+      "packages/ui/src/editor/view/editor-styles.ts",
+      "packages/ui/src/editor/view/dom-renderer.ts",
+      "packages/ui/src/editor/language/themes.ts",
+      "packages/ui/src/editor/language/monarch-tokenizer.ts",
+      "packages/ui/src/editor/language/tokenization-controller.ts",
+      "packages/ui/src/editor/language/monarch-grammars.ts",
+      "packages/ui/src/editor/language/semantic-tokens.ts",
+      "packages/ui/src/editor/language/folding-indent.ts",
+      "packages/ui/src/editor/language/folding.ts",
+      "packages/ui/src/editor/language/language-config.ts",
+      "packages/ui/src/editor/language/brackets.ts",
+      "packages/ui/src/editor/language/auto-edit.ts",
+      "packages/ui/src/editor/language/provider-types.ts",
+      "packages/ui/src/editor/language/snippets.ts",
+      "packages/ui/src/editor/language/language-registry.ts",
+      "packages/ui/src/editor/language/languages-facade.ts",
+      "packages/ui/src/editor/widgets/widget-managers.ts",
+      "packages/ui/src/editor/widgets/intellisense-controllers.ts",
+      "packages/ui/src/editor/widgets/code-features-controllers.ts",
+      "packages/ui/src/editor/widgets/navigation-controllers.ts",
+      "packages/ui/src/editor/widgets/context-menu.ts",
+      "packages/ui/src/editor/widgets/dom-markdown.ts",
+      "packages/ui/src/editor/widgets/editor-widgets-host.ts",
+      "packages/ui/src/editor/code-editor-types.ts",
+      "packages/ui/src/editor/code-editor.ts",
+      "packages/ui/src/editor/diff-editor-helpers.ts",
+      "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-markers.test.ts": [
@@ -505603,6 +506030,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-minimap.test.ts": [
@@ -505660,6 +506089,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-monarch.test.ts": [
@@ -505717,6 +506148,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-options.test.ts": [
@@ -505774,6 +506207,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-piece-tree.test.ts": [
@@ -505831,6 +506266,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-text-model.test.ts": [
@@ -505888,6 +506325,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/core/src/index.ts",
       "packages/core/src/split-simulation.ts",
@@ -505967,6 +506406,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/core/src/index.ts",
       "packages/core/src/split-simulation.ts",
@@ -506046,6 +506487,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-undo-redo.test.ts": [
@@ -506103,6 +506546,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-view-renderer.test.ts": [
@@ -506160,6 +506605,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-viewport.test.ts": [
@@ -506217,6 +506664,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/editor-widgets.test.ts": [
@@ -506274,6 +506723,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/feedback.test.ts": [
@@ -506717,6 +507168,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts"
     ],
     "packages/ui/tests/selection.test.ts": [
@@ -506935,6 +507388,8 @@
       "packages/ui/src/editor/code-editor.ts",
       "packages/ui/src/editor/diff-editor-helpers.ts",
       "packages/ui/src/editor/diff-editor.ts",
+      "packages/ui/src/editor/language/markdown-language-service.ts",
+      "packages/ui/src/editor/language/python-language-service.ts",
       "packages/ui/src/editor/model/piece-tree-node.ts",
       "packages/ui/src/index.ts",
       "packages/ui/src/dialogs.ts",
@@ -540818,6 +541273,10 @@
     },
     {
       "file": "packages/fourjs/src/compat/classic-lights.ts",
+      "category": null
+    },
+    {
+      "file": "packages/fourjs/src/compat/compressed-normal.ts",
       "category": null
     },
     {

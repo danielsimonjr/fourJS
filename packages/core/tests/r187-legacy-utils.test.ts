@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 
+import { expectSRGBClose } from "../../../tools/reference/expect-srgb-close.mjs";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 import {
   ColorManagement,
@@ -436,7 +437,7 @@ describe("r187 legacy utility audit", () => {
     expect(four.getTransfer("display-p3")).toBe("srgb");
   });
 
-  it("compares sRGB decode and encode conversions exactly against r187", () => {
+  it("compares sRGB decode and encode conversions within a relative tolerance against r187", () => {
     const r187 = recording.inOrder(
       "sRGB decode and encode conversions exactly",
     );
@@ -448,14 +449,14 @@ describe("r187 legacy utility audit", () => {
         [value, value, value],
         "srgb",
       );
-      expect(decoded).toEqual(r187("reference"));
+      expectSRGBClose(decoded, r187("reference"));
     }
     for (const value of grid) {
       const encoded: ColorRGB = four.workingToColorSpace(
         [value, value, value],
         "srgb",
       );
-      expect(encoded).toEqual(r187("reference 2"));
+      expectSRGBClose(encoded, r187("reference 2"));
     }
   });
 

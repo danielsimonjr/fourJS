@@ -22722,11 +22722,6 @@
             "imports": ["Group", "Object3D"]
           },
           {
-            "file": "../../cameras.js",
-            "imports": ["OrthographicCamera"],
-            "typeOnly": true
-          },
-          {
             "file": "./CSM.js",
             "imports": ["CSM"],
             "typeOnly": true
@@ -26123,6 +26118,32 @@
         "exports": ["TIFFLoader"],
         "classes": ["TIFFLoader"]
       },
+      "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts": {
+        "description": "TTFLoader module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../file-loader.js",
+            "imports": ["FileLoader", "Loader"]
+          },
+          {
+            "file": "../../loading-manager.js",
+            "imports": ["LoadingManager"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/text",
+            "directory": "packages/text",
+            "imports": ["parseOpenTypeTypefaceData", "OpenTypeTypefaceData"],
+            "subpath": "opentype"
+          }
+        ],
+        "exports": ["TTFLoader"],
+        "classes": ["TTFLoader"]
+      },
       "packages/fourjs/src/compat/addons/loaders/USDLoader.ts": {
         "description": "USDLoader module",
         "externalDependencies": [],
@@ -27224,6 +27245,49 @@
         ],
         "exports": ["TessellateModifier"],
         "classes": ["TessellateModifier"]
+      },
+      "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts": {
+        "description": "GaussianSplat module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["BufferGeometry"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Box3", "Sphere", "Vector3"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"]
+          },
+          {
+            "file": "../../raycaster.js",
+            "imports": ["Intersection", "Raycaster"],
+            "typeOnly": true
+          },
+          {
+            "file": "../utils/GaussianSplatUtils.js",
+            "imports": ["writeCovariance"]
+          }
+        ],
+        "workspaceDependencies": [
+          {
+            "package": "@fourjs/render",
+            "directory": "packages/render",
+            "imports": ["GaussianSplatMesh", "GaussianRasterSource"]
+          }
+        ],
+        "exports": ["GaussianSplat"],
+        "classes": ["GaussianSplat"]
       },
       "packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts": {
         "description": "GroundedSkybox module",
@@ -28955,6 +29019,81 @@
         "exports": ["CSS3DObject", "CSS3DSprite", "CSS3DRenderer"],
         "classes": ["CSS3DObject", "CSS3DSprite", "CSS3DRenderer"]
       },
+      "packages/fourjs/src/compat/addons/renderers/Projector.ts": {
+        "description": "Projector module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../math.js",
+            "imports": ["Matrix4", "Vector2", "Vector3", "Vector4"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "RenderableObject",
+          "RenderableFace",
+          "RenderableVertex",
+          "RenderableLine",
+          "RenderableSprite",
+          "Projector"
+        ],
+        "classes": [
+          "RenderableObject",
+          "RenderableFace",
+          "RenderableVertex",
+          "RenderableLine",
+          "RenderableSprite",
+          "Projector"
+        ],
+        "interfaces": ["ProjectedRenderData"]
+      },
+      "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts": {
+        "description": "SVGRenderer module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["Color", "ColorRepresentation"]
+          },
+          {
+            "file": "../../cameras.js",
+            "imports": ["Camera"],
+            "typeOnly": true
+          },
+          {
+            "file": "../../object3d.js",
+            "imports": ["Object3D"]
+          },
+          {
+            "file": "./Projector.js",
+            "imports": ["Projector", "RenderableFace"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["SVGObject", "SVGRenderer"],
+        "classes": ["SVGObject", "SVGRenderer"],
+        "interfaces": ["SvgElementLike"]
+      },
       "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts": {
         "description": "FlakesTexture module",
         "externalDependencies": [],
@@ -28969,6 +29108,309 @@
         ],
         "exports": ["FlakesTexture"],
         "classes": ["FlakesTexture"]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/AST.ts": {
+        "description": "AST module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./TranspilerUtils.js",
+            "imports": ["isBuiltinType", "toFloatType"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "ASTNode",
+          "Program",
+          "Comment",
+          "Expression",
+          "Number",
+          "String",
+          "Accessor",
+          "StaticElement",
+          "DynamicElement",
+          "AccessorElements",
+          "Unary",
+          "Operator",
+          "Ternary",
+          "VariableDeclaration",
+          "Uniform",
+          "Varying",
+          "StructMember",
+          "StructDefinition",
+          "FunctionParameter",
+          "FunctionDeclaration",
+          "FunctionCall",
+          "Return",
+          "Conditional",
+          "SwitchCase",
+          "Switch",
+          "For",
+          "While",
+          "Break",
+          "Continue",
+          "Discard"
+        ],
+        "classes": [
+          "ASTNode",
+          "Program",
+          "Comment",
+          "Expression",
+          "Number",
+          "String",
+          "Accessor",
+          "StaticElement",
+          "DynamicElement",
+          "AccessorElements",
+          "Unary",
+          "Operator",
+          "Ternary",
+          "VariableDeclaration",
+          "Uniform",
+          "Varying",
+          "StructMember",
+          "StructDefinition",
+          "FunctionParameter",
+          "FunctionDeclaration",
+          "FunctionCall",
+          "Return",
+          "Conditional",
+          "SwitchCase",
+          "Switch",
+          "For",
+          "While",
+          "Break",
+          "Continue",
+          "Discard"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts": {
+        "description": "Recursive-descent GLSL preprocessor and parser producing a structured {@link Program} AST.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./AST.js",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "FunctionParameter",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "StructMember",
+              "Switch",
+              "SwitchCase",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ]
+          },
+          {
+            "file": "./TranspilerUtils.js",
+            "imports": ["isBuiltinType"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [],
+        "interfaces": ["GLSLToken"]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/Linker.ts": {
+        "description": "Lexical scope resolver linking identifiers and function calls to declarations",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./AST.js",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Conditional",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Operator",
+              "Program",
+              "Return",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts": {
+        "description": "GLSL decoder specialization for ShaderToy shaders (`mainImage(out vec4 fragColor, in vec2 fragCoord)`).",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./AST.js",
+            "imports": [
+              "Accessor",
+              "FunctionDeclaration",
+              "Return",
+              "VariableDeclaration"
+            ]
+          },
+          {
+            "file": "./GLSLDecoder.js",
+            "imports": ["default"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts": {
+        "description": "Emits Three.js / fourJS TSL JavaScript source code from a parsed {@link Program} AST.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./AST.js",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "DynamicElement",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ]
+          },
+          {
+            "file": "./TranspilerUtils.js",
+            "imports": ["isBuiltinType"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
+      },
+      "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts": {
+        "description": "Composable shader transpiler chaining a source decoder, lexical {@link Linker},",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./AST.js",
+            "imports": ["Program"],
+            "typeOnly": true
+          },
+          {
+            "file": "./Linker.js",
+            "imports": ["default"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [],
+        "interfaces": ["TranspilerDecoder", "TranspilerEncoder"]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts": {
+        "description": "TranspilerUtils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": [
+          "isPrimitive",
+          "isBuiltinType",
+          "toFloatType",
+          "isExpression"
+        ],
+        "functions": [
+          "isPrimitive",
+          "isBuiltinType",
+          "toFloatType",
+          "isExpression"
+        ]
+      },
+      "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts": {
+        "description": "Emits WGSL shader source code from a parsed {@link Program} AST.",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./AST.js",
+            "imports": [
+              "ASTNode",
+              "Accessor",
+              "AccessorElements",
+              "Break",
+              "Comment",
+              "Conditional",
+              "Continue",
+              "Discard",
+              "Expression",
+              "For",
+              "FunctionCall",
+              "FunctionDeclaration",
+              "Number",
+              "Operator",
+              "Program",
+              "Return",
+              "StaticElement",
+              "String",
+              "StructDefinition",
+              "Switch",
+              "Ternary",
+              "Unary",
+              "Uniform",
+              "VariableDeclaration",
+              "Varying",
+              "While"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": []
       },
       "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts": {
         "description": "Replacing an edited field rebuilds the compatibility streams. Native-only",
@@ -29120,6 +29562,49 @@
         "exports": ["setKelvin"],
         "functions": ["setKelvin"]
       },
+      "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts": {
+        "description": "GaussianSplatUtils module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../geometry.js",
+            "imports": [
+              "BufferGeometry",
+              "Float32BufferAttribute",
+              "Uint8BufferAttribute"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "SH_C0",
+          "SH_BAND_COMPONENTS",
+          "SH_BAND_WORDS",
+          "sigmoid",
+          "sh0ToLinear",
+          "linearToSH0",
+          "getSphericalHarmonicsDegree",
+          "createPackedSphericalHarmonicsBand",
+          "writeColorBytes",
+          "writeColorBytesFromSH0",
+          "writeCovariance",
+          "createGaussianSplatGeometry"
+        ],
+        "interfaces": ["GaussianSplatGeometryInput"],
+        "functions": [
+          "sigmoid",
+          "sh0ToLinear",
+          "linearToSH0",
+          "getSphericalHarmonicsDegree",
+          "createPackedSphericalHarmonicsBand",
+          "writeColorBytes",
+          "writeColorBytesFromSH0",
+          "writeCovariance",
+          "createGaussianSplatGeometry"
+        ],
+        "constants": ["SH_C0", "SH_BAND_COMPONENTS", "SH_BAND_WORDS"]
+      },
       "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts": {
         "description": "GeometryCompressionUtils module",
         "externalDependencies": [],
@@ -29132,8 +29617,13 @@
               "Int16BufferAttribute",
               "Uint8BufferAttribute",
               "Uint16BufferAttribute",
+              "GLBufferAttribute",
               "BufferGeometry"
             ]
+          },
+          {
+            "file": "../../compressed-normal.js",
+            "imports": ["markCompressedNormal"]
           }
         ],
         "workspaceDependencies": [
@@ -29477,6 +29967,72 @@
         ],
         "exports": ["unwrapUVs"],
         "functions": ["unwrapUVs"]
+      },
+      "packages/fourjs/src/compat/addons/webxr/ARButton.ts": {
+        "description": "ARButton module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./VRButton.js",
+            "imports": ["XRButtonElement", "XRRendererLike"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["ARButton"],
+        "classes": ["ARButton"]
+      },
+      "packages/fourjs/src/compat/addons/webxr/Text2D.ts": {
+        "description": "Text2D module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../../basic.js",
+            "imports": ["MeshBasicMaterial"]
+          },
+          {
+            "file": "../../geometry.js",
+            "imports": ["PlaneGeometry"]
+          },
+          {
+            "file": "../../mesh.js",
+            "imports": ["Mesh"]
+          },
+          {
+            "file": "../../texture.js",
+            "imports": ["CanvasTexture", "DataTexture", "RGBAFormat"]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["createText"],
+        "functions": ["createText"]
+      },
+      "packages/fourjs/src/compat/addons/webxr/VRButton.ts": {
+        "description": "VRButton module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["VRButton"],
+        "classes": ["VRButton"],
+        "interfaces": ["XRButtonElement", "XRRendererLike"]
+      },
+      "packages/fourjs/src/compat/addons/webxr/XRButton.ts": {
+        "description": "XRButton module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "./VRButton.js",
+            "imports": ["XRButtonElement", "XRRendererLike"],
+            "typeOnly": true
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["XRButton"],
+        "classes": ["XRButton"]
       },
       "packages/fourjs/src/compat/aliases.ts": {
         "description": "aliases module",
@@ -30351,6 +30907,15 @@
         "interfaces": ["DecodedBlocks"],
         "functions": ["decodedBlocks"]
       },
+      "packages/fourjs/src/compat/compressed-normal.ts": {
+        "description": "compressed-normal module",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [],
+        "workspaceDependencies": [],
+        "exports": ["markCompressedNormal", "compressedNormalEncoding"],
+        "functions": ["markCompressedNormal", "compressedNormalEncoding"]
+      },
       "packages/fourjs/src/compat/compressed-texture.ts": {
         "description": "compressed-texture module",
         "externalDependencies": [],
@@ -31213,6 +31778,10 @@
         "externalDependencies": [],
         "nodeDependencies": [],
         "internalDependencies": [
+          {
+            "file": "./compressed-normal.js",
+            "imports": ["compressedNormalEncoding", "markCompressedNormal"]
+          },
           {
             "file": "../three-primitive.js",
             "imports": ["parseObjectGeometry"]
@@ -82800,6 +83369,7 @@
           "OpenTypePathCommand",
           "DEFAULT_MAXIMUM_ATLAS_FIELD_WORK",
           "curveSubdivisionsForPixelsPerEm",
+          "parseOpenTypeTypefaceData",
           "parseOpenTypeTypeface",
           "edgeSubsets",
           "openTypeGlyphOutline",
@@ -82810,10 +83380,12 @@
           "OpenTypeTypefaceOptions",
           "OpenTypeMsdfAtlasOptions",
           "TexelSegment",
+          "OpenTypeTypefaceData",
           "OpenTypeGlyphOutline"
         ],
         "functions": [
           "curveSubdivisionsForPixelsPerEm",
+          "parseOpenTypeTypefaceData",
           "parseOpenTypeTypeface",
           "edgeSubsets",
           "openTypeGlyphOutline",
@@ -86776,6 +87348,31 @@
             "reExport": true
           },
           {
+            "file": "./language/markdown-language-service.js",
+            "imports": [
+              "analyzeMarkdownText",
+              "formatMarkdownText",
+              "registerMarkdownLanguageFeatures",
+              "MarkdownAnalysisResult",
+              "MarkdownHeading",
+              "MarkdownLanguageFeaturesHandle",
+              "MarkdownLanguageFeaturesOptions"
+            ],
+            "reExport": true
+          },
+          {
+            "file": "./language/python-language-service.js",
+            "imports": [
+              "analyzePythonText",
+              "registerPythonLanguageFeatures",
+              "PythonAnalysisResult",
+              "PythonDeclaration",
+              "PythonLanguageFeaturesHandle",
+              "PythonLanguageFeaturesOptions"
+            ],
+            "reExport": true
+          },
+          {
             "file": "./code-editor.js",
             "imports": ["createEditor"]
           },
@@ -87296,6 +87893,19 @@
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
           "createDiffEditor",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures",
+          "MarkdownAnalysisResult",
+          "MarkdownHeading",
+          "MarkdownLanguageFeaturesHandle",
+          "MarkdownLanguageFeaturesOptions",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures",
+          "PythonAnalysisResult",
+          "PythonDeclaration",
+          "PythonLanguageFeaturesHandle",
+          "PythonLanguageFeaturesOptions",
           "editor"
         ],
         "reExported": [
@@ -87748,7 +88358,20 @@
           "ResolvedDiffEditorOptions",
           "ResolvedHideUnchangedRegionsOptions",
           "DiffEditor",
-          "createDiffEditor"
+          "createDiffEditor",
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures",
+          "MarkdownAnalysisResult",
+          "MarkdownHeading",
+          "MarkdownLanguageFeaturesHandle",
+          "MarkdownLanguageFeaturesOptions",
+          "analyzePythonText",
+          "registerPythonLanguageFeatures",
+          "PythonAnalysisResult",
+          "PythonDeclaration",
+          "PythonLanguageFeaturesHandle",
+          "PythonLanguageFeaturesOptions"
         ],
         "constants": ["editor"]
       },
@@ -89008,6 +89631,80 @@
         "functions": ["getDefaultLanguageRegistry"],
         "constants": ["languages"]
       },
+      "packages/ui/src/editor/language/markdown-language-service.ts": {
+        "description": "Pure TypeScript built-in Markdown language service for `@fourjs/ui/editor`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-config.js",
+            "imports": ["TextEdit"],
+            "typeOnly": true
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemInsertTextRule",
+              "CompletionItemKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentSymbol",
+              "ILink"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": [
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures"
+        ],
+        "interfaces": [
+          "MarkdownHeading",
+          "MarkdownAnalysisResult",
+          "MarkdownLanguageFeaturesOptions",
+          "MarkdownLanguageFeaturesHandle"
+        ],
+        "functions": [
+          "analyzeMarkdownText",
+          "formatMarkdownText",
+          "registerMarkdownLanguageFeatures"
+        ]
+      },
       "packages/ui/src/editor/language/monarch-grammars.ts": {
         "description": "Built-in Monarch language grammars (`plaintext`, `javascript`, `typescript`,",
         "externalDependencies": [],
@@ -89170,6 +89867,67 @@
           "SignatureHelpTriggerKind",
           "CodeActionTriggerType"
         ]
+      },
+      "packages/ui/src/editor/language/python-language-service.ts": {
+        "description": "Pure TypeScript built-in Python language service for `@fourjs/ui/editor`:",
+        "externalDependencies": [],
+        "nodeDependencies": [],
+        "internalDependencies": [
+          {
+            "file": "../model/markers.js",
+            "imports": [
+              "getDefaultMarkerService",
+              "IMarkerData",
+              "MarkerService"
+            ]
+          },
+          {
+            "file": "../model/primitives.js",
+            "imports": ["Range", "IPosition"]
+          },
+          {
+            "file": "../model/text-model-types.js",
+            "imports": ["ITextModel"],
+            "typeOnly": true
+          },
+          {
+            "file": "../model/uri-events.js",
+            "imports": ["MarkerSeverity", "EditorDisposable"]
+          },
+          {
+            "file": "./folding-indent.js",
+            "imports": ["FoldingRangeKind", "FoldingRange"]
+          },
+          {
+            "file": "./language-registry.js",
+            "imports": ["LanguageRegistry"],
+            "typeOnly": true
+          },
+          {
+            "file": "./languages-facade.js",
+            "imports": ["getDefaultLanguageRegistry"]
+          },
+          {
+            "file": "./provider-types.js",
+            "imports": [
+              "CompletionItemKind",
+              "DocumentHighlightKind",
+              "SymbolKind",
+              "CompletionItem",
+              "DocumentHighlight",
+              "DocumentSymbol"
+            ]
+          }
+        ],
+        "workspaceDependencies": [],
+        "exports": ["analyzePythonText", "registerPythonLanguageFeatures"],
+        "interfaces": [
+          "PythonDeclaration",
+          "PythonAnalysisResult",
+          "PythonLanguageFeaturesOptions",
+          "PythonLanguageFeaturesHandle"
+        ],
+        "functions": ["analyzePythonText", "registerPythonLanguageFeatures"]
       },
       "packages/ui/src/editor/language/semantic-tokens.ts": {
         "description": "LSP/Monaco semantic tokens delta decoder and syntax token overlay controller",
@@ -92690,6 +93448,7 @@
         "packages/fourjs/src/compat/addons/loaders/TDSLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/TGALoader.ts",
         "packages/fourjs/src/compat/addons/loaders/TIFFLoader.ts",
+        "packages/fourjs/src/compat/addons/loaders/TTFLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/USDLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/USDZLoader.ts",
         "packages/fourjs/src/compat/addons/loaders/UltraHDRLoader.ts",
@@ -92720,6 +93479,7 @@
         "packages/fourjs/src/compat/addons/modifiers/EdgeSplitModifier.ts",
         "packages/fourjs/src/compat/addons/modifiers/SimplifyModifier.ts",
         "packages/fourjs/src/compat/addons/modifiers/TessellateModifier.ts",
+        "packages/fourjs/src/compat/addons/objects/GaussianSplat.ts",
         "packages/fourjs/src/compat/addons/objects/GroundedSkybox.ts",
         "packages/fourjs/src/compat/addons/objects/Lensflare.ts",
         "packages/fourjs/src/compat/addons/objects/MarchingCubes.ts",
@@ -92763,10 +93523,21 @@
         "packages/fourjs/src/compat/addons/postprocessing/depth-helpers.ts",
         "packages/fourjs/src/compat/addons/renderers/CSS2DRenderer.ts",
         "packages/fourjs/src/compat/addons/renderers/CSS3DRenderer.ts",
+        "packages/fourjs/src/compat/addons/renderers/Projector.ts",
+        "packages/fourjs/src/compat/addons/renderers/SVGRenderer.ts",
         "packages/fourjs/src/compat/addons/textures/FlakesTexture.ts",
+        "packages/fourjs/src/compat/addons/transpiler/AST.ts",
+        "packages/fourjs/src/compat/addons/transpiler/GLSLDecoder.ts",
+        "packages/fourjs/src/compat/addons/transpiler/Linker.ts",
+        "packages/fourjs/src/compat/addons/transpiler/ShaderToyDecoder.ts",
+        "packages/fourjs/src/compat/addons/transpiler/TSLEncoder.ts",
+        "packages/fourjs/src/compat/addons/transpiler/Transpiler.ts",
+        "packages/fourjs/src/compat/addons/transpiler/TranspilerUtils.ts",
+        "packages/fourjs/src/compat/addons/transpiler/WGSLEncoder.ts",
         "packages/fourjs/src/compat/addons/utils/BufferGeometryUtils.ts",
         "packages/fourjs/src/compat/addons/utils/CameraUtils.ts",
         "packages/fourjs/src/compat/addons/utils/ColorUtils.ts",
+        "packages/fourjs/src/compat/addons/utils/GaussianSplatUtils.ts",
         "packages/fourjs/src/compat/addons/utils/GeometryCompressionUtils.ts",
         "packages/fourjs/src/compat/addons/utils/GeometryUtils.ts",
         "packages/fourjs/src/compat/addons/utils/MeshletGeometryUtils.ts",
@@ -92779,6 +93550,10 @@
         "packages/fourjs/src/compat/addons/utils/WorkerPool.ts",
         "packages/fourjs/src/compat/addons/utils/attribute-utils.ts",
         "packages/fourjs/src/compat/addons/utils/unwrapUVs.ts",
+        "packages/fourjs/src/compat/addons/webxr/ARButton.ts",
+        "packages/fourjs/src/compat/addons/webxr/Text2D.ts",
+        "packages/fourjs/src/compat/addons/webxr/VRButton.ts",
+        "packages/fourjs/src/compat/addons/webxr/XRButton.ts",
         "packages/fourjs/src/compat/aliases.ts",
         "packages/fourjs/src/compat/animation.ts",
         "packages/fourjs/src/compat/arrow-helper.ts",
@@ -92796,6 +93571,7 @@
         "packages/fourjs/src/compat/classic-materials.ts",
         "packages/fourjs/src/compat/color-management.ts",
         "packages/fourjs/src/compat/compressed-loader.ts",
+        "packages/fourjs/src/compat/compressed-normal.ts",
         "packages/fourjs/src/compat/compressed-texture.ts",
         "packages/fourjs/src/compat/console.ts",
         "packages/fourjs/src/compat/constants.ts",
@@ -93906,9 +94682,11 @@
         "packages/ui/src/editor/language/language-registry-store.ts",
         "packages/ui/src/editor/language/language-registry.ts",
         "packages/ui/src/editor/language/languages-facade.ts",
+        "packages/ui/src/editor/language/markdown-language-service.ts",
         "packages/ui/src/editor/language/monarch-grammars.ts",
         "packages/ui/src/editor/language/monarch-tokenizer.ts",
         "packages/ui/src/editor/language/provider-types.ts",
+        "packages/ui/src/editor/language/python-language-service.ts",
         "packages/ui/src/editor/language/semantic-tokens.ts",
         "packages/ui/src/editor/language/snippets.ts",
         "packages/ui/src/editor/language/themes.ts",

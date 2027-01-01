@@ -889,6 +889,74 @@
     "./compat/addons/utils/UVsDebug.js": {
       "types": "./dist/compat/addons/utils/UVsDebug.d.ts",
       "import": "./dist/compat/addons/utils/UVsDebug.js"
+    },
+    "./compat/addons/transpiler/AST.js": {
+      "types": "./dist/compat/addons/transpiler/AST.d.ts",
+      "import": "./dist/compat/addons/transpiler/AST.js"
+    },
+    "./compat/addons/transpiler/GLSLDecoder.js": {
+      "types": "./dist/compat/addons/transpiler/GLSLDecoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/GLSLDecoder.js"
+    },
+    "./compat/addons/transpiler/Linker.js": {
+      "types": "./dist/compat/addons/transpiler/Linker.d.ts",
+      "import": "./dist/compat/addons/transpiler/Linker.js"
+    },
+    "./compat/addons/transpiler/ShaderToyDecoder.js": {
+      "types": "./dist/compat/addons/transpiler/ShaderToyDecoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/ShaderToyDecoder.js"
+    },
+    "./compat/addons/transpiler/TSLEncoder.js": {
+      "types": "./dist/compat/addons/transpiler/TSLEncoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/TSLEncoder.js"
+    },
+    "./compat/addons/transpiler/Transpiler.js": {
+      "types": "./dist/compat/addons/transpiler/Transpiler.d.ts",
+      "import": "./dist/compat/addons/transpiler/Transpiler.js"
+    },
+    "./compat/addons/transpiler/TranspilerUtils.js": {
+      "types": "./dist/compat/addons/transpiler/TranspilerUtils.d.ts",
+      "import": "./dist/compat/addons/transpiler/TranspilerUtils.js"
+    },
+    "./compat/addons/transpiler/WGSLEncoder.js": {
+      "types": "./dist/compat/addons/transpiler/WGSLEncoder.d.ts",
+      "import": "./dist/compat/addons/transpiler/WGSLEncoder.js"
+    },
+    "./compat/addons/loaders/TTFLoader.js": {
+      "types": "./dist/compat/addons/loaders/TTFLoader.d.ts",
+      "import": "./dist/compat/addons/loaders/TTFLoader.js"
+    },
+    "./compat/addons/objects/GaussianSplat.js": {
+      "types": "./dist/compat/addons/objects/GaussianSplat.d.ts",
+      "import": "./dist/compat/addons/objects/GaussianSplat.js"
+    },
+    "./compat/addons/utils/GaussianSplatUtils.js": {
+      "types": "./dist/compat/addons/utils/GaussianSplatUtils.d.ts",
+      "import": "./dist/compat/addons/utils/GaussianSplatUtils.js"
+    },
+    "./compat/addons/renderers/Projector.js": {
+      "types": "./dist/compat/addons/renderers/Projector.d.ts",
+      "import": "./dist/compat/addons/renderers/Projector.js"
+    },
+    "./compat/addons/renderers/SVGRenderer.js": {
+      "types": "./dist/compat/addons/renderers/SVGRenderer.d.ts",
+      "import": "./dist/compat/addons/renderers/SVGRenderer.js"
+    },
+    "./compat/addons/webxr/VRButton.js": {
+      "types": "./dist/compat/addons/webxr/VRButton.d.ts",
+      "import": "./dist/compat/addons/webxr/VRButton.js"
+    },
+    "./compat/addons/webxr/ARButton.js": {
+      "types": "./dist/compat/addons/webxr/ARButton.d.ts",
+      "import": "./dist/compat/addons/webxr/ARButton.js"
+    },
+    "./compat/addons/webxr/XRButton.js": {
+      "types": "./dist/compat/addons/webxr/XRButton.d.ts",
+      "import": "./dist/compat/addons/webxr/XRButton.js"
+    },
+    "./compat/addons/webxr/Text2D.js": {
+      "types": "./dist/compat/addons/webxr/Text2D.d.ts",
+      "import": "./dist/compat/addons/webxr/Text2D.js"
     }
   },
   "files": [
