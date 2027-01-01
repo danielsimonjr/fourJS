@@ -194,7 +194,10 @@ export function verifyWebxrSvgSplats() {
 }
 
 export function verifyPostprocessAndVelocityShaders() {
+  // The r187 uniform names of the velocity shader.
+  const previousModel = VelocityShader.uniforms.modelMatrixPrev.value;
   return {
+    previousModel,
     AfterimageShader,
     BokehShader,
     DigitalGlitch,

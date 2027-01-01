@@ -6,6 +6,7 @@ import { DigitalGlitch } from "../src/compat/addons/shaders/DigitalGlitch.js";
 import { DotScreenShader } from "../src/compat/addons/shaders/DotScreenShader.js";
 import { FilmShader } from "../src/compat/addons/shaders/FilmShader.js";
 import { HalftoneShader } from "../src/compat/addons/shaders/HalftoneShader.js";
+import { Matrix3, Matrix4 } from "../src/compat/three.js";
 import { SAOShader } from "../src/compat/addons/shaders/SAOShader.js";
 import { VelocityShader } from "../src/compat/addons/shaders/VelocityShader.js";
 
@@ -91,10 +92,13 @@ describe("compat post-processing and velocity shader descriptors", () => {
 
     expect(SAOShader.name).toBe("SAOShader");
     expect(SAOShader.rfc0012ClosedIR).toBe(true);
-    expect(SAOShader.defines.NUM_SAMPLES).toBe(7);
-    expect(SAOShader.defines.NUM_RINGS).toBe(4);
-    expect(SAOShader.defines.DEPTH_PACKING).toBe(1);
-    expect(SAOShader.defines.PERSPECTIVE_CAMERA).toBe(1);
+    // The defines of r187. A client reads them to build its own material.
+    expect(SAOShader.defines).toEqual({
+      NUM_SAMPLES: 7,
+      NUM_RINGS: 4,
+      DIFFUSE_TEXTURE: 0,
+      PERSPECTIVE_CAMERA: 1,
+    });
     expect(SAOShader.uniforms.size.value.x).toBe(512);
     expect(SAOShader.uniforms.size.value.y).toBe(512);
     expect(SAOShader.uniforms.cameraNear.value).toBe(1);
@@ -109,17 +113,51 @@ describe("compat post-processing and velocity shader descriptors", () => {
 
     expect(VelocityShader.name).toBe("VelocityShader");
     expect(VelocityShader.rfc0012ClosedIR).toBe(true);
-    expect(VelocityShader.defines.DEPTH_PACKING).toBe(0);
-    expect(VelocityShader.defines.PERSPECTIVE_CAMERA).toBe(1);
-    expect(VelocityShader.uniforms.tDepth.value).toBeNull();
-    expect(VelocityShader.uniforms.cameraNear.value).toBe(1);
-    expect(VelocityShader.uniforms.cameraFar.value).toBe(100);
-    expect(
-      VelocityShader.uniforms.clipToWorldMatrix.value.elements.length,
-    ).toBe(16);
-    expect(
-      VelocityShader.uniforms.previousWorldToClipMatrix.value.elements.length,
-    ).toBe(16);
-    expect(VelocityShader.uniforms.velocityFactor.value).toBe(1);
+    expect("defines" in VelocityShader).toBe(false);
+    // r187 merges UniformsLib.common, UniformsLib.displacementmap and three matrices.
+    expect(Object.keys(VelocityShader.uniforms)).toEqual([
+      "diffuse",
+      "opacity",
+      "map",
+      "mapTransform",
+      "alphaMap",
+      "alphaMapTransform",
+      "alphaTest",
+      "displacementMap",
+      "displacementMapTransform",
+      "displacementScale",
+      "displacementBias",
+      "modelMatrixPrev",
+      "currentProjectionViewMatrix",
+      "previousProjectionViewMatrix",
+    ]);
+    const { uniforms } = VelocityShader;
+    expect(uniforms.diffuse.value.getHex()).toBe(0xffffff);
+    for (const [name, value] of [
+      ["opacity", 1],
+      ["map", null],
+      ["alphaMap", null],
+      ["alphaTest", 0],
+      ["displacementMap", null],
+      ["displacementScale", 1],
+      ["displacementBias", 0],
+    ])
+      expect(uniforms[name].value, name).toBe(value);
+    for (const name of [
+      "mapTransform",
+      "alphaMapTransform",
+      "displacementMapTransform",
+    ])
+      expect(uniforms[name].value.elements, name).toEqual(
+        new Matrix3().elements,
+      );
+    for (const name of [
+      "modelMatrixPrev",
+      "currentProjectionViewMatrix",
+      "previousProjectionViewMatrix",
+    ])
+      expect(uniforms[name].value.elements, name).toEqual(
+        new Matrix4().elements,
+      );
   });
 });

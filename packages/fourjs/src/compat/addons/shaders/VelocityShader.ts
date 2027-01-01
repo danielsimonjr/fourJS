@@ -1,19 +1,27 @@
-import { Matrix4 } from "../../math.js";
+import { Color } from "../../basic.js";
+import { Matrix3, Matrix4 } from "../../math.js";
 
-/** Structured RFC 0012 screen-space reprojection velocity descriptor (`VelocityShader`). */
+/**
+ * Structured RFC 0012 mesh velocity descriptor (`VelocityShader`). The uniforms are those of r187:
+ * `UniformsLib.common`, `UniformsLib.displacementmap` and the matrices of two frames.
+ */
 export const VelocityShader = {
   name: "VelocityShader",
   rfc0012ClosedIR: true,
-  defines: {
-    DEPTH_PACKING: 0,
-    PERSPECTIVE_CAMERA: 1,
-  },
   uniforms: {
-    tDepth: { value: null as unknown },
-    cameraNear: { value: 1 },
-    cameraFar: { value: 100 },
-    clipToWorldMatrix: { value: new Matrix4() },
-    previousWorldToClipMatrix: { value: new Matrix4() },
-    velocityFactor: { value: 1 },
+    diffuse: { value: new Color(0xffffff) },
+    opacity: { value: 1 },
+    map: { value: null as unknown },
+    mapTransform: { value: new Matrix3() },
+    alphaMap: { value: null as unknown },
+    alphaMapTransform: { value: new Matrix3() },
+    alphaTest: { value: 0 },
+    displacementMap: { value: null as unknown },
+    displacementMapTransform: { value: new Matrix3() },
+    displacementScale: { value: 1 },
+    displacementBias: { value: 0 },
+    modelMatrixPrev: { value: new Matrix4() },
+    currentProjectionViewMatrix: { value: new Matrix4() },
+    previousProjectionViewMatrix: { value: new Matrix4() },
   },
 } as const;
