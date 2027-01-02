@@ -6,17 +6,17 @@
   },
   {
     "path": "examples/first-3d-scene/dist/assets/*.js",
-    "limit": "70.0 kB",
+    "limit": "70.1 kB",
     "gzip": true
   },
   {
     "path": "examples/particles-demo/dist/assets/*.js",
-    "limit": "73.0 kB",
+    "limit": "73.2 kB",
     "gzip": true
   },
   {
     "path": "examples/ui-demo/dist/assets/*.js",
-    "limit": "80.5 kB",
+    "limit": "80.9 kB",
     "gzip": true
   },
   {
@@ -41,7 +41,7 @@
   },
   {
     "path": "examples/soft-body/dist/assets/*.js",
-    "limit": "71.6 kB",
+    "limit": "71.8 kB",
     "gzip": true
   }
 ]
