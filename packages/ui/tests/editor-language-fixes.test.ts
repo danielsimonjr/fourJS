@@ -43,7 +43,8 @@ async function rename(
 /**
  * Limit in milliseconds of processor time for one scan of a large input. A
  * linear scan of these inputs needs less than 3 s, also with coverage and on a
- * busy machine. A quadratic scan needs more than 10 s. The time on the clock also counts the work of other processes.
+ * busy machine. A quadratic scan needs more than 10 s. The time on the clock
+ * also counts the work of other processes.
  */
 const SCAN_LIMIT = 6_000;
 const scan = { timeout: 120_000 };
