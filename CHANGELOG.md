@@ -141,6 +141,7 @@ The editor now converts glTF cubic splines and supported Object JSON smooth and 
 - The accessibility mirror projects the value, bounds and axis that a widget reports. It projects the value of `NumberInput` and `ColorPicker` and one `treeitem` for each visible `TreeView` row. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
 - `ColorPicker` reports hue, saturation, value and opacity changes through `onColorChange`, and `colorState` returns all four. Its `uivaluechange` event reports only packed color changes.
 - Preserve aligned decimal bounds and finite values in `NumberInput`. Preserve saved expansion while navigating a filtered `TreeView`. Report each `ColorPicker` transition when a listener changes the color.
+- End reaches the slider maximum when the decimal step divides the range. For example, a slider with a minimum and step of 0.05 reaches 1.5.
 
 ### 2026-12-31 — Scene-authoring and layout widgets in `@fourjs/ui`
 

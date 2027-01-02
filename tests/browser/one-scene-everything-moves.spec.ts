@@ -1035,10 +1035,10 @@ test.describe("examples/flagship/one-scene-everything-moves (§118)", () => {
     // §75: End jumps to the upper bound, and an arrow key steps by `step`.
     await page.keyboard.press("End");
     await waitForFrames(page, framesFor(0.15));
-    expect(statusNumber((await readStatus(page)).speed)).toBeCloseTo(1.45, 5);
+    expect(statusNumber((await readStatus(page)).speed)).toBeCloseTo(1.5, 5);
     await page.keyboard.press("ArrowLeft");
     await waitForFrames(page, framesFor(0.15));
-    expect(statusNumber((await readStatus(page)).speed)).toBeCloseTo(1.4, 5);
+    expect(statusNumber((await readStatus(page)).speed)).toBeCloseTo(1.45, 5);
 
     // --- Enter activates the focused button ------------------------------
     await focusControl(page, "pause");

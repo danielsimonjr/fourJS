@@ -15,6 +15,7 @@ import { Vector3 } from "@fourjs/math";
 import { Group, type Node } from "@fourjs/scene";
 import { describe, expect, it } from "vitest";
 
+import { resolveValue } from "../src/numbers.js";
 import { Slider, type SliderOptions } from "../src/slider.js";
 import type { WidgetSkin, WidgetValueChangeEvent } from "../src/widget.js";
 
@@ -83,6 +84,10 @@ describe("Slider — range", () => {
     expect(slider.value).toBe(0);
     slider.value = -100;
     expect(slider.value).toBe(-20);
+  });
+
+  it("keeps the maximum when decimal steps round slightly above it", () => {
+    expect(resolveValue(1.5, 0.05, 1.5, 0.05)).toBe(1.5);
   });
 
   it("leaves the top unreachable when the step does not divide the range", () => {
