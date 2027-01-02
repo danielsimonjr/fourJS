@@ -112,6 +112,7 @@ because `Math.pow` last bits differ between platforms.
 
 - Add pure TypeScript built-in JavaScript and TypeScript language service (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) to `@fourjs/ui/editor` with live syntax/duplicate/`const`-initializer diagnostics, hierarchical outline symbols, folding ranges, deterministic formatting, keyword/built-in/member/local completions, hover docs, signature help, go-to-definition, comment/string-safe highlights, and safe local symbol rename.
 - Preserve literal whitespace when formatting and fix JS/TS diagnostics, navigation, rename, completion ranges, and signature help.
+- Renames follow parameters of functions and methods with a return type. YAML compares double-quoted keys after it decodes their escapes. SQL keeps the strings inside array constructors and subscripts. Diagnostics clear when a model changes its language, and a cancelled node drag no longer blocks the next keyboard activation.
 
 ### 2026-12-31 — Document ConvolutionShader.buildKernel
 

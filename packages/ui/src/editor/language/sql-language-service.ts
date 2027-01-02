@@ -210,6 +210,19 @@ function blockCommentEnd(text: string, from: number): number {
   return -1;
 }
 
+/** Whether the bracket at `at` starts an array or a subscript, not an identifier. */
+function opensArray(text: string, at: number): boolean {
+  let end = at;
+  while (end > 0 && /\s/.test(text[end - 1])) end--;
+  let start = end;
+  while (start > 0 && /[\w$]/.test(text[start - 1])) start--;
+  const word = text.slice(start, end).toUpperCase();
+  if (word === "ARRAY") return true;
+  if (end !== at) return false;
+  if (word === "") return /[\])"]/.test(text[at - 1] ?? "");
+  return !FORMAT_KEYWORDS.has(word);
+}
+
 /**
  * Splits `text` into code and the parts that are not code. An unclosed string
  * or identifier ends with its line. Block comments and dollar quotes extend to EOF.
@@ -226,6 +239,7 @@ function scanSql(text: string): SqlSpan[] {
   for (let m = opener.exec(text); m; m = opener.exec(text)) {
     const open = m[0];
     const start = m.index;
+    if (open === "[" && opensArray(text, start)) continue;
     let kind: SqlSpan["kind"] = "string";
     let end: number;
     const dollarQuote = open.startsWith("$");

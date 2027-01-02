@@ -243,14 +243,51 @@ function isSeparation(ch: string | undefined): boolean {
 function yamlKey(raw: string): string {
   if (raw.startsWith("'") && raw.endsWith("'"))
     return raw.slice(1, -1).replaceAll("''", "'");
-  if (raw.startsWith('"') && raw.endsWith('"')) {
-    try {
-      return JSON.parse(raw) as string;
-    } catch {
-      return raw.slice(1, -1);
-    }
-  }
+  if (raw.startsWith('"') && raw.endsWith('"'))
+    return decodeDoubleQuoted(raw.slice(1, -1));
   return raw;
+}
+
+const YAML_ESCAPES: Readonly<Record<string, string>> = {
+  "0": "\0",
+  a: "\x07",
+  b: "\b",
+  t: "\t",
+  "\t": "\t",
+  n: "\n",
+  v: "\v",
+  f: "\f",
+  r: "\r",
+  e: "\x1b",
+  " ": " ",
+  '"': '"',
+  "/": "/",
+  "\\": "\\",
+  N: "\x85",
+  _: "\xa0",
+  L: "\u2028",
+  P: "\u2029",
+};
+
+/** Decodes a double-quoted body; an invalid escape keeps the source text. */
+function decodeDoubleQuoted(body: string): string {
+  let invalid = false;
+  const decoded = body.replace(
+    /\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|([\s\S]))/g,
+    (escape, x?: string, u?: string, wide?: string, single?: string) => {
+      const type = escape[1];
+      const hex = x ?? u ?? wide;
+      if (hex !== undefined && (type === "x" || type === "u" || type === "U")) {
+        const point = Number.parseInt(hex, 16);
+        if (point <= 0x10ffff) return String.fromCodePoint(point);
+      } else if (single !== undefined && Object.hasOwn(YAML_ESCAPES, single)) {
+        return YAML_ESCAPES[single];
+      }
+      invalid = true;
+      return escape;
+    },
+  );
+  return invalid ? body : decoded;
 }
 
 function scanYaml(lines: readonly string[]) {
