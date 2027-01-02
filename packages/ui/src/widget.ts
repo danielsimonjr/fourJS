@@ -396,6 +396,34 @@ export interface UIFocusEvent {
   readonly related: Node | null;
 }
 
+/** The value of a control, as `aria-value*` attributes report it. */
+export interface WidgetAccessibilityValue {
+  /** Lower bound. Omit it when the control has none. */
+  readonly min?: number;
+  /** Upper bound. Omit it when the control has none. */
+  readonly max?: number;
+  readonly now: number;
+  /** Text that a screen reader says instead of the number. */
+  readonly text?: string;
+  /** Axis of the control. Omit it when the role default is right. */
+  readonly orientation?: "horizontal" | "vertical";
+}
+
+/** One row that a control draws itself, such as an item of a tree. */
+export interface WidgetAccessibilityItem {
+  /** Identifies the row between updates. It must be unique in the control. */
+  readonly key: string;
+  readonly role: string;
+  readonly label: string;
+  /** Nesting level, from 1. */
+  readonly level?: number;
+  /** Open state. Omit it for a row that cannot open. */
+  readonly expanded?: boolean;
+  /** Whether the row is the current one. */
+  readonly selected?: boolean;
+  readonly disabled?: boolean;
+}
+
 /**
  * §75's accessibility description of a widget, carried verbatim as data.
  *
@@ -606,7 +634,7 @@ export function registerAccessibilitySync(
 }
 
 /** The topmost ancestor of `node` — `node` itself when it is a root. */
-function scopeRootOf(node: Node): Node {
+export function scopeRootOf(node: Node): Node {
   let root: Node = node;
   for (let parent = node.parent; parent !== null; parent = parent.parent) {
     root = parent;
@@ -836,6 +864,7 @@ export abstract class UIWidget extends Node implements Disposable {
 
   #accessibility: WidgetAccessibility | null = null;
   #accessibilityVersion = 0;
+  #pendingChanges: (() => void)[] | null = null;
 
   /** Intrinsic measurement scratch — per widget, so a bottom-up pass cannot alias. */
   readonly #intrinsic: Vector2 = new Vector2();
@@ -991,10 +1020,12 @@ export abstract class UIWidget extends Node implements Disposable {
       this.#accessibility = options.accessibility;
     }
     // Applied after the record so a lone `label` / `role` constructs one, and
-    // a pair next to `accessibility` writes those two fields into it (the
-    // rest of the record is left alone). No notify: nothing is mirrored yet.
-    if (options.label !== undefined) this.#writeLabel(options.label);
-    if (options.role !== undefined) this.#writeRole(options.role);
+    // a pair next to `accessibility` overrides those fields on a copy.
+    // No notify: nothing is mirrored yet.
+    if (options.label !== undefined)
+      this.#writeAccessibilityField("label", options.label);
+    if (options.role !== undefined)
+      this.#writeAccessibilityField("role", options.role);
     // There is deliberately no `skin` option: assigning a skin calls
     // `onAttach`/`onLayout`/`onStateChange` immediately, and a base constructor
     // runs *before* a subclass's field initializers — so a skin passed here
@@ -1246,9 +1277,8 @@ export abstract class UIWidget extends Node implements Disposable {
   }
 
   /**
-   * Accessible name (§75). Writes `accessibility.label`, creating the record
-   * when there is not one yet. Empty-string is stored as authored; `undefined`
-   * removes the field.
+   * Accessible name (§75). Copies the record and updates `accessibility.label`.
+   * An empty string is stored as authored. `undefined` removes the field.
    */
   get label(): string | undefined {
     return this.#accessibility?.label;
@@ -1256,13 +1286,13 @@ export abstract class UIWidget extends Node implements Disposable {
 
   set label(value: string | undefined) {
     if (value === this.label) return;
-    this.#writeLabel(value);
+    this.#writeAccessibilityField("label", value);
     this.notifyAccessibility();
   }
 
   /**
-   * Semantic role (§75). Writes `accessibility.role` with the same create-or-
-   * mutate rule as {@link UIWidget.label}.
+   * Semantic role (§75). Copies the record and updates `accessibility.role`
+   * with the same rules as {@link UIWidget.label}.
    */
   get role(): string | undefined {
     return this.#accessibility?.role;
@@ -1270,7 +1300,7 @@ export abstract class UIWidget extends Node implements Disposable {
 
   set role(value: string | undefined) {
     if (value === this.role) return;
-    this.#writeRole(value);
+    this.#writeAccessibilityField("role", value);
     this.notifyAccessibility();
   }
 
@@ -1768,6 +1798,22 @@ export abstract class UIWidget extends Node implements Disposable {
   }
 
   /**
+   * The value that the DOM mirror reports for this control, or `null` for a
+   * control without one. Override it in a control that holds a value.
+   */
+  get accessibilityValue(): WidgetAccessibilityValue | null {
+    return null;
+  }
+
+  /**
+   * The rows that the DOM mirror projects inside this control. Override it in a
+   * control that draws its rows itself instead of using child widgets.
+   */
+  get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return [];
+  }
+
+  /**
    * Tells the skin that something it draws changed which is neither this
    * widget's box nor one of its §75 states (2026-08-07, A-12) — see
    * {@link WidgetSkin.onContentChange}.
@@ -1781,6 +1827,34 @@ export abstract class UIWidget extends Node implements Disposable {
   protected notifyContentChange(): void {
     this.#skin?.onContentChange?.(this);
     this.notifyAccessibility();
+  }
+
+  /**
+   * Publishes nested value changes after the current change's listeners. An
+   * error of a listener does not drop the changes that wait. A disposed widget
+   * publishes nothing more.
+   */
+  protected publishChangeInOrder(publish: () => void): void {
+    if (this.#pendingChanges !== null) {
+      this.#pendingChanges.push(publish);
+      return;
+    }
+    const pending = [publish];
+    this.#pendingChanges = pending;
+    const publishNext = (): void => {
+      const change = this.disposed ? undefined : pending.shift();
+      if (change === undefined) return;
+      try {
+        change();
+      } finally {
+        publishNext();
+      }
+    };
+    try {
+      publishNext();
+    } finally {
+      this.#pendingChanges = null;
+    }
   }
 
   /**
@@ -1798,32 +1872,14 @@ export abstract class UIWidget extends Node implements Disposable {
     }
   }
 
-  #writeLabel(value: string | undefined): void {
-    if (value === undefined) {
-      if (this.#accessibility !== null) {
-        delete this.#accessibility.label;
-      }
-      return;
-    }
-    if (this.#accessibility === null) {
-      this.#accessibility = { label: value };
-      return;
-    }
-    this.#accessibility.label = value;
-  }
-
-  #writeRole(value: string | undefined): void {
-    if (value === undefined) {
-      if (this.#accessibility !== null) {
-        delete this.#accessibility.role;
-      }
-      return;
-    }
-    if (this.#accessibility === null) {
-      this.#accessibility = { role: value };
-      return;
-    }
-    this.#accessibility.role = value;
+  #writeAccessibilityField(
+    field: "label" | "role",
+    value: string | undefined,
+  ): void {
+    const next = { ...this.#accessibility };
+    if (value === undefined) delete next[field];
+    else next[field] = value;
+    this.#accessibility = next;
   }
 
   /** Drops the focus-owner record, whatever scope it was taken in. */

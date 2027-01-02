@@ -17,8 +17,20 @@ import {
   type ElementLike,
 } from "../src/accessibility.js";
 import { Button } from "../src/button.js";
+import {
+  AccordionSection,
+  CommandPalette,
+  TimelineWidget,
+} from "../src/editor-workspace-widgets.js";
 import { Checkbox, Toggle } from "../src/checkable.js";
+import { BreadcrumbBar, MenuBar, StatusBar } from "../src/chrome-widgets.js";
 import { Panel } from "../src/panel.js";
+import { ToastHost } from "../src/studio-widgets.js";
+import {
+  ColorPicker,
+  NumberInput,
+  TreeView,
+} from "../src/inspector-widgets.js";
 import { ProgressIndicator } from "../src/progress.js";
 import { RadioButton } from "../src/radio.js";
 import { Tabs } from "../src/selection.js";
@@ -161,6 +173,40 @@ describe("installAccessibilityMirror (§75)", () => {
     return { mirror, document };
   }
 
+  it("updates the status region with visible status text", () => {
+    const bar = new StatusBar({
+      items: [
+        { id: "camera", text: "Camera offline" },
+        { id: "hidden", text: "Hidden item", visible: false },
+      ],
+    });
+    const { document } = install(bar);
+    const element = projected(document, bar);
+    expect(element?.getAttribute("role")).toBe("status");
+    expect(element?.textContent).toBe("Camera offline");
+
+    bar.updateItem("camera", { text: "Camera online" });
+    expect(element?.textContent).toBe("Camera online");
+    bar.clear();
+    expect(element?.textContent).toBe("");
+  });
+
+  it("updates the notification region when visible toast messages change", () => {
+    const host = new ToastHost();
+    const { document } = install(host);
+    const element = projected(document, host);
+    expect(element?.getAttribute("role")).toBe("status");
+
+    const saved = host.push({ message: "Scene saved", duration: 0 });
+    expect(element?.textContent).toBe("Scene saved");
+    host.push({ message: "Export finished", duration: 0 });
+    expect(element?.textContent).toBe("Scene saved. Export finished");
+    host.dismiss(saved);
+    expect(element?.textContent).toBe("Export finished");
+    host.clear();
+    expect(element?.textContent).toBe("");
+  });
+
   it("projects a button's label, role, disabled, and tabIndex", () => {
     const button = new Button({
       accessibility: { role: "button", label: "Start", tabIndex: 2 },
@@ -221,6 +267,62 @@ describe("installAccessibilityMirror (§75)", () => {
     expect(projected(document, slider)?.getAttribute("aria-valuenow")).toBe(
       "-5",
     );
+  });
+
+  it("projects the value of a number input and a color picker", () => {
+    const document = new FakeDocument();
+    const input = new NumberInput({ value: 2, min: 0, step: 1, unit: "m" });
+    const picker = new ColorPicker({ hex: "#ff0000" });
+    const mirror = installAccessibilityMirror([input, picker], { document });
+    const field = mirror.elementFor(input) as FakeElement;
+    expect(field.attributes.get("aria-valuemin")).toBe("0");
+    expect(field.attributes.has("aria-valuemax")).toBe(false);
+    input.value = 3;
+    expect(field.attributes.get("aria-valuenow")).toBe("3");
+    expect(field.attributes.get("aria-valuetext")).toBe("3.00m");
+
+    const color = mirror.elementFor(picker) as FakeElement;
+    picker.setHsv(120, 1, 1, 0.5);
+    expect(color.attributes.get("aria-valuenow")).toBe("120");
+    expect(color.attributes.get("aria-valuetext")).toBe(
+      "#00ff00, hue 120 degrees, saturation 100%, value 100%, opacity 50%",
+    );
+    mirror.dispose();
+  });
+
+  it("projects the visible rows of a tree and tracks the selected row", () => {
+    const document = new FakeDocument();
+    const tree = new TreeView({
+      items: [
+        { id: "a", label: "A", children: [{ id: "a1", label: "A1" }] },
+        { id: "b", label: "B", disabled: true },
+      ],
+    });
+    const mirror = installAccessibilityMirror(tree, { document });
+    const element = mirror.elementFor(tree) as FakeElement;
+    const rows = () =>
+      element.children.map((row) => row.attributes.get("aria-label"));
+    expect(rows()).toEqual(["A", "B"]);
+    const [first, second] = element.children;
+    expect(first.attributes.get("role")).toBe("treeitem");
+    expect(first.attributes.get("aria-expanded")).toBe("false");
+    expect(second.attributes.get("aria-disabled")).toBe("true");
+    expect(second.attributes.has("aria-expanded")).toBe(false);
+
+    tree.expand("a");
+    tree.select("a1");
+    expect(rows()).toEqual(["A", "A1", "B"]);
+    expect(element.children[0]).toBe(first);
+    expect(first.attributes.get("aria-expanded")).toBe("true");
+    const child = element.children[1];
+    expect(child.attributes.get("aria-level")).toBe("2");
+    expect(child.attributes.get("aria-selected")).toBe("true");
+    expect(element.attributes.get("aria-activedescendant")).toBe(child.id);
+
+    tree.setItems([]);
+    expect(element.children).toHaveLength(0);
+    expect(element.attributes.has("aria-activedescendant")).toBe(false);
+    mirror.dispose();
   });
 
   it("projects a progress indicator and drops valuennow when indeterminate", () => {
@@ -612,4 +714,174 @@ it("reports selected tabs separately from checked radios", () => {
   expect(projected(document, a)?.getAttribute("aria-selected")).toBe("false");
   expect(projected(document, b)?.getAttribute("aria-selected")).toBe("true");
   mirror.dispose();
+});
+
+it("mirrors the timeline range, disclosure state and current command options", () => {
+  const root = new Panel({});
+  const timeline = new TimelineWidget({
+    label: "Timeline",
+    duration: 3,
+    currentTime: 1,
+  });
+  const section = new AccordionSection({ title: "Details", expanded: false });
+  const palette = new CommandPalette({
+    label: "Commands",
+    commands: [
+      { id: "copy", label: "Copy" },
+      { id: "paste", label: "Paste" },
+    ],
+  });
+  root.add(timeline, section, palette);
+  palette.show();
+  const document = new FakeDocument();
+  const mirror = installAccessibilityMirror(root, { document });
+  try {
+    const timelineNode = document.getElementById(
+      accessibilityElementId(timeline),
+    );
+    const sectionNode = document.getElementById(
+      accessibilityElementId(section),
+    );
+    const paletteNode = document.getElementById(
+      accessibilityElementId(palette),
+    );
+    expect(timelineNode?.getAttribute("aria-valuemin")).toBe("0");
+    expect(timelineNode?.getAttribute("aria-valuemax")).toBe("3");
+    expect(timelineNode?.getAttribute("aria-valuenow")).toBe("1");
+    timeline.setTime(2);
+    expect(timelineNode?.getAttribute("aria-valuenow")).toBe("2");
+
+    expect(sectionNode?.getAttribute("role")).toBe("button");
+    expect(sectionNode?.getAttribute("aria-expanded")).toBe("false");
+    section.expand();
+    expect(sectionNode?.getAttribute("aria-expanded")).toBe("true");
+
+    const options = () =>
+      paletteNode?.children.filter(
+        (child) => child.getAttribute("role") === "option",
+      );
+    expect(paletteNode?.getAttribute("role")).toBe("listbox");
+    expect(
+      options()?.map((option) => option.getAttribute("aria-label")),
+    ).toEqual(["Copy", "Paste"]);
+    expect(
+      options()?.map((option) => option.getAttribute("aria-selected")),
+    ).toEqual(["true", "false"]);
+    palette.setQuery("paste");
+    expect(
+      options()?.map((option) => option.getAttribute("aria-label")),
+    ).toEqual(["Paste"]);
+    expect(options()?.[0]?.getAttribute("aria-selected")).toBe("true");
+  } finally {
+    mirror.dispose();
+  }
+});
+
+it("mirrors menu disclosure, commands, and the active item", () => {
+  const document = new FakeDocument();
+  const menu = new MenuBar({
+    menus: [
+      {
+        id: "file",
+        label: "File",
+        items: [
+          { id: "new", label: "New" },
+          { id: "line", label: "", separator: true },
+          { id: "save", label: "Save", disabled: true },
+        ],
+      },
+      { id: "help", label: "Help", disabled: true, items: [] },
+    ],
+  });
+  const mirror = installAccessibilityMirror(menu, { document });
+  try {
+    const bar = projected(document, menu)!;
+    const [file, help] = bar.children;
+    const [trigger] = file.children;
+    expect(trigger.textContent).toBe("File");
+    expect(help.children[0].textContent).toBe("Help");
+    expect(help.children[0].getAttribute("aria-disabled")).toBe("true");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(bar.getAttribute("aria-activedescendant")).toBe(trigger.id);
+    expect(file.children).toHaveLength(1);
+
+    expect(menu.openMenu("file")).toBe(true);
+    const [, popup] = file.children;
+    const [create, separator, save] = popup.children;
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(popup.getAttribute("role")).toBe("menu");
+    expect(popup.getAttribute("aria-labelledby")).toBe(trigger.id);
+    expect(create.textContent).toBe("New");
+    expect(separator.getAttribute("role")).toBe("separator");
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(bar.getAttribute("aria-activedescendant")).toBe(create.id);
+
+    menu.setItemDisabled("file", "save", false);
+    menu.setItemDisabled("file", "new", true);
+    expect(save.getAttribute("aria-disabled")).toBeNull();
+    expect(bar.getAttribute("aria-activedescendant")).toBe(save.id);
+
+    menu.closeMenu();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(file.children).toEqual([trigger]);
+    expect(bar.getAttribute("aria-activedescendant")).toBe(trigger.id);
+    menu.disabled = true;
+    expect(bar.getAttribute("aria-activedescendant")).toBeNull();
+    menu.disabled = false;
+    expect(bar.getAttribute("aria-activedescendant")).toBe(trigger.id);
+    menu.setMenus([]);
+    expect(bar.children).toHaveLength(0);
+    expect(bar.getAttribute("aria-activedescendant")).toBeNull();
+  } finally {
+    mirror.dispose();
+  }
+});
+
+it("mirrors only visible breadcrumbs and distinguishes focus from the current page", () => {
+  const document = new FakeDocument();
+  const crumbs = new BreadcrumbBar({
+    maxVisible: 3,
+    segments: [
+      { id: "root", label: "Root" },
+      { id: "folder", label: "Folder" },
+      { id: "subfolder", label: "Subfolder" },
+      { id: "leaf", label: "Leaf" },
+    ],
+  });
+  const mirror = installAccessibilityMirror(crumbs, { document });
+  try {
+    const nav = projected(document, crumbs)!;
+    const [group] = nav.children;
+    const [list] = group.children;
+    const [root, gap, leaf] = list.children.map((item) => item.children[0]);
+    expect(nav.getAttribute("role")).toBe("navigation");
+    expect(group.getAttribute("role")).toBe("group");
+    expect([root.textContent, gap.textContent, leaf.textContent]).toEqual([
+      "Root",
+      "…",
+      "Leaf",
+    ]);
+    expect(gap.getAttribute("role")).toBe("img");
+    expect(gap.getAttribute("aria-label")).toBe("2 hidden segments");
+    expect(leaf.getAttribute("aria-current")).toBe("page");
+    expect(group.getAttribute("aria-activedescendant")).toBe(leaf.id);
+
+    expect(crumbs.select("root")).toBe(true);
+    expect(group.getAttribute("aria-activedescendant")).toBe(root.id);
+    expect(root.getAttribute("aria-current")).toBeNull();
+    expect(leaf.getAttribute("aria-current")).toBe("page");
+
+    crumbs.setMaxVisible(1);
+    expect(list.children).toHaveLength(1);
+    expect(list.children[0].children[0].textContent).toBe("Leaf");
+    crumbs.disabled = true;
+    expect(group.getAttribute("aria-activedescendant")).toBeNull();
+    expect(group.getAttribute("tabindex")).toBe("-1");
+    crumbs.disabled = false;
+    crumbs.setSegments([]);
+    expect(list.children).toHaveLength(0);
+    expect(group.getAttribute("aria-activedescendant")).toBeNull();
+  } finally {
+    mirror.dispose();
+  }
 });

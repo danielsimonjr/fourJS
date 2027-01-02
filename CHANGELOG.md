@@ -8,6 +8,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Focus context menus when they open and release focus when they close.
+- Announce toast messages and refuse toast actions while the host is disabled.
+- Keep keyboard focus in the same asset grid column when it reaches the first row.
+
+- Mounted editor controls ignore input while their widgets are disabled.
+- Preserve regular expression literals when checking package names in release builds.
 - Read JavaScript and TypeScript outlines from tokens in `@fourjs/ui/editor`, so that a header can span lines and a line can hold several declarations. Renames follow types, imports, exports, classes and code without semicolons. INI, SQL and shell markers appear only while the model has that language.
 - Preserve short scale changes when baking additive editor clips for glTF export.
 - Fix editor language services: nested CSS rules are read and no longer reformatted, JavaScript rename refuses JSX and ambiguous braces, HTML close-tag completion and hostile input run in linear time, and formatted JSON keeps its final newline.
@@ -210,6 +216,32 @@ The editor now converts glTF cubic splines and supported Object JSON smooth and 
 - Update WebXR poses during scene traversal, release disconnected models, and read light estimates from active XR sessions.
 - Load configured WebXR hand and controller assets and support Gaussian splats in `GLTFLoader` through extension registration.
 
+### 2026-12-31 — Reusable scene-inspector widgets in `@fourjs/ui`
+
+- Add `NumberInput`, `ColorPicker`, and `TreeView` widgets to `@fourjs/ui` with numeric scrubbing/stepping, `@fourjs/math`-backed HSV/RGB/Hex conversion, polar wheel & SV square local-coordinate mapping, ancestor-preserving tree filtering, and WAI-ARIA keyboard navigation.
+- The accessibility mirror projects the value, bounds and axis that a widget reports. It projects the value of `NumberInput` and `ColorPicker` and one `treeitem` for each visible `TreeView` row. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
+- `ColorPicker` reports hue, saturation, value and opacity changes through `onColorChange`, and `colorState` returns all four. Its `uivaluechange` event reports only packed color changes.
+- Preserve aligned decimal bounds and finite values in `NumberInput`. Preserve saved expansion while navigating a filtered `TreeView`. Report each `ColorPicker` transition when a listener changes the color.
+- End reaches the slider maximum when the decimal step divides the range. For example, a slider with a minimum and step of 0.05 reaches 1.5.
+
+### 2026-12-31 — Scene-authoring and layout widgets in `@fourjs/ui`
+
+- Add tree-shakeable `VectorInput` (multi-component tuple editor with linked uniform scaling, pointer scrub, and keyboard navigation), `CurveEditorWidget` (2D linear/step/cubic Hermite curve authoring and sampling), and `SplitPane` (resizable horizontal/vertical 2-pane splitter with min-size clamping and pane collapsing) to `@fourjs/ui`.
+- The accessibility mirror projects the position and axis of a `SplitPane` divider. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
+- Accumulate small vector scrub deltas and preserve aligned decimal bounds. Keep curve points intact after an invalid move and interpolate short segments. Use the visible split divider position for keyboard movement and accessibility.
+
+### 2026-12-31 — `@fourjs/ui` TimelineWidget, CommandPalette, and AccordionSection widgets
+
+- Add tree-shakeable `TimelineWidget` (multi-track keyframe scrubbing, playback, zoom/scroll, keyboard stepping), `CommandPalette` (fuzzy search, shortcut metadata, keyboard execution), and `AccordionSection` (collapsible inspector disclosure section) to `@fourjs/ui`.
+- `TimelineWidget` playback and frame steps do not snap, its zoom is at least 1, and a scroll offset of 1 shows the end of the timeline. `AccordionSection` also hides children that are added while it is collapsed.
+- Keep timeline playback and keyboard navigation consistent at its endpoints. Prevent disabled command execution and preserve accordion child visibility. Expose timeline values, disclosure state, and command options to assistive technology.
+
+### 2026-12-31 — `@fourjs/ui` workbench widgets
+
+- Add reusable tree-shakeable `DockTabs` (pinnable, closable, dirty-tracked, keyboard-reorderable tab bar), `ContextMenu` (hierarchical popup menu with viewport clamping, checkboxes, radio groups, and nested submenus), and `PropertyGrid` (grouped, searchable, type-validated inspector with modified tracking and reset) widgets to `@fourjs/ui`.
+- `PropertyGrid` rejects invalid initial values and duplicate keys, returns row snapshots, and keeps its selection on a visible row. `DockTabs` returns tab snapshots and renames through `setLabel`. All three widgets ignore keys that bubble from a child control, and Space activates rows and menu items. `ContextMenu` reports `keyboard` as the source of a key activation.
+- Workbench widgets ignore keyboard actions while disabled and consume navigation keys they handle. Closed context menus stay hidden. Dock tabs notify listeners when the first tab is added, and numeric property rows require bounds that allow a finite value.
+
 ### 2026-12-31 — r187 TSL post-processing display nodes
 
 - Record 16 unavailable routes in the r187 parity status and backlog.
@@ -335,6 +367,25 @@ because `Math.pow` last bits differ between platforms.
 ### 2026-12-31 — Compatibility GLSL-to-TSL/WGSL transpiler add-ons
 
 - Add all 8 `three/addons/transpiler/*` compatibility modules directly on `main`: `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `TSLEncoder.js`, `Transpiler.js`, `TranspilerUtils.js`, and `WGSLEncoder.js` for source-level GLSL/ShaderToy to TSL and WGSL transpilation (preserving RFC 0012's closed runtime shader IR).
+
+### 2026-12-31 — Application chrome widgets in `@fourjs/ui`
+
+- Add tree-shakeable `MenuBar`, `StatusBar`, and `BreadcrumbBar` retained-mode widgets to `@fourjs/ui` with WAI-ARIA `menubar`/`status`/`navigation` roles, keyboard navigation, middle-ellipsis path collapsing, and aligned status slots.
+- Keep menu focus on an enabled item when availability changes. Leave child control keystrokes to the child.
+- Return snapshots of menu, status, and breadcrumb entries. Ignore repeated menu activation keys, keep keyboard focus on visible breadcrumb entries, and update the accessibility status region when visible text changes.
+- Show menu commands, disclosure state, and visible breadcrumb entries in the accessibility mirror.
+
+### 2026-12-31 — `@fourjs/ui` studio workbench widgets (`Toolbar`, `ToastHost`, `AssetGrid`)
+
+- Add three tree-shakeable retained-mode studio workbench widgets to `@fourjs/ui` (`Toolbar`, `ToastHost`, `AssetGrid`) with WAI-ARIA roles, roving/2D keyboard traversal, deterministic second-based toast timers (§7a, §33), and virtualized asset grid windowing (0 bytes added to `ui-demo`).
+- Restore toolbar focus when tools become available. Preserve focused assets across filters and discard selection for assets removed from the catalog.
+- Refresh studio widget skins when state changes. Keep one pressed tool per group and scroll to the focused asset. Keep toast IDs unique and remove expired toasts before calling dismissal handlers.
+
+### 2026-12-31 — `@fourjs/ui` color ramp widget
+
+- Add `ColorRampEditor` for multi-stop RGBA gradients with linear, smooth, and step sampling.
+- Improve layout, keyboard navigation, focus restoration, and value handling across editor widgets.
+- Route scene keyboard events to the curve editors and split view. Keep editor IDs unique and return independent entries. Apply step values at their keys and keep splitters within the container.
 
 ### 2026-12-31 — r187 TSL temporal, lighting, and composition nodes
 
