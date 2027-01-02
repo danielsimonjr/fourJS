@@ -5,6 +5,7 @@ import type {
   ColladaSceneNode,
   ColladaSkin,
 } from "@fourjs/assets";
+import { AnimationMixer } from "../src/compat/animation.js";
 import { ColladaComposer } from "../src/compat/addons/loaders/collada/ColladaComposer.js";
 import { Matrix4, Vector3 } from "../src/compat/math.js";
 import { Mesh } from "../src/compat/mesh.js";
@@ -167,6 +168,67 @@ describe("ColladaComposer", () => {
     root.updateMatrixWorld(true);
     expect(root.children[0].matrixWorld.toArray()).toEqual(Array.from(matrix));
   });
+
+  it.each([1, -2])(
+    "keeps authored shear while translating a node with scale %s",
+    (scale) => {
+      const shear = Float32Array.from(identity);
+      shear[0] = scale;
+      shear[4] = 0.5;
+      const authored = shear.slice();
+      authored[12] = 2;
+      const { scene: root, animations } = compose(
+        scene({
+          nodes: [
+            node({
+              id: "sheared",
+              matrix: authored,
+              transforms: [
+                { kind: "translate", sid: "move", values: [2, 0, 0] },
+                {
+                  kind: "matrix",
+                  sid: "shear",
+                  values: new Matrix4().fromArray(shear).transpose().toArray(),
+                },
+              ],
+            }),
+          ],
+          animations: [
+            {
+              id: "move",
+              name: "move",
+              start: 0,
+              end: 1,
+              tracks: [
+                {
+                  ...track("sheared/move.X", ["LINEAR", "LINEAR"]),
+                  values: Float32Array.of(2, 6),
+                },
+              ],
+            },
+          ],
+        }),
+      );
+      const child = root.getObjectByName("sheared")!;
+      root.updateMatrixWorld(true);
+      expect.soft(child.matrixWorld.toArray()).toEqual(Array.from(authored));
+
+      const mixer = new AnimationMixer(root);
+      const action = mixer.clipAction(animations[0]);
+      action.play();
+      for (const time of [0.25, 0.75]) {
+        mixer.setTime(time);
+        root.updateMatrixWorld(true);
+        const expected = Array.from(authored);
+        expected[12] = 2 + 4 * time;
+        expect.soft(child.matrixWorld.toArray()).toEqual(expected);
+      }
+
+      action.stop();
+      root.updateMatrixWorld(true);
+      expect(child.matrixWorld.toArray()).toEqual(Array.from(authored));
+    },
+  );
 
   it("keeps an ordinary float32 rotation editable", () => {
     const authored = new Matrix4().makeRotationAxis(

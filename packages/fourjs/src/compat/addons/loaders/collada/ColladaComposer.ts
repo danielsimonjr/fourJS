@@ -12,6 +12,7 @@ import {
   AnimationClip,
   InterpolateDiscrete,
   InterpolateLinear,
+  NumberKeyframeTrack,
   QuaternionKeyframeTrack,
   VectorKeyframeTrack,
 } from "../../../animation.js";
@@ -59,7 +60,9 @@ function buildClip(
     if (list) list.push(channel);
     else byNode.set(id, [channel]);
   }
-  const tracks: (VectorKeyframeTrack | QuaternionKeyframeTrack)[] = [];
+  const tracks: (
+    VectorKeyframeTrack | QuaternionKeyframeTrack | NumberKeyframeTrack
+  )[] = [];
   const position = new Vector3();
   const rotation = new Quaternion();
   const scale = new Vector3();
@@ -99,6 +102,9 @@ function buildClip(
     const positions: number[] = [];
     const rotations: number[] = [];
     const scales: number[] = [];
+    const matrixSamples = target.object.matrixAutoUpdate
+      ? undefined
+      : Array.from({ length: 16 }, () => [] as number[]);
     const source = {
       ...target.source,
       matrix: target.source.matrix.slice(),
@@ -112,11 +118,15 @@ function buildClip(
     const appendSample = (time: number, key: number): boolean => {
       if (!applyColladaTransformAnimation(sampleScene, sampleClip, time))
         return false;
-      matrix.fromArray(source.matrix).decompose(position, rotation, scale);
       times.push(key);
-      positions.push(position.x, position.y, position.z);
-      rotations.push(rotation.x, rotation.y, rotation.z, rotation.w);
-      scales.push(scale.x, scale.y, scale.z);
+      if (matrixSamples) {
+        source.matrix.forEach((value, axis) => matrixSamples[axis].push(value));
+      } else {
+        matrix.fromArray(source.matrix).decompose(position, rotation, scale);
+        positions.push(position.x, position.y, position.z);
+        rotations.push(rotation.x, rotation.y, rotation.z, rotation.w);
+        scales.push(scale.x, scale.y, scale.z);
+      }
       return true;
     };
     const keyBits = new Uint32Array(1);
@@ -137,9 +147,25 @@ function buildClip(
       if (!appendSample(time, key)) break;
     }
     if (times.length === 0) continue;
-    target.object.matrixAutoUpdate = true;
     const mode = discrete ? InterpolateDiscrete : InterpolateLinear;
     const targetName = target.object.uuid;
+    if (matrixSamples) {
+      for (const [axis, values] of matrixSamples.entries()) {
+        if (
+          values.some((value) => value !== target.object.matrix.elements[axis])
+        ) {
+          tracks.push(
+            new NumberKeyframeTrack(
+              targetName + ".matrix[" + String(axis) + "]",
+              times,
+              values,
+              mode,
+            ),
+          );
+        }
+      }
+      continue;
+    }
     tracks.push(
       new VectorKeyframeTrack(targetName + ".position", times, positions, mode),
       new QuaternionKeyframeTrack(
