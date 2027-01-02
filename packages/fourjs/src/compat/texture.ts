@@ -1,5 +1,4 @@
 import { Matrix3, Vector2, type Vector3 } from "@fourjs/math";
-import { FloatType, HalfFloatType } from "./constants.js";
 import { mapTextureUv } from "@fourjs/materials";
 import {
   Texture as NativeTexture,
@@ -54,6 +53,8 @@ export const LinearFilter = 1006,
   LinearMipmapNearestFilter = 1007,
   LinearMipmapLinearFilter = 1008;
 export const UnsignedByteType = 1009,
+  FloatType = 1015,
+  HalfFloatType = 1016,
   RGBFormat = 1022,
   RGBAFormat = 1023,
   RedFormat = 1028,
