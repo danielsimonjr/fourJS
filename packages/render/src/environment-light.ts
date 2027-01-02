@@ -20,8 +20,7 @@ const environments = new WeakMap<Node, EnvironmentLight>();
 type Surface = StandardRenderItem["material"];
 let overrides: WeakMap<Surface, EnvironmentLight> | undefined;
 let readOverride:
-  | ((material: Surface) => EnvironmentLight | undefined)
-  | undefined;
+  ((material: Surface) => EnvironmentLight | undefined) | undefined;
 let untexturedIntensities: WeakMap<Node, number> | undefined;
 
 /** Read the root's environment strength, including a configured untextured scene. */

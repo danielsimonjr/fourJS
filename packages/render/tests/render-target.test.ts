@@ -482,7 +482,9 @@ it("changes depth sampling without losing the color sampler or its accounting", 
   );
   for (const options of [{ stencil: true }, { samples: 4 }, { depth: false }]) {
     const incompatible = new RenderTarget({ width: 2, height: 1, ...options });
-    expect(() => setRenderTargetDepthTextureEnabled(incompatible, true)).toThrow();
+    expect(() =>
+      setRenderTargetDepthTextureEnabled(incompatible, true),
+    ).toThrow();
     expect(incompatible.version).toBe(0);
     expect(incompatible.depthTexture).toBe(false);
     incompatible.dispose();
