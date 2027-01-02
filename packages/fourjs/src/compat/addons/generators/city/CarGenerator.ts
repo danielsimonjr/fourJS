@@ -88,7 +88,8 @@ export class CarGenerator {
         metalness: 0.55,
       });
       const matrices = bucket.matrices.map((m) => new Matrix4().copy(m));
-      const colors = bucket.matrices.map((m) => paint.get(m) ?? 0xffffff);
+      // carInstances returns the matrices that it received.
+      const colors = bucket.matrices.map((m) => paint.get(m) as number);
       const batch = createInstances(geometry, material, matrices, colors);
       batch.name = kind;
       this.#geometries.push(geometry);

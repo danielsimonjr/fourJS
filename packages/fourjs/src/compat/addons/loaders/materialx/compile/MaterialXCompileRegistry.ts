@@ -39,18 +39,14 @@ function parseLiteralValue(
     .split(",")
     .map((part) => Number(part.trim()))
     .map((n) => (Number.isFinite(n) ? n : 0));
+  const first = nums[0];
   if (type === "vector2" || nums.length === 2)
-    return vec2(nums[0] ?? 0, nums[1] ?? nums[0] ?? 0);
+    return vec2(first, nums[1] ?? first);
   if (type === "vector3" || type === "color3" || nums.length === 3)
-    return vec3(nums[0] ?? 0, nums[1] ?? nums[0] ?? 0, nums[2] ?? nums[0] ?? 0);
+    return vec3(first, nums[1] ?? first, nums[2] ?? first);
   if (type === "vector4" || type === "color4" || nums.length >= 4)
-    return vec4(
-      nums[0] ?? 0,
-      nums[1] ?? nums[0] ?? 0,
-      nums[2] ?? nums[0] ?? 0,
-      nums[3] ?? 1,
-    );
-  return float(nums[0] ?? 0);
+    return vec4(first, nums[1] ?? first, nums[2] ?? first, nums[3] ?? 1);
+  return float(first);
 }
 
 /** Creates a mutable MaterialX node compile registry pre-seeded with {@link MtlXLibrary}. */

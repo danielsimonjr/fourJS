@@ -306,6 +306,7 @@ export class Profiler {
     if (saved.position) this.position = saved.position;
     if (typeof saved.width === "number") this.width = saved.width;
     if (typeof saved.height === "number") this.height = saved.height;
+    this.notifyLayoutChange();
   }
 
   /** Restores detached tab windows listed in saved layout state. */

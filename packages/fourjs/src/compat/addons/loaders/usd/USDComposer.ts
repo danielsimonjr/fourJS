@@ -45,19 +45,17 @@ export class USDComposer {
       parent: Object3D,
       parentWorld: Matrix4,
     ): void => {
-      const meshes =
+      // A locked binding makes one geometry at most, so a prim is one mesh.
+      const [first] =
         prim.typeName === "Mesh" && prim.properties.has("points")
-          ? Array.from(
-              usdGeometries(prim, undefined, true),
-              ({ geometry }) =>
-                new Mesh(
-                  new BufferGeometry(geometry),
-                  new MeshStandardMaterial(),
-                ),
-            )
+          ? usdGeometries(prim, undefined, true)
           : [];
-      const node = meshes.length === 1 ? meshes[0] : new Group();
-      if (meshes.length > 1) node.add(...meshes);
+      const node = first
+        ? new Mesh(
+            new BufferGeometry(first.geometry),
+            new MeshStandardMaterial(),
+          )
+        : new Group();
       node.name = prim.name;
 
       const legacy = prim.properties.get("xformOp:transform")?.value;

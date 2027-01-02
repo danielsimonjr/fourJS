@@ -49,9 +49,8 @@ export class SculptorMesh {
     temp.dispose();
     try {
       const positions = welded.positions;
-      const indices =
-        welded.indices ??
-        Uint32Array.from({ length: welded.vertexCount }, (_, i) => i);
+      // mergeVertices returns indexed geometry.
+      const indices = welded.indices as NonNullable<typeof welded.indices>;
       this.#nbVertices = welded.vertexCount;
       this.#nbFaces = Math.floor(indices.length / 3);
       this.#vertices = positions.slice();

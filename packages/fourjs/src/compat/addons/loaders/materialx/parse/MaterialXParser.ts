@@ -123,20 +123,11 @@ export function parseMaterialXText(text: string): MaterialXXmlElement {
       stack.pop();
     },
     (_tag, value) => {
-      const current = stack[stack.length - 1];
-      if (current) current.textContent += value;
+      stack[stack.length - 1].textContent += value;
     },
   );
-  if (!root) {
-    throw new FourError(
-      "UNTRUSTED_INPUT_REJECTED",
-      "Empty MaterialX document.",
-      {
-        context: { loader: "materialx" },
-      },
-    );
-  }
-  return root;
+  // visitModelXml rejects a document that has no root element.
+  return root as MutableElement;
 }
 
 function parsePort(el: MaterialXXmlElement): MaterialXParsedPort {

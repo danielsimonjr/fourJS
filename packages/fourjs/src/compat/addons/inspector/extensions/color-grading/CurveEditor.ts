@@ -111,14 +111,13 @@ export class CurveEditor {
 
   private editPoint(x: number, y: number, start: boolean): void {
     const points = this.#curves[this.channel];
+    // Only the canvas handlers call this method, so the canvas exists.
+    const { width, height } = this.domElement!;
     if (start) {
       let distance = 10;
       this.selected = -1;
       for (const [index, point] of points.entries()) {
-        const next = Math.hypot(
-          (x - point.x) * (this.domElement?.width ?? 1),
-          (y - point.y) * (this.domElement?.height ?? 1),
-        );
+        const next = Math.hypot((x - point.x) * width, (y - point.y) * height);
         if (point.x === x) {
           this.selected = index;
           break;

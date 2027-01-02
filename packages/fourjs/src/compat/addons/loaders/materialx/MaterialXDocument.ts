@@ -43,11 +43,11 @@ export interface MaterialXDocumentOptions {
 }
 
 function parseNumericValue(
-  value: string | undefined,
+  value: string,
   type: string | undefined,
 ): MaterialXSurfaceValue {
   if (type === "boolean") return value === "true" || value === "1";
-  const parts = (value ?? "0")
+  const parts = value
     .split(",")
     .map((s) => Number(s.trim()))
     .map((n) => (Number.isFinite(n) ? n : 0));

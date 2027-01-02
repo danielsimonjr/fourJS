@@ -191,11 +191,7 @@ export default class TSLGraphEditor {
   /** Returns the generated source string for `id` (or the active graph). */
   getCode(id: string | null = this.#activeId): string | undefined {
     if (!id) return undefined;
-    return (
-      this.#codes.get(id) ??
-      this.#graphs.get(id)?.code ??
-      TSLGraphLoader.getCodes()[id]
-    );
+    return this.#codes.get(id) ?? TSLGraphLoader.getCodes()[id];
   }
 
   /** Returns a map of all stored graph source strings. */
@@ -311,13 +307,10 @@ export default class TSLGraphEditor {
 
   /** Subscribes a listener to an editor lifecycle event (`init`, `apply`, `loadGraph`, `restore`). */
   onEvent(event: string, listener: (payload: unknown) => void): () => void {
-    let set = this.#eventListeners.get(event);
-    if (!set) {
-      set = new Set();
-      this.#eventListeners.set(event, set);
-    }
+    const set = this.#eventListeners.get(event) ?? new Set();
+    this.#eventListeners.set(event, set);
     set.add(listener);
-    return () => set?.delete(listener);
+    return () => set.delete(listener);
   }
 
   /** Handles an incoming RPC-style editor message and notifies response listeners. */

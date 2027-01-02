@@ -7,14 +7,13 @@ import {
 } from "@fourjs/physics";
 import { Rapier3dAdapter } from "@fourjs/physics-rapier";
 import type { Node } from "@fourjs/scene";
-import type { BufferGeometry } from "../../geometry.js";
 import { Matrix4, type Vector3 } from "../../math.js";
 import {
   ownedPhysicsComponents,
   type MeshPhysicsUserData,
   type PhysicsMesh,
 } from "./native-physics-bridge.js";
-import { Mesh, type MeshSurface } from "../../mesh.js";
+import { Mesh } from "../../mesh.js";
 import type { Object3D } from "../../object3d.js";
 
 export type {

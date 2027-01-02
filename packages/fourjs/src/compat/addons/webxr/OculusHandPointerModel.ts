@@ -77,10 +77,9 @@ export class OculusHandPointerModel extends Object3D {
 
   /** Places the cursor mesh at `distance` meters along the pointer's -Z ray. */
   setCursor(distance: number): void {
-    if (!this.cursorObject) this.createPointer();
-    if (this.cursorObject) {
-      this.cursorObject.position.set(0, 0, -Math.max(0, distance));
-    }
+    // createPointer keeps an existing cursor.
+    this.createPointer();
+    (this.cursorObject as Mesh).position.set(0, 0, -Math.max(0, distance));
   }
 
   /** Updates ray pose and evaluates thumb-to-index proximity pinch hysteresis. */

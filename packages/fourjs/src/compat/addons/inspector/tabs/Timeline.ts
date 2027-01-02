@@ -229,12 +229,12 @@ export class Timeline extends Tab {
 
   /** Selects a captured frame by index. */
   selectFrame(index: number): TimelineFrame | null {
-    if (index < 0 || index >= this.frames.length) {
+    if (!Number.isInteger(index) || index < 0 || index >= this.frames.length) {
       this.selectedFrameIndex = -1;
       return null;
     }
     this.selectedFrameIndex = index;
-    return this.frames[index] ?? null;
+    return this.frames[index];
   }
 
   /** Updates frame scrub slider text. */

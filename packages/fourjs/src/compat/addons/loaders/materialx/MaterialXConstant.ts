@@ -59,8 +59,8 @@ export function materialXConstant(node: TslNode): number[] | undefined {
         );
     } else if (expression.kind === "unary") {
       const op = unary.get(expression.op);
-      if (op && values[expression.source])
-        value = values[expression.source]?.map(op);
+      const source = values[expression.source];
+      if (op && source) value = source.map(op);
     } else if (expression.kind === "binary") {
       const left = values[expression.left];
       const right = values[expression.right];
@@ -76,12 +76,15 @@ export function materialXConstant(node: TslNode): number[] | undefined {
       const b = values[expression.b];
       const t = values[expression.t];
       if (a && b && t)
-        value = a.map(
-          (component, i) => component + (b[i] - component) * t[i % t.length],
-        );
+        // A scalar end or weight applies to every component.
+        value = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => {
+          const from = a[i % a.length];
+          return from + (b[i % b.length] - from) * t[i % t.length];
+        });
     } else if (expression.kind === "ternary" && expression.op === "choose") {
       const [condition, yes, no] = expression.inputs;
-      if (values[condition]) value = values[values[condition]?.[0] ? yes : no];
+      const test = values[condition];
+      if (test) value = values[test[0] ? yes : no];
     }
     values.push(value?.every(Number.isFinite) ? value : undefined);
   }

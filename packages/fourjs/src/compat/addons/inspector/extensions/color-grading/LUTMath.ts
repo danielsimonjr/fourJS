@@ -73,39 +73,19 @@ function stagesToPresetParams(
   stages: readonly InspectorGradeStage[],
 ): ColorGradingParams {
   const params = createDefaultParams();
-  for (const stage of stages) {
-    const p = stage.params ?? {};
-    if (stage.kind === "whiteBalance") {
-      params.temperature = p.temperature ?? 0;
-      params.tint = p.tint ?? 0;
-    } else if (stage.kind === "exposure") {
-      params.exposure = p.exposure ?? 0;
-    } else if (stage.kind === "brightness") {
-      params.brightness = p.brightness ?? 0;
-    } else if (stage.kind === "contrast") {
-      params.contrast = p.contrast ?? 1;
-      params.pivot = p.pivot ?? 0.5;
-    } else if (stage.kind === "hue") {
-      params.hue = p.hue ?? 0;
-    } else if (stage.kind === "saturation") {
-      params.saturation = p.saturation ?? 1;
-    } else if (stage.kind === "vibrance") {
-      params.vibrance = p.vibrance ?? 0;
-    } else if (stage.kind === "curves" && stage.curves) {
-      params.curves = copyGradeCurves(stage.curves);
+  // Every other preset parameter has the same name as its grading parameter.
+  for (const { kind, params: values = {}, curves } of stages) {
+    if (kind === "curves") {
+      params.curves = copyGradeCurves(curves);
     } else if (
-      stage.kind === "lift" ||
-      stage.kind === "gamma" ||
-      stage.kind === "gain" ||
-      stage.kind === "offset"
+      kind === "lift" ||
+      kind === "gamma" ||
+      kind === "gain" ||
+      kind === "offset"
     ) {
-      params[stage.kind] = {
-        r: p.red ?? 0,
-        g: p.green ?? 0,
-        b: p.blue ?? 0,
-        master: p.master ?? 0,
-      };
-    }
+      const { red = 0, green = 0, blue = 0 } = values;
+      params[kind] = { r: red, g: green, b: blue, master: 0 };
+    } else Object.assign(params, values);
   }
   return params;
 }

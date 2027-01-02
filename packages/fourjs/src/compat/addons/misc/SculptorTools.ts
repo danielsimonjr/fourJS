@@ -286,6 +286,21 @@ function toNativeGeometry(mesh: SculptorMesh): NativeGeometry {
   });
 }
 
+/**
+ * Rebuilds the mesh only when a pass changed the triangle count. A pass without
+ * changes returns a copy of its input.
+ */
+function applyRemesh(
+  mesh: SculptorMesh,
+  source: ReturnType<typeof toNativeGeometry>,
+  next: ReturnType<typeof toNativeGeometry>,
+): void {
+  if (next.indices?.length !== source.indices?.length)
+    mesh.initFromGeometry(next);
+  source.dispose();
+  next.dispose();
+}
+
 /** Refines long edges inside `(center, radius)` via native `@fourjs/geometry`. */
 export function subdivisionPass(
   mesh: SculptorMesh,
@@ -300,11 +315,7 @@ export function subdivisionPass(
     radius,
     maxEdgeLength,
   );
-  src.dispose();
-  if (next !== src) {
-    mesh.initFromGeometry(next);
-    next.dispose();
-  }
+  applyRemesh(mesh, src, next);
 }
 
 /** Collapses short edges inside `(center, radius)` via native `@fourjs/geometry`. */
@@ -321,9 +332,5 @@ export function decimationPass(
     radius,
     minEdgeLength,
   );
-  src.dispose();
-  if (next !== src) {
-    mesh.initFromGeometry(next);
-    next.dispose();
-  }
+  applyRemesh(mesh, src, next);
 }

@@ -1,6 +1,7 @@
 import {
   getNodeDefNames,
   resolveNodeDef,
+  type MaterialXNodeDef,
   type MaterialXPortSpec,
 } from "./MaterialXNodeDefs.js";
 
@@ -16,8 +17,8 @@ const registry: Record<string, MaterialXNodeInterfaceEntry> = Object.create(
 ) as Record<string, MaterialXNodeInterfaceEntry>;
 
 for (const name of getNodeDefNames()) {
-  const def = resolveNodeDef(name);
-  if (!def) continue;
+  // Every listed name resolves: both lookups read one table.
+  const def = resolveNodeDef(name) as MaterialXNodeDef;
   const existing = registry[def.category];
   const inputs: Record<string, MaterialXPortSpec> = existing
     ? { ...existing.inputs }
