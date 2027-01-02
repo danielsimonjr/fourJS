@@ -1,7 +1,7 @@
 import { Vector2 } from "../../math.js";
 
 /** Structured RFC 0012 physical depth-of-field bokeh descriptor (`BokehShader2`). */
-export const BokehShader = {
+const BokehShader2 = {
   name: "BokehShader" as const,
   rfc0012ClosedIR: true as const,
   defines: {
@@ -44,3 +44,5 @@ export const BokehDepthShader = {
     mFar: { value: 1000.0 },
   },
 };
+
+export { BokehShader2 as BokehShader };

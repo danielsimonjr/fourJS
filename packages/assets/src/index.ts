@@ -3,6 +3,12 @@ export {
   type MaterialXImage,
   type MaterialXSurface,
 } from "./materialx.js";
+export { readMaterialXArchive } from "./materialx-archive.js";
+export {
+  ModelBudget,
+  visitModelXml,
+  type ModelXmlTag,
+} from "./model-package.js";
 /**
  * `@fourjs/assets` — the asset system (§76–78).
  *
@@ -422,6 +428,7 @@ export { createMd2Loader, type Md2Asset } from "./md2.js";
 export { composeUsd, type UsdComposeOptions } from "./usd-compose.js";
 export {
   createLwoLoader,
+  parseLwoBuffer,
   type LwoAsset,
   type LwoLoaderOptions,
   type LwoLayer,
@@ -435,7 +442,7 @@ export {
   type LdrawOptions,
   type LdrawPart,
 } from "./ldraw.js";
-export { createUsdLoader, type UsdAsset } from "./usd.js";
+export { createUsdLoader, parseUsdBuffer, type UsdAsset } from "./usd.js";
 export type { UsdListEdit } from "./usd-list.js";
 export type { UsdValue, UsdProperty, UsdPrim, UsdLayer } from "./usda.js";
 export { createKsplatLoader, type KsplatAsset } from "./ksplat.js";

@@ -1166,3 +1166,41 @@ describe("Unified diff parser, formatter, and DiffReviewSession", () => {
     session.dispose();
   });
 });
+
+describe("XML attribute completion across lines", () => {
+  async function labels(marked: string): Promise<unknown[]> {
+    const offset = marked.indexOf("|");
+    const model = new TextModel(marked.replace("|", ""), "xml");
+    const registry = new LanguageRegistry();
+    registerXmlLanguageFeatures(registry);
+    const [provider] = registry.getCompletionItemProviders("xml");
+    const list = await provider.provideCompletionItems(
+      model,
+      model.getPositionAt(offset),
+      { triggerKind: 0 },
+      { isCancellationRequested: false } as never,
+    );
+    return (list?.suggestions ?? []).map((s) => s.label);
+  }
+
+  it("suggests attributes on a later line of a start tag", async () => {
+    for (const text of [
+      "<svg\n  view|",
+      "<svg\nview|",
+      '<svg a="x>y"\n  view|',
+    ]) {
+      expect(await labels(text)).toContain("viewBox");
+    }
+  });
+
+  it("suggests none in a value, a comment or after the tag", async () => {
+    for (const text of [
+      '<svg a="x\n  view|',
+      "<!-- <svg\n  view|",
+      "<svg\n>  view|",
+      "<![CDATA[<svg\n  view|",
+    ]) {
+      expect(await labels(text)).toEqual([]);
+    }
+  });
+});

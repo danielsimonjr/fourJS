@@ -960,3 +960,36 @@ it.each([NaN, Infinity, 0, -1, 1.5])(
     expect(() => new LogConsoleWidget({ maxEntries })).toThrow(RangeError);
   },
 );
+
+describe("keyboard input after disposal", () => {
+  it("does not step the time of a disposed dope sheet", () => {
+    const sheet = new KeyframeDopeSheet({ duration: 2, fps: 10 });
+    pressKey(sheet, "ArrowRight");
+    expect(sheet.currentTime).toBeCloseTo(0.1);
+    sheet.dispose();
+    pressKey(sheet, "ArrowRight");
+    expect(sheet.currentTime).toBeCloseTo(0.1);
+  });
+
+  it("does not move the nodes of a disposed graph", () => {
+    const graph = new NodeGraphWidget({ snapToGrid: 10 });
+    graph.addNode({ id: "a", title: "A", kind: "math", x: 20, y: 40 });
+    graph.selectNode("a");
+    pressKey(graph, "ArrowRight");
+    expect(graph.nodes[0].x).toBe(30);
+    graph.dispose();
+    pressKey(graph, "ArrowRight");
+    expect(graph.nodes[0].x).toBe(30);
+  });
+
+  it("does not change the selection of a disposed console", () => {
+    const log = new LogConsoleWidget();
+    const first = log.log({ level: "info", message: "first" });
+    log.log({ level: "info", message: "second" });
+    pressKey(log, "Home");
+    expect(log.selectedEntryId).toBe(first.id);
+    log.dispose();
+    pressKey(log, "End");
+    expect(log.selectedEntryId).toBe(first.id);
+  });
+});

@@ -7,6 +7,7 @@ import {
   RenderTarget as NativeTarget,
   setSceneFog,
   OUTPUT_TRANSFORM_EFFECT,
+  type ColorLutEffect,
 } from "@fourjs/render";
 import {
   registerEffectPipeline,
@@ -29,6 +30,7 @@ import {
 import { Scene, type Object3D } from "./object3d.js";
 import type { Camera } from "./cameras.js";
 import type { Vector2 } from "./math.js";
+import { createGradePass } from "../inspector-grade-graph.js";
 
 interface Surface {
   width: number;
@@ -50,7 +52,8 @@ const host: Host = globalThis as Host;
 
 /** Canvas options common to the explicit WebGL and WebGPU adapters. */
 export interface RendererOptions {
-  canvas?: BrowserCanvas;
+  /** An HTML canvas or an `OffscreenCanvas`. */
+  canvas?: Surface;
   /** Allow copying the WebGPU presentation texture. */
   canvasCapture?: boolean;
   alpha?: boolean;
@@ -102,6 +105,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   readonly #clear = new Color(0);
   #target: RenderTarget | null = null;
   #output?: NativeTarget;
+  #grade?: ReturnType<typeof createGradePass>;
   #frame?: number;
   #loop: ((time: number) => void) | null = null;
   #generation = 0;
@@ -207,6 +211,23 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   getRenderTarget() {
     return this.#target;
   }
+  /** Installs a grade on the default framebuffer and returns a scoped release function. */
+  bindColorGrading(effect: ColorLutEffect): () => void {
+    if (this.#disposed) throw new Error("Renderer is disposed.");
+    this.#grade?.suspend();
+    const grade = createGradePass(
+      effect,
+      (output) => output,
+      () => true,
+    );
+    this.#grade = grade;
+    return () => {
+      if (this.#grade !== grade) return;
+      grade.suspend();
+      this.#grade = undefined;
+    };
+  }
+
   render(scene: Object3D, camera: Camera): void {
     if (this.#disposed || !this.#ready)
       throw new Error(
@@ -243,7 +264,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     // after blending. Off-screen targets stay in linear working space.
     let target = this.#target?.native;
     const convert = !target && this.outputColorSpace === SRGBColorSpace;
-    if (convert) {
+    const grade = !target ? this.#grade : undefined;
+    if (convert || grade) {
       this.#output ??= new NativeTarget({
         width,
         height,
@@ -257,12 +279,14 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     drawWithShadows(this.shadowMap, lights, () =>
       this.native.render(scene.native, [view], undefined, target),
     );
-    if (convert && target) {
-      this.native.renderEffect({
-        kind: "effect",
+    if ((convert || grade) && target) {
+      const pass = {
+        kind: "effect" as const,
         source: target.colorTexture,
-        effect: OUTPUT_TRANSFORM_EFFECT,
-      });
+        effect: convert ? OUTPUT_TRANSFORM_EFFECT : { kind: "copy" as const },
+      };
+      if (grade) grade.draw(this.native, pass);
+      else this.native.renderEffect(pass);
     }
   }
   async renderAsync(scene: Object3D, camera: Camera) {
@@ -319,6 +343,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     if (this.#disposed) return;
     this.#disposed = true;
     void this.setAnimationLoop(null);
+    this.#grade?.suspend();
+    this.#grade = undefined;
     this.#output?.dispose();
     this.native.dispose();
   }

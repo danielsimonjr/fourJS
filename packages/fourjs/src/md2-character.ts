@@ -15,6 +15,8 @@ export interface Md2CharacterParts {
     skin?: MaterialTexture;
   }[];
   readonly scale?: number;
+  /** Frames per second of the clips. The default is 10. */
+  readonly fps?: number;
 }
 
 class CharacterPart {
@@ -33,6 +35,7 @@ class CharacterPart {
     readonly asset: Md2Asset,
     map: MaterialTexture | undefined,
     scale: number,
+    fps = 10,
   ) {
     this.weights = new Float32Array(asset.frameNames.length);
     const frames = new Map<string, number[]>();
@@ -46,7 +49,7 @@ class CharacterPart {
     this.clips = new Map(
       Array.from(frames, ([name, indices]) => [
         name,
-        createMorphSequenceClip(name, indices, { fps: 10 }),
+        createMorphSequenceClip(name, indices, { fps }),
       ]),
     );
     this.pose = new Float32Array(asset.positions.length);
@@ -146,11 +149,16 @@ export class Md2Character {
 
   constructor(readonly source: Md2CharacterParts) {
     const scale = source.scale ?? 1;
-    this.body = new CharacterPart(source.body, source.skins?.[0], scale);
+    this.body = new CharacterPart(
+      source.body,
+      source.skins?.[0],
+      scale,
+      source.fps,
+    );
     this.root.position.y = -scale * this.body.triangles.computeBounds().min.y;
     this.root.add(this.meshBody);
     this.parts = (source.weapons ?? []).map(({ name, asset, skin }) => {
-      const part = new CharacterPart(asset, skin, scale);
+      const part = new CharacterPart(asset, skin, scale, source.fps);
       part.mesh.name = name;
       part.mesh.visible = false;
       this.root.add(part.mesh);
@@ -174,11 +182,15 @@ export class Md2Character {
     this.weapon = this.parts[index];
     if (this.weapon) {
       this.weapon.mesh.visible = true;
-      if (this.active) {
-        this.weapon.play(this.active);
-        this.samplePart(this.weapon);
-      }
+      this.syncWeapon();
     }
+  }
+
+  /** Plays the body clip on the weapon at the current time of the body. */
+  syncWeapon() {
+    if (!this.weapon || !this.active) return;
+    this.weapon.play(this.active);
+    this.samplePart(this.weapon);
   }
 
   setAnimation(name: string) {

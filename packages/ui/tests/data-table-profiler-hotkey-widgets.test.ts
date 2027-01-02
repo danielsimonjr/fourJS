@@ -655,3 +655,33 @@ describe("data table, flame graph and hotkey edge cases", () => {
     expect(calls).toBe(0);
   });
 });
+
+describe("DataTableWidget keyboard review fixes", () => {
+  it("selects the first row on the first arrow key without a focus", () => {
+    for (const key of ["ArrowDown", "ArrowUp"]) {
+      const table = numberTable();
+      table.setRows([1, 2, 3]);
+      table.emit("keydown", makeKey(table, key));
+      expect(table.selectedRowIds).toEqual(["1"]);
+    }
+  });
+
+  it("takes keys when not interactive, and none when disabled", () => {
+    const table = numberTable();
+    table.setRows([1, 2, 3]);
+    table.interactive = false;
+    table.emit("keydown", makeKey(table, "End"));
+    expect(table.selectedRowIds).toEqual(["3"]);
+    table.disabled = true;
+    table.emit("keydown", makeKey(table, "Home"));
+    expect(table.selectedRowIds).toEqual(["3"]);
+  });
+
+  it("releases its key listener on disposal", () => {
+    const table = numberTable();
+    table.setRows([1, 2, 3]);
+    table.dispose();
+    table.emit("keydown", makeKey(table, "End"));
+    expect(table.selectedRowIds).toEqual([]);
+  });
+});

@@ -139,8 +139,8 @@ export class Md2CharacterComplex extends Md2Character {
       Math.cos(this.bodyOrientation / 2),
     );
   }
-  override update(delta: number) {
-    this.updateMovementModel(delta);
+  /** Starts the clip that the controls and the speed select. */
+  updateBehaviors() {
     const c = this.controls,
       moving = c.moveForward || c.moveBackward || c.moveLeft || c.moveRight;
     const max = c.crouch ? this.crouchSpeed : this.walkSpeed;
@@ -161,6 +161,10 @@ export class Md2CharacterComplex extends Md2Character {
       const name = this.animations[key];
       if (name) this.setAnimation(name);
     }
+  }
+  /** Advances the clips and their transition without moving the character. */
+  updateAnimations(delta: number) {
+    const c = this.controls;
     const mix =
       this.remaining > 0 ? 1 - this.remaining-- / this.transitionFrames : 1;
     for (const part of [this.body, this.weapon]) {
@@ -183,5 +187,10 @@ export class Md2CharacterComplex extends Md2Character {
       if (active) active.weight = mix;
       if (old) old.weight = 1 - mix;
     }
+  }
+  override update(delta: number) {
+    this.updateMovementModel(delta);
+    this.updateBehaviors();
+    this.updateAnimations(delta);
   }
 }

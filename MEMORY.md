@@ -57,6 +57,11 @@ readable; never delete the pointer itself.
 
 - 2026-12-31 — **Studio lighting, environment, and animation widgets in `@fourjs/ui`:** Added `LightRigWidget`, `EnvironmentMapWidget`, and `AnimationClipPlayerWidget` in `@fourjs/ui` (`fourJS/ui`).
 
+- 2026-12-31 — **Compat `CountingSort` only:** `three/addons/gpgpu/CountingSort.js` implements the r187 CPU contract. The r187 `lighting/{ClusteredLighting,DynamicLighting,LightMapper,vxgi/*}`, `gpgpu/BitonicSort` and `pipelines/*` add-ons have no route: they attach to `renderer.lighting`, `renderer.compute` or TSL storage and scene nodes, which the compat renderer does not have. Use the native `@fourjs/render`, `@fourjs/render-webgpu` and `fourJS` features. Add a route only with the renderer hook behind it.
+
+- 2026-12-31 — **Compat WebXR & glTF Gaussian splat extension:** Added the remaining 9 `three/addons/webxr/*` routes (completing `webxr/*` 13/13 with #1971) and `loaders/GLTFGaussianSplatLoaderExtension.js` backed by native `@fourjs/render` `GaussianSplatMesh`.
+- 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
 - 2026-12-31 — **Editor bookmarks and Shell/SQL language services in `@fourjs/ui/editor`:** Added `editor-bookmarks.ts`, `shell-language-service.ts`, and `sql-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`).
 
 - 2026-12-31 — **Studio material, texture, and camera widgets in `@fourjs/ui`:** Added `TexturePreviewWidget`, `MaterialSwatchWidget`, and `CameraRigWidget` in `@fourjs/ui` (`fourJS/ui`).
@@ -81,6 +86,16 @@ readable; never delete the pointer itself.
 
 - 2026-12-31 — **Compatibility `ShaderPass` and 33 native-backed `three/addons/shaders/*` descriptors:** `ShaderPass` compiles only typed `@fourjs/render` screen-effect descriptors carrying `TYPED_SHADER_EFFECT_BUILDER` and refuses arbitrary raw GLSL objects with `FourError("UNTRUSTED_INPUT_REJECTED", { reason: "glsl-program-source" })` per RFC 0012.
 
+- 2026-12-31 — **Compatibility post-processing and velocity shader descriptors:** Added the final 8 RFC 0012-compliant `three/addons/shaders/*` modules (`AfterimageShader`, `BokehShader`, `DigitalGlitch`, `DotScreenShader`, `FilmShader`, `HalftoneShader`, `SAOShader`, `VelocityShader`) directly on `main`, bringing total covered `three/addons/*` routes across `main` + open parity PRs to 482/483 (leaving only the aggregate barrel `Addons.js`).
+
+- 2026-12-31 — **Compat Volume, Morph, WoodNodeMaterial, LDraw & TextureUtils add-ons:** Added 10 native-backed `three/addons/*` routes (`Volume`, `VolumeSlice`, `MorphAnimMesh`, `MorphBlendMesh`, `TileCreasedNormalsPlugin`, `WoodNodeMaterial`, `LDrawConditionalLineMaterial`, `LDrawConditionalLineNodeMaterial`, `WebGLTextureUtils`, `WebGPUTextureUtils`). `VolumeSlice` imports `Volume` as a type-only import to avoid runtime circular dependencies.
+
+- 2026-12-31 — **Compat lighting, Rapier physics & interaction add-ons:** Added 12 native-backed `three/addons/*` routes (`InteractionManager`, `LightProbeGrid`/`LightProbeGridWebGL`/`LightProbeGridUtils`/`LightProbeGridHelper`/`LightProbeGridHelperWebGL`, `RectAreaLightUniformsLib`/`RectAreaLightTexturesLib`, `SunLight`/`SunLightShadow`, `RapierPhysics`/`RapierHelper`). `RapierPhysics` sets `transformAuthority = "physics"` on dynamic bodies and restores the prior authority on removal/disposal (§42).
+
+- 2026-12-31 — **Compat physics, GPU curve modifier, and offscreen:** Added 6 native-backed `three/addons/*` routes (`physics/AmmoPhysics`, `physics/JoltPhysics`, `modifiers/CurveModifierGPU`, `offscreen/{jank,offscreen,scene}`). `SunLightNode`, `SunShadowNode` and `CSMShadowNode` get no route: shadows come from the renderer atlas, and a node that returns a constant is worse than a missing import.
+- 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
+- 2026-12-31 — **Compat TSL Halton jitter:** `TAAUtils.js` exports `computeHaltonOffsets`. The parity status records the unavailable renderer and shader routes.
 - 2026-12-31 — **Built-in Markdown and Python language services in `@fourjs/ui/editor`:** Added pure-TS `markdown-language-service.ts` and `python-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
 
 - 2026-12-30 — **Editor scripted lights, camera lens, and script IntelliSense**:
@@ -7104,5 +7119,21 @@ FBX animation addresses model nodes and progressive channels by index. Preserve 
 - 2026-12-31 — **Compat GLSL/ShaderToy transpiler (`agy/compat-transpiler`):** Added all 8 `three/addons/transpiler/*` modules directly on `main` (`AST`, `GLSLDecoder`, `Linker`, `ShaderToyDecoder`, `TSLEncoder`, `Transpiler`, `TranspilerUtils`, `WGSLEncoder`), completing `three/addons/transpiler/*` 8/8 for source-to-TSL/WGSL migration while keeping runtime shaders on fourJS's closed IR (RFC 0012).
 
 - 2026-12-31 — **`@fourjs/ui/editor` WGSL & GLSL shader language services:** Added `packages/ui/src/editor/language/shader-language-service.ts` (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) directly on `main`, providing pure-TS diagnostics, outline symbols, folding, formatting, hover docs, and completions for WGSL and GLSL with >=95% package coverage and 0 bytes added to `ui-demo`.
+
+- 2026-12-31 — **Compat procedural generators (`three/addons/generators/*` 16/16):** Added `CityGenerator`, `ForestGenerator`, `TerrainGenerator`, `TreeGenerator`, and all 12 `generators/city/*` add-on routes directly on `main`, delegating to native `@fourjs/geometry` (`generateCity`, `generateTerrain`, `treeGeometry`, `forestCanopyGeometry`, `placeForest`, `skyscraperGeometry`) and `fourJS` street-furniture/car/pedestrian/sidewalk/skyscraper/tree-bark modules. `InstancedMeshGenerator` / `createInstances` / `updateInstances` build native-backed `Group` batches of `Mesh` children so procedural city and forest scenes render directly without relying on stacked `InstancedMesh` PRs.
+
+- 2026-12-31 — **Compat remaining `three/addons/misc/*` (10 routes):** Added `RollerCoaster`, `Sculptor`, `SculptorMesh`, `SculptorTools`, `SculptorUtils`, `MD2Character`, `MD2CharacterComplex`, `ProgressiveLightMap`, `ProgressiveLightMapGPU`, and `GPUComputationRenderer` directly on `main`, delegating to native `@fourjs/geometry` (`rollerCoaster*Geometry`, `subdivideSculptGeometry`, `decimateSculptGeometry`), `@fourjs/render` (`LightMapper`), and `fourJS` (`Sculptor`, `Md2Character`, `Md2CharacterComplex`). `GPUComputationRenderer` executes typed `ComputationKernel` callbacks over ping-pong float render targets within RFC 0012 bounds (no arbitrary GLSL compilation).
+
+- 2026-12-31 — **Compat WebXR UI, SVG renderer, GaussianSplat, and TTFLoader (`agy/compat-webxr-svg-and-splats`):** Exported `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` and added 9 net-new native-backed `three/addons/*` routes directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/{Projector,SVGRenderer}.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.
+
+- 2026-12-31 — **Compat LWO/USD/COLLADA loader submodules:** Exposed synchronous `parseLwoBuffer` and `parseUsdBuffer` in `@fourjs/assets` and added all 8 `three/addons/loaders/{lwo,usd,collada}/*` routes directly on `main`, verified against real Assimp LWO2/LWO3, USDA/USDC, and COLLADA `.dae` fixtures.
+
+- 2026-12-31 — **Compat MaterialX sub-modules:** Exported `readMaterialXArchive`, `ModelBudget`, and `visitModelXml` from `@fourjs/assets` and added all 12 `three/addons/loaders/materialx/*` compatibility modules directly on `main` (`MaterialXArchive`, `MaterialXDocument`, `MaterialXHextile`, `MaterialXInterfaceValidation`, `MaterialXLog`, `MaterialXNodeDefs`, `MaterialXNodeInterfaceRegistry`, `MaterialXNodeLibrary`, `MaterialXSurfaceMappings`, `MaterialXUtils`, `compile/MaterialXCompileRegistry`, `parse/MaterialXParser`), backed by `@fourjs/assets` bounded ZIP/XML parsing, `@fourjs/fourjs` MaterialX surface mappings, and `three/tsl`.
+
+### 2026-12-31 — Inspector core, UI, and built-in tab compatibility routes
+
+Implemented the 19 `three/addons/inspector/*` core, `ui/*`, and `tabs/*` compatibility routes over live `@fourjs/geometry`/`@fourjs/materials`/`@fourjs/render` resource counters and native `groupTimelineCalls`, safe in both browser DOM and headless Node environments.
+
+- 2026-12-31 — **Compat inspector extensions:** Added all 22 `three/addons/inspector/extensions/*` routes (`color-grading/*` + `tsl-graph/*`) directly on `main`, backed by native `inspector-grade-presets.ts`, `inspector-grade-curves.ts`, `inspector-grade-export.ts`, `@fourjs/assets` `parseCubeLut`/`sampleCubeLut`, `@fourjs/math` HSV conversions, and `@fourjs/materials` `analyzeShaderGraph`. `TSLGraphEditor.getTSLFunction()` evaluates structured graph nodes safely without `eval`/`Function` (§96).
 
 - 2026-12-31 — **Compat WebXR UI, SVG renderer, GaussianSplat, and TTFLoader:** Exported `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` and added 9 net-new native-backed `three/addons/*` routes directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/{Projector,SVGRenderer}.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.

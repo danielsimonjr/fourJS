@@ -37,6 +37,137 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/utils/MeshletGeometryUtils.js":
       prefix + "addons/utils/MeshletGeometryUtils.js",
     "three/addons/utils/UVsDebug.js": prefix + "addons/utils/UVsDebug.js",
+    "three/addons/loaders/lwo/IFFParser.js":
+      prefix + "addons/loaders/lwo/IFFParser.js",
+    "three/addons/loaders/lwo/LWO2Parser.js":
+      prefix + "addons/loaders/lwo/LWO2Parser.js",
+    "three/addons/loaders/lwo/LWO3Parser.js":
+      prefix + "addons/loaders/lwo/LWO3Parser.js",
+    "three/addons/loaders/usd/USDAParser.js":
+      prefix + "addons/loaders/usd/USDAParser.js",
+    "three/addons/loaders/usd/USDCParser.js":
+      prefix + "addons/loaders/usd/USDCParser.js",
+    "three/addons/loaders/usd/USDComposer.js":
+      prefix + "addons/loaders/usd/USDComposer.js",
+    "three/addons/loaders/collada/ColladaParser.js":
+      prefix + "addons/loaders/collada/ColladaParser.js",
+    "three/addons/loaders/collada/ColladaComposer.js":
+      prefix + "addons/loaders/collada/ColladaComposer.js",
+    "three/addons/loaders/materialx/MaterialXArchive.js":
+      prefix + "addons/loaders/materialx/MaterialXArchive.js",
+    "three/addons/loaders/materialx/MaterialXDocument.js":
+      prefix + "addons/loaders/materialx/MaterialXDocument.js",
+    "three/addons/loaders/materialx/MaterialXHextile.js":
+      prefix + "addons/loaders/materialx/MaterialXHextile.js",
+    "three/addons/loaders/materialx/MaterialXInterfaceValidation.js":
+      prefix + "addons/loaders/materialx/MaterialXInterfaceValidation.js",
+    "three/addons/loaders/materialx/MaterialXLog.js":
+      prefix + "addons/loaders/materialx/MaterialXLog.js",
+    "three/addons/loaders/materialx/MaterialXNodeDefs.js":
+      prefix + "addons/loaders/materialx/MaterialXNodeDefs.js",
+    "three/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js":
+      prefix + "addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js",
+    "three/addons/loaders/materialx/MaterialXNodeLibrary.js":
+      prefix + "addons/loaders/materialx/MaterialXNodeLibrary.js",
+    "three/addons/loaders/materialx/MaterialXSurfaceMappings.js":
+      prefix + "addons/loaders/materialx/MaterialXSurfaceMappings.js",
+    "three/addons/loaders/materialx/MaterialXUtils.js":
+      prefix + "addons/loaders/materialx/MaterialXUtils.js",
+    "three/addons/loaders/materialx/compile/MaterialXCompileRegistry.js":
+      prefix + "addons/loaders/materialx/compile/MaterialXCompileRegistry.js",
+    "three/addons/loaders/materialx/parse/MaterialXParser.js":
+      prefix + "addons/loaders/materialx/parse/MaterialXParser.js",
+    "three/addons/inspector/Extension.js":
+      prefix + "addons/inspector/Extension.js",
+    "three/addons/inspector/Inspector.js":
+      prefix + "addons/inspector/Inspector.js",
+    "three/addons/inspector/RendererInspector.js":
+      prefix + "addons/inspector/RendererInspector.js",
+    "three/addons/inspector/Storage.js": prefix + "addons/inspector/Storage.js",
+    "three/addons/inspector/tabs/Console.js":
+      prefix + "addons/inspector/tabs/Console.js",
+    "three/addons/inspector/tabs/Memory.js":
+      prefix + "addons/inspector/tabs/Memory.js",
+    "three/addons/inspector/tabs/Parameters.js":
+      prefix + "addons/inspector/tabs/Parameters.js",
+    "three/addons/inspector/tabs/Performance.js":
+      prefix + "addons/inspector/tabs/Performance.js",
+    "three/addons/inspector/tabs/Settings.js":
+      prefix + "addons/inspector/tabs/Settings.js",
+    "three/addons/inspector/tabs/Timeline.js":
+      prefix + "addons/inspector/tabs/Timeline.js",
+    "three/addons/inspector/tabs/Viewer.js":
+      prefix + "addons/inspector/tabs/Viewer.js",
+    "three/addons/inspector/ui/Graph.js":
+      prefix + "addons/inspector/ui/Graph.js",
+    "three/addons/inspector/ui/Item.js": prefix + "addons/inspector/ui/Item.js",
+    "three/addons/inspector/ui/List.js": prefix + "addons/inspector/ui/List.js",
+    "three/addons/inspector/ui/Profiler.js":
+      prefix + "addons/inspector/ui/Profiler.js",
+    "three/addons/inspector/ui/Style.js":
+      prefix + "addons/inspector/ui/Style.js",
+    "three/addons/inspector/ui/Tab.js": prefix + "addons/inspector/ui/Tab.js",
+    "three/addons/inspector/ui/Values.js":
+      prefix + "addons/inspector/ui/Values.js",
+    "three/addons/inspector/ui/utils.js":
+      prefix + "addons/inspector/ui/utils.js",
+    "three/addons/inspector/extensions/color-grading/ColorGrading.js":
+      prefix + "addons/inspector/extensions/color-grading/ColorGrading.js",
+    "three/addons/inspector/extensions/color-grading/ColorWheel.js":
+      prefix + "addons/inspector/extensions/color-grading/ColorWheel.js",
+    "three/addons/inspector/extensions/color-grading/CurveEditor.js":
+      prefix + "addons/inspector/extensions/color-grading/CurveEditor.js",
+    "three/addons/inspector/extensions/color-grading/LUT3DStyle.js":
+      prefix + "addons/inspector/extensions/color-grading/LUT3DStyle.js",
+    "three/addons/inspector/extensions/color-grading/LUTMath.js":
+      prefix + "addons/inspector/extensions/color-grading/LUTMath.js",
+    "three/addons/inspector/extensions/color-grading/modules/BrightnessModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/BrightnessModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/ColorWheelModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/ContrastModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/ContrastModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/CurvesModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/CurvesModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/ExposureHueModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/ExposureModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/ExposureModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/HueModule.js":
+      prefix + "addons/inspector/extensions/color-grading/modules/HueModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/Module.js":
+      prefix + "addons/inspector/extensions/color-grading/modules/Module.js",
+    "three/addons/inspector/extensions/color-grading/modules/OutputModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/OutputModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/RendererModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/RendererModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/SatVibranceModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/SaturationModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/SaturationModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/VibranceModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/VibranceModule.js",
+    "three/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js":
+      prefix +
+      "addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js",
+    "three/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js":
+      prefix + "addons/inspector/extensions/tsl-graph/TSLGraphEditor.js",
+    "three/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js":
+      prefix + "addons/inspector/extensions/tsl-graph/TSLGraphLoader.js",
     "three/addons/transpiler/AST.js": prefix + "addons/transpiler/AST.js",
     "three/addons/transpiler/GLSLDecoder.js":
       prefix + "addons/transpiler/GLSLDecoder.js",
@@ -51,6 +182,97 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/transpiler/TranspilerUtils.js",
     "three/addons/transpiler/WGSLEncoder.js":
       prefix + "addons/transpiler/WGSLEncoder.js",
+
+    "three/addons/misc/Volume.js": prefix + "addons/misc/Volume.js",
+    "three/addons/misc/VolumeSlice.js": prefix + "addons/misc/VolumeSlice.js",
+    "three/addons/misc/MorphAnimMesh.js":
+      prefix + "addons/misc/MorphAnimMesh.js",
+    "three/addons/misc/MorphBlendMesh.js":
+      prefix + "addons/misc/MorphBlendMesh.js",
+    "three/addons/misc/TileCreasedNormalsPlugin.js":
+      prefix + "addons/misc/TileCreasedNormalsPlugin.js",
+    "three/addons/materials/WoodNodeMaterial.js":
+      prefix + "addons/materials/WoodNodeMaterial.js",
+    "three/addons/materials/LDrawConditionalLineMaterial.js":
+      prefix + "addons/materials/LDrawConditionalLineMaterial.js",
+    "three/addons/materials/LDrawConditionalLineNodeMaterial.js":
+      prefix + "addons/materials/LDrawConditionalLineNodeMaterial.js",
+    "three/addons/utils/WebGLTextureUtils.js":
+      prefix + "addons/utils/WebGLTextureUtils.js",
+    "three/addons/utils/WebGPUTextureUtils.js":
+      prefix + "addons/utils/WebGPUTextureUtils.js",
+    "three/addons/interaction/InteractionManager.js":
+      prefix + "addons/interaction/InteractionManager.js",
+    "three/addons/lighting/LightProbeGrid.js":
+      prefix + "addons/lighting/LightProbeGrid.js",
+    "three/addons/lighting/LightProbeGridWebGL.js":
+      prefix + "addons/lighting/LightProbeGridWebGL.js",
+    "three/addons/lighting/LightProbeGridUtils.js":
+      prefix + "addons/lighting/LightProbeGridUtils.js",
+    "three/addons/helpers/LightProbeGridHelper.js":
+      prefix + "addons/helpers/LightProbeGridHelper.js",
+    "three/addons/helpers/LightProbeGridHelperWebGL.js":
+      prefix + "addons/helpers/LightProbeGridHelperWebGL.js",
+    "three/addons/lights/RectAreaLightUniformsLib.js":
+      prefix + "addons/lights/RectAreaLightUniformsLib.js",
+    "three/addons/lights/RectAreaLightTexturesLib.js":
+      prefix + "addons/lights/RectAreaLightTexturesLib.js",
+    "three/addons/lights/SunLight.js": prefix + "addons/lights/SunLight.js",
+    "three/addons/lights/SunLightShadow.js":
+      prefix + "addons/lights/SunLightShadow.js",
+    "three/addons/physics/RapierPhysics.js":
+      prefix + "addons/physics/RapierPhysics.js",
+    "three/addons/helpers/RapierHelper.js":
+      prefix + "addons/helpers/RapierHelper.js",
+    "three/addons/generators/CityGenerator.js":
+      prefix + "addons/generators/CityGenerator.js",
+    "three/addons/generators/ForestGenerator.js":
+      prefix + "addons/generators/ForestGenerator.js",
+    "three/addons/generators/TerrainGenerator.js":
+      prefix + "addons/generators/TerrainGenerator.js",
+    "three/addons/generators/TreeGenerator.js":
+      prefix + "addons/generators/TreeGenerator.js",
+    "three/addons/generators/city/BenchGenerator.js":
+      prefix + "addons/generators/city/BenchGenerator.js",
+    "three/addons/generators/city/CarGenerator.js":
+      prefix + "addons/generators/city/CarGenerator.js",
+    "three/addons/generators/city/CityGeneratorUtils.js":
+      prefix + "addons/generators/city/CityGeneratorUtils.js",
+    "three/addons/generators/city/HydrantGenerator.js":
+      prefix + "addons/generators/city/HydrantGenerator.js",
+    "three/addons/generators/city/InstancedMeshGenerator.js":
+      prefix + "addons/generators/city/InstancedMeshGenerator.js",
+    "three/addons/generators/city/PersonGenerator.js":
+      prefix + "addons/generators/city/PersonGenerator.js",
+    "three/addons/generators/city/SidewalkGenerator.js":
+      prefix + "addons/generators/city/SidewalkGenerator.js",
+    "three/addons/generators/city/SkyscraperGenerator.js":
+      prefix + "addons/generators/city/SkyscraperGenerator.js",
+    "three/addons/generators/city/StreetTreeGenerator.js":
+      prefix + "addons/generators/city/StreetTreeGenerator.js",
+    "three/addons/generators/city/StreetlightGenerator.js":
+      prefix + "addons/generators/city/StreetlightGenerator.js",
+    "three/addons/generators/city/TrafficlightGenerator.js":
+      prefix + "addons/generators/city/TrafficlightGenerator.js",
+    "three/addons/generators/city/TrashcanGenerator.js":
+      prefix + "addons/generators/city/TrashcanGenerator.js",
+    "three/addons/misc/GPUComputationRenderer.js":
+      prefix + "addons/misc/GPUComputationRenderer.js",
+    "three/addons/misc/MD2Character.js": prefix + "addons/misc/MD2Character.js",
+    "three/addons/misc/MD2CharacterComplex.js":
+      prefix + "addons/misc/MD2CharacterComplex.js",
+    "three/addons/misc/ProgressiveLightMap.js":
+      prefix + "addons/misc/ProgressiveLightMap.js",
+    "three/addons/misc/ProgressiveLightMapGPU.js":
+      prefix + "addons/misc/ProgressiveLightMapGPU.js",
+    "three/addons/misc/RollerCoaster.js":
+      prefix + "addons/misc/RollerCoaster.js",
+    "three/addons/misc/Sculptor.js": prefix + "addons/misc/Sculptor.js",
+    "three/addons/misc/SculptorMesh.js": prefix + "addons/misc/SculptorMesh.js",
+    "three/addons/misc/SculptorTools.js":
+      prefix + "addons/misc/SculptorTools.js",
+    "three/addons/misc/SculptorUtils.js":
+      prefix + "addons/misc/SculptorUtils.js",
     "three/addons/loaders/TTFLoader.js": prefix + "addons/loaders/TTFLoader.js",
     "three/addons/objects/GaussianSplat.js":
       prefix + "addons/objects/GaussianSplat.js",
@@ -154,6 +376,54 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
       prefix + "addons/shaders/VerticalTiltShiftShader.js",
     "three/addons/shaders/VignetteShader.js":
       prefix + "addons/shaders/VignetteShader.js",
+    "three/addons/shaders/AfterimageShader.js":
+      prefix + "addons/shaders/AfterimageShader.js",
+    "three/addons/shaders/BokehShader.js":
+      prefix + "addons/shaders/BokehShader.js",
+    "three/addons/shaders/DigitalGlitch.js":
+      prefix + "addons/shaders/DigitalGlitch.js",
+    "three/addons/shaders/DotScreenShader.js":
+      prefix + "addons/shaders/DotScreenShader.js",
+    "three/addons/shaders/FilmShader.js":
+      prefix + "addons/shaders/FilmShader.js",
+    "three/addons/shaders/HalftoneShader.js":
+      prefix + "addons/shaders/HalftoneShader.js",
+    "three/addons/shaders/SAOShader.js": prefix + "addons/shaders/SAOShader.js",
+    "three/addons/shaders/VelocityShader.js":
+      prefix + "addons/shaders/VelocityShader.js",
+    "three/addons/physics/AmmoPhysics.js":
+      prefix + "addons/physics/AmmoPhysics.js",
+    "three/addons/physics/JoltPhysics.js":
+      prefix + "addons/physics/JoltPhysics.js",
+    "three/addons/modifiers/CurveModifierGPU.js":
+      prefix + "addons/modifiers/CurveModifierGPU.js",
+    "three/addons/offscreen/jank.js": prefix + "addons/offscreen/jank.js",
+    "three/addons/offscreen/offscreen.js":
+      prefix + "addons/offscreen/offscreen.js",
+    "three/addons/offscreen/scene.js": prefix + "addons/offscreen/scene.js",
+    "three/addons/gpgpu/CountingSort.js":
+      prefix + "addons/gpgpu/CountingSort.js",
+    "three/addons/tsl/utils/TAAUtils.js":
+      prefix + "addons/tsl/utils/TAAUtils.js",
+    "three/addons/webxr/OculusHandModel.js":
+      prefix + "addons/webxr/OculusHandModel.js",
+    "three/addons/webxr/OculusHandPointerModel.js":
+      prefix + "addons/webxr/OculusHandPointerModel.js",
+    "three/addons/webxr/WebGLXRFallback.js":
+      prefix + "addons/webxr/WebGLXRFallback.js",
+    "three/addons/webxr/XRControllerModelFactory.js":
+      prefix + "addons/webxr/XRControllerModelFactory.js",
+    "three/addons/webxr/XREstimatedLight.js":
+      prefix + "addons/webxr/XREstimatedLight.js",
+    "three/addons/webxr/XRHandMeshModel.js":
+      prefix + "addons/webxr/XRHandMeshModel.js",
+    "three/addons/webxr/XRHandModelFactory.js":
+      prefix + "addons/webxr/XRHandModelFactory.js",
+    "three/addons/webxr/XRHandPrimitiveModel.js":
+      prefix + "addons/webxr/XRHandPrimitiveModel.js",
+    "three/addons/webxr/XRPlanes.js": prefix + "addons/webxr/XRPlanes.js",
+    "three/addons/loaders/GLTFGaussianSplatLoaderExtension.js":
+      prefix + "addons/loaders/GLTFGaussianSplatLoaderExtension.js",
   });
 }
 

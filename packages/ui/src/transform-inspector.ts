@@ -259,24 +259,28 @@ export class TransformInspectorWidget extends UIWidget {
     this.addSubscription(() => {
       this.#listeners.clear();
     });
-    this.on("keydown", (event: SceneKeyEvent) => {
-      if (event.target !== this || !this.interactive) return;
-      if (event.key === "ArrowUp") {
-        this.nudgeAxis(
-          this.#focusedChannel,
-          this.#focusedAxis,
-          event.modifiers.shift ? 10 : 1,
-        );
-      } else if (event.key === "ArrowDown") {
-        this.nudgeAxis(
-          this.#focusedChannel,
-          this.#focusedAxis,
-          event.modifiers.shift ? -10 : -1,
-        );
-      } else if (event.key === "r" || event.key === "R") {
-        this.resetChannel(this.#focusedChannel);
-      }
-    });
+    this.addSubscription(
+      this.on("keydown", (event: SceneKeyEvent) => {
+        if (event.target !== this || this.disabled || !this.enabled) return;
+        if (event.key === "ArrowUp") {
+          this.nudgeAxis(
+            this.#focusedChannel,
+            this.#focusedAxis,
+            event.modifiers.shift ? 10 : 1,
+          );
+          event.preventDefault();
+        } else if (event.key === "ArrowDown") {
+          this.nudgeAxis(
+            this.#focusedChannel,
+            this.#focusedAxis,
+            event.modifiers.shift ? -10 : -1,
+          );
+          event.preventDefault();
+        } else if (event.key === "r" || event.key === "R") {
+          this.resetChannel(this.#focusedChannel);
+        }
+      }),
+    );
   }
 
   /** Inspected target position `[x, y, z]`. */

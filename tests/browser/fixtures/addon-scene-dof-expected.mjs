@@ -476,7 +476,8 @@ export const DOF_ROWS = [...BOKEH_ROWS, ...DLB_ROWS];
 // Silhouette margins
 // ---------------------------------------------------------------------------
 
-let marginField;
+/** The margins found so far, by texel index. */
+const margins = new Map();
 /**
  * The distance from a texel centre to the nearest colour-field boundary, in
  * texel units, scanned along the eight axis and diagonal directions in
@@ -484,37 +485,30 @@ let marginField;
  * ties: both engines rasterize them by their own tie-break — measured once,
  * at the box's top corner texels, covering a texel the analytic centre ray
  * misses by 0.005 texels — so the oracle's taps must not sample one. The
- * package test asserts every tap support clears 0.05 texels.
+ * package test asserts every tap support clears 0.05 texels. The scan runs
+ * once for each texel that a tap reads, and a direction stops at the nearest
+ * boundary that an earlier direction found.
  */
 export function boundaryMargin(bx, by) {
-  if (!marginField) {
-    marginField = [];
-    for (let j = 0; j < SIZE; j++) {
-      const row = [];
-      for (let i = 0; i < SIZE; i++) {
-        const kind = sceneTexel(i, j).kind;
-        let distance = 1;
-        for (const [sx, sy] of [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-          [1, 1],
-          [1, -1],
-          [-1, 1],
-          [-1, -1],
-        ])
-          for (let t = 0.002; t <= 1; t += 0.002)
-            if (sceneTexel(i + sx * t, j + sy * t).kind !== kind) {
-              distance = Math.min(distance, t);
-              break;
-            }
-        row.push(distance);
-      }
-      marginField.push(row);
-    }
-  }
-  return marginField[by][bx];
+  const index = by * SIZE + bx;
+  const known = margins.get(index);
+  if (known !== undefined) return known;
+  const kind = sceneTexel(bx, by).kind;
+  let distance = 1;
+  for (const [sx, sy] of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
+  ])
+    for (let t = 0.002; t < distance; t += 0.002)
+      if (sceneTexel(bx + sx * t, by + sy * t).kind !== kind) distance = t;
+  margins.set(index, distance);
+  return distance;
 }
 
 /**

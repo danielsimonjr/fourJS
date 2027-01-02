@@ -26,6 +26,25 @@ export function parseUsdLayer(
   return parseUsda(decode(buffer), budget);
 }
 
+/** Parses a standalone USDA or binary USDC buffer synchronously under decode bounds. */
+export function parseUsdBuffer(
+  bytes: Uint8Array,
+  options: MeshLoaderOptions = {},
+): UsdLayer {
+  const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
+    options,
+    "USD",
+  );
+  if (bytes.byteLength > maximumBytes)
+    modelError("usd", "USD exceeds maximumBytes.");
+  if (!decode) return modelError("usd", "USD requires a UTF-8 decoder.");
+  return parseUsdLayer(
+    bytes,
+    decode,
+    new ModelBudget(maximumDecodedBytes, "usd"),
+  );
+}
+
 /** A USD scene layer and its package-relative resources. */
 export interface UsdAsset extends UsdLayer {
   readonly rootLayer: string;
