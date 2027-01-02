@@ -211,9 +211,22 @@ function blockCommentEnd(text: string, from: number): number {
 }
 
 /** Whether the outermost bracket at `at` starts an array or a subscript, not an identifier. */
-function opensArray(text: string, at: number): boolean {
+function opensArray(
+  text: string,
+  at: number,
+  spans: readonly SqlSpan[],
+): boolean {
   let end = at;
-  while (end > 0 && /\s/.test(text[end - 1])) end--;
+  // Comments and spaces can stand between the word and its bracket.
+  for (let i = spans.length - 1; ; i--) {
+    const span = spans[i];
+    if (span?.kind === "code") continue;
+    // A comment keeps the spaces at its end, so the scan stops there.
+    const floor = span?.end ?? 0;
+    while (end > floor && /\s/.test(text[end - 1])) end--;
+    if (end > floor || !span?.kind.endsWith("comment")) break;
+    end = span.start;
+  }
   let start = end;
   while (start > 0 && /[\w$]/.test(text[start - 1])) start--;
   const word = text.slice(start, end).toUpperCase();
@@ -251,7 +264,7 @@ function scanSql(text: string): SqlSpan[] {
       continue;
     }
     if (open === "[") {
-      if (arrays > 0 || opensArray(text, start)) {
+      if (arrays > 0 || opensArray(text, start, spans)) {
         arrays++;
         continue;
       }
@@ -753,16 +766,12 @@ export function registerSqlLanguageFeatures(
     );
   }
 
-  const diagnostics = createLiveDiagnostics(
-    (model) =>
-      markerService.setModelMarkers(
-        model,
-        owner,
-        analyzeSqlText(model.getValue()).diagnostics,
-      ),
-    (model) => markerService.setModelMarkers(model, owner, []),
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
     languageIds,
-  );
+    analyze: (model) => analyzeSqlText(model.getValue()).diagnostics,
+  });
   return {
     attachModel: diagnostics.attachModel,
     dispose() {

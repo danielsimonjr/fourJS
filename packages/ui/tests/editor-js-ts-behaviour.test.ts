@@ -10,16 +10,15 @@ import {
   Position,
   SymbolKind,
   Uri,
-  analyzeJsText,
-  registerJsLanguageFeatures,
+  analyzeJsTsText,
+  registerJsTsLanguageFeatures,
 } from "../src/editor/index.js";
 
 describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", () => {
   it("renames a binding across scopes while preserving property names and shorthand keys", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
-    const registration = registerJsLanguageFeatures({
-      registry,
+    const registration = registerJsTsLanguageFeatures(registry, {
       modelRegistry,
       markerService: new MarkerService(),
     });
@@ -62,8 +61,7 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
   it("renames a destructured parameter without touching the outer binding or its property key", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
-    const registration = registerJsLanguageFeatures({
-      registry,
+    const registration = registerJsTsLanguageFeatures(registry, {
       modelRegistry,
       markerService: new MarkerService(),
     });
@@ -87,8 +85,7 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
   it("keeps same-spelled TypeScript type and value bindings distinct", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
-    const registration = registerJsLanguageFeatures({
-      registry,
+    const registration = registerJsTsLanguageFeatures(registry, {
       modelRegistry,
       markerService: new MarkerService(),
     });
@@ -210,8 +207,7 @@ const value = run(2);`,
   ])("renames $scope", async ({ source, expected }) => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
-    const registration = registerJsLanguageFeatures({
-      registry,
+    const registration = registerJsTsLanguageFeatures(registry, {
       modelRegistry,
       markerService: new MarkerService(),
     });
@@ -237,8 +233,7 @@ const value = run(2);`,
   it("keeps regex literals, strings and comments out of rename edits", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
-    const registration = registerJsLanguageFeatures({
-      registry,
+    const registration = registerJsTsLanguageFeatures(registry, {
       modelRegistry,
       markerService: new MarkerService(),
     });
@@ -268,7 +263,7 @@ const value = run(2);`,
     "const result = count++ / 2 / (divisor);",
     "const result = (count) / /[/]/.exec(s).length;",
   ])("distinguishes regular expressions from division in %s", (source) => {
-    expect(analyzeJsText(source).markers).toEqual([]);
+    expect(analyzeJsTsText(source).diagnostics).toEqual([]);
   });
 
   it("analyzes valid JS/TS declarations, classes with methods, template literals, comments, and folding ranges", () => {
@@ -294,9 +289,8 @@ const value = run(2);`,
       "  return m.step(total);",
       "}",
     ].join("\n");
-    const res = analyzeJsText(code);
-    expect(res.valid).toBe(true);
-    expect(res.markers).toHaveLength(0);
+    const res = analyzeJsTsText(code);
+    expect(res.diagnostics).toEqual([]);
     const names = res.symbols.map((s) => s.name);
     expect(names).toEqual(["Config", "Mode", "Axis", "Mover", "run"]);
     expect(res.symbols[0].kind).toBe(SymbolKind.Interface);
@@ -311,43 +305,36 @@ const value = run(2);`,
   });
 
   it("reports unterminated strings, templates, block comments, mismatched/unclosed brackets, and deep nesting", () => {
-    const badStr = analyzeJsText("const a = 'unterminated;\nconst b = 1;");
-    expect(badStr.valid).toBe(false);
-    expect(badStr.markers[0].severity).toBe(MarkerSeverity.Error);
-    expect(badStr.markers[0].message).toMatch(/unterminated string/i);
+    const badStr = analyzeJsTsText("const a = 'unterminated;\nconst b = 1;");
+    expect(badStr.diagnostics[0].severity).toBe(MarkerSeverity.Error);
+    expect(badStr.diagnostics[0].message).toMatch(/unterminated string/i);
 
-    const badTpl = analyzeJsText("const t = `hello ${1 + 2");
-    expect(badTpl.valid).toBe(false);
+    const badTpl = analyzeJsTsText("const t = `hello ${1 + 2");
     expect(
-      badTpl.markers.some((m) => /template|unclosed/i.test(m.message)),
+      badTpl.diagnostics.some((m) => /template|unclosed/i.test(m.message)),
     ).toBe(true);
 
-    const badComment = analyzeJsText("/* unclosed comment");
-    expect(badComment.valid).toBe(false);
-    expect(badComment.markers[0].message).toMatch(/block comment/i);
+    const badComment = analyzeJsTsText("/* unclosed comment");
+    expect(badComment.diagnostics[0].message).toMatch(/block comment/i);
 
-    const mismatch = analyzeJsText("function f(a) { return [1, 2); }");
-    expect(mismatch.valid).toBe(false);
-    expect(mismatch.markers.some((m) => /mismatched/i.test(m.message))).toBe(
-      true,
-    );
-
-    const stray = analyzeJsText("const x = 1; }");
-    expect(stray.valid).toBe(false);
+    const mismatch = analyzeJsTsText("function f(a) { return [1, 2); }");
     expect(
-      stray.markers.some((m) => /unexpected closing/i.test(m.message)),
+      mismatch.diagnostics.some((m) => /mismatched/i.test(m.message)),
     ).toBe(true);
 
-    const unclosed = analyzeJsText("function g() { const x = (1 + 2;");
-    expect(unclosed.valid).toBe(false);
-    expect(unclosed.markers.length).toBeGreaterThanOrEqual(2);
+    const stray = analyzeJsTsText("const x = 1; }");
+    expect(
+      stray.diagnostics.some((m) => /unexpected closing/i.test(m.message)),
+    ).toBe(true);
+
+    const unclosed = analyzeJsTsText("function g() { const x = (1 + 2;");
+    expect(unclosed.diagnostics.length).toBeGreaterThanOrEqual(2);
 
     const deep = "(".repeat(70) + "1" + ")".repeat(70);
-    const deepRes = analyzeJsText(deep);
-    expect(deepRes.valid).toBe(false);
-    expect(deepRes.markers.some((m) => /nesting depth/i.test(m.message))).toBe(
-      true,
-    );
+    const deepRes = analyzeJsTsText(deep);
+    expect(
+      deepRes.diagnostics.some((m) => /nesting depth/i.test(m.message)),
+    ).toBe(true);
   });
 
   it("registers live diagnostics, outline, folding, highlights, go-to-definition, rename, hover, and completions", async () => {
@@ -375,8 +362,7 @@ const value = run(2);`,
       Uri.parse("inmemory://style.css"),
     );
 
-    const registration = registerJsLanguageFeatures({
-      registry,
+    const registration = registerJsTsLanguageFeatures(registry, {
       modelRegistry,
       markerService,
     });
@@ -385,27 +371,27 @@ const value = run(2);`,
     expect(
       markerService.getModelMarkers({
         resource: tsModel.uri,
-        owner: "javascript",
+        owner: "js-ts-service",
       }),
     ).toHaveLength(0);
     expect(
       markerService.getModelMarkers({
         resource: cssModel.uri,
-        owner: "javascript",
+        owner: "js-ts-service",
       }),
     ).toHaveLength(0);
     tsModel.setValue("const broken = [1, 2;");
     expect(
       markerService.getModelMarkers({
         resource: tsModel.uri,
-        owner: "javascript",
+        owner: "js-ts-service",
       }).length,
     ).toBeGreaterThan(0);
     tsModel.setValue(sample);
     expect(
       markerService.getModelMarkers({
         resource: tsModel.uri,
-        owner: "javascript",
+        owner: "js-ts-service",
       }),
     ).toHaveLength(0);
 
@@ -441,7 +427,7 @@ const value = run(2);`,
         new Position(1, 1),
         cts.token,
       ),
-    ).toBeNull();
+    ).toEqual([]);
 
     // Go-to-definition
     const [defProvider] = registry.getDefinitionProviders("typescript");
@@ -521,11 +507,8 @@ const value = run(2);`,
     expect(
       memberItems &&
         "suggestions" in memberItems &&
-        memberItems.suggestions.some(
-          (s) =>
-            s.label === "clz32" || s.label === "clamp" || s.label === "ceil",
-        ),
-    ).toBe(true);
+        memberItems.suggestions.map((s) => s.label),
+    ).toEqual(expect.arrayContaining(["ceil", "clz32"]));
 
     const localComp = compProvider.provideCompletionItems(
       tsModel,
@@ -545,7 +528,7 @@ const value = run(2);`,
     expect(
       markerService.getModelMarkers({
         resource: tsModel.uri,
-        owner: "javascript",
+        owner: "js-ts-service",
       }),
     ).toHaveLength(0);
     tsModel.dispose();
@@ -563,8 +546,8 @@ const value = run(2);`,
       "class Empty {}",
       "class Forward;",
     ].join("\n");
-    const res = analyzeJsText(code);
-    expect(res.valid).toBe(true);
+    const res = analyzeJsTsText(code);
+    expect(res.diagnostics).toEqual([]);
     expect(res.symbols.map((s) => s.name)).toEqual([
       "s",
       "t",
@@ -578,8 +561,7 @@ const value = run(2);`,
     const modelRegistry = new ModelRegistry();
     const markerService = new MarkerService();
     const cts = new CancellationTokenSource();
-    const reg = registerJsLanguageFeatures({
-      registry,
+    const reg = registerJsTsLanguageFeatures(registry, {
       modelRegistry,
       markerService,
     });
@@ -620,11 +602,17 @@ const value = run(2);`,
     // Language switch clears JS markers
     m.setValue("const bad = (1;");
     expect(
-      markerService.getModelMarkers({ resource: m.uri, owner: "javascript" }),
+      markerService.getModelMarkers({
+        resource: m.uri,
+        owner: "js-ts-service",
+      }),
     ).toHaveLength(1);
     modelRegistry.setModelLanguage(m, "plaintext");
     expect(
-      markerService.getModelMarkers({ resource: m.uri, owner: "javascript" }),
+      markerService.getModelMarkers({
+        resource: m.uri,
+        owner: "js-ts-service",
+      }),
     ).toHaveLength(0);
 
     m.dispose();

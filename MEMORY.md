@@ -8,7 +8,18 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
-- **2026-12-31 — Editor live JS diagnostics, all 7 path-tracer tone-mapping curves, and multi-bounce fog:**
+- **2027-01-01 — One JavaScript/TypeScript service and one live marker helper in `@fourjs/ui/editor`:**
+  `js-ts-language-service.ts` (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) is the
+  only service for both languages; `js-language-service.ts` and its `analyzeJsText` and
+  `registerJsLanguageFeatures` are gone before a release, so there is no alias. `readStructure` finds what
+  brackets, colons and keywords mean in one pass, and the outline and the binding index read its result: add
+  syntax there, not in a second parser. A rename returns no edit when it cannot be sure (JSX, ambiguous braces, a
+  parameter property whose name other visible code also reads, an export of a value and a type, nesting over 64).
+  `createLiveDiagnostics` in `live-diagnostics.ts` is the helper for live markers; its `modelRegistry` option
+  follows each model of a registry. The services for Markdown, Python, shaders, TOML, XML and YAML still have
+  their own copies. This entry supersedes the two entries of 2026-12-31 that name the removed service.
+
+- **2026-12-31 — Editor live JS diagnostics, all 7 path-tracer tone-mapping curves, and multi-bounce fog** (service names superseded by the 2027-01-01 entry)**:**
   Wired `registerJsLanguageFeatures` from `@fourjs/ui/editor` into `examples/editor/script-intellisense.ts` so the script dialog surfaces live syntax diagnostics, symbols, folding, and highlights alongside `this`/`FOUR`/`THREE`/`scene`/`camera` IntelliSense. Added full RGB `cineon`, `agx`, and `neutral` tone-mapping curves matching native `@fourjs/render` (`filmicMatrices`) and secondary-bounce linear-space distance fog in `examples/editor/path-tracer.ts` while preserving primary-surface fog display compositing.
 
 - **2026-12-30 — `@fourjs/ui/editor` built-in HTML5 language service:**
@@ -7112,6 +7123,8 @@ FBX animation addresses model nodes and progressive channels by index. Preserve 
 `examples/editor` stores optional `backgroundRotationX`/`Z` and `environmentRotationX`/`Z` (omitted when zero so existing project snapshots remain identical), round-trips full XYZ Euler angles in Object JSON, passes all three axes to `setCubeBackground`, and transforms cube directions in `sampleTraceMap` via the transposed 3x3 Euler rotation matrix (`TraceMap.rotationMatrix`). The CPU path tracer lazily builds linear-space box-filtered mip pyramids in a `WeakMap` (`trace-material.ts`) and computes primary-ray UV footprint LOD via ray-plane differentials plus bounce roughness bias (`path-tracer.ts`).
 
 ## 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
+
+Superseded by the 2027-01-01 entry: one service, in `js-ts-language-service.ts`.
 
 `packages/ui/src/editor/language/js-language-service.ts` completes the built-in pure-TypeScript web language service quartet (`JSON`, `CSS`, `HTML5`, `JS/TS`) in `@fourjs/ui/editor` with zero external workers and zero `ui-demo` bundle impact, providing live syntax diagnostics (including `MAX_NESTING_DEPTH = 64`), outline symbols, folding ranges, identifier highlights, go-to-definition, symbol rename, hover docs, and member/local/global/keyword completions.
 

@@ -935,7 +935,9 @@ it(
   "copies a selection larger than the runtime argument limit",
   { timeout: 20_000 },
   () => {
-    const count = 600_000;
+    const count = 200_000;
+    // The list must be too long for the arguments of one call, or the test proves nothing.
+    expect(() => Math.min(...new Array<number>(count))).toThrow(RangeError);
     const sheet = new KeyframeDopeSheet({
       tracks: [
         {

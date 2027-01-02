@@ -5,7 +5,7 @@ import {
   getDefaultLanguageRegistry,
   getDefaultMarkerService,
   getDefaultModelRegistry,
-  registerJsLanguageFeatures,
+  registerJsTsLanguageFeatures,
   type CompletionItem,
   type EditorDisposable,
   type LanguageRegistry,
@@ -330,11 +330,10 @@ export function registerEditorScriptIntelliSense(
   modelRegistry: ModelRegistry = getDefaultModelRegistry(),
   markerService: MarkerService = getDefaultMarkerService(),
 ): EditorDisposable {
-  const jsFeatures = registerJsLanguageFeatures({
-    registry,
+  const jsFeatures = registerJsTsLanguageFeatures(registry, {
     modelRegistry,
     markerService,
-    languageIds: ["javascript"],
+    languages: ["javascript"],
   });
   const completion = registry.registerCompletionItemProvider("javascript", {
     triggerCharacters: ["."],

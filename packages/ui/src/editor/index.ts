@@ -623,13 +623,6 @@ export {
 } from "./language/html-language-service.js";
 
 export {
-  analyzeJsText,
-  registerJsLanguageFeatures,
-  type JsAnalysisResult,
-  type JsLanguageServiceOptions,
-} from "./language/js-language-service.js";
-
-export {
   analyzeMarkdownText,
   formatMarkdownText,
   registerMarkdownLanguageFeatures,

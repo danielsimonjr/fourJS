@@ -6,12 +6,12 @@ import {
   MarkerSeverity,
   ModelRegistry,
   analyzeCssText,
-  analyzeJsText,
+  analyzeJsTsText,
   analyzeJsonText,
   formatCssText,
   formatJsonText,
   registerHtmlLanguageFeatures,
-  registerJsLanguageFeatures,
+  registerJsTsLanguageFeatures,
 } from "../src/editor/index.js";
 
 /** Renames the binding at `needle` to `zz`; undefined when refused. */
@@ -22,8 +22,7 @@ async function rename(
 ): Promise<string | undefined> {
   const registry = new LanguageRegistry();
   const modelRegistry = new ModelRegistry();
-  const registration = registerJsLanguageFeatures({
-    registry,
+  const registration = registerJsTsLanguageFeatures(registry, {
     modelRegistry,
     markerService: new MarkerService(),
   });
@@ -143,11 +142,16 @@ describe("JavaScript rename classification", () => {
     );
   });
 
-  it.each([
-    "const a = 1; f(b > { a }.a);",
-    "let a = 0; function f(): Box<T> { a }",
-  ])("refuses a rename when the braces are ambiguous: %s", async (source) => {
+  it("refuses a rename when the braces are ambiguous", async () => {
+    const source = "const a = 1; f(b > { a }.a);";
     expect(await rename(source, "a", "typescript")).toBeUndefined();
+  });
+
+  it("renames in a body after a generic return type", async () => {
+    const source = "let a = 0; function f(): Box<T> { a }";
+    expect(await rename(source, "a", "typescript")).toBe(
+      source.replace(/\ba\b/g, "zz"),
+    );
   });
 });
 
@@ -157,7 +161,9 @@ describe("JavaScript lexing", () => {
     expect(await rename(source, "x", "typescript")).toBe(
       "const zz = 2; const r = a! / zz / 3;",
     );
-    expect(analyzeJsText("const r = f(a! / (2 + x)) / 3;").markers).toEqual([]);
+    expect(
+      analyzeJsTsText("const r = f(a! / (2 + x)) / 3;").diagnostics,
+    ).toEqual([]);
   });
 
   it("keeps a regular expression after a prefix negation", () => {
@@ -166,11 +172,13 @@ describe("JavaScript lexing", () => {
       "function f() { return !/[(]/.test(y); }",
       "a\n!/[(]/.test(y);",
     ])
-      expect(analyzeJsText(source).markers).toEqual([]);
+      expect(analyzeJsTsText(source).diagnostics).toEqual([]);
   });
 
   it("accepts a CRLF line continuation in a string", () => {
-    expect(analyzeJsText('const a = "x\\\r\ny";\r\n').markers).toEqual([]);
+    expect(analyzeJsTsText('const a = "x\\\r\ny";\r\n').diagnostics).toEqual(
+      [],
+    );
   });
 
   it.each([
@@ -190,7 +198,7 @@ describe("JavaScript lexing", () => {
   });
 
   it("analyzes repeated unterminated regex openers in linear time", () => {
-    const run = (n: number) => void analyzeJsText("=/[".repeat(n / 3));
+    const run = (n: number) => void analyzeJsTsText("=/[".repeat(n / 3));
     expect(growth(run, 1200)).toBeLessThan(30);
   });
 });
