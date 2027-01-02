@@ -39,6 +39,25 @@ describe("SQL square brackets", () => {
   });
 
   it.each([
+    ["two spaces", "  "],
+    ["a tab", "\t"],
+    ["mixed spaces", " \t "],
+  ])(
+    "keeps strings inside an array after a comment that ends with %s",
+    (_, end) => {
+      for (const newline of ["\n", "\r\n"]) {
+        const array = `[lower('] select ')];`;
+        expect(
+          formatSqlText(`select ARRAY -- note${end}${newline}${array}`),
+        ).toContain(array);
+        expect(formatSqlText(`select ARRAY /* note${end}*/ ${array}`)).toBe(
+          `SELECT ARRAY /* note${end}*/ ${array}`,
+        );
+      }
+    },
+  );
+
+  it.each([
     ["select [select] from dbo.[from];", "SELECT [select] FROM dbo.[from];"],
     ["select[order] from [table];", "SELECT[order] FROM [table];"],
     ["[select]", "[select]"],

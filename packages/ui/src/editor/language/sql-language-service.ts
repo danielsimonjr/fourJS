@@ -219,10 +219,12 @@ function opensArray(
   let end = at;
   // Comments and spaces can stand between the word and its bracket.
   for (let i = spans.length - 1; ; i--) {
-    while (end > 0 && /\s/.test(text[end - 1])) end--;
     const span = spans[i];
     if (span?.kind === "code") continue;
-    if (span?.end !== end || !span.kind.endsWith("comment")) break;
+    // A comment keeps the spaces at its end, so the scan stops there.
+    const floor = span?.end ?? 0;
+    while (end > floor && /\s/.test(text[end - 1])) end--;
+    if (end > floor || !span?.kind.endsWith("comment")) break;
     end = span.start;
   }
   let start = end;
