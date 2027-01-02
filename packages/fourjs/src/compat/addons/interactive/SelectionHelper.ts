@@ -70,6 +70,7 @@ class CompatSelectionHelper {
     renderer.domElement.addEventListener("pointerdown", this.#onPointerDown);
     renderer.domElement.addEventListener("pointermove", this.#onPointerMove);
     renderer.domElement.addEventListener("pointerup", this.#onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", this.#onPointerUp);
   }
 
   onSelectStart(event: MarqueePointerEvent): void {
@@ -100,7 +101,7 @@ class CompatSelectionHelper {
   }
 
   dispose(): void {
-    this.onSelectOver();
+    this.#onPointerUp();
     this.renderer.domElement.removeEventListener(
       "pointerdown",
       this.#onPointerDown,
@@ -111,6 +112,10 @@ class CompatSelectionHelper {
     );
     this.renderer.domElement.removeEventListener(
       "pointerup",
+      this.#onPointerUp,
+    );
+    this.renderer.domElement.removeEventListener(
+      "pointercancel",
       this.#onPointerUp,
     );
   }

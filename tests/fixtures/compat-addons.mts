@@ -2480,7 +2480,7 @@ export function interactiveEffectsAndMisc(
   const box = new SelectionBox(camera, scene);
   const helper = new SelectionHelper(renderer, "selectBox");
   const group = new InteractiveGroup();
-  const htmlMesh = new HTMLMesh(dom as never);
+  const htmlMesh = new HTMLMesh(dom);
   const stereo = new StereoEffect(renderer);
   const anaglyph = new AnaglyphEffect(renderer, 64, 64);
   const barrier = new ParallaxBarrierEffect(renderer, 64, 64);

@@ -1,4 +1,4 @@
-import { HullOutlineMaterial } from "@fourjs/materials";
+import { HullOutlineMaterial, type Material } from "@fourjs/materials";
 import { Mesh as NativeMesh, MeshOutline } from "@fourjs/render";
 import type { Camera } from "../../cameras.js";
 import type { Object3D } from "../../object3d.js";
@@ -44,16 +44,18 @@ export class OutlineEffect {
       return;
     }
     const outlines: MeshOutline[] = [];
-    scene.native.traverse((node) => {
-      if (
-        node instanceof NativeMesh &&
-        node.bindGeometry.mode === "triangles" &&
-        node.bindGeometry.normals
-      ) {
-        outlines.push(new MeshOutline(node, this.#ink));
-      }
-    });
     try {
+      scene.native.traverse((node) => {
+        if (
+          node instanceof NativeMesh &&
+          node.bindGeometry.mode === "triangles" &&
+          node.bindGeometry.normals
+        ) {
+          outlines.push(
+            new MeshOutline(node as NativeMesh<Material>, this.#ink),
+          );
+        }
+      });
       this.#renderer.render(scene, camera);
     } finally {
       for (const outline of outlines) outline.parent?.remove(outline);

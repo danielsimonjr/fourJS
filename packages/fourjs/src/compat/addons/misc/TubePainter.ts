@@ -41,7 +41,6 @@ export class TubePainter {
 
   update(): void {
     if (!this.#dirty) return;
-    this.#dirty = false;
     const built = this.#brush.buildGeometry();
     try {
       const target = this.mesh.geometry;
@@ -75,6 +74,7 @@ export class TubePainter {
           ),
         );
       }
+      this.#dirty = false;
     } finally {
       built.dispose();
     }

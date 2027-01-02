@@ -1,16 +1,11 @@
-import {
-  RenderTarget as NativeRenderTarget,
-  createAnaglyphPass,
-  type Renderer as NativeRenderer,
-} from "@fourjs/render";
-import { createFullscreenViewport } from "@fourjs/scene";
-import { StereoCamera, type PerspectiveCamera } from "../../cameras.js";
+import { createAnaglyphPass } from "@fourjs/render";
+import type { PerspectiveCamera } from "../../cameras.js";
 import { Matrix3 } from "../../math.js";
 import type { Object3D } from "../../object3d.js";
-
-interface NativeStereoHost {
-  readonly native: Pick<NativeRenderer, "render" | "renderEffect">;
-}
+import {
+  StereoEyeTargets,
+  type StereoEffectRenderer,
+} from "./stereo-eye-targets.js";
 
 /** Dubois red/cyan anaglyph stereo effect backed by native {@link createAnaglyphPass}. */
 export class AnaglyphEffect {
@@ -23,45 +18,25 @@ export class AnaglyphEffect {
     -0.00155529, -0.0184503, 1.2264,
   ]);
 
-  readonly #renderer: NativeStereoHost;
-  readonly #stereo = new StereoCamera();
-  readonly #left: NativeRenderTarget;
-  readonly #right: NativeRenderTarget;
+  readonly #renderer: StereoEffectRenderer;
+  readonly #eyes: StereoEyeTargets;
 
-  constructor(renderer: NativeStereoHost, width = 512, height = 512) {
+  constructor(renderer: StereoEffectRenderer, width = 512, height = 512) {
     this.#renderer = renderer;
-    this.#left = new NativeRenderTarget({ width, height, depth: true });
-    this.#right = new NativeRenderTarget({ width, height, depth: true });
+    this.#eyes = new StereoEyeTargets(width, height);
   }
 
   setSize(width: number, height: number): void {
-    const w = Math.max(1, Math.floor(width));
-    const h = Math.max(1, Math.floor(height));
-    this.#left.resize(w, h);
-    this.#right.resize(w, h);
+    this.#eyes.setSize(width, height);
   }
 
   render(scene: Object3D, camera: PerspectiveCamera): void {
-    if (scene.matrixWorldAutoUpdate) scene.updateMatrixWorld();
-    if (camera.parent === null && camera.matrixWorldAutoUpdate)
-      camera.updateMatrixWorld();
-    this.#stereo.update(camera);
-    this.#renderer.native.render(
-      scene.native,
-      [createFullscreenViewport(this.#stereo.cameraL.native)],
-      undefined,
-      this.#left,
-    );
-    this.#renderer.native.render(
-      scene.native,
-      [createFullscreenViewport(this.#stereo.cameraR.native)],
-      undefined,
-      this.#right,
-    );
-    this.#renderer.native.renderEffect?.(
+    const target = this.#eyes.capture(this.#renderer, scene, camera);
+    this.#renderer.native.renderEffect(
       createAnaglyphPass({
-        left: this.#left,
-        right: this.#right,
+        left: this.#eyes.left.native,
+        right: this.#eyes.right.native,
+        target,
         colorMatrixLeft: Array.from(this.colorMatrixLeft.elements),
         colorMatrixRight: Array.from(this.colorMatrixRight.elements),
       }),
@@ -69,7 +44,6 @@ export class AnaglyphEffect {
   }
 
   dispose(): void {
-    this.#left.dispose();
-    this.#right.dispose();
+    this.#eyes.dispose();
   }
 }

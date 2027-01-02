@@ -1,7 +1,7 @@
 import { InteractiveGroup as NativeInteractiveGroup } from "../../../interactive-group.js";
 import type { WebXRController as NativeWebXRController } from "../../../webxr-input.js";
 import type { Camera } from "../../cameras.js";
-import { Group } from "../../object3d.js";
+import { Group, Object3D } from "../../object3d.js";
 
 interface PointerRendererHost {
   readonly domElement: Parameters<
@@ -16,6 +16,14 @@ class CompatInteractiveGroup extends Group {
 
   constructor() {
     super(new NativeInteractiveGroup());
+    this.native.on("surfaceinteraction", ({ target, type, data }) => {
+      this.children
+        .find((child) => child.native === target)
+        ?.dispatchEvent({
+          type,
+          data,
+        });
+    });
   }
 
   listenToPointerEvents(renderer: PointerRendererHost, camera: Camera): void {
@@ -24,23 +32,34 @@ class CompatInteractiveGroup extends Group {
 
   listenToXRControllerEvents(
     controller:
-      NativeWebXRController | { readonly native: NativeWebXRController },
+      | NativeWebXRController
+      | { readonly native: NativeWebXRController }
+      | Object3D,
   ): void {
-    const target = "native" in controller ? controller.native : controller;
+    const target =
+      controller instanceof Object3D
+        ? { targetRay: controller.native }
+        : "native" in controller
+          ? controller.native
+          : controller;
     this.native.listenToXRControllerEvents(target);
   }
 
-  onPointerEvent(event: { readonly type: string }): void {
-    this.dispatchEvent(event);
+  onPointerEvent(
+    event: { readonly type: string } & Parameters<
+      NativeInteractiveGroup["onPointerEvent"]
+    >[1],
+  ): void {
+    this.native.onPointerEvent(event.type, event);
   }
 
   onXRControllerEvent(
     type: "move" | "select" | "selectstart" | "selectend",
-    controller: { readonly native?: NativeInteractiveGroup } & Parameters<
-      NativeInteractiveGroup["onXRControllerEvent"]
-    >[1],
+    controller:
+      Object3D | Parameters<NativeInteractiveGroup["onXRControllerEvent"]>[1],
   ): void {
-    this.native.onXRControllerEvent(type, controller);
+    const ray = controller instanceof Object3D ? controller.native : controller;
+    this.native.onXRControllerEvent(type, ray);
   }
 
   disconnectionPointerEvents(): void {
@@ -53,6 +72,11 @@ class CompatInteractiveGroup extends Group {
 
   disconnect(): void {
     this.native.disconnect();
+  }
+
+  override dispose(): void {
+    this.disconnect();
+    super.dispose();
   }
 }
 
