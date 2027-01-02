@@ -610,6 +610,13 @@ describe("r187 three/tsl PMREMGenerator capture and publishing", () => {
         expect(blurredCentre).toBeLessThan(sharpCentre - 0.1);
         expect(blurredCentre).toBeGreaterThan(0.2);
 
+        // The first mip includes both blur passes and GGX filtering. Preserve
+        // the bytes produced when every texel computed its own samples.
+        const firstMip = blurred.texture.radianceMips![0];
+        expect(createHash("sha256").update(firstMip).digest("hex")).toBe(
+          "940bf98dbf33f15568bee7864b1ac1be5fa88f1b49170ad90620209ef03185b9",
+        );
+
         // The first capture is untouched by the second: every face still reads
         // its own colour at its own index, so the two results share no buffer.
         for (let face = 0; face < 6; face++) {
