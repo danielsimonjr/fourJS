@@ -1011,7 +1011,10 @@ export function registerHtmlLanguageFeatures(
             position.lineNumber,
             position.column,
           );
-          const expected = parseHtml(before.slice(0, closeMatch.index)).openTag;
+          // Only a completed tag can change the stack. Leave quoted '>'
+          // characters to the parser and skip the unfinished tail.
+          const end = before.lastIndexOf(">", closeMatch.index) + 1;
+          const expected = parseHtml(before.slice(0, end)).openTag;
           if (expected) {
             suggestions.push({
               label: expected,
