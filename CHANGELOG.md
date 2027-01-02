@@ -8,6 +8,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Read JavaScript and TypeScript outlines from tokens in `@fourjs/ui/editor`, so that a header can span lines and a line can hold several declarations. Renames follow types, imports, exports, classes and code without semicolons. INI, SQL and shell markers appear only while the model has that language.
 - Preserve short scale changes when baking additive editor clips for glTF export.
 - Fix editor language services: nested CSS rules are read and no longer reformatted, JavaScript rename refuses JSX and ambiguous braces, HTML close-tag completion and hostile input run in linear time, and formatted JSON keeps its final newline.
 - Fix the editor example: traced attenuated points match the renderer, totally reflected light is weighted correctly, a clip used as a layer cannot split, and loose file names with path characters import.
@@ -40,17 +41,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-31 — Editor script JS diagnostics, full tone-mapping curves, and multi-bounce path-tracer fog
 
-- Wire `@fourjs/ui/editor`'s built-in pure-TS JavaScript language service (`registerJsLanguageFeatures`) into `examples/editor/script-intellisense.ts` for live syntax diagnostics, document symbols, folding, and identifier highlights alongside script API completions and hover docs.
+- Wire `@fourjs/ui/editor`'s built-in pure-TS JavaScript language service (`registerJsTsLanguageFeatures`) into `examples/editor/script-intellisense.ts` for live syntax diagnostics, document symbols, folding, and identifier highlights alongside script API completions and hover docs.
 - Implement exact Cineon, AgX, and Khronos PBR Neutral tone-mapping curves in `examples/editor/path-tracer.ts` (matching `@fourjs/render`'s `shaderToneMapRgb` across all 7 viewport modes) and apply linear-space Beer-Lambert distance fog across secondary reflection and refraction bounces.
 - Import MD2 models together with their skin image in `examples/editor`. A blank skin name or a skin path outside the selected files no longer stops the import.
 - Write the color map of each material into the OBJ+MTL archive of the editor as a PNG file with a `map_Kd` line.
 - Make the CPU path tracer of the editor follow the viewport: shadow rays read the transmission map, Render Image uses the point size of the item, and each texel of an odd texture size contributes to the next mip level.
 - Keep the orientation of an Object JSON world whose background or environment rotation uses an Euler order other than `XYZ`.
-
-### 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
-
-- Add `analyzeJsText` and `registerJsLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JavaScript/TypeScript syntax diagnostics (unterminated strings/templates/block comments, mismatched/unclosed brackets, nesting-depth guard), hierarchical outline symbols, folding ranges, read/write identifier highlights, go-to-definition, symbol rename, hover documentation, and keyword/global/member/local completions without external workers.
-- Rename JavaScript and TypeScript bindings by scope, preserve shorthand property keys, and recognize regular-expression literals in syntax diagnostics.
 
 ### 2026-12-31 — Editor 3-axis environment/background rotation and CPU path tracer mip filtering
 
@@ -217,7 +213,8 @@ because `Math.pow` last bits differ between platforms.
 
 ### 2026-12-31 — `@fourjs/ui/editor` built-in JavaScript & TypeScript language service
 
-- Add pure TypeScript built-in JavaScript and TypeScript language service (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) to `@fourjs/ui/editor` with live syntax/duplicate/`const`-initializer diagnostics, hierarchical outline symbols, folding ranges, deterministic formatting, keyword/built-in/member/local completions, hover docs, signature help, go-to-definition, comment/string-safe highlights, and safe local symbol rename.
+- Add a pure TypeScript language service for JavaScript and TypeScript (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) to `@fourjs/ui/editor` (`fourJS/ui/editor`): live diagnostics for syntax, duplicate declarations and constants without a value, hierarchical outline symbols, folding ranges, deterministic formatting, completions of keywords, built-ins, members and local names, hover docs, signature help, go-to-definition, read and write highlights that skip comments and strings, and rename by scope. The `modelRegistry` option publishes live diagnostics for each model of a registry.
+- Rename JavaScript and TypeScript bindings by scope, preserve shorthand property keys, and recognize regular-expression literals in syntax diagnostics.
 - Preserve literal whitespace when formatting and fix JS/TS diagnostics, navigation, rename, completion ranges, and signature help.
 - Renames follow parameters of functions and methods with a return type. YAML compares double-quoted keys after it decodes their escapes. SQL keeps the strings inside array constructors and subscripts. Diagnostics clear when a model changes its language, and a cancelled node drag no longer blocks the next keyboard activation.
 

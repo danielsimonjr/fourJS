@@ -930,12 +930,12 @@ export function registerIniLanguageFeatures(
     );
   }
 
-  const diagnostics = createLiveDiagnostics(
-    (model) =>
-      markerService.setModelMarkers(model, owner, analyze(model).diagnostics),
-    (model) => markerService.setModelMarkers(model, owner, []),
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
     languageIds,
-  );
+    analyze: (model) => analyze(model).diagnostics,
+  });
   return {
     attachModel: diagnostics.attachModel,
     dispose() {

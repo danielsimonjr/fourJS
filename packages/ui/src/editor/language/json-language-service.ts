@@ -18,7 +18,7 @@ import {
 import { Range, type IRange } from "../model/primitives.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import type { ITextModel } from "../model/text-model-types.js";
-import { registerLanguageDiagnostics } from "./language-diagnostics.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { LanguageRegistry } from "./language-registry.js";
 import {
@@ -1056,13 +1056,13 @@ export function registerJsonLanguageFeatures(
   const owner = options.markerOwner ?? "json";
   const disposables: EditorDisposable[] = [];
   disposables.push(
-    registerLanguageDiagnostics(
+    createLiveDiagnostics({
       modelRegistry,
       markerService,
       owner,
-      (languageId) => languageId === "json",
-      (text) => analyzeJsonText(text, options).markers,
-    ),
+      languageIds: ["json"],
+      analyze: (model) => analyzeJsonText(model.getValue(), options).markers,
+    }),
   );
 
   disposables.push(

@@ -15,7 +15,7 @@ import {
   formatCssText,
   registerCssLanguageFeatures,
   registerHtmlLanguageFeatures,
-  registerJsLanguageFeatures,
+  registerJsTsLanguageFeatures,
 } from "../src/editor/index.js";
 
 describe("editor context menu", () => {
@@ -302,7 +302,8 @@ describe("JavaScript rename in less common braces", () => {
     ["const a = 1; const o = { m() { return a; } };", "return zz"],
   ])("renames %s", async (source, part) => {
     const { registry, at, token } = setup(
-      registerJsLanguageFeatures,
+      ({ registry, ...options } = {}) =>
+        registerJsTsLanguageFeatures(registry, options),
       "javascript",
     );
     const [model, position] = at(source.replace(/\ba\b/, "a|"));

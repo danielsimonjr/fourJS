@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CancellationTokenSource,
+  DocumentHighlightKind,
   FoldingRangeKind,
   LanguageRegistry,
   MarkerService,
@@ -570,4 +571,445 @@ describe("JS/TS highlights", () => {
     );
     expect(highlights.map((h) => h.range.startColumn)).toEqual([1, 19]);
   });
+});
+
+describe("JS/TS rename in module, type and class syntax", () => {
+  it.each<[string, string, string]>([
+    [
+      "an inline type import",
+      'import { type |A, b } from "m";\nlet v: A;',
+      'import { type A as z, b } from "m";\nlet v: z;',
+    ],
+    [
+      "imports that have the names of keywords",
+      'import { from, |of } from "rxjs";\nof(from);',
+      'import { from, of as z } from "rxjs";\nz(from);',
+    ],
+    [
+      "a default import next to a namespace import",
+      'import d, * as |ns from "m";\nns.d(d);',
+      'import d, * as z from "m";\nz.d(d);',
+    ],
+    [
+      "the name of a default export",
+      "export default function |run() {}\nrun();",
+      "export default function z() {}\nz();",
+    ],
+    [
+      "a type in an export list",
+      "interface |A {}\nexport type { A };\nexport * as A from 'm';",
+      "interface z {}\nexport type { z as A };\nexport * as A from 'm';",
+    ],
+    [
+      "a variable with the name of a keyword",
+      "const |type = 1;\nuse(type, { type });",
+      "const z = 1;\nuse(z, { type: z });",
+    ],
+    [
+      "a class expression that only its body can see",
+      "const a = 1;\nconst C = class |a { m() { return a; } };\na;",
+      "const a = 1;\nconst C = class z { m() { return z; } };\na;",
+    ],
+    [
+      "a class that shares its name with an interface",
+      "interface |A {}\nclass A {}\nnew A() as A;",
+      "interface z {}\nclass z {}\nnew z() as z;",
+    ],
+    [
+      "a function that shares its name with a namespace",
+      "function |f() {}\nnamespace f { export const k = 1; }\nf(f.k);",
+      "function z() {}\nnamespace z { export const k = 1; }\nz(z.k);",
+    ],
+    [
+      "a type that a type parameter hides",
+      "type |T = 1;\nclass Box<T> { v: T; }\ninterface Row<T> { v: T }\ntype List<T> = T[];\nlet t: T;",
+      "type z = 1;\nclass Box<T> { v: T; }\ninterface Row<T> { v: T }\ntype List<T> = T[];\nlet t: z;",
+    ],
+    [
+      "a type in heritage clauses, assertions and type arguments",
+      "interface |I {}\nclass C<K, V> extends Map<K, I> implements I, J {}\nconst v = x as I;\nconst w = f<I>(x) satisfies I;",
+      "interface z {}\nclass C<K, V> extends Map<K, z> implements z, J {}\nconst v = x as z;\nconst w = f<z>(x) satisfies z;",
+    ],
+    [
+      "a conditional type",
+      "type |A = 1;\ntype B = A extends string ? { a: A } : typeof A;\nconst A = 2;",
+      "type z = 1;\ntype B = z extends string ? { a: z } : typeof A;\nconst A = 2;",
+    ],
+    [
+      "a parameter of an arrow with a return type",
+      "const a = 1;\nconst f = (|a: A): B => a;\na;",
+      "const a = 1;\nconst f = (z: A): B => z;\na;",
+    ],
+    [
+      "a value behind a function type",
+      "const |a = 1;\nlet f: (a: A) => B = () => a;",
+      "const z = 1;\nlet f: (a: A) => B = () => z;",
+    ],
+    [
+      "a name that members of types and classes repeat",
+      "const |a = 1;\ninterface I { a?: T; readonly a: T; a(b: T): void }\nenum E { a = 1 }\nexport default class { static a = a; declare a: T }",
+      "const z = 1;\ninterface I { a?: T; readonly a: T; a(b: T): void }\nenum E { a = 1 }\nexport default class { static a = z; declare a: T }",
+    ],
+    [
+      "a value in code without semicolons",
+      "const |a = () => 1\nclass C {\n  f?: () => void\n  a = a\n  g() {\n    if (a) return\n    a()\n  }\n}",
+      "const z = () => 1\nclass C {\n  f?: () => void\n  a = z\n  g() {\n    if (z) return\n    z()\n  }\n}",
+    ],
+    [
+      "a function on the line after a type that ends with void",
+      "type F = () => void\nfunction |a() {}\ntype G = () => void\nclass B {}\na(B)",
+      "type F = () => void\nfunction z() {}\ntype G = () => void\nclass B {}\nz(B)",
+    ],
+    [
+      "a function on the line after a return without a value",
+      "function o() {\n  if (b) return\n  function |a() {}\n  a()\n}",
+      "function o() {\n  if (b) return\n  function z() {}\n  z()\n}",
+    ],
+    [
+      "a class on the line after a yield without a value",
+      "function* g() {\n  yield\n  class |A {}\n  new A()\n}",
+      "function* g() {\n  yield\n  class z {}\n  new z()\n}",
+    ],
+    [
+      "a function on the line after a non-null assertion",
+      "let b = c!\nfunction |a() {}\na()",
+      "let b = c!\nfunction z() {}\nz()",
+    ],
+    [
+      "a function on the line after a member with the name of a keyword",
+      "let b = c.case\nasync function |a() {}\na()",
+      "let b = c.case\nasync function z() {}\nz()",
+    ],
+    [
+      "a function expression on the line after its operator",
+      "f(!\n  function |a() { a() })\na()",
+      "f(!\n  function z() { z() })\na()",
+    ],
+    [
+      "a value on the line after a jump statement",
+      "const |a = 1\nfor (;;) {\n  if (b) continue\n  a.c()\n}",
+      "const z = 1\nfor (;;) {\n  if (b) continue\n  z.c()\n}",
+    ],
+    [
+      "a loop variable in a body without braces",
+      "for (const |a of b)\n  if (a) use(a);\n  else skip(a);\na;",
+      "for (const z of b)\n  if (z) use(z);\n  else skip(z);\na;",
+    ],
+    [
+      "a var that leaves a catch block",
+      "function f() {\n  try {} catch (e) { var |a = e; }\n  return a;\n}",
+      "function f() {\n  try {} catch (e) { var z = e; }\n  return z;\n}",
+    ],
+    [
+      "a value in both branches of a conditional expression",
+      "const |a = 1;\nconst r = b ? 0 : a;\nconst s = b ? a : c;",
+      "const z = 1;\nconst r = b ? 0 : z;\nconst s = b ? z : c;",
+    ],
+    [
+      "a value in a block after a call",
+      "const |a = 1;\nf(a)\n{ use(a) }",
+      "const z = 1;\nf(z)\n{ use(z) }",
+    ],
+    [
+      "a value in the expressions of a template on several lines",
+      "const f = (|a) => `\n  ${a}\n  ${a}`;",
+      "const f = (z) => `\n  ${z}\n  ${z}`;",
+    ],
+    [
+      "a name with letters outside ASCII",
+      "const |t = 1;\nconst été = t;",
+      "const z = 1;\nconst été = z;",
+    ],
+    [
+      "a method parameter with a computed or reserved method name",
+      "const a = 1;\nconst o = { [a](|a) { return a; }, delete(a) { return a; } };",
+      "const a = 1;\nconst o = { [a](z) { return z; }, delete(a) { return a; } };",
+    ],
+    [
+      "operands of comparisons",
+      "const |a = 1;\nconst r = a < b && c > a;\nconst s = a << 2 >= (a);",
+      "const z = 1;\nconst r = z < b && c > z;\nconst s = z << 2 >= (z);",
+    ],
+  ])("renames %s", async (_name, source, expected) => {
+    expect(await rename(source, "z")).toBe(expected);
+  });
+
+  it.each([
+    [
+      "the class also reads the property of the parameter",
+      "class C {\n  constructor(private |v: V) {}\n  get() { return this.v; }\n}",
+      "z",
+    ],
+    [
+      "other code reads a property with the name of a public parameter property",
+      "class C {\n  constructor(readonly |v: V) {}\n}\nuse(c.v);",
+      "z",
+    ],
+    [
+      "a pattern reads the property of the parameter",
+      "class C {\n  constructor(private readonly |v: V) {}\n  get() { const { v } = this; }\n}",
+      "z",
+    ],
+    [
+      "an export list stands for a value and a type",
+      "type |A = 1;\nconst A = 1;\nexport { A };",
+      "z",
+    ],
+    ["the new name is a strict mode word", "const |a = 1;", "static"],
+    ["a type gets the name of a primitive type", "type |A = 1;", "string"],
+    [
+      "the brackets are too deep",
+      `const |a = ${"[".repeat(65)}${"]".repeat(65)};`,
+      "z",
+    ],
+  ])("refuses the rename when %s", async (_name, source, newName) => {
+    expect(await rename(source, newName)).toBeNull();
+  });
+
+  it("accepts names that are keywords in some places only", async () => {
+    for (const name of ["type", "from", "of", "string"])
+      expect(await rename("const |a = 1;", name)).toBe(`const ${name} = 1;`);
+  });
+
+  it("renames a private parameter property that only other code names", async () => {
+    const source =
+      "class C {\n  constructor(private |v: V) { use(v); }\n}\nuse(o.v);";
+    expect(await rename(source, "z")).toBe(
+      "class C {\n  constructor(private z: V) { use(z); }\n}\nuse(o.v);",
+    );
+  });
+
+  it("finds definitions in JSX but offers no rename", async () => {
+    const { registry, model, position } = setup(
+      "const a = 1;\nconst el = <b c={|a} />;",
+    );
+    const found = await registry.provideDefinition(model, position, token);
+    expect(found).toHaveLength(1);
+    expect(
+      await registry.resolveRenameLocation(model, position, token),
+    ).toBeNull();
+  });
+});
+
+describe("JS/TS outline of tokens", () => {
+  const outline = (text: string, lang: Lang = "typescript") =>
+    analyzeJsTsText(text, lang).symbols.map((symbol) =>
+      symbol.children?.length
+        ? [symbol.name, symbol.children.map((child) => child.name)]
+        : symbol.name,
+    );
+
+  it.each<[string, string, unknown[]]>([
+    ["several declarations on a line", "let a = 1; const b = 2;", ["a", "b"]],
+    [
+      "modifiers, generators and a decorator",
+      "export declare function a(): void;\nfunction* b() {}\n@dec() export abstract class C {}\nexport declare const d: 1;",
+      ["a", "b", "C", "d"],
+    ],
+    [
+      "members on the line of the class",
+      "class A { constructor() {} static async m<T>(a: T) {} #p() {} x = f(1); }",
+      [["A", ["constructor", "m", "p"]]],
+    ],
+    [
+      "members of an interface",
+      "interface A {\n  m(): void\n  n?(): { o(): void }\n}",
+      [["A", ["m", "n"]]],
+    ],
+    [
+      "no loop variables, nested functions or expressions",
+      "for (const a of b) {}\nfunction c() { function d() {} e(1); }\nconst f = function g() {};\nconst h = x as const\nconst i = 1",
+      ["c", "f", "h", "i"],
+    ],
+    [
+      "declarations after an unfinished one",
+      "function a\nclass B\nenum C {",
+      ["a", "B", "C"],
+    ],
+  ])("lists %s", (_name, source, expected) => {
+    expect(outline(source)).toEqual(expected);
+  });
+
+  it("lists no TypeScript declarations for JavaScript", () => {
+    const source = "interface A {}\ntype B = 1;\nenum C {}\nclass D {}";
+    expect(outline(source, "javascript")).toEqual(["D"]);
+  });
+
+  it("joins a header on several lines and ends the range at the body", () => {
+    const source =
+      "export function f(\n  a: Map<K, V>,\n  b = { c: 1 },\n): void {\n  a;\n}";
+    const { declarations, symbols } = analyzeJsTsText(source);
+    expect(declarations[0]).toMatchObject({
+      signature: "export function f(a: Map<K, V>, b = { c: 1 }): void",
+      parameters: ["a: Map<K, V>", "b = { c: 1 }"],
+      range: { startLineNumber: 1, endLineNumber: 6, endColumn: 2 },
+    });
+    expect(symbols[0].kind).toBe(SymbolKind.Function);
+  });
+
+  it("separates the constructor from the methods", () => {
+    const [symbol] = analyzeJsTsText(
+      "class A { constructor() {} m() {} }",
+    ).symbols;
+    expect(symbol.children!.map((child) => child.kind)).toEqual([
+      SymbolKind.Constructor,
+      SymbolKind.Method,
+    ]);
+  });
+
+  it.each([
+    ["an object type with separators", "const a: { b: 1; c: 2 } = d;", []],
+    ["a type without a value", "const a: () => b;", ["1:7 const-initializer"]],
+    ["an ambient constant", "export declare const a: 1;", []],
+    [
+      "overloads on several lines",
+      "function f(\n  a: 1,\n): void;\nfunction f(\n  a: 2,\n): void;\nfunction f(a: any) {}",
+      [],
+    ],
+  ])("reports the exact diagnostics for %s", (_name, source, expected) => {
+    expect(codes(source)).toEqual(expected);
+  });
+
+  it("reports the real column of an open block comment", () => {
+    expect(codes("a; /* b")).toEqual(["1:4 unterminated-comment"]);
+  });
+
+  it("folds parentheses, lists and imports, each pair of lines once", () => {
+    const folds = (source: string) => analyzeJsTsText(source).foldingRanges;
+    expect(folds("f({\n  a: [\n    1,\n  ],\n});")).toEqual([
+      { start: 2, end: 4 },
+      { start: 1, end: 5 },
+    ]);
+    expect(folds('import a from "a";\nimport b from "b";')).toEqual([
+      { start: 1, end: 2, kind: FoldingRangeKind.Imports },
+    ]);
+  });
+});
+
+describe("JS/TS keywords and built-ins", () => {
+  const hover = async (marked: string) => {
+    const { registry, model, position } = setup(marked);
+    const result = await registry.provideHover(model, position, token);
+    return result[0]?.contents[0]?.value ?? null;
+  };
+
+  it("explains keywords only where they are keywords", async () => {
+    expect(await hover("|const a = 1;")).toContain("read-only binding");
+    expect(await hover("|type A = 1;")).toContain("type alias");
+    expect(await hover("|async () => 1;")).toContain("asynchronous");
+    expect(await hover("use(|type);")).toBeNull();
+    expect(await hover("a.|type;")).toBeNull();
+    expect(await hover("a.|Math;")).toBeNull();
+    expect(await hover("// |const")).toBeNull();
+  });
+
+  it("offers the built-in members and the texts of keywords", async () => {
+    const items = async (marked: string) => {
+      const { registry, model, position } = setup(marked);
+      const context = { triggerKind: 0 } as const;
+      return (
+        await registry.provideCompletionItems(model, position, context, token)
+      ).suggestions;
+    };
+    for (const [receiver, names] of Object.entries({
+      Array: ["from", "isArray", "of"],
+      Math: [
+        ...["PI", "abs", "acos", "asin", "atan", "atan2", "ceil", "clz32"],
+        ...["cos", "exp", "floor", "hypot", "log", "log2", "max", "min"],
+        ...["pow", "random", "round", "sign", "sin", "sqrt", "tan", "trunc"],
+      ],
+      Object: ["assign", "create", "entries", "freeze", "fromEntries"],
+      console: ["error", "info", "log", "warn"],
+    })) {
+      const labels = (await items(`${receiver}.|`)).map(({ label }) => label);
+      expect(labels).toEqual(expect.arrayContaining(names));
+    }
+    const all = new Map((await items("|")).map((item) => [item.label, item]));
+    expect(all.get("await")?.documentation).toContain("Promise");
+    expect(all.get("break")?.documentation).toBeUndefined();
+    expect(all.has("Boolean") && all.has("Uint8Array")).toBe(true);
+  });
+
+  it("marks each declaration of a name as a write", async () => {
+    const { registry, model, position } = setup(
+      "const |a = 1;\nfunction f(a) { return a; } // a\nb.a;",
+    );
+    const found = await registry.provideDocumentHighlights(
+      model,
+      position,
+      token,
+    );
+    expect(found.map(({ kind }) => kind)).toEqual([
+      DocumentHighlightKind.Write,
+      DocumentHighlightKind.Write,
+      DocumentHighlightKind.Read,
+      DocumentHighlightKind.Read,
+    ]);
+  });
+
+  it("highlights the names of code that is too deep to index", async () => {
+    const { registry, model, position } = setup(`|a${"(".repeat(65)}a`);
+    const found = await registry.provideDocumentHighlights(
+      model,
+      position,
+      token,
+    );
+    expect(found).toHaveLength(2);
+  });
+});
+
+describe("JS/TS cost of large input", () => {
+  // Another process can slow down one attempt. A quadratic scan fails them all.
+  const timing = { retry: 3, timeout: 60_000 };
+
+  /**
+   * Cost of an eight times larger input relative to the small one. A linear
+   * scan gives about 8, a quadratic scan about 64.
+   */
+  async function growth(unit: string, run: (text: string) => unknown) {
+    const best = async (size: number) => {
+      const text = `const a = 1;${unit.repeat(size / unit.length)}`;
+      let least = Infinity;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const start = performance.now();
+        await run(text);
+        least = Math.min(least, performance.now() - start);
+      }
+      return least;
+    };
+    const small = await best(4000);
+    return (await best(32000)) / Math.max(small, 4);
+  }
+
+  it.each([
+    "function f();\n",
+    "var v = 1;\n",
+    "export ",
+    "const x,",
+    "class A ",
+    "interface A\n",
+  ])("analyzes repeated %j in linear time", timing, async (unit) => {
+    expect(await growth(unit, (text) => analyzeJsTsText(text))).toBeLessThan(
+      40,
+    );
+  });
+
+  it.each([">(a)", ":{}", "a=>", "(a:b)=>", "const x=", "get "])(
+    "renames in repeated %j in linear time",
+    timing,
+    async (unit) => {
+      const registry = new LanguageRegistry();
+      registerJsTsLanguageFeatures(registry, {
+        markerService: new MarkerService(),
+      });
+      const run = (text: string) =>
+        registry.provideRenameEdits(
+          makeModel(text),
+          new Position(1, 7),
+          "z",
+          token,
+        );
+      expect(await growth(unit, run)).toBeLessThan(40);
+    },
+  );
 });
