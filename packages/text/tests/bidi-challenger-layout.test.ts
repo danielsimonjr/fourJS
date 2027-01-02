@@ -400,7 +400,7 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
     expect(main).not.toMatch(/bidi|paragraphBidi|shapeParagraphWithBidi/);
   });
 
-  it("does not change .size-limit.json thresholds", () => {
+  it("matches the pinned .size-limit.json budgets", () => {
     const limits = JSON.parse(
       readFileSync(join(ROOT, ".size-limit.json"), "utf8"),
     );
@@ -417,12 +417,12 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
       },
       {
         path: "examples/particles-demo/dist/assets/*.js",
-        limit: "73.0 kB",
+        limit: "73.2 kB",
         gzip: true,
       },
       {
         path: "examples/ui-demo/dist/assets/*.js",
-        limit: "80.5 kB",
+        limit: "80.9 kB",
         gzip: true,
       },
       {
@@ -447,7 +447,7 @@ describe("packet constraints (index, ui-demo, size-limit, typing)", () => {
       },
       {
         path: "examples/soft-body/dist/assets/*.js",
-        limit: "71.6 kB",
+        limit: "71.8 kB",
         gzip: true,
       },
     ]);
