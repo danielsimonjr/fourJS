@@ -11,6 +11,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2026-12-31 — `@fourjs/ui` ColorRampEditor, CurveSplineEditor, and ResizableSplitView widgets
 
 - Add reusable, tree-shakeable `ColorRampEditor` (multi-stop RGBA gradient editor with linear/smooth/step sampling), `CurveSplineEditor` (piecewise cubic Hermite/linear/step curve editor with uniform `Float32Array` sampling), and `ResizableSplitView` (keyboard-accessible resizable two-pane splitter with collapse support) widgets to `@fourjs/ui`.
+- Route scene keyboard events to the curve editors and split view. Keep editor IDs unique and return independent entries. Apply step values at their keys and keep splitters within the container.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 

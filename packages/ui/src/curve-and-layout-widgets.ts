@@ -6,6 +6,7 @@
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
+import { requireFinite, requireNonNegative } from "./numbers.js";
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
 
 /** RGBA color tuple with channels clamped to `[0, 1]`. */
@@ -194,12 +195,56 @@ function cloneColor(color: RgbaColor): [number, number, number, number] {
   ];
 }
 
+class EditorEntryIds {
+  readonly #used = new Set<string>();
+  #next = 1;
+
+  constructor(
+    private readonly prefix: string,
+    initial: readonly { readonly id?: string }[],
+  ) {
+    for (const { id } of initial) {
+      if (id !== undefined) this.add(id);
+    }
+  }
+
+  add(id?: string): string {
+    if (id === undefined) {
+      do {
+        id = `${this.prefix}-${this.#next++}`;
+      } while (this.#used.has(id));
+    } else if (this.#used.has(id)) {
+      throw new RangeError(`Duplicate editor entry id "${id}".`);
+    }
+    this.#used.add(id);
+    return id;
+  }
+
+  remove(id: string): void {
+    this.#used.delete(id);
+  }
+}
+
+function canHandleKey(widget: UIWidget, event: SceneKeyEvent): boolean {
+  return (
+    event.target === widget &&
+    !event.defaultPrevented &&
+    widget.enabled &&
+    !widget.disabled &&
+    !widget.disposed
+  );
+}
+
+function snapshotStop(stop: ColorRampStop): ColorRampStop {
+  return { ...stop, color: cloneColor(stop.color) };
+}
+
 /** Multi-stop RGBA color gradient editor widget with linear, smoothstep, and step sampling. */
 export class ColorRampEditor extends UIWidget {
   readonly #stops: ColorRampStop[] = [];
   #interpolation: ColorRampInterpolation;
   #selectedStopId: string | null = null;
-  #nextId = 1;
+  readonly #ids: EditorEntryIds;
   readonly #step: number;
   readonly #fineStep: number;
   readonly #onChange?: (event: ColorRampChangeEvent) => void;
@@ -226,9 +271,10 @@ export class ColorRampEditor extends UIWidget {
             { id: "stop-0", position: 0, color: [0, 0, 0, 1] as const },
             { id: "stop-1", position: 1, color: [1, 1, 1, 1] as const },
           ];
+    this.#ids = new EditorEntryIds("stop", initial);
     for (const init of initial) {
       this.#stops.push({
-        id: init.id ?? `stop-${this.#nextId++}`,
+        id: init.id ?? this.#ids.add(),
         position: clampUnit(init.position),
         color: cloneColor(init.color),
       });
@@ -236,11 +282,14 @@ export class ColorRampEditor extends UIWidget {
     this.#sortStops();
     this.#selectedStopId = this.#stops[0]?.id ?? null;
     this.#syncAria();
+    this.addSubscription(
+      this.on("keydown", (event) => this.handleKeyDown(event)),
+    );
   }
 
   /** Read-only sorted gradient stops. */
   get stops(): readonly ColorRampStop[] {
-    return this.#stops;
+    return this.#stops.map(snapshotStop);
   }
 
   /** Currently selected stop identifier. */
@@ -275,11 +324,7 @@ export class ColorRampEditor extends UIWidget {
   #emitChange(): void {
     this.#syncAria();
     const payload: ColorRampChangeEvent = {
-      stops: this.#stops.map((s) => ({
-        id: s.id,
-        position: s.position,
-        color: cloneColor(s.color),
-      })),
+      stops: this.stops,
       selectedStopId: this.#selectedStopId,
       interpolation: this.#interpolation,
     };
@@ -296,7 +341,7 @@ export class ColorRampEditor extends UIWidget {
     for (let i = 0; i < this.#stops.length - 1; i++) {
       const a = this.#stops[i];
       const b = this.#stops[i + 1];
-      if (pos >= a.position && pos <= b.position) {
+      if (pos >= a.position && pos < b.position) {
         if (this.#interpolation === "step" || b.position === a.position) {
           return cloneColor(a.color);
         }
@@ -315,19 +360,21 @@ export class ColorRampEditor extends UIWidget {
     return cloneColor(last.color);
   }
 
-  /** Adds a new stop at `position`, sampling the current ramp if `color` is omitted. */
+  /** Adds a stop at `position`. Samples the ramp if no color is given. Rejects duplicate IDs. */
   addStop(position: number, color?: RgbaColor, id?: string): ColorRampStop {
     const pos = clampUnit(position);
+    const nextColor = color ? cloneColor(color) : this.sample(pos);
     const stop: ColorRampStop = {
-      id: id ?? `stop-${this.#nextId++}`,
+      id: this.#ids.add(id),
       position: pos,
-      color: color ? cloneColor(color) : this.sample(pos),
+      color: nextColor,
     };
     this.#stops.push(stop);
     this.#sortStops();
     this.#selectedStopId = stop.id;
+    const snapshot = snapshotStop(stop);
     this.#emitChange();
-    return stop;
+    return snapshot;
   }
 
   /** Removes a stop by identifier while retaining at least two stops. */
@@ -336,6 +383,7 @@ export class ColorRampEditor extends UIWidget {
     const idx = this.#stops.findIndex((s) => s.id === id);
     if (idx < 0) return false;
     this.#stops.splice(idx, 1);
+    this.#ids.remove(id);
     if (this.#selectedStopId === id) {
       this.#selectedStopId = this.#stops[Math.max(0, idx - 1)].id;
     }
@@ -372,6 +420,7 @@ export class ColorRampEditor extends UIWidget {
 
   /** Handles keyboard nudging, stop selection cycling, and deletion. */
   handleKeyDown(event: SceneKeyEvent): boolean {
+    if (!canHandleKey(this, event)) return false;
     const idx = this.#stops.findIndex((s) => s.id === this.#selectedStopId);
     const current = this.#stops[idx];
     const delta = event.modifiers.shift ? this.#fineStep : this.#step;
@@ -416,7 +465,7 @@ export class CurveSplineEditor extends UIWidget {
   readonly #step: number;
   readonly #fineStep: number;
   #selectedPointId: string | null = null;
-  #nextId = 1;
+  readonly #ids: EditorEntryIds;
   readonly #onChange?: (event: CurveSplineChangeEvent) => void;
 
   constructor(options: CurveSplineEditorOptions = {}) {
@@ -454,23 +503,35 @@ export class CurveSplineEditor extends UIWidget {
               mode: "linear" as const,
             },
           ];
+    this.#ids = new EditorEntryIds("pt", initial);
     for (const init of initial) {
       this.#points.push({
-        id: init.id ?? `pt-${this.#nextId++}`,
+        id: init.id ?? this.#ids.add(),
         x: clampRange(init.x, this.#minX, this.#maxX),
         y: clampRange(init.y, this.#minY, this.#maxY),
-        inTangent: init.inTangent ?? 0,
-        outTangent: init.outTangent ?? 0,
+        inTangent: requireFinite(
+          "CurveSplineEditor",
+          "inTangent",
+          init.inTangent ?? 0,
+        ),
+        outTangent: requireFinite(
+          "CurveSplineEditor",
+          "outTangent",
+          init.outTangent ?? 0,
+        ),
         mode: init.mode ?? "linear",
       });
     }
     this.#sortPoints();
     this.#selectedPointId = this.#points[0].id;
+    this.addSubscription(
+      this.on("keydown", (event) => this.handleKeyDown(event)),
+    );
   }
 
   /** Read-only sorted curve control points. */
   get points(): readonly CurveSplinePoint[] {
-    return this.#points;
+    return this.#points.map((point) => ({ ...point }));
   }
 
   /** Currently selected control point identifier. */
@@ -484,7 +545,7 @@ export class CurveSplineEditor extends UIWidget {
 
   #emitChange(): void {
     this.#onChange?.({
-      points: this.#points.map((p) => ({ ...p })),
+      points: this.points,
       selectedPointId: this.#selectedPointId,
     });
   }
@@ -498,7 +559,7 @@ export class CurveSplineEditor extends UIWidget {
     for (let i = 0; i < this.#points.length - 1; i++) {
       const a = this.#points[i];
       const b = this.#points[i + 1];
-      if (x >= a.x && x <= b.x) {
+      if (x >= a.x && x < b.x) {
         const dx = b.x - a.x;
         if (a.mode === "step" || dx <= 0) return a.y;
         const t = (x - a.x) / dx;
@@ -537,7 +598,7 @@ export class CurveSplineEditor extends UIWidget {
     return out;
   }
 
-  /** Inserts a new control point and selects it. */
+  /** Inserts and selects a new control point. Rejects duplicate IDs. */
   addPoint(
     x: number,
     y: number,
@@ -545,7 +606,7 @@ export class CurveSplineEditor extends UIWidget {
     id?: string,
   ): CurveSplinePoint {
     const point: CurveSplinePoint = {
-      id: id ?? `pt-${this.#nextId++}`,
+      id: this.#ids.add(id),
       x: clampRange(x, this.#minX, this.#maxX),
       y: clampRange(y, this.#minY, this.#maxY),
       inTangent: 0,
@@ -555,8 +616,9 @@ export class CurveSplineEditor extends UIWidget {
     this.#points.push(point);
     this.#sortPoints();
     this.#selectedPointId = point.id;
+    const snapshot = { ...point };
     this.#emitChange();
-    return point;
+    return snapshot;
   }
 
   /** Removes a control point while retaining at least two endpoints. */
@@ -565,6 +627,7 @@ export class CurveSplineEditor extends UIWidget {
     const idx = this.#points.findIndex((p) => p.id === id);
     if (idx < 0) return false;
     this.#points.splice(idx, 1);
+    this.#ids.remove(id);
     if (this.#selectedPointId === id) {
       this.#selectedPointId = this.#points[Math.max(0, idx - 1)].id;
     }
@@ -594,6 +657,9 @@ export class CurveSplineEditor extends UIWidget {
 
   /** Sets explicit incoming and outgoing Hermite tangent slopes for a point. */
   setPointTangents(id: string, inTangent: number, outTangent: number): boolean {
+    if (!Number.isFinite(inTangent) || !Number.isFinite(outTangent)) {
+      return false;
+    }
     const pt = this.#points.find((p) => p.id === id);
     if (!pt) return false;
     pt.inTangent = inTangent;
@@ -611,6 +677,7 @@ export class CurveSplineEditor extends UIWidget {
 
   /** Handles keyboard nudging, point cycling, domain snapping, and deletion. */
   handleKeyDown(event: SceneKeyEvent): boolean {
+    if (!canHandleKey(this, event)) return false;
     const idx = this.#points.findIndex((p) => p.id === this.#selectedPointId);
     const pt = this.#points[idx];
     const delta = event.modifiers.shift ? this.#fineStep : this.#step;
@@ -668,9 +735,20 @@ export class ResizableSplitView extends UIWidget {
 
   constructor(options: ResizableSplitViewOptions = {}) {
     const orientation = options.orientation ?? "horizontal";
-    const minRatio = clampUnit(options.minRatio ?? 0.1);
-    const maxRatio = clampRange(options.maxRatio ?? 0.9, minRatio, 1);
-    const ratio = clampRange(options.ratio ?? 0.5, minRatio, maxRatio);
+    const name = "ResizableSplitView";
+    const minRatio = clampUnit(
+      requireFinite(name, "minRatio", options.minRatio ?? 0.1),
+    );
+    const maxRatio = clampRange(
+      requireFinite(name, "maxRatio", options.maxRatio ?? 0.9),
+      minRatio,
+      1,
+    );
+    const ratio = clampRange(
+      requireFinite(name, "ratio", options.ratio ?? 0.5),
+      minRatio,
+      maxRatio,
+    );
     super({
       ...options,
       focusable: options.focusable ?? true,
@@ -684,10 +762,16 @@ export class ResizableSplitView extends UIWidget {
     this.#minRatio = minRatio;
     this.#maxRatio = maxRatio;
     this.#ratio = ratio;
-    this.#splitterSize = Math.max(0, options.splitterSize ?? 6);
-    this.#step = options.step ?? 0.05;
-    this.#fineStep = options.fineStep ?? 0.01;
+    this.#splitterSize = Math.max(
+      0,
+      requireFinite(name, "splitterSize", options.splitterSize ?? 6),
+    );
+    this.#step = requireFinite(name, "step", options.step ?? 0.05);
+    this.#fineStep = requireFinite(name, "fineStep", options.fineStep ?? 0.01);
     this.#onResize = options.onResize;
+    this.addSubscription(
+      this.on("keydown", (event) => this.handleKeyDown(event)),
+    );
   }
 
   /** Split axis orientation (`"horizontal"` or `"vertical"`). */
@@ -718,6 +802,7 @@ export class ResizableSplitView extends UIWidget {
 
   /** Sets the clamped split ratio and clears any collapsed state. */
   setRatio(ratio: number): void {
+    requireFinite("ResizableSplitView", "ratio", ratio);
     this.#ratio = clampRange(ratio, this.#minRatio, this.#maxRatio);
     this.#collapsed = "none";
     this.#emitResize();
@@ -725,10 +810,11 @@ export class ResizableSplitView extends UIWidget {
 
   /** Updates split ratio from a pointer drag coordinate along the primary axis. */
   dragSplitterTo(offset: number, totalSize: number): boolean {
+    if (!Number.isFinite(offset) || !Number.isFinite(totalSize)) return false;
     const available = totalSize - this.#splitterSize;
     if (available <= 0) return false;
     const centerOffset = offset - this.#splitterSize / 2;
-    this.setRatio(centerOffset / available);
+    this.setRatio(clampRange(centerOffset, 0, available) / available);
     return true;
   }
 
@@ -743,9 +829,12 @@ export class ResizableSplitView extends UIWidget {
     totalWidth: number,
     totalHeight: number,
   ): ResizableSplitViewLayoutRects {
+    requireNonNegative("ResizableSplitView", "totalWidth", totalWidth);
+    requireNonNegative("ResizableSplitView", "totalHeight", totalHeight);
     const horizontal = this.#orientation === "horizontal";
     const total = horizontal ? totalWidth : totalHeight;
-    const available = Math.max(0, total - this.#splitterSize);
+    const splitterSize = Math.min(total, this.#splitterSize);
+    const available = total - splitterSize;
     const primarySize =
       this.#collapsed === "primary"
         ? 0
@@ -760,11 +849,11 @@ export class ResizableSplitView extends UIWidget {
         splitter: {
           x: primarySize,
           y: 0,
-          width: this.#splitterSize,
+          width: splitterSize,
           height: totalHeight,
         },
         secondary: {
-          x: primarySize + this.#splitterSize,
+          x: primarySize + splitterSize,
           y: 0,
           width: secondarySize,
           height: totalHeight,
@@ -777,11 +866,11 @@ export class ResizableSplitView extends UIWidget {
         x: 0,
         y: primarySize,
         width: totalWidth,
-        height: this.#splitterSize,
+        height: splitterSize,
       },
       secondary: {
         x: 0,
-        y: primarySize + this.#splitterSize,
+        y: primarySize + splitterSize,
         width: totalWidth,
         height: secondarySize,
       },
@@ -790,6 +879,7 @@ export class ResizableSplitView extends UIWidget {
 
   /** Handles keyboard splitter adjustments (`Arrow*`, `Home`, `End`, `Enter`). */
   handleKeyDown(event: SceneKeyEvent): boolean {
+    if (!canHandleKey(this, event)) return false;
     const delta = event.modifiers.shift ? this.#fineStep : this.#step;
     const incKey =
       this.#orientation === "horizontal" ? "ArrowRight" : "ArrowDown";

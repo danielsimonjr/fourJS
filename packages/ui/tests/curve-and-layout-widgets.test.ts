@@ -1,16 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
+import { SceneKeyEvent, dispatchKeyEvent } from "@fourjs/input";
 import {
   ColorRampEditor,
   CurveSplineEditor,
   ResizableSplitView,
+  type UIWidget,
 } from "../src/index.js";
 
 function keyEvent(
+  target: UIWidget,
   key: string,
   extra: Partial<{ shiftKey: boolean; ctrlKey: boolean; altKey: boolean }> = {},
 ) {
-  let prevented = false;
-  return {
+  return new SceneKeyEvent({
+    type: "keydown",
+    target,
     key,
     code: key,
     repeat: false,
@@ -20,14 +24,154 @@ function keyEvent(
       alt: extra.altKey ?? false,
       meta: false,
     },
-    preventDefault() {
-      prevented = true;
-    },
-    get defaultPrevented() {
-      return prevented;
-    },
-  };
+  });
 }
+
+describe("curve and split view interaction", () => {
+  it("dispatches keyboard edits to each focused widget", () => {
+    const ramp = new ColorRampEditor();
+    const curve = new CurveSplineEditor();
+    const split = new ResizableSplitView();
+
+    for (const widget of [ramp, curve, split]) {
+      const event = keyEvent(widget, "ArrowRight");
+      dispatchKeyEvent(event, [widget]);
+      expect.soft(event.defaultPrevented).toBe(true);
+    }
+    expect(ramp.stops[0].position).toBeCloseTo(0.05);
+    expect(curve.points[0].x).toBeCloseTo(0.05);
+    expect(split.ratio).toBeCloseTo(0.55);
+  });
+
+  it("ignores disabled widgets and keys from another target", () => {
+    const other = new ColorRampEditor();
+    for (const widget of [
+      new ColorRampEditor(),
+      new CurveSplineEditor(),
+      new ResizableSplitView(),
+    ]) {
+      expect
+        .soft(widget.handleKeyDown(keyEvent(other, "ArrowRight")))
+        .toBe(false);
+      widget.disabled = true;
+      const blocked = keyEvent(widget, "ArrowRight");
+      expect.soft(widget.handleKeyDown(blocked)).toBe(false);
+      expect.soft(blocked.defaultPrevented).toBe(false);
+    }
+  });
+
+  it("uses unique IDs for default editor entries", () => {
+    const ramp = new ColorRampEditor();
+    const curve = new CurveSplineEditor();
+    const stop = ramp.addStop(0.5);
+    const point = curve.addPoint(0.5, 0.5);
+
+    expect(new Set(ramp.stops.map(({ id }) => id)).size).toBe(3);
+    expect(new Set(curve.points.map(({ id }) => id)).size).toBe(3);
+    expect(() => ramp.addStop(0.3, undefined, stop.id)).toThrow(RangeError);
+    expect(() => curve.addPoint(0.3, 0.3, "linear", point.id)).toThrow(
+      RangeError,
+    );
+  });
+
+  it("reserves explicit IDs before generating any and rejects duplicate inputs", () => {
+    const black = [0, 0, 0, 1] as const;
+    const white = [1, 1, 1, 1] as const;
+    const ramp = new ColorRampEditor({
+      stops: [
+        { position: 0, color: black },
+        { id: "stop-1", position: 1, color: white },
+      ],
+    });
+    const curve = new CurveSplineEditor({
+      points: [
+        { x: 0, y: 0 },
+        { id: "pt-1", x: 1, y: 1 },
+      ],
+    });
+
+    expect(new Set(ramp.stops.map(({ id }) => id)).size).toBe(2);
+    expect(new Set(curve.points.map(({ id }) => id)).size).toBe(2);
+    expect(
+      () =>
+        new ColorRampEditor({
+          stops: [
+            { id: "same", position: 0, color: black },
+            { id: "same", position: 1, color: white },
+          ],
+        }),
+    ).toThrow(RangeError);
+    expect(
+      () =>
+        new CurveSplineEditor({
+          points: [
+            { id: "same", x: 0, y: 0 },
+            { id: "same", x: 1, y: 1 },
+          ],
+        }),
+    ).toThrow(RangeError);
+  });
+
+  it("uses the new value at an interior step key", () => {
+    const ramp = new ColorRampEditor({ interpolation: "step" });
+    ramp.addStop(0.5, [1, 0, 0, 1], "middle");
+    const curve = new CurveSplineEditor({
+      points: [
+        { x: 0, y: 0, mode: "step" },
+        { x: 0.5, y: 0.75, mode: "step" },
+        { x: 1, y: 1 },
+      ],
+    });
+
+    expect.soft(ramp.sample(0.499)).toEqual([0, 0, 0, 1]);
+    expect.soft(ramp.sample(0.5)).toEqual([1, 0, 0, 1]);
+    expect.soft(curve.evaluate(0.499)).toBe(0);
+    expect(curve.evaluate(0.5)).toBe(0.75);
+  });
+
+  it("returns independent entries and color tuples", () => {
+    const ramp = new ColorRampEditor();
+    const curve = new CurveSplineEditor();
+    const stop = ramp.addStop(0.5, [1, 0, 0, 1], "middle");
+    const point = curve.addPoint(0.5, 0.5, "linear", "middle");
+
+    ramp.stops[0].position = 0.8;
+    stop.color[0] = 0;
+    curve.points[0].x = 0.8;
+    point.y = 0;
+
+    expect.soft(ramp.stops[0].position).toBe(0);
+    expect.soft(ramp.stops[1].color).toEqual([1, 0, 0, 1]);
+    expect.soft(curve.points[0].x).toBe(0);
+    expect(curve.points[1].y).toBe(0.5);
+  });
+
+  it("does not store non-finite tangents", () => {
+    const curve = new CurveSplineEditor();
+    const point = curve.addPoint(0.5, 0.5, "smooth", "middle");
+    expect.soft(curve.setPointTangents(point.id, 0, NaN)).toBe(false);
+    expect.soft(curve.evaluate(0.75)).toBeCloseTo(0.75);
+    expect(
+      () =>
+        new CurveSplineEditor({
+          points: [
+            { x: 0, y: 0, outTangent: Infinity },
+            { x: 1, y: 1 },
+          ],
+        }),
+    ).toThrow(RangeError);
+  });
+
+  it("keeps the splitter inside small containers and refuses invalid drags", () => {
+    const view = new ResizableSplitView({ splitterSize: 6 });
+    const rects = view.computePaneRects(4, 100);
+    expect.soft(rects.splitter.width).toBe(4);
+    expect.soft(rects.secondary.x).toBe(4);
+    expect.soft(view.dragSplitterTo(NaN, 40)).toBe(false);
+    expect.soft(view.dragSplitterTo(10, Infinity)).toBe(false);
+    expect(view.ratio).toBe(0.5);
+  });
+});
 
 describe("ColorRampEditor", () => {
   it("samples linear, smooth, and step gradients and manages stops", () => {
@@ -69,18 +213,18 @@ describe("ColorRampEditor", () => {
 
     // Keyboard nudging, fine step, cycle, Home/End, Delete
     ramp.selectStop(mid.id);
-    ramp.handleKeyDown(keyEvent("ArrowRight") as never);
+    ramp.handleKeyDown(keyEvent(ramp, "ArrowRight"));
     expect(ramp.stops.find((s) => s.id === mid.id)?.position).toBeCloseTo(0.3);
-    ramp.handleKeyDown(keyEvent("ArrowLeft", { shiftKey: true }) as never);
+    ramp.handleKeyDown(keyEvent(ramp, "ArrowLeft", { shiftKey: true }));
     expect(ramp.stops.find((s) => s.id === mid.id)?.position).toBeCloseTo(0.29);
-    ramp.handleKeyDown(keyEvent("Home") as never);
+    ramp.handleKeyDown(keyEvent(ramp, "Home"));
     expect(ramp.stops.find((s) => s.id === mid.id)?.position).toBe(0);
-    ramp.handleKeyDown(keyEvent("End") as never);
+    ramp.handleKeyDown(keyEvent(ramp, "End"));
     expect(ramp.stops.find((s) => s.id === mid.id)?.position).toBe(1);
-    ramp.handleKeyDown(keyEvent("PageUp") as never);
-    ramp.handleKeyDown(keyEvent("PageDown") as never);
+    ramp.handleKeyDown(keyEvent(ramp, "PageUp"));
+    ramp.handleKeyDown(keyEvent(ramp, "PageDown"));
     ramp.selectStop(mid.id);
-    ramp.handleKeyDown(keyEvent("Delete") as never);
+    ramp.handleKeyDown(keyEvent(ramp, "Delete"));
     expect(ramp.stops).toHaveLength(2);
 
     // Cannot delete below 2 stops
@@ -90,7 +234,7 @@ describe("ColorRampEditor", () => {
     expect(ramp.moveStop("missing", 0.5)).toBe(false);
     expect(ramp.setStopColor("missing", [1, 1, 1, 1])).toBe(false);
     expect(ramp.selectStop("missing")).toBe(false);
-    expect(ramp.handleKeyDown(keyEvent("KeyX") as never)).toBe(false);
+    expect(ramp.handleKeyDown(keyEvent(ramp, "KeyX"))).toBe(false);
     expect(changes.length).toBeGreaterThan(0);
 
     // Default constructor creates a black-to-white ramp
@@ -140,16 +284,16 @@ describe("CurveSplineEditor", () => {
 
     // Keyboard editing
     curve.selectPoint(mid.id);
-    curve.handleKeyDown(keyEvent("ArrowRight") as never);
-    curve.handleKeyDown(keyEvent("ArrowLeft", { shiftKey: true }) as never);
-    curve.handleKeyDown(keyEvent("ArrowUp") as never);
-    curve.handleKeyDown(keyEvent("ArrowDown", { shiftKey: true }) as never);
-    curve.handleKeyDown(keyEvent("Home") as never);
-    curve.handleKeyDown(keyEvent("End") as never);
-    curve.handleKeyDown(keyEvent("PageUp") as never);
-    curve.handleKeyDown(keyEvent("PageDown") as never);
+    curve.handleKeyDown(keyEvent(curve, "ArrowRight"));
+    curve.handleKeyDown(keyEvent(curve, "ArrowLeft", { shiftKey: true }));
+    curve.handleKeyDown(keyEvent(curve, "ArrowUp"));
+    curve.handleKeyDown(keyEvent(curve, "ArrowDown", { shiftKey: true }));
+    curve.handleKeyDown(keyEvent(curve, "Home"));
+    curve.handleKeyDown(keyEvent(curve, "End"));
+    curve.handleKeyDown(keyEvent(curve, "PageUp"));
+    curve.handleKeyDown(keyEvent(curve, "PageDown"));
     curve.selectPoint(mid.id);
-    curve.handleKeyDown(keyEvent("Backspace") as never);
+    curve.handleKeyDown(keyEvent(curve, "Backspace"));
     expect(curve.points).toHaveLength(2);
 
     // Guards
@@ -159,7 +303,7 @@ describe("CurveSplineEditor", () => {
     expect(curve.setPointMode("missing", "linear")).toBe(false);
     expect(curve.setPointTangents("missing", 0, 0)).toBe(false);
     expect(curve.selectPoint("missing")).toBe(false);
-    expect(curve.handleKeyDown(keyEvent("KeyZ") as never)).toBe(false);
+    expect(curve.handleKeyDown(keyEvent(curve, "KeyZ"))).toBe(false);
     expect(onChange).toHaveBeenCalled();
 
     // Default constructor creates a linear 0..1 curve
@@ -211,19 +355,19 @@ describe("ResizableSplitView", () => {
 
     // Keyboard adjustments on horizontal splitter
     split.setRatio(0.5);
-    split.handleKeyDown(keyEvent("ArrowRight") as never);
+    split.handleKeyDown(keyEvent(split, "ArrowRight"));
     expect(split.ratio).toBeCloseTo(0.55);
-    split.handleKeyDown(keyEvent("ArrowLeft", { shiftKey: true }) as never);
+    split.handleKeyDown(keyEvent(split, "ArrowLeft", { shiftKey: true }));
     expect(split.ratio).toBeCloseTo(0.54);
-    split.handleKeyDown(keyEvent("Home") as never);
+    split.handleKeyDown(keyEvent(split, "Home"));
     expect(split.ratio).toBeCloseTo(0.2);
-    split.handleKeyDown(keyEvent("End") as never);
+    split.handleKeyDown(keyEvent(split, "End"));
     expect(split.ratio).toBeCloseTo(0.8);
-    split.handleKeyDown(keyEvent("Enter") as never);
+    split.handleKeyDown(keyEvent(split, "Enter"));
     expect(split.collapsed).toBe("primary");
-    split.handleKeyDown(keyEvent("Enter") as never);
+    split.handleKeyDown(keyEvent(split, "Enter"));
     expect(split.collapsed).toBe("none");
-    expect(split.handleKeyDown(keyEvent("KeyA") as never)).toBe(false);
+    expect(split.handleKeyDown(keyEvent(split, "KeyA"))).toBe(false);
 
     // Vertical split
     const vSplit = new ResizableSplitView({
@@ -235,9 +379,9 @@ describe("ResizableSplitView", () => {
     expect(vRects.primary).toEqual({ x: 0, y: 0, width: 800, height: 200 });
     expect(vRects.splitter).toEqual({ x: 0, y: 200, width: 800, height: 6 });
     expect(vRects.secondary).toEqual({ x: 0, y: 206, width: 800, height: 300 });
-    vSplit.handleKeyDown(keyEvent("ArrowDown") as never);
+    vSplit.handleKeyDown(keyEvent(vSplit, "ArrowDown"));
     expect(vSplit.ratio).toBeCloseTo(0.45);
-    vSplit.handleKeyDown(keyEvent("ArrowUp", { shiftKey: true }) as never);
+    vSplit.handleKeyDown(keyEvent(vSplit, "ArrowUp", { shiftKey: true }));
     expect(vSplit.ratio).toBeCloseTo(0.44);
 
     // Edge cases
