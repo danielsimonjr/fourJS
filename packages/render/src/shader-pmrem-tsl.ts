@@ -169,53 +169,7 @@ class CubeSampler {
     z: number,
     out: Float64Array,
   ): void {
-    const last = this.levels.length - 1;
-    const low = Math.min(last, Math.max(0, Math.floor(lod)));
-    const blend = Math.min(1, Math.max(0, lod - low));
-    const a = this.levels[low];
-    this.#read(a, x, y, z, 0, out);
-    if (blend === 0 || low === last) return;
-    const b = this.levels[low + 1];
-    const second = this.#second;
-    this.#read(b, x, y, z, 0, second);
-    out[0] = out[0] * (1 - blend) + second[0] * blend;
-    out[1] = out[1] * (1 - blend) + second[1] * blend;
-    out[2] = out[2] * (1 - blend) + second[2] * blend;
-    out[3] = out[3] * (1 - blend) + second[3] * blend;
-  }
-
-  /** Accumulates `weight × sample(level)` into `out`. */
-  accumulate(
-    lod: number,
-    x: number,
-    y: number,
-    z: number,
-    weight: number,
-    out: Float64Array,
-    scratch: Float64Array,
-  ): void {
-    this.sample(lod, x, y, z, scratch);
-    out[0] = out[0] + scratch[0] * weight;
-    out[1] = out[1] + scratch[1] * weight;
-    out[2] = out[2] + scratch[2] * weight;
-    out[3] = out[3] + scratch[3] * weight;
-  }
-
-  /** The single level-0 fetch a mirrored (roughness 0) texel needs. */
-  sampleBase(x: number, y: number, z: number, out: Float64Array): void {
-    this.#read(this.levels[0], x, y, z, 0, out);
-  }
-
-  /** Reads the four bilinear corners of a padded `level` for a direction. */
-  #read(
-    level: FaceLevel,
-    x: number,
-    y: number,
-    z: number,
-    _channelOffset: number,
-    out: Float64Array,
-  ): void {
-    const edge = level.edge;
+    // Both mip levels use the same face and projected coordinates.
     const ax = Math.abs(x),
       ay = Math.abs(y),
       az = Math.abs(z);
@@ -254,6 +208,52 @@ class CubeSampler {
         t = -y / major;
       }
     }
+    const last = this.levels.length - 1;
+    const low = Math.min(last, Math.max(0, Math.floor(lod)));
+    const blend = Math.min(1, Math.max(0, lod - low));
+    const a = this.levels[low];
+    this.#read(a, face, s, t, out);
+    if (blend === 0 || low === last) return;
+    const b = this.levels[low + 1];
+    const second = this.#second;
+    this.#read(b, face, s, t, second);
+    out[0] = out[0] * (1 - blend) + second[0] * blend;
+    out[1] = out[1] * (1 - blend) + second[1] * blend;
+    out[2] = out[2] * (1 - blend) + second[2] * blend;
+    out[3] = out[3] * (1 - blend) + second[3] * blend;
+  }
+
+  /** Accumulates `weight × sample(level)` into `out`. */
+  accumulate(
+    lod: number,
+    x: number,
+    y: number,
+    z: number,
+    weight: number,
+    out: Float64Array,
+    scratch: Float64Array,
+  ): void {
+    this.sample(lod, x, y, z, scratch);
+    out[0] = out[0] + scratch[0] * weight;
+    out[1] = out[1] + scratch[1] * weight;
+    out[2] = out[2] + scratch[2] * weight;
+    out[3] = out[3] + scratch[3] * weight;
+  }
+
+  /** The single level-0 fetch a mirrored (roughness 0) texel needs. */
+  sampleBase(x: number, y: number, z: number, out: Float64Array): void {
+    this.sample(0, x, y, z, out);
+  }
+
+  /** Reads the four bilinear corners of a padded `level` for a direction. */
+  #read(
+    level: FaceLevel,
+    face: number,
+    s: number,
+    t: number,
+    out: Float64Array,
+  ): void {
+    const edge = level.edge;
     const px = ((s + 1) * edge) / 2 - 0.5,
       py = ((t + 1) * edge) / 2 - 0.5;
     const x0 = Math.floor(px),
@@ -772,8 +772,8 @@ export function createPmremCube(
           data[index + 2] = filtered[2];
           data[index + 3] = 1;
         }
-    const stored = quantizeLevel(data);
-    levels.push(encodeLevel(stored));
+    // These levels are only published. Encoding already rounds to half precision.
+    levels.push(encodeLevel(data));
   }
   return { size, maxLod, levels };
 }

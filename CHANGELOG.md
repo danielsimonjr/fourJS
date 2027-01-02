@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — Processing performance
+
+- Reduce repeated work when loading models, filling paths and filtering environment maps.
+
 ### 2027-01-01 — Complete math reference pages
 
 - Restore the full text of 39 math pages in the API reference, such as `Matrix4`, `Quaternion` and `Vector3`. They hold 529 verified examples.
