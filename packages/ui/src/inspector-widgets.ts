@@ -15,6 +15,7 @@ import {
   type ColorRGB,
 } from "@fourjs/math";
 
+import { isActivationKey } from "./button.js";
 import { requireFinite, requireNonNegative, resolveValue } from "./numbers.js";
 import {
   UIWidget,
@@ -57,7 +58,11 @@ export class NumberInput extends UIWidget {
   #scrub = { target: 0, value: Number.NaN };
 
   constructor(options: NumberInputOptions = {}) {
-    super({ focusable: true, role: "spinbutton", ...options });
+    super({
+      focusable: true,
+      role: options.accessibility?.role ?? "spinbutton",
+      ...options,
+    });
     const min = options.min ?? Number.NEGATIVE_INFINITY;
     const max = options.max ?? Number.POSITIVE_INFINITY;
     if (
@@ -115,7 +120,11 @@ export class NumberInput extends UIWidget {
   }
 
   #resolve(next: number, step: number): void {
-    const resolved = resolveValue(next, this.min, this.max, step);
+    this.#scrub.value = Number.NaN;
+    this.#commit(resolveValue(next, this.min, this.max, step));
+  }
+
+  #commit(resolved: number): void {
     if (resolved === this.#value) return;
     const previous = this.#value;
     this.#value = resolved;
@@ -155,9 +164,13 @@ export class NumberInput extends UIWidget {
     const scrub = this.#scrub;
     const start = scrub.value === this.#value ? scrub.target : this.#value;
     const target = start + deltaPixels * unitStep * this.scrubSensitivity;
-    scrub.target = Math.min(this.max, Math.max(this.min, target));
-    this.value = scrub.target;
-    scrub.value = this.#value;
+    scrub.target = requireFinite(
+      "NumberInput",
+      "value",
+      Math.min(this.max, Math.max(this.min, target)),
+    );
+    scrub.value = resolveValue(scrub.target, this.min, this.max, this.step);
+    this.#commit(scrub.value);
   }
 
   /** Parses committed user text (ignoring a trailing unit suffix) and updates value. */
@@ -261,7 +274,11 @@ export class ColorPicker extends UIWidget {
   readonly #onColorChange?: ColorPickerOptions["onColorChange"];
 
   constructor(options: ColorPickerOptions = {}) {
-    super({ focusable: true, role: "slider", ...options });
+    super({
+      focusable: true,
+      role: options.accessibility?.role ?? "slider",
+      ...options,
+    });
     this.#onColorChange = options.onColorChange;
     const alpha = requireFinite("ColorPicker", "alpha", options.alpha ?? 1);
     this.#alpha = clamp01(alpha);
@@ -399,19 +416,7 @@ export class ColorPicker extends UIWidget {
   setHex(hex: string | number): void {
     const prevHex = this.packedHex;
     const previous = this.colorState;
-    const [r, g, b] = this.#rgb;
-    this.#applyHex(hex);
-    const { hue, saturation, value } = this;
-    if (
-      hue !== previous.hue ||
-      saturation !== previous.saturation ||
-      value !== previous.value ||
-      r !== this.#rgb[0] ||
-      g !== this.#rgb[1] ||
-      b !== this.#rgb[2]
-    ) {
-      this.#commitChange(prevHex, previous);
-    }
+    if (this.#applyHex(hex)) this.#commitChange(prevHex, previous);
   }
 
   /**
@@ -419,6 +424,7 @@ export class ColorPicker extends UIWidget {
    * polar hue/saturation wheel inscribed in this widget's measured box.
    */
   setFromWheelPoint(x: number, y: number): void {
+    if (this.disabled || !this.enabled || this.disposed) return;
     const radius = Math.min(this.measuredWidth, this.measuredHeight) / 2;
     if (radius <= 0) return;
     const dx = x - this.measuredWidth / 2;
@@ -434,13 +440,15 @@ export class ColorPicker extends UIWidget {
    * saturation (horizontal) × value (vertical, top=1) square.
    */
   setFromSquarePoint(x: number, y: number): void {
+    if (this.disabled || !this.enabled || this.disposed) return;
     if (this.measuredWidth <= 0 || this.measuredHeight <= 0) return;
     const sat = clamp01(x / this.measuredWidth);
     const val = clamp01(1 + y / this.measuredHeight);
     this.setHsv(this.hue, sat, val);
   }
 
-  #applyHex(hex: string | number): void {
+  #applyHex(hex: string | number): boolean {
+    const [r, g, b] = this.#rgb;
     if (typeof hex === "number") {
       if (!Number.isInteger(hex) || hex < 0 || hex > 0xffffff) {
         throw new RangeError(
@@ -454,26 +462,32 @@ export class ColorPicker extends UIWidget {
       this.#rgb[1] = parsed[1];
       this.#rgb[2] = parsed[2];
     }
+    if (r === this.#rgb[0] && g === this.#rgb[1] && b === this.#rgb[2])
+      return false;
     rgbToHSV(this.#rgb, this.#hsv);
+    return true;
   }
 
   #commitChange(previousHex: number, previous: ColorPickerState): void {
     const current = this.packedHex;
     const currentState = this.colorState;
-    this.notifyContentChange();
-    if (current !== previousHex && this.listenerCount("uivaluechange") > 0) {
-      this.emit("uivaluechange", {
-        widget: this,
-        previous: previousHex,
-        current,
-      });
-    }
-    this.#onColorChange?.(currentState, previous);
+    this.publishChangeInOrder(() => {
+      this.notifyContentChange();
+      if (current !== previousHex && this.listenerCount("uivaluechange") > 0) {
+        this.emit("uivaluechange", {
+          widget: this,
+          previous: previousHex,
+          current,
+        });
+      }
+      this.#onColorChange?.(currentState, previous);
+    });
   }
 
   #handleKey(event: SceneKeyEvent): void {
     if (event.target !== this || this.disabled || !this.enabled) return;
-    const { shift } = event.modifiers;
+    const { ctrl, meta, shift } = event.modifiers;
+    if (ctrl || meta) return;
     const key = event.key;
     if (key === "ArrowRight") {
       if (shift) this.setHsv(this.hue, this.saturation + 0.05, this.value);
@@ -535,7 +549,11 @@ export class TreeView<T = unknown> extends UIWidget {
   readonly #onActivate?: (item: TreeNodeItem<T>) => void;
 
   constructor(options: TreeViewOptions<T>) {
-    super({ focusable: true, role: "tree", ...options });
+    super({
+      focusable: true,
+      role: options.accessibility?.role ?? "tree",
+      ...options,
+    });
     this.#onSelect = options.onSelect;
     this.#onActivate = options.onActivate;
     this.setItems(options.items);
@@ -707,15 +725,20 @@ export class TreeView<T = unknown> extends UIWidget {
 
   /** Activates an enabled node item by ID. */
   activate(id: string): void {
+    this.#activate(id, "programmatic");
+  }
+
+  #activate(id: string, source: "keyboard" | "programmatic"): void {
     if (this.disabled || !this.enabled || this.disposed) return;
     const item = this.#byId.get(id);
     if (!item || item.disabled) return;
     this.select(id);
+    if (this.disabled || !this.enabled || this.disposed) return;
     this.#onActivate?.(item);
     if (this.listenerCount("uiactivate") > 0) {
       this.emit("uiactivate", {
         widget: this,
-        source: "keyboard",
+        source,
         pointerEvent: null,
       });
     }
@@ -761,6 +784,18 @@ export class TreeView<T = unknown> extends UIWidget {
 
     visit(this.#items, 0, null);
     this.#visibleRows = rows;
+
+    let selection = this.#selectedId;
+    while (
+      selection !== null &&
+      !rows.some(({ item }) => item.id === selection && !item.disabled)
+    ) {
+      selection = this.#parentById.get(selection) ?? null;
+    }
+    if (selection !== this.#selectedId) {
+      this.#selectedId = selection;
+      this.#onSelect?.(selection === null ? null : this.#byId.get(selection)!);
+    }
   }
 
   #findSelectable(start: number, step: 1 | -1): TreeVisibleRow<T> | null {
@@ -773,6 +808,7 @@ export class TreeView<T = unknown> extends UIWidget {
 
   #handleKey(event: SceneKeyEvent): void {
     if (event.target !== this || this.disabled || !this.enabled) return;
+    if (event.modifiers.ctrl || event.modifiers.meta) return;
     const key = event.key;
     const currentIndex = this.#visibleRows.findIndex(
       (r) => r.item.id === this.#selectedId,
@@ -808,8 +844,8 @@ export class TreeView<T = unknown> extends UIWidget {
       } else if (current.parentId !== null) {
         this.select(current.parentId);
       }
-    } else if ((key === "Enter" || key === " ") && current) {
-      this.activate(current.item.id);
+    } else if (isActivationKey(event) && current) {
+      this.#activate(current.item.id, "keyboard");
     } else {
       return;
     }

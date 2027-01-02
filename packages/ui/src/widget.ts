@@ -864,6 +864,7 @@ export abstract class UIWidget extends Node implements Disposable {
 
   #accessibility: WidgetAccessibility | null = null;
   #accessibilityVersion = 0;
+  #pendingChanges: (() => void)[] | null = null;
 
   /** Intrinsic measurement scratch — per widget, so a bottom-up pass cannot alias. */
   readonly #intrinsic: Vector2 = new Vector2();
@@ -1019,10 +1020,12 @@ export abstract class UIWidget extends Node implements Disposable {
       this.#accessibility = options.accessibility;
     }
     // Applied after the record so a lone `label` / `role` constructs one, and
-    // a pair next to `accessibility` writes those two fields into it (the
-    // rest of the record is left alone). No notify: nothing is mirrored yet.
-    if (options.label !== undefined) this.#writeLabel(options.label);
-    if (options.role !== undefined) this.#writeRole(options.role);
+    // a pair next to `accessibility` overrides those fields on a copy.
+    // No notify: nothing is mirrored yet.
+    if (options.label !== undefined)
+      this.#writeAccessibilityField("label", options.label);
+    if (options.role !== undefined)
+      this.#writeAccessibilityField("role", options.role);
     // There is deliberately no `skin` option: assigning a skin calls
     // `onAttach`/`onLayout`/`onStateChange` immediately, and a base constructor
     // runs *before* a subclass's field initializers — so a skin passed here
@@ -1274,9 +1277,8 @@ export abstract class UIWidget extends Node implements Disposable {
   }
 
   /**
-   * Accessible name (§75). Writes `accessibility.label`, creating the record
-   * when there is not one yet. Empty-string is stored as authored; `undefined`
-   * removes the field.
+   * Accessible name (§75). Copies the record and updates `accessibility.label`.
+   * An empty string is stored as authored. `undefined` removes the field.
    */
   get label(): string | undefined {
     return this.#accessibility?.label;
@@ -1284,13 +1286,13 @@ export abstract class UIWidget extends Node implements Disposable {
 
   set label(value: string | undefined) {
     if (value === this.label) return;
-    this.#writeLabel(value);
+    this.#writeAccessibilityField("label", value);
     this.notifyAccessibility();
   }
 
   /**
-   * Semantic role (§75). Writes `accessibility.role` with the same create-or-
-   * mutate rule as {@link UIWidget.label}.
+   * Semantic role (§75). Copies the record and updates `accessibility.role`
+   * with the same rules as {@link UIWidget.label}.
    */
   get role(): string | undefined {
     return this.#accessibility?.role;
@@ -1298,7 +1300,7 @@ export abstract class UIWidget extends Node implements Disposable {
 
   set role(value: string | undefined) {
     if (value === this.role) return;
-    this.#writeRole(value);
+    this.#writeAccessibilityField("role", value);
     this.notifyAccessibility();
   }
 
@@ -1827,6 +1829,21 @@ export abstract class UIWidget extends Node implements Disposable {
     this.notifyAccessibility();
   }
 
+  /** Publishes nested value changes after the current change's listeners. */
+  protected publishChangeInOrder(publish: () => void): void {
+    if (this.#pendingChanges !== null) {
+      this.#pendingChanges.push(publish);
+      return;
+    }
+    const pending = [publish];
+    this.#pendingChanges = pending;
+    try {
+      for (const change of pending) change();
+    } finally {
+      this.#pendingChanges = null;
+    }
+  }
+
   /**
    * Bumps {@link UIWidget.accessibilityVersion} and notifies every installed
    * DOM mirror. `protected` so a subclass that owns a field the base does not
@@ -1842,32 +1859,14 @@ export abstract class UIWidget extends Node implements Disposable {
     }
   }
 
-  #writeLabel(value: string | undefined): void {
-    if (value === undefined) {
-      if (this.#accessibility !== null) {
-        delete this.#accessibility.label;
-      }
-      return;
-    }
-    if (this.#accessibility === null) {
-      this.#accessibility = { label: value };
-      return;
-    }
-    this.#accessibility.label = value;
-  }
-
-  #writeRole(value: string | undefined): void {
-    if (value === undefined) {
-      if (this.#accessibility !== null) {
-        delete this.#accessibility.role;
-      }
-      return;
-    }
-    if (this.#accessibility === null) {
-      this.#accessibility = { role: value };
-      return;
-    }
-    this.#accessibility.role = value;
+  #writeAccessibilityField(
+    field: "label" | "role",
+    value: string | undefined,
+  ): void {
+    const next = { ...this.#accessibility };
+    if (value === undefined) delete next[field];
+    else next[field] = value;
+    this.#accessibility = next;
   }
 
   /** Drops the focus-owner record, whatever scope it was taken in. */

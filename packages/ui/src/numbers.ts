@@ -100,7 +100,8 @@ export function resolveValue(
   if (snapped <= max) return snapped;
   const overshoot = snapped - max;
   const roundingError =
-    Number.EPSILON * Math.max(Math.abs(max), Math.abs(snapped));
+    Number.EPSILON *
+    Math.max(Math.abs(anchor), Math.abs(max), Math.abs(snapped));
   if (overshoot <= roundingError && overshoot < step / 2) return max;
 
   const previousStep = snapped - step;
@@ -119,4 +120,16 @@ export function resolveValue(
 export function fractionOf(value: number, min: number, max: number): number {
   const span = max - min;
   return span > 0 ? (value - min) / span : 0;
+}
+
+/** Adds a decimal step at the precision of its operands. */
+export function addDecimalStep(value: number, step: number): number {
+  let places = 0;
+  for (const operand of [value, step]) {
+    const [coefficient, exponent = "0"] = String(operand).split("e");
+    const fraction = coefficient.split(".")[1];
+    places = Math.max(places, (fraction?.length ?? 0) - Number(exponent));
+  }
+  const next = value + step;
+  return places <= 100 ? Number(next.toFixed(places)) : next;
 }

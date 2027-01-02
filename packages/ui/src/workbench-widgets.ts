@@ -7,8 +7,10 @@
 
 import type { SceneKeyEvent } from "@fourjs/input";
 import { isActivationKey } from "./button.js";
+import { addDecimalStep } from "./numbers.js";
 import {
   UIWidget,
+  focusedWidget,
   type UIWidgetOptions,
   type WidgetActivationSource,
 } from "./widget.js";
@@ -135,15 +137,17 @@ export class DockTabs extends UIWidget {
     }
     const previousIndex = this.#tabs.findIndex((t) => t.id === this.#activeId);
     this.#activeId = id;
-    this.notifyContentChange();
-    this.#onChange?.(id);
-    if (this.listenerCount("uivaluechange") > 0) {
-      this.emit("uivaluechange", {
-        widget: this,
-        previous: previousIndex,
-        current: nextIndex,
-      });
-    }
+    this.publishChangeInOrder(() => {
+      this.notifyContentChange();
+      this.#onChange?.(id);
+      if (this.listenerCount("uivaluechange") > 0) {
+        this.emit("uivaluechange", {
+          widget: this,
+          previous: previousIndex,
+          current: nextIndex,
+        });
+      }
+    });
     return true;
   }
 
@@ -183,7 +187,9 @@ export class DockTabs extends UIWidget {
       this.#activeId = next ? next.id : null;
       this.#onChange?.(this.#activeId);
       if (this.listenerCount("uivaluechange") > 0) {
-        const nextIndex = next ? this.#tabs.indexOf(next) : -1;
+        const nextIndex = this.#tabs.findIndex(
+          (item) => item.id === this.#activeId,
+        );
         this.emit("uivaluechange", {
           widget: this,
           previous: index,
@@ -328,6 +334,7 @@ export class ContextMenu extends UIWidget {
   readonly #onSelect?: (event: ContextMenuSelectEvent) => void;
   readonly #submenuStack: WorkbenchContextMenuItem[] = [];
   #open = false;
+  #previousFocus: UIWidget | null = null;
   #anchorX = 0;
   #anchorY = 0;
   #highlightedId: string | null = null;
@@ -377,8 +384,12 @@ export class ContextMenu extends UIWidget {
     return this.#submenuStack.length;
   }
 
-  /** Items in the currently active menu or submenu level. */
+  /** Snapshot of items in the currently active menu or submenu level. */
   get visibleItems(): readonly WorkbenchContextMenuItem[] {
+    return cloneMenuItems(this.#visibleItems());
+  }
+
+  #visibleItems(): readonly WorkbenchContextMenuItem[] {
     if (this.#submenuStack.length === 0) return this.#rootItems;
     const top = this.#submenuStack[this.#submenuStack.length - 1];
     return top.children ?? [];
@@ -391,13 +402,16 @@ export class ContextMenu extends UIWidget {
 
   /** Opens the menu at `(x, y)`, clamping against optional viewport bounds. */
   openAt(x: number, y: number, bounds?: ContextMenuBounds): void {
-    const w = this.width ?? 0;
-    const h = this.height ?? 0;
+    if (this.disabled || !this.enabled || this.disposed) return;
+    if (!this.#open) this.#previousFocus = focusedWidget(this);
+    if (bounds) this.measure();
+    const w = this.measuredWidth;
+    const h = this.measuredHeight;
     this.#anchorX = bounds ? Math.max(0, Math.min(x, bounds.width - w)) : x;
     this.#anchorY = bounds ? Math.max(0, Math.min(y, bounds.height - h)) : y;
     this.#submenuStack.length = 0;
     this.#open = true;
-    const first = this.visibleItems.find(isNavigableItem);
+    const first = this.#visibleItems().find(isNavigableItem);
     this.#highlightedId = first ? first.id : null;
     this.visible = true;
     this.focus();
@@ -410,8 +424,18 @@ export class ContextMenu extends UIWidget {
     this.#open = false;
     this.#submenuStack.length = 0;
     this.#highlightedId = null;
+    const heldFocus = this.focused;
+    const previous = this.#previousFocus;
+    this.#previousFocus = null;
     this.visible = false;
     this.blur();
+    if (heldFocus && previous && focusedWidget(this) === null) {
+      let menuRoot: UIWidget["parent"] = this;
+      while (menuRoot.parent !== null) menuRoot = menuRoot.parent;
+      let previousRoot: UIWidget["parent"] = previous;
+      while (previousRoot.parent !== null) previousRoot = previousRoot.parent;
+      if (previousRoot === menuRoot && previous.visible) previous.focus();
+    }
     this.notifyContentChange();
     return true;
   }
@@ -419,12 +443,12 @@ export class ContextMenu extends UIWidget {
   /** Opens a submenu item by identifier if it exists and has child items. */
   openSubmenu(id: string): boolean {
     if (!this.#canInteract()) return false;
-    const item = this.visibleItems.find((entry) => entry.id === id);
+    const item = this.#visibleItems().find((entry) => entry.id === id);
     if (!item || item.type !== "submenu" || item.disabled || !item.children) {
       return false;
     }
     this.#submenuStack.push(item);
-    const first = this.visibleItems.find(isNavigableItem);
+    const first = this.#visibleItems().find(isNavigableItem);
     this.#highlightedId = first ? first.id : null;
     this.notifyContentChange();
     return true;
@@ -446,7 +470,7 @@ export class ContextMenu extends UIWidget {
 
   #activate(id: string, source: WidgetActivationSource): boolean {
     if (!this.#canInteract()) return false;
-    const items = this.visibleItems;
+    const items = this.#visibleItems();
     const item = items.find((entry) => entry.id === id);
     if (!item || !isNavigableItem(item)) return false;
     if (item.type === "submenu") {
@@ -461,6 +485,8 @@ export class ContextMenu extends UIWidget {
         }
       }
     }
+    if (item.type === "action") this.close();
+    else this.notifyContentChange();
     this.#onSelect?.({ id: item.id, item });
     if (this.listenerCount("uiactivate") > 0) {
       this.emit("uiactivate", {
@@ -468,11 +494,6 @@ export class ContextMenu extends UIWidget {
         source,
         pointerEvent: null,
       });
-    }
-    if (item.type === "action") {
-      this.close();
-    } else {
-      this.notifyContentChange();
     }
     return true;
   }
@@ -492,7 +513,13 @@ export class ContextMenu extends UIWidget {
   }
 
   #canInteract(): boolean {
-    return this.#open && this.visible && this.enabled && !this.disabled;
+    return (
+      this.#open &&
+      this.visible &&
+      this.enabled &&
+      !this.disabled &&
+      !this.disposed
+    );
   }
 
   #handleKey(event: SceneKeyEvent): void {
@@ -509,7 +536,7 @@ export class ContextMenu extends UIWidget {
       event.preventDefault();
       return;
     }
-    const navigable = this.visibleItems.filter(isNavigableItem);
+    const navigable = this.#visibleItems().filter(isNavigableItem);
     if (navigable.length === 0) return;
     const currentIndex = navigable.findIndex(
       (i) => i.id === this.#highlightedId,
@@ -734,19 +761,21 @@ export class PropertyGrid extends UIWidget {
     if (resolved === undefined || resolved === desc.value) return false;
     const previous = desc.value;
     entry.descriptor = { ...desc, value: resolved };
-    this.notifyContentChange();
-    this.#onChange?.({ key, previous, current: resolved });
-    if (
-      typeof previous === "number" &&
-      typeof resolved === "number" &&
-      this.listenerCount("uivaluechange") > 0
-    ) {
-      this.emit("uivaluechange", {
-        widget: this,
-        previous,
-        current: resolved,
-      });
-    }
+    this.publishChangeInOrder(() => {
+      this.notifyContentChange();
+      this.#onChange?.({ key, previous, current: resolved });
+      if (
+        typeof previous === "number" &&
+        typeof resolved === "number" &&
+        this.listenerCount("uivaluechange") > 0
+      ) {
+        this.emit("uivaluechange", {
+          widget: this,
+          previous,
+          current: resolved,
+        });
+      }
+    });
     return true;
   }
 
@@ -824,7 +853,10 @@ export class PropertyGrid extends UIWidget {
     } else if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       const delta = event.key === "ArrowRight" ? 1 : -1;
       if (current.type === "number" && typeof current.value === "number") {
-        this.setValue(current.key, current.value + delta * (current.step ?? 1));
+        this.setValue(
+          current.key,
+          addDecimalStep(current.value, delta * (current.step ?? 1)),
+        );
       } else if (
         current.type === "select" &&
         current.options &&

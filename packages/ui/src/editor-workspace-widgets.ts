@@ -6,11 +6,15 @@
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
-import { Group, type Node } from "@fourjs/scene";
+import type { Vector2 } from "@fourjs/math";
+import type { Node } from "@fourjs/scene";
 
+import { isActivationKey } from "./button.js";
+import { Panel } from "./panel.js";
 import { requireFinite, requireNonNegative, resolveValue } from "./numbers.js";
 import {
   UIWidget,
+  focusedWidget,
   type UIWidgetOptions,
   type WidgetAccessibilityItem,
   type WidgetAccessibilityValue,
@@ -406,7 +410,8 @@ export class TimelineWidget extends UIWidget {
 
   #handleKey(event: SceneKeyEvent): void {
     // A key of a child control bubbles up to this widget.
-    if (event.target !== this || this.disabled) return;
+    if (event.target !== this || this.disabled || !this.enabled) return;
+    if (event.modifiers.ctrl || event.modifiers.meta) return;
     const step = event.modifiers.shift ? 10 : 1;
     switch (event.key) {
       case "ArrowRight":
@@ -426,6 +431,7 @@ export class TimelineWidget extends UIWidget {
         this.#advanceTo(this.duration);
         return;
       case " ":
+        if (!isActivationKey(event)) return;
         event.preventDefault();
         this.togglePlay();
         return;
@@ -498,7 +504,7 @@ function fuzzyScore(query: string, command: CommandItem): number {
       }
     }
     if (qi === q.length) {
-      best = Math.max(best, score);
+      best = Math.max(best, (30 * score) / (30 + score));
     }
   }
   return best;
@@ -578,6 +584,7 @@ export class CommandPalette extends UIWidget {
     if (!this.#open) return;
     this.#open = false;
     this.visible = false;
+    this.blur();
     this.notifyContentChange();
   }
 
@@ -640,9 +647,10 @@ export class CommandPalette extends UIWidget {
     cmd: CommandItem,
     source: "keyboard" | "pointer" | "programmatic",
   ): boolean {
-    if (this.disabled || this.disposed || cmd.disabled) return false;
-    cmd.run?.();
+    if (this.disabled || !this.enabled || this.disposed || cmd.disabled)
+      return false;
     this.hide();
+    cmd.run?.();
     if (this.listenerCount("uiactivate") > 0) {
       this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     }
@@ -678,7 +686,9 @@ export class CommandPalette extends UIWidget {
 
   #handleKey(event: SceneKeyEvent): void {
     // A key of a child control bubbles up to this widget.
-    if (event.target !== this || this.disabled || !this.#open) return;
+    if (event.target !== this || this.disabled || !this.enabled || !this.#open)
+      return;
+    if (event.modifiers.ctrl || event.modifiers.meta) return;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
@@ -707,6 +717,7 @@ export class CommandPalette extends UIWidget {
         return;
       }
       case "Enter":
+        if (!isActivationKey(event)) return;
         event.preventDefault();
         this.executeActive();
         return;
@@ -744,7 +755,7 @@ export class AccordionSection extends UIWidget {
   #title: string;
   #badge: string;
   #expanded: boolean;
-  readonly #body = new Group();
+  readonly #body: Panel;
 
   constructor(options: AccordionSectionOptions) {
     super({
@@ -767,6 +778,11 @@ export class AccordionSection extends UIWidget {
     this.#badge = options.badge ?? "";
     this.#expanded = options.expanded ?? true;
 
+    this.#body = new Panel({
+      focusable: false,
+      minHeight: this.bodyHeight,
+      layout: { type: "stack", direction: "column" },
+    });
     this.#body.visible = this.#expanded;
     super.add(this.#body);
     this.accessibility = { ...this.accessibility, expanded: this.#expanded };
@@ -774,6 +790,26 @@ export class AccordionSection extends UIWidget {
       this.on("keydown", (event) => {
         this.#handleKey(event);
       }),
+    );
+  }
+
+  /** Measures the header and the expanded body. */
+  override measureIntrinsic(out: Vector2): void {
+    out.set(
+      this.#body.measuredWidth + this.padding.left + this.padding.right,
+      this.headerHeight +
+        (this.#expanded ? this.#body.measuredHeight : 0) +
+        this.padding.top +
+        this.padding.bottom,
+    );
+  }
+
+  /** Places the body below the header. */
+  override arrange(): void {
+    if (!this.#expanded) return;
+    this.#body.applyLayout(
+      this.padding.left,
+      this.padding.top + this.headerHeight,
     );
   }
 
@@ -823,7 +859,7 @@ export class AccordionSection extends UIWidget {
 
   /** Toggles between expanded and collapsed states unless disabled. */
   toggle(): void {
-    if (this.disabled) return;
+    if (this.disabled || !this.enabled) return;
     this.#setExpanded(!this.#expanded);
   }
 
@@ -845,6 +881,16 @@ export class AccordionSection extends UIWidget {
     const previous = this.#expanded ? 1 : 0;
     this.#expanded = next;
     this.#body.visible = next;
+    if (!next) {
+      const focused = focusedWidget(this);
+      for (let node = focused?.parent; node; node = node.parent) {
+        if (node === this.#body) {
+          focused?.blur();
+          break;
+        }
+      }
+    }
+    this.markUiDirty(true);
     this.accessibility = { ...this.accessibility, expanded: next };
     this.notifyContentChange();
     if (this.listenerCount("uivaluechange") > 0) {
@@ -858,10 +904,12 @@ export class AccordionSection extends UIWidget {
 
   #handleKey(event: SceneKeyEvent): void {
     // A key of a child control bubbles up to this widget.
-    if (event.target !== this || this.disabled) return;
+    if (event.target !== this || this.disabled || !this.enabled) return;
+    if (event.modifiers.ctrl || event.modifiers.meta) return;
     switch (event.key) {
       case "Enter":
       case " ":
+        if (!isActivationKey(event)) return;
         event.preventDefault();
         this.toggle();
         return;

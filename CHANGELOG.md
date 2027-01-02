@@ -384,9 +384,10 @@ because `Math.pow` last bits differ between platforms.
 - Restore toolbar focus when tools become available. Preserve focused assets across filters and discard selection for assets removed from the catalog.
 - Refresh studio widget skins when state changes. Keep one pressed tool per group and scroll to the focused asset. Keep toast IDs unique and remove expired toasts before calling dismissal handlers.
 
-### 2026-12-31 — `@fourjs/ui` ColorRampEditor, CurveSplineEditor, and ResizableSplitView widgets
+### 2026-12-31 — `@fourjs/ui` color ramp widget
 
-- Add reusable, tree-shakeable `ColorRampEditor` (multi-stop RGBA gradient editor with linear/smooth/step sampling), `CurveSplineEditor` (piecewise cubic Hermite/linear/step curve editor with uniform `Float32Array` sampling), and `ResizableSplitView` (keyboard-accessible resizable two-pane splitter with collapse support) widgets to `@fourjs/ui`.
+- Add `ColorRampEditor` for multi-stop RGBA gradients with linear, smooth, and step sampling.
+- Improve layout, keyboard navigation, focus restoration, and value handling across editor widgets.
 - Route scene keyboard events to the curve editors and split view. Keep editor IDs unique and return independent entries. Apply step values at their keys and keep splitters within the container.
 
 ### 2026-12-31 — r187 TSL temporal, lighting, and composition nodes

@@ -274,7 +274,7 @@ describe("ColorPicker", () => {
     expect(() => new ColorPicker({ hex: -1 })).toThrow(RangeError);
   });
 
-  it("reports each color transition when a value listener changes the color", () => {
+  it("reports nested color transitions in the order they happened", () => {
     const onColorChange = vi.fn();
     const picker = new ColorPicker({ hex: "#ff0000", onColorChange });
     picker.on("uivaluechange", ({ current }) => {
@@ -287,13 +287,13 @@ describe("ColorPicker", () => {
     expect(onColorChange).toHaveBeenCalledTimes(2);
     expect(onColorChange).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ hue: 240 }),
       expect.objectContaining({ hue: 120 }),
+      expect.objectContaining({ hue: 0 }),
     );
     expect(onColorChange).toHaveBeenNthCalledWith(
       2,
+      expect.objectContaining({ hue: 240 }),
       expect.objectContaining({ hue: 120 }),
-      expect.objectContaining({ hue: 0 }),
     );
   });
 
@@ -580,12 +580,12 @@ describe("inspector widget change reports", () => {
     expect(packed).toEqual([[0xff0000, 0xffffff]]);
     const version = picker.accessibilityVersion;
     picker.setHex("#ffffff");
-    expect(picker.hue).toBe(0);
-    expect(picker.accessibilityVersion).toBeGreaterThan(version);
+    expect(picker.hue).toBe(240);
+    expect(picker.accessibilityVersion).toBe(version);
     expect(packed).toHaveLength(1);
-    expect(changes).toHaveLength(3);
+    expect(changes).toHaveLength(2);
     picker.setHex("#ffffff");
-    expect(changes).toHaveLength(3);
+    expect(changes).toHaveLength(2);
   });
 
   it("reports a selection that a new model removes or disables, and ignores expanding leaves", () => {

@@ -68,7 +68,11 @@ export class VectorInput extends UIWidget {
   #scrub: VectorScrub | undefined;
 
   constructor(options: VectorInputOptions = {}) {
-    super({ focusable: true, role: "group", ...options });
+    super({
+      focusable: true,
+      role: options.accessibility?.role ?? "group",
+      ...options,
+    });
     const raw = options.value ?? [0, 0, 0];
     if (raw.length === 0) {
       throw new RangeError(
@@ -203,8 +207,10 @@ export class VectorInput extends UIWidget {
             step,
           );
         }
-      } else {
+      } else if (this.#values.every((value) => value === 0)) {
         updated.fill(target);
+      } else {
+        updated[index] = target;
       }
     } else {
       updated[index] = target;
@@ -266,6 +272,7 @@ export class VectorInput extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    if (event.modifiers.ctrl || event.modifiers.meta) return;
     // A key of a child control bubbles up to this widget.
     if (event.target !== this) return;
     if (this.disabled || !this.enabled || this.disposed) return;
@@ -365,7 +372,11 @@ export class CurveEditorWidget extends UIWidget {
   #version = 0;
 
   constructor(options: CurveEditorWidgetOptions = {}) {
-    super({ focusable: true, role: "application", ...options });
+    super({
+      focusable: true,
+      role: options.accessibility?.role ?? "application",
+      ...options,
+    });
     const dx = options.domainX ?? [0, 1];
     const dy = options.domainY ?? [0, 1];
     if (dx[0] >= dx[1] || !Number.isFinite(dx[0]) || !Number.isFinite(dx[1])) {
@@ -509,23 +520,26 @@ export class CurveEditorWidget extends UIWidget {
       this.domainY[1],
     );
     const pt = this.#points[index];
+    let nextX = pt.x;
     if (index === 0) {
-      pt.x = this.domainX[0];
+      nextX = this.domainX[0];
     } else if (index === this.#points.length - 1) {
-      pt.x = this.domainX[1];
-    } else {
+      nextX = this.domainX[1];
+    } else if (x !== pt.x) {
       const before = this.#points[index - 1].x;
       const after = this.#points[index + 1].x;
       const gap = Math.min(
         (this.domainX[1] - this.domainX[0]) * 1e-4,
         (after - before) / 2,
       );
-      pt.x = clampRange(
+      nextX = clampRange(
         requireFinite("CurveEditorWidget", "x", x),
         before + gap,
         after - gap,
       );
     }
+    if (nextX === pt.x && nextY === pt.y) return;
+    pt.x = nextX;
     pt.y = nextY;
     this.#emitChange();
   }
@@ -535,6 +549,7 @@ export class CurveEditorWidget extends UIWidget {
     if (!Number.isInteger(index) || index < 0 || index >= this.#points.length) {
       throw new RangeError("CurveEditorWidget: point index out of range.");
     }
+    if (this.#points[index].mode === mode) return;
     this.#points[index].mode = mode;
     this.#emitChange();
   }
@@ -579,10 +594,11 @@ export class CurveEditorWidget extends UIWidget {
     }
     const out: [number, number][] = [];
     const span = this.domainX[1] - this.domainX[0];
-    for (let i = 0; i <= segments; i++) {
+    for (let i = 0; i < segments; i++) {
       const x = this.domainX[0] + (span * i) / segments;
       out.push([x, this.evaluate(x)]);
     }
+    out.push([this.domainX[1], this.evaluate(this.domainX[1])]);
     return out;
   }
 
@@ -600,6 +616,7 @@ export class CurveEditorWidget extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    if (event.modifiers.ctrl || event.modifiers.meta) return;
     // A key of a child control bubbles up to this widget.
     if (event.target !== this) return;
     if (this.disabled || !this.enabled || this.disposed) return;
@@ -608,14 +625,14 @@ export class CurveEditorWidget extends UIWidget {
     const mult = shift ? 0.1 : alt ? 0.005 : 0.02;
     const stepX = (this.domainX[1] - this.domainX[0]) * mult;
     const stepY = (this.domainY[1] - this.domainY[0]) * mult;
-    if (event.key === "[") {
+    if (event.key === "[" || event.key === "PageDown") {
       this.selectPoint(
         (this.#selectedIndex - 1 + this.#points.length) % this.#points.length,
       );
       consume(event);
       return;
     }
-    if (event.key === "]") {
+    if (event.key === "]" || event.key === "PageUp") {
       this.selectPoint((this.#selectedIndex + 1) % this.#points.length);
       consume(event);
       return;
@@ -698,7 +715,11 @@ export class SplitPane extends UIWidget {
   #collapsed: SplitCollapseState = "none";
 
   constructor(options: SplitPaneOptions = {}) {
-    super({ focusable: true, role: "separator", ...options });
+    super({
+      focusable: true,
+      role: options.accessibility?.role ?? "separator",
+      ...options,
+    });
     const ratio = requireFinite("SplitPane", "ratio", options.ratio ?? 0.5);
     if (ratio < 0 || ratio > 1) {
       throw new RangeError("SplitPane: ratio must be in [0, 1].");
@@ -872,6 +893,7 @@ export class SplitPane extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
+    if (event.modifiers.ctrl || event.modifiers.meta) return;
     // A key of a child control bubbles up to this widget.
     if (event.target !== this) return;
     if (this.disabled || !this.enabled || this.disposed) return;

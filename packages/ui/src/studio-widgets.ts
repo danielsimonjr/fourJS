@@ -6,6 +6,8 @@
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
+import { isActivationKey } from "./button.js";
+import { requireFinite } from "./numbers.js";
 import {
   UIWidget,
   type UIWidgetOptions,
@@ -116,7 +118,7 @@ export class Toolbar extends UIWidget {
 
   /** Readonly snapshot of current toolbar items. */
   get items(): readonly ToolbarItem[] {
-    return this.#items;
+    return this.#items.map((item) => ({ ...item }));
   }
 
   /** Identifier of the currently focused interactive item, or `null` if none. */
@@ -126,9 +128,13 @@ export class Toolbar extends UIWidget {
 
   /** Replaces all toolbar items and focuses the first enabled interactive item. */
   setItems(items: readonly ToolbarItemInit[]): void {
+    const ids = new Set<string>();
     const pressedGroups = new Set<string>();
     this.#items = items.map((init) => {
       const item = normalizeToolbarItem(init);
+      if (ids.has(item.id))
+        throw new RangeError(`Toolbar: duplicate item ID "${item.id}".`);
+      ids.add(item.id);
       if (item.pressed && item.group) {
         item.pressed = !pressedGroups.has(item.group);
         pressedGroups.add(item.group);
@@ -188,7 +194,7 @@ export class Toolbar extends UIWidget {
     itemId: string,
     source: WidgetActivationSource = "programmatic",
   ): boolean {
-    if (this.disabled || !this.enabled) return false;
+    if (this.disabled || !this.enabled || this.disposed) return false;
     const index = this.#items.findIndex((item) => item.id === itemId);
     const target = index >= 0 ? this.#items[index] : undefined;
     if (!target || target.disabled || target.separator) return false;
@@ -262,7 +268,7 @@ export class Toolbar extends UIWidget {
     } else if (event.key === "End") {
       this.#focusedIndex = this.#findLastInteractive();
       event.preventDefault();
-    } else if (event.key === "Enter" || event.key === " ") {
+    } else if (isActivationKey(event)) {
       const focused = this.focusedItemId;
       if (focused) {
         this.activate(focused, "keyboard");
@@ -361,15 +367,27 @@ export class ToastHost extends UIWidget {
         ...options.accessibility,
       },
     });
-    this.maxVisible = Math.max(1, Math.floor(options.maxVisible ?? 5));
-    this.defaultDuration = Math.max(0, options.defaultDuration ?? 4);
+    this.maxVisible = Math.max(
+      1,
+      Math.floor(
+        requireFinite("ToastHost", "maxVisible", options.maxVisible ?? 5),
+      ),
+    );
+    this.defaultDuration = Math.max(
+      0,
+      requireFinite(
+        "ToastHost",
+        "defaultDuration",
+        options.defaultDuration ?? 4,
+      ),
+    );
     this.#onDismiss = options.onDismiss;
     this.#onAction = options.onAction;
   }
 
   /** Readonly snapshot of currently visible toasts in insertion order. */
   get toasts(): readonly ToastItem[] {
-    return this.#toasts;
+    return this.#toasts.map((toast) => ({ ...toast }));
   }
 
   /** Whether automatic countdown timers are currently paused. */
@@ -387,6 +405,14 @@ export class ToastHost extends UIWidget {
 
   /** Enqueues a toast, evicts the oldest if full, and rejects duplicate IDs. */
   push(options: ToastPushOptions): string {
+    const duration = Math.max(
+      0,
+      requireFinite(
+        "ToastHost",
+        "duration",
+        options.duration ?? this.defaultDuration,
+      ),
+    );
     let id = options.id;
     if (id !== undefined && this.#toasts.some((toast) => toast.id === id)) {
       throw new RangeError(`ToastHost: duplicate toast id "${id}".`);
@@ -396,10 +422,6 @@ export class ToastHost extends UIWidget {
         id = `toast-${this.#nextId++}`;
       } while (this.#toasts.some((toast) => toast.id === id));
     }
-    const duration = Math.max(
-      0,
-      options.duration !== undefined ? options.duration : this.defaultDuration,
-    );
     const toast: ToastItem = {
       id,
       message: options.message,
@@ -566,9 +588,22 @@ export class AssetGrid extends UIWidget {
         ...options.accessibility,
       },
     });
-    this.#columns = Math.max(1, Math.floor(options.columns ?? 4));
-    this.rowHeight = Math.max(1, options.rowHeight ?? 96);
-    this.viewportHeight = Math.max(1, options.viewportHeight ?? 320);
+    this.#columns = Math.max(
+      1,
+      Math.floor(requireFinite("AssetGrid", "columns", options.columns ?? 4)),
+    );
+    this.rowHeight = Math.max(
+      1,
+      requireFinite("AssetGrid", "rowHeight", options.rowHeight ?? 96),
+    );
+    this.viewportHeight = Math.max(
+      1,
+      requireFinite(
+        "AssetGrid",
+        "viewportHeight",
+        options.viewportHeight ?? 320,
+      ),
+    );
     this.multiSelect = Boolean(options.multiSelect);
     this.#onActivate = options.onActivate;
     this.setItems(options.items ?? []);
@@ -599,13 +634,20 @@ export class AssetGrid extends UIWidget {
 
   /** Updates column count (minimum 1). */
   setColumns(columns: number): void {
-    this.#columns = Math.max(1, Math.floor(columns));
+    this.#columns = Math.max(
+      1,
+      Math.floor(requireFinite("AssetGrid", "columns", columns)),
+    );
+    this.#clampScrollToRows();
     this.notifyContentChange();
   }
 
   /** Sets the vertical scroll offset in UI units (clamped to `>= 0`). */
   setScrollTop(scrollTop: number): void {
-    const next = Math.max(0, scrollTop);
+    const next = Math.max(
+      0,
+      requireFinite("AssetGrid", "scrollTop", scrollTop),
+    );
     if (next === this.#scrollTop) return;
     this.#scrollTop = next;
     this.notifyContentChange();
@@ -693,7 +735,7 @@ export class AssetGrid extends UIWidget {
   /** Activates the currently focused item and notifies listeners. */
   activateFocused(source: WidgetActivationSource = "programmatic"): boolean {
     const item = this.#filtered[this.#focusedIndex];
-    if (!item || this.disabled || !this.enabled) return false;
+    if (!item || this.disabled || !this.enabled || this.disposed) return false;
     this.#onActivate?.({ item, index: this.#focusedIndex });
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
@@ -719,7 +761,14 @@ export class AssetGrid extends UIWidget {
     );
     this.#focusedIndex =
       this.#filtered.length === 0 ? -1 : Math.max(0, focusedIndex);
+    this.#clampScrollToRows();
     this.notifyContentChange();
+  }
+
+  #clampScrollToRows(): void {
+    const rows = Math.ceil(this.#filtered.length / this.#columns);
+    const maxScroll = Math.max(0, rows * this.rowHeight - this.viewportHeight);
+    this.#scrollTop = Math.min(this.#scrollTop, maxScroll);
   }
 
   #onKeyDown(event: SceneKeyEvent): void {
@@ -742,7 +791,7 @@ export class AssetGrid extends UIWidget {
       if (next >= this.#columns) next -= this.#columns;
     } else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = last;
-    else if (event.key === "Enter") {
+    else if (event.key === "Enter" && isActivationKey(event)) {
       this.activateFocused("keyboard");
       event.preventDefault();
       return;
