@@ -54,6 +54,7 @@ import type { Node } from "@fourjs/scene";
 import { Button } from "./button.js";
 import { Checkbox, Toggle } from "./checkable.js";
 import { BreadcrumbBar, MenuBar, StatusBar } from "./chrome-widgets.js";
+import { ToastHost } from "./studio-widgets.js";
 import { ProgressIndicator } from "./progress.js";
 import { RadioButton } from "./radio.js";
 import { Slider } from "./slider.js";
@@ -717,6 +718,9 @@ function writeProjection(
       .filter((item) => item.visible)
       .map((item) => item.text)
       .join(". ");
+    if (element.textContent !== text) element.textContent = text;
+  } else if (widget instanceof ToastHost) {
+    const text = widget.toasts.map((toast) => toast.message).join(". ");
     if (element.textContent !== text) element.textContent = text;
   }
 

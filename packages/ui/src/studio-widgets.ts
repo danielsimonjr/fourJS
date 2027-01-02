@@ -456,6 +456,7 @@ export class ToastHost extends UIWidget {
     id: string,
     source: WidgetActivationSource = "programmatic",
   ): boolean {
+    if (this.disabled || !this.enabled || this.disposed) return false;
     const toast = this.#toasts.find((t) => t.id === id);
     if (!toast || !toast.actionLabel) return false;
     this.#onAction?.({ id: toast.id, toast: { ...toast } });
@@ -738,7 +739,7 @@ export class AssetGrid extends UIWidget {
     else if (event.key === "ArrowDown") {
       next = Math.min(last, next + this.#columns);
     } else if (event.key === "ArrowUp") {
-      next = Math.max(0, next - this.#columns);
+      if (next >= this.#columns) next -= this.#columns;
     } else if (event.key === "Home") next = 0;
     else if (event.key === "End") next = last;
     else if (event.key === "Enter") {

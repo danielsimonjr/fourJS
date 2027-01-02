@@ -27,6 +27,43 @@ function press(
 }
 
 describe("studio widget updates", () => {
+  it("refuses toast actions while the host is disabled, inactive, or disposed", () => {
+    const onAction = vi.fn();
+    const host = new ToastHost({ onAction });
+    const id = host.push({ message: "Saved", actionLabel: "Undo" });
+    expect(host.triggerAction(id, "keyboard")).toBe(true);
+
+    host.disabled = true;
+    expect(host.triggerAction(id, "keyboard")).toBe(false);
+    host.disabled = false;
+    host.enabled = false;
+    expect(host.triggerAction(id, "keyboard")).toBe(false);
+    host.enabled = true;
+    host.dispose();
+    expect(host.triggerAction(id, "keyboard")).toBe(false);
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the focused column when ArrowUp reaches the first asset row", () => {
+    const onActivate = vi.fn();
+    const grid = new AssetGrid({
+      items: Array.from({ length: 6 }, (_, index) => ({
+        id: String(index),
+        name: String(index),
+        category: "model",
+      })),
+      columns: 3,
+      onActivate,
+    });
+    press(grid, "End");
+    press(grid, "ArrowUp");
+    press(grid, "ArrowUp");
+    press(grid, "Enter");
+    expect(onActivate).toHaveBeenCalledWith(
+      expect.objectContaining({ index: 2 }),
+    );
+  });
+
   it("updates toolbar skins when pressed state or keyboard focus changes", () => {
     const toolbar = new Toolbar({
       items: [

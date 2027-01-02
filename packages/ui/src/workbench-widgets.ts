@@ -400,6 +400,7 @@ export class ContextMenu extends UIWidget {
     const first = this.visibleItems.find(isNavigableItem);
     this.#highlightedId = first ? first.id : null;
     this.visible = true;
+    this.focus();
     this.notifyContentChange();
   }
 
@@ -410,6 +411,7 @@ export class ContextMenu extends UIWidget {
     this.#submenuStack.length = 0;
     this.#highlightedId = null;
     this.visible = false;
+    this.blur();
     this.notifyContentChange();
     return true;
   }

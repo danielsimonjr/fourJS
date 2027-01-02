@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Focus context menus when they open and release focus when they close.
+- Announce toast messages and refuse toast actions while the host is disabled.
+- Keep keyboard focus in the same asset grid column when it reaches the first row.
+
 - Mounted editor controls ignore input while their widgets are disabled.
 - Preserve regular expression literals when checking package names in release builds.
 - Preserve short scale changes when baking additive editor clips for glTF export.

@@ -25,6 +25,7 @@ import {
 import { Checkbox, Toggle } from "../src/checkable.js";
 import { BreadcrumbBar, MenuBar, StatusBar } from "../src/chrome-widgets.js";
 import { Panel } from "../src/panel.js";
+import { ToastHost } from "../src/studio-widgets.js";
 import {
   ColorPicker,
   NumberInput,
@@ -187,6 +188,22 @@ describe("installAccessibilityMirror (§75)", () => {
     bar.updateItem("camera", { text: "Camera online" });
     expect(element?.textContent).toBe("Camera online");
     bar.clear();
+    expect(element?.textContent).toBe("");
+  });
+
+  it("updates the notification region when visible toast messages change", () => {
+    const host = new ToastHost();
+    const { document } = install(host);
+    const element = projected(document, host);
+    expect(element?.getAttribute("role")).toBe("status");
+
+    const saved = host.push({ message: "Scene saved", duration: 0 });
+    expect(element?.textContent).toBe("Scene saved");
+    host.push({ message: "Export finished", duration: 0 });
+    expect(element?.textContent).toBe("Scene saved. Export finished");
+    host.dismiss(saved);
+    expect(element?.textContent).toBe("Export finished");
+    host.clear();
     expect(element?.textContent).toBe("");
   });
 

@@ -3,6 +3,7 @@ import { SceneKeyEvent } from "@fourjs/input";
 import {
   ContextMenu,
   DockTabs,
+  Panel,
   PropertyGrid,
   type WorkbenchContextMenuItem,
   type PropertyDescriptor,
@@ -37,6 +38,23 @@ function dispatchKey(widget: UIWidget, key: string, extra?: KeyModifiers) {
 }
 
 describe("workbench widget interaction", () => {
+  it("moves retained keyboard focus to an open menu and clears it on close", () => {
+    const root = new Panel();
+    const tabs = new DockTabs();
+    const menu = new ContextMenu({
+      items: [{ id: "copy", label: "Copy", type: "action" }],
+    });
+    root.add(tabs, menu);
+    tabs.focus();
+    expect(tabs.focused).toBe(true);
+
+    menu.openAt(4, 8);
+    expect(menu.focused).toBe(true);
+    expect(tabs.focused).toBe(false);
+    menu.close();
+    expect(menu.focused).toBe(false);
+  });
+
   it("announces the first tab added to an empty dock", () => {
     const onChange = vi.fn();
     const tabs = new DockTabs({ onChange });
