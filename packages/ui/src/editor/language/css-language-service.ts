@@ -18,7 +18,7 @@ import {
 } from "../model/model-registry.js";
 import { Range, type IRange } from "../model/primitives.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
-import { registerLanguageDiagnostics } from "./language-diagnostics.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { LanguageRegistry } from "./language-registry.js";
 import {
@@ -1152,13 +1152,13 @@ export function registerCssLanguageFeatures(
   const owner = options.markerOwner ?? "css";
   const disposables: EditorDisposable[] = [];
   disposables.push(
-    registerLanguageDiagnostics(
+    createLiveDiagnostics({
       modelRegistry,
       markerService,
       owner,
-      (languageId) => languageId === "css",
-      (text) => analyzeCssText(text).markers,
-    ),
+      languageIds: ["css"],
+      analyze: (model) => analyzeCssText(model.getValue()).markers,
+    }),
   );
 
   disposables.push(

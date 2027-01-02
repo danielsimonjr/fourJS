@@ -1,63 +1,89 @@
+import type { IMarkerData, MarkerService } from "../model/markers.js";
+import type { ModelRegistry } from "../model/model-registry.js";
 import type { ITextModel } from "../model/text-model-types.js";
 import type { EditorDisposable } from "../model/uri-events.js";
 
+/** Settings of {@link createLiveDiagnostics}. */
+export interface LiveDiagnosticsOptions {
+  readonly markerService: MarkerService;
+  /** Owner of the published markers. */
+  readonly owner: string;
+  /** Languages that receive markers. */
+  readonly languageIds: readonly string[];
+  readonly analyze: (model: ITextModel) => readonly IMarkerData[];
+  /** Attaches each present and future model of this registry. */
+  readonly modelRegistry?: ModelRegistry;
+}
+
 /**
- * Keeps diagnostics current for attached models: refreshes on each content change, clears them when
- * the model changes to a language outside `languageIds` (and resumes when it changes back) and
- * clears them when the last attachment of a model is disposed.
+ * Publishes the markers of `analyze` for attached models and keeps them current. A model receives
+ * markers only while its language is one of `languageIds`. The markers go away when the language
+ * changes to a different one, when the last attachment of the model is released, when the model is
+ * disposed, and when the returned handle is disposed.
  */
-export function createLiveDiagnostics(
-  refresh: (model: ITextModel) => void,
-  clear: (model: ITextModel) => void,
-  languageIds: readonly string[],
-): EditorDisposable & {
+export function createLiveDiagnostics({
+  markerService,
+  owner,
+  languageIds,
+  analyze,
+  modelRegistry,
+}: LiveDiagnosticsOptions): EditorDisposable & {
   readonly attachModel: (model: ITextModel) => EditorDisposable;
 } {
   const models = new Map<ITextModel, { references: number; detach(): void }>();
   let disposed = false;
 
-  return {
-    attachModel(model) {
-      if (disposed || model.isDisposed()) return { dispose() {} };
-      let attachment = models.get(model);
-      if (!attachment) {
-        let active = true;
-        const content = model.onDidChangeContent(() => {
-          if (active) refresh(model);
-        });
-        const language = model.onDidChangeLanguage(() => {
-          active = languageIds.includes(model.getLanguageId());
-          if (active) refresh(model);
-          else clear(model);
-        });
-        const modelDisposal = model.onWillDispose(detach);
-        function detach() {
-          if (models.get(model)?.detach !== detach) return;
-          models.delete(model);
-          content.dispose();
-          language.dispose();
-          modelDisposal.dispose();
-          clear(model);
-        }
-        attachment = { references: 0, detach };
-        models.set(model, attachment);
-        refresh(model);
-      }
-
-      attachment.references++;
-      let held: typeof attachment | undefined = attachment;
-      return {
-        dispose() {
-          const current = held;
-          if (!current) return;
-          held = undefined;
-          if (--current.references === 0) current.detach();
-        },
+  const attachModel = (model: ITextModel): EditorDisposable => {
+    if (disposed || model.isDisposed()) return { dispose() {} };
+    let attachment = models.get(model);
+    if (!attachment) {
+      let publishing = false;
+      const clear = () => {
+        if (!publishing) return;
+        // A marker listener can publish again, so reset the flag first.
+        publishing = false;
+        markerService.setModelMarkers(model, owner, []);
       };
-    },
+      const update = () => {
+        if (!languageIds.includes(model.getLanguageId())) return clear();
+        publishing = true;
+        markerService.setModelMarkers(model, owner, analyze(model));
+      };
+      const subscriptions = [
+        model.onDidChangeContent(update),
+        model.onDidChangeLanguage(update),
+        model.onWillDispose(detach),
+      ];
+      function detach() {
+        models.delete(model);
+        for (const subscription of subscriptions) subscription.dispose();
+        clear();
+      }
+      attachment = { references: 0, detach };
+      models.set(model, attachment);
+      update();
+    }
+
+    const shared = attachment;
+    shared.references++;
+    let released = false;
+    return {
+      dispose() {
+        if (released || models.get(model) !== shared) return;
+        released = true;
+        if (--shared.references === 0) shared.detach();
+      },
+    };
+  };
+
+  const created = modelRegistry?.onDidCreateModel(attachModel);
+  for (const model of modelRegistry?.getModels() ?? []) attachModel(model);
+
+  return {
+    attachModel,
     dispose() {
-      if (disposed) return;
       disposed = true;
+      created?.dispose();
       for (const attachment of models.values()) attachment.detach();
     },
   };

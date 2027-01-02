@@ -18,7 +18,7 @@ import {
 } from "../model/model-registry.js";
 import { Range, type IRange } from "../model/primitives.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
-import { registerLanguageDiagnostics } from "./language-diagnostics.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import type { FoldingRange } from "./folding-indent.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { LanguageRegistry } from "./language-registry.js";
@@ -818,13 +818,13 @@ export function registerHtmlLanguageFeatures(
   const owner = options.markerOwner ?? "html";
   const disposables: EditorDisposable[] = [];
   disposables.push(
-    registerLanguageDiagnostics(
+    createLiveDiagnostics({
       modelRegistry,
       markerService,
       owner,
-      (languageId) => languageId === "html",
-      (text) => analyzeHtmlText(text).markers,
-    ),
+      languageIds: ["html"],
+      analyze: (model) => analyzeHtmlText(model.getValue()).markers,
+    }),
   );
 
   disposables.push(

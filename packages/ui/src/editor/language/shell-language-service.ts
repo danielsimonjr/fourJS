@@ -855,16 +855,12 @@ export function registerShellLanguageFeatures(
     );
   }
 
-  const diagnostics = createLiveDiagnostics(
-    (model) =>
-      markerService.setModelMarkers(
-        model,
-        owner,
-        analyzeShellText(model.getValue()).diagnostics,
-      ),
-    (model) => markerService.setModelMarkers(model, owner, []),
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
     languageIds,
-  );
+    analyze: (model) => analyzeShellText(model.getValue()).diagnostics,
+  });
   return {
     attachModel: diagnostics.attachModel,
     dispose() {

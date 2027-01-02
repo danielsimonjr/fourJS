@@ -13,11 +13,13 @@ import {
   type MarkerService,
 } from "../model/markers.js";
 import { Range, type IPosition, type IRange } from "../model/primitives.js";
+import type { ModelRegistry } from "../model/model-registry.js";
 import type { ITextModel } from "../model/text-model-types.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import { FoldingRangeKind, type FoldingRange } from "./folding-indent.js";
 import type { LanguageRegistry } from "./language-registry.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import {
   CompletionItemKind,
   DocumentHighlightKind,
@@ -79,6 +81,11 @@ export interface JsTsLanguageFeaturesOptions {
   readonly markerService?: MarkerService;
   /** Marker owner string; defaults to `"js-ts-service"`. */
   readonly owner?: string;
+  /**
+   * Publishes live diagnostics for each present and future model of this
+   * registry. Without it, call `attachModel` for each model.
+   */
+  readonly modelRegistry?: ModelRegistry;
   /** Language IDs to register; defaults to `["javascript", "typescript"]`. */
   readonly languages?: readonly JsTsLanguageId[];
 }
@@ -174,7 +181,20 @@ const TS_UTILITY_TYPES: readonly string[] = [
   "object",
 ];
 
-const RESERVED_KEYWORDS = new Set<string>([...JS_KEYWORDS, ...TS_KEYWORDS]);
+const KEYWORD_DOCS: Readonly<Record<string, string>> = {
+  async: "Declares an asynchronous function returning a `Promise`.",
+  await: "Pauses an `async` function until a `Promise` settles.",
+  class: "Declares a class with constructor, properties, and methods.",
+  const: "Declares a block-scoped, read-only binding.",
+  enum: "Declares a TypeScript named enumeration.",
+  export: "Exports bindings from an ES module.",
+  function: "Declares a callable function.",
+  import: "Imports bindings from another ES module.",
+  interface: "Declares a TypeScript object shape contract.",
+  let: "Declares a block-scoped mutable variable.",
+  return: "Exits the current function with an optional value.",
+  type: "Declares a TypeScript type alias.",
+};
 
 interface BuiltinDocEntry {
   readonly signature: string;
@@ -196,6 +216,10 @@ const BUILTIN_GLOBALS: Readonly<Record<string, BuiltinDocEntry>> = {
   Array: {
     signature: "interface ArrayConstructor",
     summary: "Indexed collection constructor and static array helpers.",
+  },
+  Boolean: {
+    signature: "interface BooleanConstructor",
+    summary: "Boolean wrapper and conversion function.",
   },
   Map: {
     signature: "class Map<K, V>",
@@ -221,6 +245,10 @@ const BUILTIN_GLOBALS: Readonly<Record<string, BuiltinDocEntry>> = {
   Float32Array: {
     signature: "class Float32Array",
     summary: "32-bit IEEE 754 floating-point typed array.",
+  },
+  Uint8Array: {
+    signature: "class Uint8Array",
+    summary: "8-bit unsigned integer typed array.",
   },
   Uint16Array: {
     signature: "class Uint16Array",
@@ -256,6 +284,21 @@ const BUILTIN_MEMBERS: Readonly<
       summary: "Returns the absolute value of `x`.",
       params: ["x: number"],
     },
+    acos: {
+      signature: "Math.acos(x: number): number",
+      summary: "Returns the arccosine of `x` in radians.",
+      params: ["x: number"],
+    },
+    asin: {
+      signature: "Math.asin(x: number): number",
+      summary: "Returns the arcsine of `x` in radians.",
+      params: ["x: number"],
+    },
+    atan: {
+      signature: "Math.atan(x: number): number",
+      summary: "Returns the arctangent of `x` in radians.",
+      params: ["x: number"],
+    },
     atan2: {
       signature: "Math.atan2(y: number, x: number): number",
       summary:
@@ -267,14 +310,41 @@ const BUILTIN_MEMBERS: Readonly<
       summary: "Returns the smallest integer greater than or equal to `x`.",
       params: ["x: number"],
     },
+    clz32: {
+      signature: "Math.clz32(x: number): number",
+      summary:
+        "Returns the number of leading zero bits in the 32-bit form of `x`.",
+      params: ["x: number"],
+    },
     cos: {
       signature: "Math.cos(x: number): number",
       summary: "Returns the cosine of `x` (radians).",
       params: ["x: number"],
     },
+    exp: {
+      signature: "Math.exp(x: number): number",
+      summary: "Returns e raised to the power `x`.",
+      params: ["x: number"],
+    },
     floor: {
       signature: "Math.floor(x: number): number",
       summary: "Returns the largest integer less than or equal to `x`.",
+      params: ["x: number"],
+    },
+    hypot: {
+      signature: "Math.hypot(...values: number[]): number",
+      summary:
+        "Returns the square root of the sum of the squares of the arguments.",
+      params: ["...values: number[]"],
+    },
+    log: {
+      signature: "Math.log(x: number): number",
+      summary: "Returns the natural logarithm of `x`.",
+      params: ["x: number"],
+    },
+    log2: {
+      signature: "Math.log2(x: number): number",
+      summary: "Returns the base 2 logarithm of `x`.",
       params: ["x: number"],
     },
     max: {
@@ -292,9 +362,20 @@ const BUILTIN_MEMBERS: Readonly<
       summary: "Returns `x` raised to the power `y`.",
       params: ["x: number", "y: number"],
     },
+    random: {
+      signature: "Math.random(): number",
+      summary:
+        "Returns a pseudorandom number from 0 up to, but not including, 1.",
+      params: [],
+    },
     round: {
       signature: "Math.round(x: number): number",
       summary: "Rounds `x` to the nearest integer.",
+      params: ["x: number"],
+    },
+    sign: {
+      signature: "Math.sign(x: number): number",
+      summary: "Returns the sign of `x`: -1, 0 or 1.",
       params: ["x: number"],
     },
     sin: {
@@ -305,6 +386,16 @@ const BUILTIN_MEMBERS: Readonly<
     sqrt: {
       signature: "Math.sqrt(x: number): number",
       summary: "Returns the non-negative square root of `x`.",
+      params: ["x: number"],
+    },
+    tan: {
+      signature: "Math.tan(x: number): number",
+      summary: "Returns the tangent of `x` (radians).",
+      params: ["x: number"],
+    },
+    trunc: {
+      signature: "Math.trunc(x: number): number",
+      summary: "Returns the integer part of `x`.",
       params: ["x: number"],
     },
     PI: {
@@ -319,6 +410,11 @@ const BUILTIN_MEMBERS: Readonly<
         "Copies enumerable own properties from source objects to `target`.",
       params: ["target: T", "source: U"],
     },
+    create: {
+      signature: "Object.create(proto: object | null): object",
+      summary: "Creates an object with the given prototype.",
+      params: ["proto: object | null"],
+    },
     entries: {
       signature: "Object.entries<T>(o: Record<string, T>): [string, T][]",
       summary:
@@ -330,6 +426,12 @@ const BUILTIN_MEMBERS: Readonly<
       summary:
         "Freezes an object so existing properties cannot be modified or added.",
       params: ["o: T"],
+    },
+    fromEntries: {
+      signature:
+        "Object.fromEntries<T>(entries: Iterable<[PropertyKey, T]>): Record<string, T>",
+      summary: "Creates an object from `[key, value]` pairs.",
+      params: ["entries: Iterable<[PropertyKey, T]>"],
     },
     hasOwn: {
       signature: "Object.hasOwn(o: object, v: PropertyKey): boolean",
@@ -360,6 +462,11 @@ const BUILTIN_MEMBERS: Readonly<
       signature: "Array.isArray(arg: unknown): arg is unknown[]",
       summary: "Returns `true` if `arg` is an `Array`.",
       params: ["arg: unknown"],
+    },
+    of: {
+      signature: "Array.of<T>(...items: T[]): T[]",
+      summary: "Creates an array from its arguments.",
+      params: ["...items: T[]"],
     },
   },
   JSON: {
@@ -395,6 +502,11 @@ const BUILTIN_MEMBERS: Readonly<
       summary: "Writes an informational message to the console.",
       params: ["...data: unknown[]"],
     },
+    info: {
+      signature: "console.info(...data: unknown[]): void",
+      summary: "Writes an informational message to the console.",
+      params: ["...data: unknown[]"],
+    },
     warn: {
       signature: "console.warn(...data: unknown[]): void",
       summary: "Writes a warning message to the console.",
@@ -415,10 +527,16 @@ const MATCHING_CLOSE: Readonly<Record<string, string>> = {
 };
 
 interface CodeToken {
+  /** Source text of a word or an operator; empty for strings, templates and regular expressions. */
   readonly text: string;
   readonly line: number;
   readonly col: number;
   readonly kind: "word" | "punctuation" | "literal";
+  /** True for the brace that opens a template expression. */
+  readonly interpolation: boolean;
+  endLine: number;
+  endCol: number;
+  /** Index of the matching bracket, also for the angle brackets of type arguments. */
   pair?: number;
 }
 
@@ -426,13 +544,18 @@ interface OpenBracket {
   readonly token: CodeToken;
   readonly index: number;
   readonly startsStatement: boolean;
-  readonly interpolation?: boolean;
+}
+
+interface SourceSpan {
+  readonly line: number;
+  readonly col: number;
+  readonly endLine: number;
+  readonly endCol: number;
 }
 
 interface MaskedLine {
   /** Source text with non-code spans replaced by spaces (same length). */
   readonly code: string;
-  readonly braceDepthAtStart: number;
   readonly startsInLiteral: boolean;
   readonly endsInLiteral: boolean;
 }
@@ -441,9 +564,14 @@ interface ScanResult {
   readonly tokens: readonly CodeToken[];
   readonly diagnostics: IMarkerData[];
   readonly maskedLines: readonly MaskedLine[];
-  readonly braceFolds: readonly FoldingRange[];
-  readonly commentFolds: readonly FoldingRange[];
-  readonly regionFolds: readonly FoldingRange[];
+  /** Folds of brackets, comments and regions. */
+  readonly folds: readonly FoldingRange[];
+  /** Documentation comments by the index of the token that follows. */
+  readonly docs: ReadonlyMap<number, SourceSpan>;
+  /** True when the text holds JSX. */
+  readonly jsx: boolean;
+  /** True when the brackets are nested deeper than the limit. */
+  readonly tooDeep: boolean;
 }
 
 function makeDiagnostic(
@@ -490,9 +618,8 @@ const CONTROL_HEADERS = new Set([
   "switch",
   "catch",
 ]);
-const BLOCK_PREFIXES = new Set([
+const STATEMENT_BLOCK_PREFIXES = new Set([
   ";",
-  ")",
   "{",
   "}",
   "else",
@@ -501,59 +628,328 @@ const BLOCK_PREFIXES = new Set([
   "do",
 ]);
 
+function isIdentChar(ch: string): boolean {
+  const c = ch.charCodeAt(0);
+  return (
+    (c >= 97 && c <= 122) ||
+    (c >= 65 && c <= 90) ||
+    (c >= 48 && c <= 57) ||
+    c === 95 ||
+    c === 36 ||
+    (c > 127 && /[\p{ID_Continue}\p{Cs}]/u.test(ch))
+  );
+}
+
+const isDigit = (ch: string | undefined): boolean =>
+  ch !== undefined && ch >= "0" && ch <= "9";
+
+/** Token text in which a template expression does not look like a block. */
+function wordAt(tokens: readonly CodeToken[], i: number): string | undefined {
+  const token = tokens[i];
+  return token?.interpolation ? "${" : token?.text;
+}
+
+function isMemberName(tokens: readonly CodeToken[], i: number): boolean {
+  const before = tokens[i - 1]?.text;
+  return before === "." || before === "?.";
+}
+
+/** True when the parenthesis at `open` belongs to `if`, `for`, `catch` and so on. */
+function isControlHeader(tokens: readonly CodeToken[], open: number): boolean {
+  const head =
+    tokens[open - 1]?.text === "await" && tokens[open - 2]?.text === "for"
+      ? open - 2
+      : open - 1;
+  return (
+    CONTROL_HEADERS.has(tokens[head]?.text ?? "") && !isMemberName(tokens, head)
+  );
+}
+
+/** True when `function` at `index` is a part of an expression, not a statement. */
+function followsOperator(tokens: readonly CodeToken[], index: number): boolean {
+  const before = tokens[index - 1];
+  if (before === undefined || !EXPRESSION_PREFIXES.has(before.text))
+    return false;
+  // A line break ends the statement after `return`, the type `void`, `a!` or `a.in`.
+  return !(
+    tokens[index].line > before.endLine && endsOperandAt(tokens, index - 1)
+  );
+}
+
+/** True when the token at `i` can be the last one of an expression or a type. */
+function endsOperandAt(tokens: readonly CodeToken[], i: number): boolean {
+  const token = tokens[i];
+  if (token === undefined) return false;
+  const { text, kind, pair } = token;
+  if (kind !== "punctuation")
+    return (
+      !OPERATOR_WORDS.has(text) ||
+      isMemberName(tokens, i) ||
+      tokens[i - 1]?.text === "as"
+    );
+  if (text === ")") return pair === undefined || !isControlHeader(tokens, pair);
+  if (text === ">") return pair !== undefined;
+  if (text === "!") {
+    const before = tokens[i - 1];
+    return (
+      before?.endLine === token.line &&
+      (before.kind !== "punctuation" || /^[)\]}]$/.test(before.text))
+    );
+  }
+  return text === "]" || text === "}" || text === "++" || text === "--";
+}
+
+/** True when the next brace is the body of the function declaration that closes at `close`. */
+function endsFunctionHeader(
+  tokens: readonly CodeToken[],
+  open: number,
+): boolean {
+  let keyword = open - 1;
+  if (tokens[keyword]?.kind === "word" && tokens[keyword].text !== "function")
+    keyword--;
+  if (tokens[keyword]?.text === "*") keyword--;
+  if (tokens[keyword]?.text !== "function") return false;
+  if (tokens[keyword - 1]?.text === "async") keyword--;
+  return !followsOperator(tokens, keyword);
+}
+
+/** True when a slash after the group that opens at the end of `tokens` starts a regular expression. */
+function groupStartsStatement(
+  tokens: readonly CodeToken[],
+  bracket: string,
+): boolean {
+  const index = tokens.length;
+  if (bracket === "(") return isControlHeader(tokens, index);
+  if (bracket !== "{") return false;
+  const before = wordAt(tokens, index - 1);
+  if (before === undefined || STATEMENT_BLOCK_PREFIXES.has(before)) return true;
+  const open = before === ")" ? tokens[index - 1].pair : undefined;
+  return (
+    open !== undefined &&
+    (isControlHeader(tokens, open) || endsFunctionHeader(tokens, open))
+  );
+}
+
+/**
+ * Returns a lookup for the end of the regular expression that starts at an
+ * offset of `line`. Both states of the scan (outside and inside a character
+ * class) are computed once, right to left, so that repeated openers without an
+ * end stay linear.
+ */
+function regexLiteralEnds(line: string): (start: number) => number | undefined {
+  const outside = new Int32Array(line.length + 2).fill(-1);
+  const inside = new Int32Array(line.length + 2).fill(-1);
+  for (let i = line.length - 1; i >= 0; i--) {
+    const ch = line[i];
+    if (ch === "\\") {
+      outside[i] = outside[i + 2];
+      inside[i] = inside[i + 2];
+    } else {
+      outside[i] =
+        ch === "/" ? i + 1 : ch === "[" ? inside[i + 1] : outside[i + 1];
+      inside[i] = ch === "]" ? outside[i + 1] : inside[i + 1];
+    }
+  }
+  return (start) => {
+    let end = outside[start + 1];
+    if (end < 0) return undefined;
+    while (end < line.length && isIdentChar(line[end])) end++;
+    return end;
+  };
+}
+
+/** Words that stand in front of a type. */
+const TYPE_OPERATOR_WORDS = new Set([
+  "abstract",
+  "asserts",
+  "infer",
+  "keyof",
+  "new",
+  "readonly",
+  "typeof",
+  "unique",
+]);
+const TYPE_PREFIX_WORDS = new Set([
+  ...TYPE_OPERATOR_WORDS,
+  "const",
+  "in",
+  "out",
+]);
+const TYPE_INFIX_WORDS = new Set(["extends", "in", "is"]);
+const TYPE_LIST_PUNCTUATION = new Set([
+  ",",
+  ".",
+  "|",
+  "&",
+  "=>",
+  "?",
+  ":",
+  "=",
+  "-",
+  "...",
+]);
+const WORDS_AFTER_TYPE_ARGUMENTS = new Set([
+  "as",
+  "extends",
+  "implements",
+  "in",
+  "instanceof",
+  "is",
+  "of",
+  "satisfies",
+]);
+
+const touches = (left: CodeToken, right: CodeToken | undefined): boolean =>
+  left.endLine === right?.line && left.endCol === right.col;
+
+/** Pairs the angle brackets of type arguments and type parameters. */
+function pairTypeArguments(tokens: readonly CodeToken[]): void {
+  const outer: number[][] = [];
+  let open: number[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const { text, kind } = tokens[i];
+    const previous = tokens[i - 1];
+    const next = tokens[i + 1];
+    if (text === "(" || text === "[" || text === "{") {
+      outer.push(open);
+      open = [];
+    } else if (text === ")" || text === "]" || text === "}") {
+      open = outer.pop() ?? [];
+    } else if (kind === "word") {
+      if (
+        previous?.kind === "word" &&
+        !TYPE_PREFIX_WORDS.has(previous.text) &&
+        !TYPE_INFIX_WORDS.has(previous.text) &&
+        !TYPE_INFIX_WORDS.has(text)
+      )
+        open = [];
+    } else if (text === "<") {
+      const shift = previous?.text === "<" && touches(previous, tokens[i]);
+      if (shift || (next?.text === "=" && touches(tokens[i], next))) open = [];
+      else open.push(i);
+    } else if (text === ">") {
+      const start = open.pop();
+      if (start === undefined || !endsTypeArguments(start, i, open.length)) {
+        open = [];
+      } else {
+        tokens[start].pair = i;
+        tokens[i].pair = start;
+      }
+    } else if (kind === "punctuation") {
+      const logical =
+        (text === "&" || text === "|") &&
+        next?.text === text &&
+        touches(tokens[i], next);
+      if (logical || !TYPE_LIST_PUNCTUATION.has(text)) open = [];
+    }
+  }
+
+  function endsTypeArguments(
+    start: number,
+    close: number,
+    enclosing: number,
+  ): boolean {
+    const next = tokens[close + 1];
+    if (next === undefined) return true;
+    if (touches(tokens[close], next)) {
+      if (next.text === "=") return false;
+      if (next.text === ">") return enclosing > 0;
+    }
+    const before = tokens[start - 1];
+    const afterOperand =
+      before?.text === ")" ||
+      before?.text === "]" ||
+      (before?.kind === "word" && !REGEX_PREFIX_WORDS.has(before.text));
+    return (
+      !afterOperand ||
+      next.kind === "punctuation" ||
+      next.line > tokens[close].endLine ||
+      WORDS_AFTER_TYPE_ARGUMENTS.has(next.text)
+    );
+  }
+}
+
 function scanJsTs(text: string): ScanResult {
   const lines = text.split(/\r?\n/);
   const diagnostics: IMarkerData[] = [];
   const maskedLines: MaskedLine[] = [];
-  const braceFolds: FoldingRange[] = [];
-  const commentFolds: FoldingRange[] = [];
-  const regionFolds: FoldingRange[] = [];
+  const folds: FoldingRange[] = [];
+  const docs = new Map<number, SourceSpan>();
   const stack: OpenBracket[] = [];
   const regionStack: number[] = [];
+  const tokens: CodeToken[] = [];
+  const tagOpeners: number[] = [];
 
-  let inBlockComment = false;
-  let blockCommentStartLine = 0;
+  let blockComment: { line: number; col: number; doc: boolean } | undefined;
+  let pendingDoc: SourceSpan | undefined;
   const templates: CodeToken[] = [];
   let inTemplate = false;
   let continuedQuote: CodeToken | undefined;
   let quote = "";
   let canStartRegex = true;
-  let reportedDepthLimit = false;
-  let braceDepth = 0;
-  const tokens: CodeToken[] = [];
+  let tooDeep = false;
+
+  const report = (
+    message: string,
+    line: number,
+    startCol: number,
+    endCol: number,
+    code: string,
+  ): void => {
+    diagnostics.push(
+      makeDiagnostic(
+        MarkerSeverity.Error,
+        message,
+        line,
+        startCol,
+        endCol,
+        code,
+      ),
+    );
+  };
 
   for (let li = 0; li < lines.length; li++) {
     const line = lines[li];
     const lineNum = li + 1;
-    const braceDepthAtStart = braceDepth;
     const startsInLiteral = inTemplate || continuedQuote !== undefined;
     const out: string[] = new Array<string>(line.length).fill(" ");
-
+    let regexEnd: ((start: number) => number | undefined) | undefined;
     let i = 0;
+
+    const emit = (
+      text: string,
+      kind: CodeToken["kind"],
+      interpolation = false,
+    ): CodeToken => {
+      const token: CodeToken = {
+        text,
+        kind,
+        line: lineNum,
+        col: i + 1,
+        interpolation,
+        endLine: lineNum,
+        endCol: i + 1 + text.length,
+      };
+      if (pendingDoc) docs.set(tokens.length, pendingDoc);
+      pendingDoc = undefined;
+      tokens.push(token);
+      for (let j = 0; j < text.length; j++) out[i + j] = text[j];
+      return token;
+    };
+
     while (i < line.length || continuedQuote) {
       const ch = line[i];
       const next = line[i + 1];
-      const previous = tokens.at(-1);
-      const emit = (text: string, kind: CodeToken["kind"]): CodeToken => {
-        const token = { text, kind, line: lineNum, col: i + 1 };
-        tokens.push(token);
-        if (kind !== "literal") {
-          for (let j = 0; j < text.length; j++) out[i + j] = text[j];
-        }
-        return token;
-      };
 
-      if (inBlockComment) {
+      if (blockComment) {
         if (ch === "*" && next === "/") {
-          inBlockComment = false;
-          if (lineNum > blockCommentStartLine) {
-            commentFolds.push({
-              start: blockCommentStartLine,
-              end: lineNum,
-              kind: FoldingRangeKind.Comment,
-            });
-          }
+          const { line: start, col, doc } = blockComment;
+          blockComment = undefined;
           i += 2;
+          if (doc)
+            pendingDoc = { line: start, col, endLine: lineNum, endCol: i + 1 };
+          if (lineNum > start)
+            folds.push({ start, end: lineNum, kind: FoldingRangeKind.Comment });
         } else {
           i++;
         }
@@ -567,19 +963,16 @@ function scanJsTs(text: string): ScanResult {
           templates.pop();
           inTemplate = false;
           canStartRegex = false;
-          emit("", "literal");
+          emit("", "literal").endCol++;
           i++;
         } else if (ch === "$" && next === "{") {
           inTemplate = false;
           i++;
-          const token = emit("{", "punctuation");
           stack.push({
-            token,
-            index: tokens.length - 1,
+            index: tokens.length,
+            token: emit("{", "punctuation", true),
             startsStatement: false,
-            interpolation: true,
           });
-          braceDepth++;
           canStartRegex = true;
           i++;
         } else {
@@ -594,6 +987,7 @@ function scanJsTs(text: string): ScanResult {
           quote = ch;
           i++;
         }
+        const literal = continuedQuote;
         while (i < line.length) {
           const current = line[i++];
           if (current === "\\") i++;
@@ -602,17 +996,15 @@ function scanJsTs(text: string): ScanResult {
             break;
           }
         }
+        literal.endLine = lineNum;
+        literal.endCol = Math.min(i, line.length) + 1;
         if (continuedQuote && (i === line.length || li === lines.length - 1)) {
-          const { line: startLine, col } = continuedQuote;
-          diagnostics.push(
-            makeDiagnostic(
-              MarkerSeverity.Error,
-              "Unterminated string literal.",
-              startLine,
-              col,
-              lines[startLine - 1].length + 1,
-              "unterminated-string",
-            ),
+          report(
+            "Unterminated string literal.",
+            literal.line,
+            literal.col,
+            lines[literal.line - 1].length + 1,
+            "unterminated-string",
           );
           continuedQuote = undefined;
         }
@@ -621,45 +1013,30 @@ function scanJsTs(text: string): ScanResult {
         continue;
       }
 
-      // Line comment
       if (ch === "/" && next === "/") {
         const commentBody = line.slice(i + 2).trim();
         if (/^#region\b/i.test(commentBody)) {
           regionStack.push(lineNum);
         } else if (/^#endregion\b/i.test(commentBody)) {
           const start = regionStack.pop();
-          if (start !== undefined && lineNum > start) {
-            regionFolds.push({
-              start,
-              end: lineNum,
-              kind: FoldingRangeKind.Region,
-            });
-          }
+          if (start !== undefined)
+            folds.push({ start, end: lineNum, kind: FoldingRangeKind.Region });
         }
         break;
       }
 
       if (ch === "/" && next === "*") {
-        inBlockComment = true;
-        blockCommentStartLine = lineNum;
+        const doc = line[i + 2] === "*" && line[i + 3] !== "/";
+        blockComment = { line: lineNum, col: i + 1, doc };
         i += 2;
         continue;
       }
 
       if (ch === "/" && canStartRegex) {
-        let inClass = false;
-        let end = i + 1;
-        for (; end < line.length; end++) {
-          const current = line[end];
-          if (current === "\\") end++;
-          else if (current === "[") inClass = true;
-          else if (current === "]") inClass = false;
-          else if (current === "/" && !inClass) break;
-        }
-        if (end < line.length) {
-          emit("", "literal");
-          end++;
-          while (end < line.length && isIdentChar(line[end])) end++;
+        regexEnd ??= regexLiteralEnds(line);
+        const end = regexEnd(i);
+        if (end !== undefined) {
+          emit("", "literal").endCol = end + 1;
           i = end;
           canStartRegex = false;
           continue;
@@ -667,7 +1044,9 @@ function scanJsTs(text: string): ScanResult {
       }
 
       if (ch === "`") {
-        templates.push(emit("", "literal"));
+        const token = emit("", "literal");
+        token.endCol++;
+        templates.push(token);
         inTemplate = true;
         i++;
         continue;
@@ -682,83 +1061,83 @@ function scanJsTs(text: string): ScanResult {
         let end = i + 1;
         while (end < line.length && isIdentChar(line[end])) end++;
         const word = line.slice(i, end);
-        emit(word, "word");
+        emit(word, isDigit(ch) ? "literal" : "word");
         canStartRegex =
-          previous?.text !== "." &&
-          previous?.text !== "?." &&
-          REGEX_PREFIX_WORDS.has(word);
+          REGEX_PREFIX_WORDS.has(word) &&
+          !isMemberName(tokens, tokens.length - 1);
         i = end;
         continue;
       }
 
       let punctuation = ch;
       const two = ch + next;
-      if (["=>", "?.", "++", "--"].includes(two)) punctuation = two;
+      if (two === "=>" || two === "++" || two === "--") punctuation = two;
+      else if (two === "?." && !isDigit(line[i + 2])) punctuation = two;
       else if (line.startsWith("...", i)) punctuation = "...";
-      const token = emit(punctuation, "punctuation");
-      const index = tokens.length - 1;
+      const previous = tokens.at(-1);
+      const index = tokens.length;
 
       if (Object.hasOwn(MATCHING_CLOSE, ch)) {
-        const startsStatement =
-          (ch === "(" &&
-            CONTROL_HEADERS.has(previous?.text ?? "") &&
-            tokens.at(-3)?.text !== "." &&
-            tokens.at(-3)?.text !== "?.") ||
-          (ch === "{" &&
-            (previous === undefined || BLOCK_PREFIXES.has(previous.text)));
-        stack.push({ token, index, startsStatement });
-        if (ch === "{") braceDepth++;
-        if (stack.length > MAX_NESTING_DEPTH && !reportedDepthLimit) {
-          reportedDepthLimit = true;
-          diagnostics.push(
-            makeDiagnostic(
-              MarkerSeverity.Error,
-              `Maximum nesting depth (${MAX_NESTING_DEPTH}) exceeded.`,
-              lineNum,
-              i + 1,
-              i + 2,
-              "nesting-depth",
-            ),
+        const startsStatement = groupStartsStatement(tokens, ch);
+        stack.push({ token: emit(ch, "punctuation"), index, startsStatement });
+        if (stack.length > MAX_NESTING_DEPTH && !tooDeep) {
+          tooDeep = true;
+          report(
+            `Maximum nesting depth (${MAX_NESTING_DEPTH}) exceeded.`,
+            lineNum,
+            i + 1,
+            i + 2,
+            "nesting-depth",
           );
         }
         canStartRegex = true;
       } else if (ch === ")" || ch === "]" || ch === "}") {
+        const token = emit(ch, "punctuation");
         const top = stack.pop();
-        if (top?.token.text === "{") braceDepth--;
         if (!top) {
-          diagnostics.push(
-            makeDiagnostic(
-              MarkerSeverity.Error,
-              `Unexpected closing '${ch}'.`,
-              lineNum,
-              i + 1,
-              i + 2,
-              "unexpected-close",
-            ),
+          report(
+            `Unexpected closing '${ch}'.`,
+            lineNum,
+            i + 1,
+            i + 2,
+            "unexpected-close",
           );
         } else if (MATCHING_CLOSE[top.token.text] !== ch) {
-          diagnostics.push(
-            makeDiagnostic(
-              MarkerSeverity.Error,
-              `Mismatched closing '${ch}' for '${top.token.text}' opened at line ${top.token.line}.`,
-              lineNum,
-              i + 1,
-              i + 2,
-              "mismatched-bracket",
-            ),
+          report(
+            `Mismatched closing '${ch}' for '${top.token.text}' opened at line ${top.token.line}.`,
+            lineNum,
+            i + 1,
+            i + 2,
+            "mismatched-bracket",
           );
         } else {
           top.token.pair = index;
           token.pair = top.index;
-          if (top.interpolation) {
-            inTemplate = true;
-          } else if (ch === "}" && lineNum > top.token.line) {
-            braceFolds.push({ start: top.token.line, end: lineNum });
-          }
+          inTemplate = top.token.interpolation;
+          const start = top.token.line;
+          const last = folds.at(-1);
+          // The brackets in `f({` and `})` fold the same lines.
+          if (
+            lineNum > start &&
+            (last?.start !== start || last.end !== lineNum)
+          )
+            folds.push({ start, end: lineNum });
         }
         canStartRegex = top?.startsStatement ?? false;
       } else {
+        emit(punctuation, "punctuation");
+        if (
+          ch === "<" &&
+          (canStartRegex || previous?.text === "default") &&
+          /[A-Za-z_$>]/.test(next ?? "")
+        )
+          tagOpeners.push(index);
+        // A `!` after an expression on the same line is the non-null assertion
+        // of TypeScript: a slash that follows is still a division.
+        const assertion =
+          ch === "!" && !canStartRegex && previous?.endLine === lineNum;
         canStartRegex =
+          !assertion &&
           punctuation !== "." &&
           punctuation !== "?." &&
           punctuation !== "++" &&
@@ -769,130 +1148,746 @@ function scanJsTs(text: string): ScanResult {
 
     maskedLines.push({
       code: out.join(""),
-      braceDepthAtStart,
       startsInLiteral,
       endsInLiteral: inTemplate || continuedQuote !== undefined,
     });
   }
 
-  if (inBlockComment) {
-    diagnostics.push(
-      makeDiagnostic(
-        MarkerSeverity.Error,
-        "Unterminated block comment.",
-        blockCommentStartLine,
-        1,
-        lines[blockCommentStartLine - 1].length + 1,
-        "unterminated-comment",
-      ),
+  if (blockComment) {
+    report(
+      "Unterminated block comment.",
+      blockComment.line,
+      blockComment.col,
+      lines[blockComment.line - 1].length + 1,
+      "unterminated-comment",
     );
   }
   for (const { line, col } of templates) {
-    diagnostics.push(
-      makeDiagnostic(
-        MarkerSeverity.Error,
-        "Unterminated template literal.",
-        line,
-        col,
-        lines[line - 1].length + 1,
-        "unterminated-template",
-      ),
+    report(
+      "Unterminated template literal.",
+      line,
+      col,
+      lines[line - 1].length + 1,
+      "unterminated-template",
     );
   }
-  for (const { token: unclosed } of stack) {
-    diagnostics.push(
-      makeDiagnostic(
-        MarkerSeverity.Error,
-        `Unclosed '${unclosed.text}'.`,
-        unclosed.line,
-        unclosed.col,
-        unclosed.col + 1,
-        "unclosed-bracket",
-      ),
+  for (const { token } of stack) {
+    report(
+      `Unclosed '${token.text}'.`,
+      token.line,
+      token.col,
+      token.col + 1,
+      "unclosed-bracket",
     );
   }
 
+  pairTypeArguments(tokens);
+  // `<T>(x: T) => x` and `<T>(x: T): T => x` are generic functions, not tags.
+  const opensTag = (index: number): boolean => {
+    const open = (tokens[index].pair ?? -2) + 1;
+    const close = tokens[open]?.text === "(" ? tokens[open].pair : undefined;
+    const after = close === undefined ? undefined : tokens[close + 1]?.text;
+    return after !== "=>" && after !== ":";
+  };
   return {
     tokens,
     diagnostics,
     maskedLines,
-    braceFolds,
-    commentFolds,
-    regionFolds,
+    folds,
+    docs,
+    jsx: /<\/|\/>/.test(text) && tagOpeners.some(opensTag),
+    tooDeep,
   };
 }
 
-function extractLeadingJsDoc(
-  lines: readonly string[],
-  declLineIndex: number,
-): string | undefined {
-  let idx = declLineIndex - 1;
-  while (idx >= 0 && lines[idx].trim() === "") idx--;
-  if (idx < 0 || !lines[idx].trim().endsWith("*/")) return undefined;
-  const collected: string[] = [];
-  while (idx >= 0) {
-    const trimmed = lines[idx].trim();
-    collected.unshift(trimmed);
-    if (trimmed.startsWith("/**")) {
-      const cleaned = collected
-        .join("\n")
-        .replace(/^\/\*\*/, "")
-        .replace(/\*\/$/, "")
-        .split("\n")
-        .map((l) => l.replace(/^\s*\*\s?/, "").trim())
-        .filter((l) => l.length > 0)
-        .join(" ");
-      return cleaned || undefined;
-    }
-    if (trimmed.startsWith("/*")) return undefined;
-    idx--;
-  }
-  return undefined;
+type BraceKind = "block" | "object" | "type" | "module" | "unknown";
+
+/** A scope that starts in front of its body: a function, a class, or a generic type. */
+interface ScopeStart {
+  readonly end: number;
+  readonly functionScope?: boolean;
+  /** First and last (exclusive) token of the type parameters. */
+  readonly typeParameters?: readonly [number, number];
+  /** First and last (exclusive) token of the parameters. */
+  readonly parameters?: readonly [number, number];
+  /** Name that only the scope itself can see. */
+  readonly localName?: number;
+  readonly localNamespace?: BindingNamespace;
 }
 
-function parseParameterList(rawParams: string): string[] {
-  const trimmed = rawParams.trim();
-  if (!trimmed) return [];
-  const params: string[] = [];
-  let depth = 0;
-  let current = "";
-  for (let i = 0; i < trimmed.length; i++) {
-    const ch = trimmed[i];
-    if (ch === "(" || ch === "[" || ch === "{" || ch === "<") depth++;
-    else if (ch === ")" || ch === "]" || ch === "}" || ch === ">")
-      depth = Math.max(0, depth - 1);
-    if (ch === "," && depth === 0) {
-      const piece = current.trim();
-      if (piece) params.push(piece);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  const last = current.trim();
-  if (last) params.push(last);
-  return params;
-}
+type BindingNamespace = "value" | "type" | "both";
 
-function findBlockEndLine(
-  maskedLines: readonly MaskedLine[],
-  startLineIdx: number,
-): number {
-  let depth = 0;
-  let sawOpen = false;
-  for (let i = startLineIdx; i < maskedLines.length; i++) {
-    const code = maskedLines[i].code;
-    for (let c = 0; c < code.length; c++) {
-      if (code[c] === "{") {
-        depth++;
-        sawOpen = true;
-      } else if (code[c] === "}") {
-        depth--;
-        if (sawOpen && depth <= 0) return i + 1;
+/** Words that can never be the name of a binding. */
+const RESERVED_WORDS = new Set([
+  "await",
+  "break",
+  "case",
+  "catch",
+  "class",
+  "const",
+  "continue",
+  "debugger",
+  "default",
+  "delete",
+  "do",
+  "else",
+  "enum",
+  "export",
+  "extends",
+  "false",
+  "finally",
+  "for",
+  "function",
+  "if",
+  "import",
+  "in",
+  "instanceof",
+  "let",
+  "new",
+  "null",
+  "return",
+  "super",
+  "switch",
+  "this",
+  "throw",
+  "true",
+  "try",
+  "typeof",
+  "var",
+  "void",
+  "while",
+  "with",
+  "yield",
+]);
+/** Names that a rename cannot introduce in module code. */
+const REFUSED_NAMES = new Set([
+  ...RESERVED_WORDS,
+  "arguments",
+  "eval",
+  "implements",
+  "interface",
+  "package",
+  "private",
+  "protected",
+  "public",
+  "static",
+  "undefined",
+]);
+/** Names that a type, interface, class or enum cannot have. */
+const PRIMITIVE_TYPES = new Set([
+  "any",
+  "bigint",
+  "boolean",
+  "never",
+  "number",
+  "object",
+  "string",
+  "symbol",
+  "unknown",
+]);
+
+const PARAMETER_MODIFIERS = new Set([
+  "public",
+  "private",
+  "protected",
+  "readonly",
+  "override",
+]);
+const MEMBER_MODIFIERS = new Set([
+  ...PARAMETER_MODIFIERS,
+  "abstract",
+  "accessor",
+  "async",
+  "declare",
+  "get",
+  "set",
+  "static",
+]);
+const EXPRESSION_END = new Set([",", ";", ")", "]", "}"]);
+/** Operators and words after which `{` can only start an object literal. */
+const OBJECT_PREFIXES = new Set([
+  "=",
+  "(",
+  "[",
+  ",",
+  "?",
+  "${",
+  "!",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "&",
+  "|",
+  "^",
+  "~",
+  "<",
+  "...",
+  "await",
+  "default",
+  "delete",
+  "in",
+  "of",
+  "throw",
+  "typeof",
+]);
+/** Operators and words after which `function` or `class` is an expression. */
+const EXPRESSION_PREFIXES = new Set([
+  ...[...OBJECT_PREFIXES].filter((prefix) => prefix !== "default"),
+  ":",
+  "=>",
+  "case",
+  "extends",
+  "instanceof",
+  "new",
+  "return",
+  "void",
+  "yield",
+]);
+/** Words that need an operand after them, also on the next line. */
+const OPERATOR_WORDS = new Set([
+  "await",
+  "case",
+  "class",
+  "const",
+  "default",
+  "delete",
+  "do",
+  "else",
+  "export",
+  "extends",
+  "function",
+  "import",
+  "in",
+  "instanceof",
+  "let",
+  "new",
+  "typeof",
+  "var",
+]);
+/** Words that continue the expression or the statement of the line before. */
+const INFIX_WORDS = new Set([
+  "as",
+  "catch",
+  "else",
+  "extends",
+  "finally",
+  "implements",
+  "in",
+  "instanceof",
+  "is",
+  "of",
+  "satisfies",
+]);
+const LINE_STARTERS = new Set(["{", "!", "~", "++", "--", "@", "#"]);
+const TYPE_OPERAND_STARTS = new Set(["(", "[", "{", "<", "|", "&", "-"]);
+/** Words that end the search for the body of a class, interface or enum. */
+const HEADER_STOPS = new Set([
+  "class",
+  "const",
+  "enum",
+  "export",
+  "for",
+  "function",
+  "if",
+  "interface",
+  "let",
+  "return",
+  "var",
+  "while",
+]);
+
+/**
+ * Finds what the brackets, colons and keywords of a token list mean. The outline
+ * and the binding index both read the result.
+ */
+function readStructure(tokens: readonly CodeToken[]) {
+  const count = tokens.length;
+  const word = (i: number): string | undefined => wordAt(tokens, i);
+  const isWord = (i: number): boolean => tokens[i]?.kind === "word";
+  const isName = (i: number): boolean =>
+    isWord(i) && !RESERVED_WORDS.has(tokens[i].text);
+  const isMember = (i: number): boolean => isMemberName(tokens, i);
+  const startsBinding = (i: number): boolean =>
+    isName(i) || word(i) === "{" || word(i) === "[";
+  const skipGroup = (i: number): number => Math.max(i, tokens[i]?.pair ?? i);
+  const startsLine = (i: number): boolean =>
+    i === 0 || tokens[i].line > tokens[i - 1].endLine;
+  const blockEnd = (open: number): number =>
+    Math.min(count, (tokens[open].pair ?? count) + 1);
+
+  const endsOperand = (i: number): boolean => endsOperandAt(tokens, i);
+  const endsExpression = (i: number): boolean => {
+    const text = word(i)!;
+    if (EXPRESSION_END.has(text)) return true;
+    if (!startsLine(i) || !endsOperand(i - 1)) return false;
+    return isWord(i) ? !INFIX_WORDS.has(text) : LINE_STARTERS.has(text);
+  };
+
+  // Both tables are filled right to left, so that each lookup takes one step.
+  const expressionEnds = new Int32Array(count + 1).fill(count);
+  const statementEnds = new Map<number, number>();
+  const expressionEnd = (start: number): number =>
+    start >= count || EXPRESSION_END.has(tokens[start].text)
+      ? Math.min(start, count)
+      : expressionEnds[skipGroup(start) + 1];
+  const statementEnd = (start: number): number => {
+    if (word(start) === "{") return blockEnd(start);
+    const end = statementEnds.get(start) ?? expressionEnd(start);
+    return !statementEnds.has(start) && word(end) === ";" ? end + 1 : end;
+  };
+  for (let i = count - 1; i >= 0; i--) {
+    expressionEnds[i] = endsExpression(i)
+      ? i
+      : expressionEnds[skipGroup(i) + 1];
+    const text = word(i);
+    if (
+      (text !== "if" && text !== "for" && text !== "while") ||
+      isMember(i) ||
+      !isWord(i)
+    )
+      continue;
+    const open = word(i + 1) === "await" ? i + 2 : i + 1;
+    if (word(open) !== "(" || tokens[open].pair === undefined) continue;
+    let end = statementEnd(tokens[open].pair + 1);
+    if (text === "if" && word(end) === "else") end = statementEnd(end + 1);
+    statementEnds.set(i, end);
+  }
+
+  /** Ends of function types by the index of their arrow, filled right to left. */
+  const arrowTypeEnds = new Map<number, number>();
+  /** Returns the index after the type that starts at `start`. */
+  const skipType = (start: number): number => {
+    let needsOperand = true;
+    let constraints = 0;
+    let conditions = 0;
+    let i = start;
+    for (; i < count; i = skipGroup(i) + 1) {
+      const text = word(i)!;
+      const punctuation = tokens[i].kind === "punctuation";
+      if (needsOperand) {
+        if (text === "|" || text === "&" || text === "-" || text === "<") {
+          continue;
+        } else if (TYPE_OPERATOR_WORDS.has(text)) {
+          needsOperand =
+            i + 1 < count &&
+            (tokens[i + 1].kind !== "punctuation" ||
+              TYPE_OPERAND_STARTS.has(word(i + 1)!));
+        } else if (punctuation && !/^[([{]$/.test(text)) {
+          return i;
+        } else {
+          needsOperand = false;
+        }
+      } else if (text === "extends" || text === "is") {
+        if (text === "extends") constraints++;
+        needsOperand = true;
+      } else if (text === "?" && constraints > 0) {
+        constraints--;
+        conditions++;
+        needsOperand = true;
+      } else if (text === ":" && conditions > 0) {
+        conditions--;
+        needsOperand = true;
+      } else if (text === "|" || text === "&") {
+        if (word(i + 1) === text && touches(tokens[i], tokens[i + 1])) return i;
+        needsOperand = true;
+      } else if (text === "=>" && word(i - 1) === ")") {
+        const end = conditions === 0 ? arrowTypeEnds.get(i) : undefined;
+        if (end !== undefined) return end;
+        needsOperand = true;
+      } else if (text === ".") {
+        needsOperand = true;
+      } else if (!(
+        (text === "<" && tokens[i].pair !== undefined) ||
+        (text === "[" && !startsLine(i)) ||
+        (text === "(" && word(i - 1) === "import") ||
+        text === "${" ||
+        (tokens[i].kind === "literal" &&
+          (word(i - 1) === "}" || tokens[i - 1].kind === "literal"))
+      )) {
+        return i;
       }
     }
+    return count;
+  };
+
+  const parents = new Int32Array(count);
+  const braces = new Map<number, BraceKind>();
+  /** Colons of a conditional expression or of a case label. */
+  const valueColons = new Map<number, "ternary" | "case">();
+  /** Braces of classes and enums. */
+  const memberBodies = new Set<number>();
+  /** Bodies by the index of the keyword `class`, `interface` or `enum`. */
+  const bodies = new Map<number, number>();
+  const types = new Set<number>();
+  /** Names that `class`, `interface`, `type`, `enum` and `namespace` declare. */
+  const declaredTypes = new Map<number, BindingNamespace>();
+  const scopeStarts = new Map<number, ScopeStart>();
+  const implementsEnds = new Map<number, number>();
+  let typeEnd = 0;
+
+  const isMemberBody = (open: number): boolean =>
+    memberBodies.has(open) || braces.get(open) === "type";
+
+  /** True when the name at `i` is the name of a class, type or object member. */
+  const startsMember = (i: number, acrossLines: boolean): boolean => {
+    let before = i - 1;
+    if (word(before) === "#") before--;
+    if (word(before) === "*") before--;
+    // A member has at most this many modifiers.
+    for (let i = 0; i < MEMBER_MODIFIERS.size; i++)
+      if (isWord(before) && MEMBER_MODIFIERS.has(tokens[before].text)) before--;
+    return (
+      before < 0 ||
+      /^[{},;]$/.test(word(before)!) ||
+      (acrossLines && startsLine(before + 1) && endsOperand(before))
+    );
+  };
+
+  const isExpression = (i: number): boolean => {
+    const before = word(i - 1);
+    if (before !== ":") return followsOperator(tokens, i);
+    return (
+      valueColons.get(i - 1) === "ternary" ||
+      braces.get(parents[i]) === "object"
+    );
+  };
+
+  const findBody = (keyword: number): number | undefined => {
+    for (let j = keyword + 1; j < count; j = skipGroup(j) + 1) {
+      const text = word(j)!;
+      if (text === "{") return j;
+      if (isWord(j) ? HEADER_STOPS.has(text) : /^[;=)\]}:]$/.test(text)) break;
+    }
+    return undefined;
+  };
+
+  const readTypeHeader = (i: number): void => {
+    const text = word(i)!;
+    const named = isName(i + 1) && word(i + 1) !== "implements";
+    const body = findBody(i);
+    const end = body === undefined ? i + 2 : blockEnd(body);
+    if (body !== undefined) {
+      bodies.set(i, body);
+      if (text === "interface") typeEnd = end;
+      else memberBodies.add(body);
+      for (let j = i + 1; text === "class" && j < body; j = skipGroup(j) + 1)
+        if (word(j) === "implements") implementsEnds.set(j, body);
+    }
+    if (!named) return;
+    const name = i + 1;
+    const typeParameters = typeParametersAt(name + 1);
+    if (text === "class" && isExpression(i)) {
+      scopeStarts.set(name, {
+        end,
+        typeParameters,
+        localName: name,
+        localNamespace: "both",
+      });
+      return;
+    }
+    declaredTypes.set(name, text === "interface" ? "type" : "both");
+    if (typeParameters)
+      scopeStarts.set(typeParameters[0], { end, typeParameters });
+  };
+
+  const typeParametersAt = (open: number): [number, number] | undefined => {
+    const close = word(open) === "<" ? tokens[open].pair : undefined;
+    return close === undefined ? undefined : [open + 1, close];
+  };
+
+  const readWord = (i: number, group: { caseLabel: boolean }): void => {
+    const text = word(i)!;
+    const following = word(i + 1);
+    if (implementsEnds.has(i)) {
+      typeEnd = implementsEnds.get(i)!;
+    } else if (text === "case") {
+      group.caseLabel = following !== ":";
+    } else if (text === "default") {
+      group.caseLabel =
+        following === ":" && braces.get(parents[i]) !== "object";
+    } else if (
+      text === "class" ||
+      ((text === "interface" || text === "enum") && isName(i + 1))
+    ) {
+      readTypeHeader(i);
+    } else if (text === "type" && isName(i + 1) && !startsLine(i + 1)) {
+      const typeParameters = typeParametersAt(i + 2);
+      const equals = typeParameters ? typeParameters[1] + 1 : i + 2;
+      if (word(equals) !== "=") return;
+      typeEnd = expressionEnd(equals + 1);
+      declaredTypes.set(i + 1, "type");
+      if (typeParameters)
+        scopeStarts.set(typeParameters[0], { end: typeEnd, typeParameters });
+    } else if (text === "namespace" || text === "module") {
+      if (isName(i + 1) && (word(i + 2) === "{" || word(i + 2) === "."))
+        declaredTypes.set(i + 1, "both");
+    } else if (
+      (text === "as" || text === "satisfies") &&
+      endsOperand(i - 1) &&
+      braces.get(parents[i]) !== "module"
+    ) {
+      typeEnd = skipType(i + 1);
+    }
+  };
+
+  /** True when the colon at `i` starts a type, not a value or a statement. */
+  const startsAnnotation = (i: number): boolean => {
+    const parent = parents[i];
+    if (word(i - 1) === ")" || word(parent) === "(" || word(parent) === "[")
+      return true;
+    if (memberBodies.has(parent)) return true;
+    const kind = braces.get(parent);
+    if (kind === "object" || kind === "module") return false;
+    const last = word(i - 1) === "!" ? i - 2 : i - 1;
+    const first = Math.min(last, tokens[last]?.pair ?? last);
+    const before = word(first - 1);
+    return (
+      before === "let" ||
+      before === "const" ||
+      before === "var" ||
+      (before === "," && kind !== "unknown")
+    );
+  };
+
+  /** Decides what the `{` at `open` starts, from the tokens in front of it. */
+  const braceKind = (open: number): BraceKind => {
+    if (open < typeEnd) return "type";
+    const last = open - 1;
+    const before = word(last);
+    if (before === undefined) return "block";
+    const isClause = (i: number): boolean =>
+      word(i) === "import" || word(i) === "export";
+    if (
+      isClause(last) ||
+      (before === "type" && isClause(last - 1)) ||
+      (before === "," &&
+        (isClause(last - 2) ||
+          (word(last - 2) === "type" && isClause(last - 3))))
+    )
+      return "module";
+    if (types.has(last)) return "block";
+    if (before === "return" || before === "yield")
+      return startsLine(open) ? "unknown" : "object";
+    if (before === ">") return tokens[last].pair ? "block" : "unknown";
+    if (before === "++" || before === "--" || before === "void")
+      return "unknown";
+    if (before !== ":") return OBJECT_PREFIXES.has(before) ? "object" : "block";
+    const colon = valueColons.get(last);
+    if (colon) return colon === "ternary" ? "object" : "block";
+    const outer = braces.get(parents[open]);
+    return outer === "object" || outer === "unknown" ? outer : "block";
+  };
+
+  const groups = [{ open: -1, questions: 0, caseLabel: false }];
+  for (let i = 0; i < count; i++) {
+    while (groups.length > 1 && skipGroup(groups.at(-1)!.open) <= i)
+      groups.pop();
+    const group = groups.at(-1)!;
+    const parent = group.open;
+    parents[i] = parent;
+    const inType = i < typeEnd;
+    if (inType && word(i - 1) !== "typeof") types.add(i);
+    const text = word(i);
+    if (isWord(i)) {
+      if (!inType && !isMember(i)) readWord(i, group);
+    } else if (text === "{") {
+      braces.set(i, braceKind(i));
+    } else if (text === "<") {
+      typeEnd = Math.max(typeEnd, skipGroup(i));
+    } else if (text === "," || text === ";") {
+      group.questions = 0;
+      const kind = braces.get(parent);
+      // No object literal holds a `;` of its own.
+      if (text === ";" && kind && kind !== "type") braces.set(parent, "block");
+    } else if (text === "?") {
+      const following = word(i + 1);
+      const optional =
+        following === undefined ||
+        /^[:),;=\]}>?]$/.test(following) ||
+        (following === "(" && isMemberBody(parent));
+      const nullish = word(i - 1) === "?" && touches(tokens[i - 1], tokens[i]);
+      if (!optional && !nullish) group.questions++;
+    } else if (text === ":") {
+      if (group.questions > 0) {
+        group.questions--;
+        valueColons.set(i, "ternary");
+      } else if (group.caseLabel) {
+        group.caseLabel = false;
+        valueColons.set(i, "case");
+      } else if (!inType && startsAnnotation(i)) {
+        typeEnd = skipType(i + 1);
+      }
+    }
+    if (skipGroup(i) > i)
+      groups.push({ open: i, questions: 0, caseLabel: false });
   }
-  return startLineIdx + 1;
+
+  /** Returns the index after the parameters and the return type that close at `close`. */
+  const skipReturnType = (close: number): number =>
+    word(close + 1) === ":" && !valueColons.has(close + 1)
+      ? skipType(close + 2)
+      : close + 1;
+  const bodyEnd = (start: number): number =>
+    word(start) === "{" ? blockEnd(start) : expressionEnd(start);
+
+  for (let i = count - 1; i >= 0; i--)
+    if (word(i) === "=>" && types.has(i)) arrowTypeEnds.set(i, skipType(i + 1));
+
+  /** True for `let`, `const` and `var`, but not in `as const` or `const enum`. */
+  const declaresVariables = (i: number): boolean =>
+    /^(?:let|const|var)$/.test(word(i)!) &&
+    !types.has(i) &&
+    word(i + 1) !== "enum";
+
+  const methodNames = new Set<number>();
+  const arrows = new Set<number>();
+  const addFunction = (
+    open: number,
+    close: number,
+    end: number,
+    rest?: Partial<ScopeStart>,
+  ): void => {
+    const generics = word(open - 1) === ">" ? tokens[open - 1].pair : undefined;
+    const typeParameters =
+      generics === undefined ? undefined : typeParametersAt(generics);
+    scopeStarts.set(typeParameters?.[0] ?? open + 1, {
+      end,
+      functionScope: true,
+      typeParameters,
+      parameters: [open + 1, close],
+      ...rest,
+    });
+  };
+  for (let i = 0; i < count; i++) {
+    if (word(i) === "=>" && !arrows.has(i)) {
+      const last = i - 1;
+      const open = word(last) === ")" ? tokens[last].pair : undefined;
+      const end = arrowTypeEnds.get(i) ?? bodyEnd(i + 1);
+      if (open !== undefined) addFunction(open, last, end);
+      else if (isName(last))
+        scopeStarts.set(last, {
+          end,
+          functionScope: true,
+          parameters: [last, i],
+        });
+    }
+    const close = word(i) === "(" ? tokens[i].pair : undefined;
+    if (close === undefined) continue;
+    const generics = word(i - 1) === ">" ? tokens[i - 1].pair : undefined;
+    let name = (generics ?? i) - 1;
+    const parent = parents[i];
+    if (word(name) === "?" && isMemberBody(parent)) name--;
+    let keyword = isWord(name) && word(name) !== "function" ? name - 1 : name;
+    if (word(keyword) === "*") keyword--;
+    const after = skipReturnType(close);
+    const end = word(after) === "{" ? blockEnd(after) : after;
+
+    if (word(keyword) === "function" && !isMember(keyword)) {
+      const start = word(keyword - 1) === "async" ? keyword - 1 : keyword;
+      const localName =
+        name > keyword && isName(name) && isExpression(start)
+          ? name
+          : undefined;
+      addFunction(i, close, end, { localName });
+      continue;
+    }
+    const kind = braces.get(parent);
+    const member = isMemberBody(parent);
+    const canName =
+      member || kind === "object"
+        ? tokens[name]?.kind !== "punctuation" || word(name) === "]"
+        : kind === "unknown" && isName(name);
+    const first = word(name) === "]" ? (tokens[name].pair ?? name) : name;
+    if (
+      canName &&
+      name > parent &&
+      startsMember(first, member) &&
+      (member || word(after) === "{")
+    ) {
+      methodNames.add(name);
+      addFunction(i, close, end);
+    } else if (word(name) === "catch" && word(name - 1) === "}") {
+      addFunction(i, close, end, { functionScope: false });
+    } else if (after > close + 2 && word(after) === "=>") {
+      arrows.add(after);
+      addFunction(i, close, bodyEnd(after + 1));
+    }
+  }
+
+  return {
+    word,
+    isWord,
+    isName,
+    isMember,
+    startsBinding,
+    skipGroup,
+    startsLine,
+    blockEnd,
+    expressionEnd,
+    statementEnd,
+    skipType,
+    skipReturnType,
+    parents,
+    braces,
+    valueColons,
+    declaresVariables,
+    bodies,
+    types,
+    declaredTypes,
+    scopeStarts,
+    methodNames,
+    isMemberBody,
+    startsMember,
+  };
+}
+
+/** Returns the source text from the start of one token to the end of another one. */
+function sliceTokens(
+  lines: readonly string[],
+  first: CodeToken,
+  last: CodeToken,
+): string {
+  const text = lines.slice(first.line - 1, last.endLine);
+  text[text.length - 1] = text[text.length - 1].slice(0, last.endCol - 1);
+  text[0] = text[0].slice(first.col - 1);
+  return text.length === 1 ? text[0] : text.map((l) => l.trim()).join(" ");
+}
+
+function readJsDoc(
+  lines: readonly string[],
+  span: SourceSpan | undefined,
+): string | undefined {
+  if (!span) return undefined;
+  const text = lines.slice(span.line - 1, span.endLine);
+  text[text.length - 1] = text[text.length - 1].slice(0, span.endCol - 3);
+  text[0] = text[0].slice(span.col + 2);
+  const cleaned = text
+    .map((line) => line.replace(/^\s*\*\s?/, "").trim())
+    .filter((line) => line.length > 0)
+    .join(" ");
+  return cleaned || undefined;
+}
+
+/** Splits the parameters between two parentheses at the top-level commas. */
+function readParameters(
+  lines: readonly string[],
+  tokens: readonly CodeToken[],
+  open: number,
+  close: number,
+): string[] {
+  const parameters: string[] = [];
+  let first = open + 1;
+  for (let i = first; i <= close; i++) {
+    if (i === close || tokens[i].text === ",") {
+      if (i > first)
+        parameters.push(sliceTokens(lines, tokens[first], tokens[i - 1]));
+      first = i + 1;
+    }
+    i = Math.max(i, tokens[i].pair ?? i);
+  }
+  return parameters;
 }
 
 function kindToSymbolKind(kind: JsTsDeclarationKind): SymbolKind {
@@ -970,6 +1965,37 @@ function declarationsConflict(
   return left.keyword !== "var" || right.keyword !== "var";
 }
 
+const DECLARATION_MODIFIERS = new Set([
+  "abstract",
+  "async",
+  "declare",
+  "default",
+  "export",
+]);
+
+const DECLARATION_KEYWORDS = new Set([
+  "class",
+  "const",
+  "enum",
+  "function",
+  "interface",
+  "let",
+  "type",
+  "var",
+]);
+
+/** A declaration in the token list. All fields are token indices. */
+interface DeclarationSpan {
+  readonly name: number;
+  /** First token, the modifiers included. */
+  readonly first: number;
+  readonly last: number;
+  /** Opening brace of the body. */
+  readonly body?: number;
+  /** Opening parenthesis of the parameters. */
+  readonly open?: number;
+}
+
 /**
  * Performs static syntax and structural analysis on JavaScript or TypeScript
  * source text, returning diagnostics, hierarchical outline symbols, folding
@@ -980,273 +2006,262 @@ export function analyzeJsTsText(
   languageId: JsTsLanguageId = "typescript",
 ): JsTsAnalysisResult {
   const lines = text.split(/\r?\n/);
-  const scan = scanJsTs(text);
+  const { tokens, docs, ...scan } = scanJsTs(text);
+  const structure = readStructure(tokens);
+  const { word, isName, isWord, skipGroup, startsLine } = structure;
   const diagnostics = [...scan.diagnostics];
+  const foldingRanges = [...scan.folds];
   const declarations: JsTsDeclaration[] = [];
   const symbols: DocumentSymbol[] = [];
-  const foldingRanges: FoldingRange[] = [
-    ...scan.braceFolds,
-    ...scan.commentFolds,
-    ...scan.regionFolds,
-  ];
-  const topLevelDecls = new Map<string, DeclarationEntry[]>();
+  const topLevel = new Map<string, DeclarationEntry[]>();
 
-  // Track contiguous import block for folding
-  let importStart = -1;
-  let importEnd = -1;
+  const reportAt = (name: number, message: string, code: string): void => {
+    const { line, col, endCol } = tokens[name];
+    diagnostics.push(
+      makeDiagnostic(MarkerSeverity.Error, message, line, col, endCol, code),
+    );
+  };
 
-  // Track active class/interface block for hierarchical children
-  let activeContainer: {
-    symbol: DocumentSymbol;
-    children: DocumentSymbol[];
-    endLine: number;
-  } | null = null;
+  /** Returns the last token on the line of `first`, at most `limit`. */
+  const lastOnLine = (first: number, limit: number): number => {
+    let last = first;
+    while (last < limit && !startsLine(last + 1)) last++;
+    return last;
+  };
 
-  for (let i = 0; i < lines.length; i++) {
-    const rawLine = lines[i];
-    const masked = scan.maskedLines[i];
-    const code = masked.code;
-    const trimmed = code.trim();
-    const leading = code.length - code.trimStart().length;
-    const lineNum = i + 1;
+  const signatureOf = ({ first, last, body }: DeclarationSpan): string => {
+    if (tokens[last].endLine === tokens[first].line)
+      return sliceTokens(lines, tokens[first], tokens[last]);
+    const headerEnd = body === undefined ? lastOnLine(first, last) : body - 1;
+    return sliceTokens(lines, tokens[first], tokens[headerEnd])
+      .replace(/\s*\{\s*$/, "")
+      .replace(/\( /g, "(")
+      .replace(/,? \)/g, ")");
+  };
 
-    if (activeContainer && lineNum > activeContainer.endLine) {
-      activeContainer = null;
+  const addSymbol = (
+    span: DeclarationSpan,
+    kind: JsTsDeclarationKind,
+    container: DocumentSymbol[],
+    symbolKind = kindToSymbolKind(kind),
+  ): DocumentSymbol[] => {
+    const { text: name, line, col, endLine, endCol } = tokens[span.name];
+    const last = tokens[span.last];
+    const selectionRange = new Range(line, col, endLine, endCol);
+    const range = new Range(
+      tokens[span.first].line,
+      tokens[span.first].col,
+      last.endLine,
+      last.endCol,
+    );
+    const signature = signatureOf(span);
+    const close = span.open === undefined ? undefined : tokens[span.open].pair;
+    const documentation = readJsDoc(lines, docs.get(span.first));
+    declarations.push({
+      name,
+      kind,
+      signature,
+      ...(close === undefined
+        ? {}
+        : { parameters: readParameters(lines, tokens, span.open!, close) }),
+      ...(documentation ? { documentation } : {}),
+      lineNumber: line,
+      selectionRange,
+      range,
+    });
+    const children: DocumentSymbol[] = [];
+    container.push({
+      name,
+      detail: signature,
+      kind: symbolKind,
+      range,
+      selectionRange,
+      ...(kind === "class" || kind === "interface" ? { children } : {}),
+    });
+    return children;
+  };
+
+  /** Finds the parameters, the body and the end of a function or a method. */
+  const functionSpan = (name: number, first: number): DeclarationSpan => {
+    let open = word(name + 1) === "?" ? name + 2 : name + 1;
+    if (word(open) === "<") open = skipGroup(open) + 1;
+    const close = word(open) === "(" ? tokens[open].pair : undefined;
+    if (close === undefined) {
+      return { name, first, last: lastOnLine(name, tokens.length - 1) };
+    }
+    const after = structure.skipReturnType(close);
+    if (word(after) === "{") return bodySpan(name, first, after, open);
+    return { name, first, open, last: word(after) === ";" ? after : after - 1 };
+  };
+
+  const bodySpan = (
+    name: number,
+    first: number,
+    body: number | undefined,
+    open?: number,
+  ): DeclarationSpan => {
+    const last = body === undefined ? undefined : tokens[body].pair;
+    return {
+      name,
+      first,
+      open,
+      body,
+      last: last ?? lastOnLine(name, tokens.length - 1),
+    };
+  };
+
+  const statementSpan = (name: number, first: number): DeclarationSpan => {
+    let end = structure.expressionEnd(name);
+    while (word(end) === "," && structure.startsBinding(end + 1))
+      end = structure.expressionEnd(end + 1);
+    return { name, first, last: word(end) === ";" ? end : end - 1 };
+  };
+
+  const isStatementStart = (i: number): boolean => {
+    if (startsLine(i) || /^[;{}]$/.test(word(i - 1)!)) return true;
+    const decorator = word(i - 1) === ")" ? (tokens[i - 1].pair ?? i) : i;
+    return word(decorator - 2) === "@";
+  };
+
+  const addDeclaration = (
+    keyword: number,
+    first: number,
+  ): { members?: DocumentSymbol[] } | undefined => {
+    const text = word(keyword)!;
+    const typescript = languageId === "typescript";
+    const name =
+      text === "function" && word(keyword + 1) === "*"
+        ? keyword + 2
+        : keyword + 1;
+    if (!isName(name)) return undefined;
+    let kind: JsTsDeclarationKind;
+    let span: DeclarationSpan;
+    let label = text;
+    if (structure.declaresVariables(keyword)) {
+      kind = text === "const" ? "constant" : "variable";
+      span = statementSpan(name, first);
+      if (text === "const") checkInitializer(name, first);
+    } else {
+      if (text === "const" || !isStatementStart(first)) return undefined;
+      if (text === "function") {
+        kind = "function";
+        span = functionSpan(name, first);
+      } else if (text === "class") {
+        kind = "class";
+        span = bodySpan(name, first, structure.bodies.get(keyword));
+      } else if (!typescript || startsLine(name)) {
+        return undefined;
+      } else if (text === "interface" || text === "enum") {
+        kind = text;
+        if (word(keyword - 1) === "const") label = "const enum";
+        span = bodySpan(name, first, structure.bodies.get(keyword));
+      } else if (text === "type" && structure.declaredTypes.has(name)) {
+        kind = "type";
+        span = statementSpan(name, first);
+      } else {
+        return undefined;
+      }
     }
 
-    if (/^import\b/.test(trimmed)) {
-      if (importStart === -1) importStart = lineNum;
-      importEnd = lineNum;
+    const entry: DeclarationEntry = {
+      line: tokens[name].line,
+      kind,
+      keyword: label,
+      body: span.body !== undefined,
+    };
+    const { text: declared } = tokens[name];
+    const previous = topLevel.get(declared) ?? [];
+    const conflict = previous.find((other) =>
+      declarationsConflict(other, entry, languageId),
+    );
+    if (conflict) {
+      reportAt(
+        name,
+        `Duplicate declaration of '${declared}' (previously declared at line ${conflict.line}).`,
+        "duplicate-declaration",
+      );
+    }
+    // Entries of one sort give one answer, so one of them is enough.
+    if (
+      !previous.some(
+        (other) => other.keyword === entry.keyword && other.body === entry.body,
+      )
+    )
+      previous.push(entry);
+    topLevel.set(declared, previous);
+    const children = addSymbol(span, kind, symbols);
+    const hasMembers = kind === "class" || kind === "interface";
+    return { members: hasMembers && span.body ? children : undefined };
+  };
+
+  const checkInitializer = (name: number, first: number): void => {
+    for (let i = first; i < name; i++) if (word(i) === "declare") return;
+    const end =
+      word(name + 1) === ":" ? structure.skipType(name + 2) : name + 1;
+    if (word(end) !== ";") return;
+    reportAt(
+      name,
+      `Constant '${tokens[name].text}' declaration must have an initializer.`,
+      "const-initializer",
+    );
+  };
+
+  const addMember = (i: number, children: DocumentSymbol[]): void => {
+    let open = word(i + 1) === "?" ? i + 2 : i + 1;
+    if (word(open) === "<") open = skipGroup(open) + 1;
+    if (word(open) !== "(" || !structure.startsMember(i, true)) return;
+    let first = i;
+    while (/^[#*]$/.test(word(first - 1)!)) first--;
+    while (isWord(first - 1) && !startsLine(first)) first--;
+    addSymbol(
+      functionSpan(i, first),
+      "method",
+      children,
+      tokens[i].text === "constructor"
+        ? SymbolKind.Constructor
+        : SymbolKind.Method,
+    );
+  };
+
+  let depth = 0;
+  let members: DocumentSymbol[] | undefined;
+  let imports: { start: number; end: number } | undefined;
+  const closeImports = (): void => {
+    if (imports && imports.end > imports.start)
+      foldingRanges.push({ ...imports, kind: FoldingRangeKind.Imports });
+    imports = undefined;
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const token = word(i);
+    if (token === "{" || token === "${") {
+      depth++;
+    } else if (token === "}") {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) members = undefined;
+    } else if (!isWord(i)) {
+      // Parentheses, brackets and type arguments hold no declaration.
+      i = skipGroup(i);
+    } else if (structure.isMember(i)) {
       continue;
-    } else if (importStart !== -1) {
-      if (importEnd > importStart) {
-        foldingRanges.push({
-          start: importStart,
-          end: importEnd,
-          kind: FoldingRangeKind.Imports,
-        });
+    } else if (depth === 1 && members) {
+      addMember(i, members);
+    } else if (depth === 0) {
+      if (token === "import" && startsLine(i) && word(i + 1) !== "(") {
+        const last = tokens[statementSpan(i, i).last];
+        const { line } = tokens[i];
+        if (imports && line > imports.end + 1) closeImports();
+        imports = { start: imports?.start ?? line, end: last.endLine };
+        continue;
       }
-      importStart = -1;
-      importEnd = -1;
-    }
-
-    if (!trimmed) continue;
-
-    // Top-level declarations (braceDepth === 0)
-    if (masked.braceDepthAtStart === 0) {
-      // Uninitialized const check (excluding `declare const` and `for (const ...)`)
-      const constMatch =
-        /^(?:export\s+)?const\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s*:\s*[^=;]+)?\s*;/d.exec(
-          trimmed,
-        );
-      const constSpan = constMatch?.indices?.[1];
-      if (constMatch && constSpan) {
-        const col = leading + constSpan[0] + 1;
-        diagnostics.push(
-          makeDiagnostic(
-            MarkerSeverity.Error,
-            `Constant '${constMatch[1]}' declaration must have an initializer.`,
-            lineNum,
-            col,
-            col + constMatch[1].length,
-            "const-initializer",
-          ),
-        );
-      }
-
-      const fnMatch =
-        /^(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)/d.exec(
-          trimmed,
-        );
-      const classMatch =
-        /^(?:export\s+)?(?:default\s+)?(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/d.exec(
-          trimmed,
-        );
-      const ifaceMatch =
-        languageId === "typescript"
-          ? /^(?:export\s+)?interface\s+([A-Za-z_$][A-Za-z0-9_$]*)/d.exec(
-              trimmed,
-            )
-          : null;
-      const typeMatch =
-        languageId === "typescript"
-          ? /^(?:export\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^>]*>)?\s*=/d.exec(
-              trimmed,
-            )
-          : null;
-      const enumMatch =
-        languageId === "typescript"
-          ? /^(?:export\s+)?(?:(const)\s+)?enum\s+([A-Za-z_$][A-Za-z0-9_$]*)/d.exec(
-              trimmed,
-            )
-          : null;
-      const varMatch =
-        /^(?:export\s+)?(?:declare\s+)?(const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)/d.exec(
-          trimmed,
-        );
-
-      let declName: string | null = null;
-      let declKind: JsTsDeclarationKind | null = null;
-      let params: readonly string[] | undefined;
-      let endLine = lineNum;
-
-      if (fnMatch) {
-        declName = fnMatch[1];
-        declKind = "function";
-        params = parseParameterList(fnMatch[2]);
-        endLine = findBlockEndLine(scan.maskedLines, i);
-      } else if (classMatch) {
-        declName = classMatch[1];
-        declKind = "class";
-        endLine = findBlockEndLine(scan.maskedLines, i);
-      } else if (ifaceMatch) {
-        declName = ifaceMatch[1];
-        declKind = "interface";
-        endLine = findBlockEndLine(scan.maskedLines, i);
-      } else if (typeMatch) {
-        declName = typeMatch[1];
-        declKind = "type";
-      } else if (enumMatch) {
-        declName = enumMatch[2];
-        declKind = "enum";
-        endLine = findBlockEndLine(scan.maskedLines, i);
-      } else if (varMatch) {
-        declName = varMatch[2];
-        declKind = varMatch[1] === "const" ? "constant" : "variable";
-      }
-
-      if (declName && declKind) {
-        const startCol =
-          leading +
-          (fnMatch?.indices?.[1]?.[0] ??
-            classMatch?.indices?.[1]?.[0] ??
-            ifaceMatch?.indices?.[1]?.[0] ??
-            typeMatch?.indices?.[1]?.[0] ??
-            enumMatch?.indices?.[2]?.[0] ??
-            varMatch?.indices?.[2]?.[0] ??
-            0) +
-          1;
-        const entry: DeclarationEntry = {
-          line: lineNum,
-          kind: declKind,
-          keyword:
-            varMatch?.[1] ??
-            (enumMatch?.[1] === "const" ? "const enum" : declKind),
-          body:
-            fnMatch !== null &&
-            (!trimmed.endsWith(";") ||
-              trimmed.endsWith("};") ||
-              trimmed.endsWith("}")),
-        };
-        const previous = topLevelDecls.get(declName) ?? [];
-        const conflict = previous.find((other) =>
-          declarationsConflict(other, entry, languageId),
-        );
-        if (conflict) {
-          diagnostics.push(
-            makeDiagnostic(
-              MarkerSeverity.Error,
-              `Duplicate declaration of '${declName}' (previously declared at line ${conflict.line}).`,
-              lineNum,
-              startCol,
-              startCol + declName.length,
-              "duplicate-declaration",
-            ),
-          );
-        }
-        previous.push(entry);
-        topLevelDecls.set(declName, previous);
-        const selectionRange = new Range(
-          lineNum,
-          startCol,
-          lineNum,
-          startCol + declName.length,
-        );
-        const fullRange = new Range(
-          lineNum,
-          1,
-          endLine,
-          lines[endLine - 1].length + 1,
-        );
-        const signature = rawLine.trim().replace(/\s*\{\s*$/, "");
-        const documentation = extractLeadingJsDoc(lines, i);
-
-        const decl: JsTsDeclaration = {
-          name: declName,
-          kind: declKind,
-          signature,
-          ...(params ? { parameters: params } : {}),
-          ...(documentation ? { documentation } : {}),
-          lineNumber: lineNum,
-          selectionRange,
-          range: fullRange,
-        };
-        declarations.push(decl);
-
-        const children: DocumentSymbol[] = [];
-        const sym: DocumentSymbol = {
-          name: declName,
-          detail: signature,
-          kind: kindToSymbolKind(declKind),
-          range: fullRange,
-          selectionRange,
-          ...(declKind === "class" || declKind === "interface"
-            ? { children }
-            : {}),
-        };
-        symbols.push(sym);
-
-        if (declKind === "class" || declKind === "interface") {
-          activeContainer = { symbol: sym, children, endLine };
-        }
-      }
-    } else if (activeContainer && masked.braceDepthAtStart === 1) {
-      // Class methods inside top-level class
-      const methodMatch =
-        /^(?:(?:public|private|protected|static|readonly|override|async|get|set)\s+)*([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)/d.exec(
-          trimmed,
-        );
-      const methodSpan = methodMatch?.indices?.[1];
-      if (methodMatch && methodSpan && !RESERVED_KEYWORDS.has(methodMatch[1])) {
-        const name = methodMatch[1];
-        const params = parseParameterList(methodMatch[2]);
-        const endLine = findBlockEndLine(scan.maskedLines, i);
-        const startCol = leading + methodSpan[0] + 1;
-        const selectionRange = new Range(
-          lineNum,
-          startCol,
-          lineNum,
-          startCol + name.length,
-        );
-        const fullRange = new Range(
-          lineNum,
-          1,
-          endLine,
-          lines[endLine - 1].length + 1,
-        );
-        const signature = rawLine.trim().replace(/\s*\{\s*$/, "");
-        const documentation = extractLeadingJsDoc(lines, i);
-
-        declarations.push({
-          name,
-          kind: "method",
-          signature,
-          parameters: params,
-          ...(documentation ? { documentation } : {}),
-          lineNumber: lineNum,
-          selectionRange,
-          range: fullRange,
-        });
-        activeContainer.children.push({
-          name,
-          detail: signature,
-          kind: SymbolKind.Method,
-          range: fullRange,
-          selectionRange,
-        });
-      }
+      if (!DECLARATION_KEYWORDS.has(token!)) continue;
+      let first = i;
+      if (token === "enum" && word(i - 1) === "const") first--;
+      while (DECLARATION_MODIFIERS.has(word(first - 1) ?? "")) first--;
+      const added = addDeclaration(i, first);
+      if (added) members = added.members;
     }
   }
+  closeImports();
 
   return { diagnostics, symbols, foldingRanges, declarations };
 }
@@ -1303,10 +2318,6 @@ export function formatJsTsText(
   return parts.join("");
 }
 
-function isIdentChar(ch: string): boolean {
-  return /[A-Za-z0-9_$]/.test(ch);
-}
-
 function getWordAt(
   line: string,
   column: number,
@@ -1326,460 +2337,318 @@ function getWordAt(
   return { word, startCol: start + 1, endCol: end + 1 };
 }
 
-function findIdentifierOccurrences(
-  maskedLines: readonly MaskedLine[],
-  identifier: string,
-): Range[] {
-  const ranges: Range[] = [];
-  const len = identifier.length;
-  for (let i = 0; i < maskedLines.length; i++) {
-    const code = maskedLines[i].code;
-    let pos = code.indexOf(identifier);
-    while (pos !== -1) {
-      const before = pos > 0 ? code[pos - 1] : "";
-      const after = pos + len < code.length ? code[pos + len] : "";
-      if (!isIdentChar(before) && !isIdentChar(after)) {
-        ranges.push(new Range(i + 1, pos + 1, i + 1, pos + 1 + len));
-      }
-      pos = code.indexOf(identifier, pos + len);
-    }
-  }
-  return ranges;
-}
-
 interface BindingScope {
   readonly parent?: BindingScope;
-  readonly bindings: Map<string, LocalBinding>;
+  readonly names: Map<string, LocalBinding>;
   readonly types: Map<string, LocalBinding>;
   readonly end: number;
-  readonly functionScope?: boolean;
-  readonly objectLiteral?: boolean;
+  readonly functionScope: boolean;
 }
 
 interface LocalBinding {
-  readonly declaration: CodeToken;
+  /** Index of the first token that declares the binding. */
+  readonly declaration: number;
   readonly scope: BindingScope;
 }
 
 function tokenRange(token: CodeToken): Range {
-  return new Range(
-    token.line,
-    token.col,
-    token.line,
-    token.col + token.text.length,
-  );
-}
-
-function resolveBinding(
-  scope: BindingScope | undefined,
-  name: string,
-  typeReference: boolean,
-): LocalBinding | undefined {
-  for (; scope; scope = scope.parent) {
-    const binding = (typeReference ? scope.types : scope.bindings).get(name);
-    if (binding) return binding;
-  }
-  return undefined;
+  return new Range(token.line, token.col, token.endLine, token.endCol);
 }
 
 function indexLocalBindings(tokens: readonly CodeToken[]) {
+  const structure = readStructure(tokens);
+  const { word, isWord, isName, isMember, skipGroup, blockEnd, parents } =
+    structure;
+  const { braces, types, expressionEnd, statementEnd } = structure;
+  const createScope = (
+    end: number,
+    parent?: BindingScope,
+    functionScope = false,
+  ): BindingScope => ({
+    parent,
+    names: new Map(),
+    types: new Map(),
+    end: Math.min(end, parent?.end ?? end),
+    functionScope,
+  });
   const scopes: BindingScope[] = [];
   const declarations = new Map<number, LocalBinding>();
-  const notReferences = new Set<number>();
-  const typeReferences = new Set<number>();
-  const renamedText = new Map<number, (name: string) => string>();
-  const root: BindingScope = {
-    bindings: new Map(),
-    types: new Map(),
-    end: tokens.length,
-    functionScope: true,
-  };
-  let scope = root;
-  const text = (i: number): string | undefined => tokens[i]?.text;
-  const isName = (i: number): boolean =>
-    tokens[i]?.kind === "word" &&
-    !RESERVED_KEYWORDS.has(tokens[i].text) &&
-    getWordAt(tokens[i].text, 1) !== null;
-  const addBinding = (
+  const notReferences = new Set(structure.methodNames);
+  /** Text that a rename writes in front of the new name or after it. */
+  const prefixes = new Map<number, string>();
+  const suffixes = new Map<number, string>();
+  /** Names in braces that are an object or a block. */
+  const unsure = new Set<number>();
+  /** Names in an export list, which stand for a value and a type. */
+  const exported = new Set<number>();
+  /** Constructor parameters that also declare a property. */
+  const parameterProperties = new Set<number>();
+
+  const declare = (
     i: number,
     target: BindingScope,
-    namespace: "value" | "type" | "both" = "value",
+    namespace: BindingNamespace = "value",
   ): void => {
     if (!isName(i)) return;
-    const declaration = tokens[i];
-    const symbolTable = namespace === "value" ? target.bindings : target.types;
-    const binding = symbolTable.get(declaration.text) ?? {
-      declaration,
-      scope: target,
-    };
-    symbolTable.set(declaration.text, binding);
-    if (namespace === "both") target.bindings.set(declaration.text, binding);
+    const name = tokens[i].text;
+    const tables =
+      namespace === "both"
+        ? [target.types, target.names]
+        : [namespace === "type" ? target.types : target.names];
+    const known = tables.map((table) => table.get(name)).find(Boolean);
+    const binding = known ?? { declaration: i, scope: target };
+    for (const table of tables) table.set(name, binding);
     declarations.set(i, binding);
   };
-  const markType = (start: number, end: number): void => {
-    for (let i = start; i < end; i++) {
-      if (text(i - 1) !== "typeof") typeReferences.add(i);
-    }
-  };
 
-  const skipGroup = (i: number): number => Math.max(i, tokens[i].pair ?? i);
   const collectBindings = (
-    start: number,
+    first: number,
     end: number,
     target: BindingScope,
     pattern?: string,
   ): void => {
-    for (let i = start; i < end; i++) {
-      if (
-        text(i) === "," ||
-        text(i) === "..." ||
-        PARAMETER_MODIFIERS.has(text(i) ?? "")
-      )
+    for (let i = first; i < end; i++) {
+      if (word(i) === "," || word(i) === "...") continue;
+      if (PARAMETER_MODIFIERS.has(word(i) ?? "") && isWord(i + 1)) {
+        parameterProperties.add(i + 1);
         continue;
-      const key = i;
-      if (pattern === "{" && text(i + 1) === ":") {
-        notReferences.add(i);
-        i += 2;
       }
-      if (text(i) === "{" || text(i) === "[") {
+      const key = i;
+      const keyEnd = skipGroup(i);
+      if (pattern === "{" && word(keyEnd + 1) === ":") {
+        if (keyEnd === i) notReferences.add(i);
+        i = keyEnd + 2;
+      }
+      if (word(i) === "{" || word(i) === "[") {
         const close = skipGroup(i);
-        if (close !== i) collectBindings(i + 1, close, target, text(i));
+        if (close > i) collectBindings(i + 1, close, target, word(i));
         i = close;
       } else {
-        addBinding(i, target);
-        if (pattern === "{" && key === i && text(i - 1) !== "...") {
-          const keyName = tokens[i].text;
-          renamedText.set(i, (name) => keyName + ": " + name);
-        }
+        declare(i, target);
+        if (pattern === "{" && key === i && word(i - 1) !== "...")
+          prefixes.set(i, tokens[i].text + ": ");
       }
-      let typeStart: number | undefined;
-      for (let j = i + 1; j < end && text(j) !== ","; j++) {
-        if (text(j) === ":" && typeStart === undefined) typeStart = j + 1;
-        else if (text(j) === "=" && typeStart !== undefined) {
-          markType(typeStart, j);
-          typeStart = undefined;
-        }
-        i = j = skipGroup(j);
-      }
-      if (typeStart !== undefined) markType(typeStart, i + 1);
+      while (i + 1 < end && word(i + 1) !== ",") i = skipGroup(i + 1);
     }
   };
 
-  const genericOpen = (close: number): number | undefined => {
-    if (text(close) !== ">") return undefined;
-    let depth = 1;
-    for (let i = close - 1; i >= 0; i--) {
-      const pair = tokens[i].pair;
-      if (pair !== undefined && pair < i) i = pair;
-      else if (text(i) === ">") depth++;
-      else if (text(i) === "<" && --depth === 0) return i;
-      else if (text(i) === ";") break;
+  const declareTypeParameters = (
+    [first, end]: readonly [number, number],
+    target: BindingScope,
+  ): void => {
+    for (let i = first; i < end; i++) {
+      while (/^(?:const|in|out)$/.test(word(i)!) && isWord(i + 1)) i++;
+      declare(i, target, "type");
+      while (i + 1 < end && word(i) !== ",") i = skipGroup(i + 1);
+    }
+  };
+
+  /** Reads the specifiers between the braces of an import or an export. */
+  const readSpecifiers = (
+    open: number,
+    read: (name: number, alias: number | undefined, typeOnly: boolean) => void,
+  ): void => {
+    for (let i = open + 1; i < skipGroup(open); i++) {
+      if (word(i) === ",") continue;
+      const typeOnly =
+        word(i) === "type" && isWord(i + 1) && word(i + 1) !== "as";
+      if (typeOnly) notReferences.add(i++);
+      const alias = word(i + 1) === "as" ? i + 2 : undefined;
+      read(i, alias, typeOnly);
+      i = alias ?? i;
+    }
+  };
+
+  const readImport = (keyword: number, target: BindingScope): void => {
+    let i = keyword + 1;
+    const typeOnly =
+      word(i) === "type" && word(i + 1) !== "from" && word(i + 1) !== ",";
+    if (typeOnly) i++;
+    const namespace = typeOnly ? "type" : "both";
+    if (isName(i)) {
+      declare(i, target, namespace);
+      i += word(i + 1) === "," ? 2 : 1;
+    }
+    if (word(i) === "*" && word(i + 1) === "as")
+      declare(i + 2, target, namespace);
+    if (word(i) !== "{") return;
+    readSpecifiers(i, (name, alias, typeName) => {
+      if (alias === undefined) prefixes.set(name, tokens[name].text + " as ");
+      else notReferences.add(name);
+      declare(alias ?? name, target, typeName ? "type" : namespace);
+    });
+  };
+
+  const readExport = (keyword: number): void => {
+    const open = word(keyword + 1) === "type" ? keyword + 2 : keyword + 1;
+    if (word(open) === "*") notReferences.add(open + 2);
+    if (word(open) !== "{") return;
+    const reExport = word(skipGroup(open) + 1) === "from";
+    readSpecifiers(open, (name, alias) => {
+      if (alias !== undefined) notReferences.add(alias);
+      if (reExport) notReferences.add(name);
+      else exported.add(name);
+      if (alias === undefined) suffixes.set(name, " as " + tokens[name].text);
+    });
+  };
+
+  const localNames = new Set<number>();
+  for (const { localName } of structure.scopeStarts.values())
+    if (localName !== undefined) localNames.add(localName);
+
+  let scope = createScope(tokens.length, undefined, true);
+  for (let i = 0; i < tokens.length; i++) {
+    while (scope.parent && scope.end <= i) scope = scope.parent;
+    const start = structure.scopeStarts.get(i);
+    if (start) {
+      scope = createScope(start.end, scope, start.functionScope);
+      if (start.typeParameters)
+        declareTypeParameters(start.typeParameters, scope);
+      if (start.parameters) collectBindings(...start.parameters, scope);
+      if (start.localName !== undefined)
+        declare(start.localName, scope, start.localNamespace);
+    }
+    const current = word(i);
+    const head = word(i - 1) === "await" ? i - 2 : i - 1;
+    const loop = current === "(" && word(head) === "for" && !isMember(head);
+    if (current === "{") scope = createScope(blockEnd(i), scope);
+    else if (loop) scope = createScope(statementEnd(skipGroup(i) + 1), scope);
+    scopes.push(scope);
+
+    if (!isWord(i) || isMember(i)) continue;
+    const declared = structure.declaredTypes.get(i);
+    if (declared) declare(i, scope, declared);
+    if (structure.declaresVariables(i)) {
+      let target = scope;
+      while (current === "var" && target.parent && !target.functionScope)
+        target = target.parent;
+      let first = i + 1;
+      const last = skipGroup(first) + 1;
+      if (isWord(last) && (word(last) === "of" || word(last) === "in")) {
+        collectBindings(first, last, target);
+        continue;
+      }
+      while (structure.startsBinding(first)) {
+        collectBindings(first, skipGroup(first) + 1, target);
+        const end = expressionEnd(first);
+        if (word(end) !== ",") break;
+        first = end + 1;
+      }
+    } else if (current === "function") {
+      const name = word(i + 1) === "*" ? i + 2 : i + 1;
+      if (!localNames.has(name)) declare(name, scope);
+    } else if (current === "import") {
+      readImport(i, scope);
+    } else if (current === "export") {
+      readExport(i);
+    }
+  }
+
+  const isReference = (i: number): boolean => {
+    if (!isName(i)) return false;
+    if (declarations.has(i)) return true;
+    if (notReferences.has(i) || isMember(i)) return false;
+    const previous = word(i - 1);
+    const jump = previous === "break" || previous === "continue";
+    if (previous === "#" || (jump && !structure.startsLine(i))) return false;
+    const parent = parents[i];
+    if (structure.isMemberBody(parent)) return !structure.startsMember(i, true);
+    // A name in front of a colon is a key or a label, or its declaration.
+    let colon = i + 1;
+    if (word(colon) === "?" || word(colon) === "!") colon++;
+    if (word(colon) === ":" && !structure.valueColons.has(colon)) return false;
+    const following = word(i + 1);
+    if (
+      (i - 1 === parent || previous === ",") &&
+      (following === "," || following === "}" || following === "=")
+    ) {
+      const kind = braces.get(parent);
+      // The key __proto__ with a value sets the prototype, unless it is computed.
+      const key =
+        tokens[i].text === "__proto__" ? '["__proto__"]' : tokens[i].text;
+      if (kind === "object") prefixes.set(i, key + ": ");
+      else if (kind === "unknown") unsure.add(i);
+    }
+    return true;
+  };
+  const references = tokens.map((_, i) => isReference(i));
+
+  const lookUp = (i: number, table: "names" | "types") => {
+    for (
+      let scope: BindingScope | undefined = scopes[i];
+      scope;
+      scope = scope.parent
+    ) {
+      const binding = scope[table].get(tokens[i].text);
+      if (binding) return binding;
     }
     return undefined;
   };
-
-  const functions = new Map<
-    number,
-    {
-      firstParameter: number;
-      lastParameter: number;
-      end: number;
-      name?: number;
-      firstTypeParameter?: number;
-    }
-  >();
-  const expressionEnd = (start: number, stopAtLineBreak = false): number => {
-    for (let i = start; i < tokens.length; i++) {
-      if (
-        EXPRESSION_END.has(tokens[i].text) ||
-        (stopAtLineBreak && i > start && tokens[i].line > tokens[i - 1].line)
-      )
-        return i;
-      i = skipGroup(i);
-    }
-    return tokens.length;
+  /** Returns the binding of the name at `i`, unless the name is no reference. */
+  const resolve = (i: number): LocalBinding | undefined => {
+    if (!references[i]) return undefined;
+    const declared = declarations.get(i);
+    if (declared) return declared;
+    if (types.has(i) && PRIMITIVE_TYPES.has(tokens[i].text)) return undefined;
+    const [first, second] = types.has(i)
+      ? (["types", "names"] as const)
+      : (["names", "types"] as const);
+    return lookUp(i, first) ?? lookUp(i, second);
   };
-  const functionEnd = (start: number): number => {
-    if (text(start) === "{")
-      return skipGroup(start) === start ? tokens.length : skipGroup(start) + 1;
-    return expressionEnd(start, true);
+  /** True when the export of the name at `i` covers `binding` and another one. */
+  const sharesExport = (i: number, binding: LocalBinding): boolean => {
+    if (!exported.has(i)) return false;
+    const value = lookUp(i, "names");
+    const type = lookUp(i, "types");
+    if (!value || !type || value === type) return false;
+    return value === binding || type === binding;
   };
 
-  for (let i = 0; i < tokens.length; i++) {
-    if (text(i) === "=>") {
-      const lastParameter = i - 1;
-      const open =
-        text(lastParameter) === ")" ? tokens[lastParameter].pair : undefined;
-      if (open !== undefined) {
-        functions.set(open + 1, {
-          firstParameter: open + 1,
-          lastParameter,
-          end: functionEnd(i + 1),
-        });
-      } else if (isName(lastParameter)) {
-        functions.set(lastParameter, {
-          firstParameter: lastParameter,
-          lastParameter: i,
-          end: functionEnd(i + 1),
-        });
-      }
-    } else if (text(i) === "(" && tokens[i].pair !== undefined) {
-      const close = skipGroup(i);
-      const generics = genericOpen(i - 1);
-      const nameIndex = (generics ?? i) - 1;
-      const candidate = text(nameIndex);
-      let keyword = isName(nameIndex) ? nameIndex - 1 : nameIndex;
-      if (text(keyword) === "*") keyword--;
-      const isFunction = text(keyword) === "function";
-      let body = close + 1;
-      // A method follows a member separator or a line break; a call before
-      // the colon of a ternary or a case label does not.
-      const before = text(nameIndex - 1) ?? "";
-      const prior = tokens[nameIndex - 1];
-      const startsLine =
-        prior?.line !== tokens[nameIndex]?.line &&
-        (prior?.kind !== "punctuation" || [")", "]", ">"].includes(before));
-      const isPrivate =
-        before === "#" &&
-        text(nameIndex - 2) !== "." &&
-        text(nameIndex - 2) !== "?.";
-      const isMethod =
-        isName(nameIndex) &&
-        before !== "?" &&
-        before !== "case" &&
-        (METHOD_PREFIXES.has(before) || isPrivate || startsLine);
-      if (text(body) === ":" && (isFunction || isMethod)) {
-        while (
-          body < tokens.length &&
-          !RETURN_TYPE_END.has(tokens[body].text)
-        ) {
-          const current = text(body);
-          if (current === "{") {
-            // A brace after a type operator is an object type, not the body.
-            if (!TYPE_BRACE_PREFIXES.has(text(body - 1) ?? "")) break;
-            body = skipGroup(body);
-          } else if (current === "(" || current === "[") {
-            body = skipGroup(body);
-          }
-          body++;
-        }
-        if (isFunction || text(body) === "{") markType(close + 2, body);
-      }
-      if (
-        isFunction ||
-        (text(body) === "{" &&
-          (candidate === "catch" ||
-            (isName(nameIndex) && text(nameIndex - 1) !== ".")))
-      ) {
-        const name = isFunction && isName(nameIndex) ? nameIndex : undefined;
-        if (!isFunction && candidate !== "catch") notReferences.add(nameIndex);
-        const firstTypeParameter =
-          generics === undefined ? undefined : generics + 1;
-        functions.set(firstTypeParameter ?? i + 1, {
-          firstTypeParameter,
-          firstParameter: i + 1,
-          lastParameter: close,
-          end: text(body) === "{" ? functionEnd(body) : close + 1,
-          name,
-        });
-      }
-    }
-  }
-
-  const localFunctionNames = new Set<number>();
-  for (const fn of functions.values()) {
-    const name = fn.name;
-    if (name === undefined) continue;
-    let before = text(name - 2);
-    if (before === "*") before = text(name - 3);
-    if (before === "async") before = text(name - 3);
-    if (before !== undefined && FUNCTION_EXPRESSION_PREFIX.has(before))
-      localFunctionNames.add(name);
-  }
-
-  for (let i = 0; i < tokens.length; i++) {
-    while (scope.parent && scope.end <= i) scope = scope.parent;
-    const fn = functions.get(i);
-    if (fn) {
-      scope = {
-        parent: scope,
-        bindings: new Map(),
-        types: new Map(),
-        end: fn.end,
-        functionScope: true,
-      };
-      if (fn.firstTypeParameter !== undefined) {
-        const typeEnd = fn.firstParameter - 2;
-        markType(fn.firstTypeParameter, typeEnd);
-        let depth = 0;
-        for (let j = fn.firstTypeParameter; j < typeEnd; j++) {
-          if (
-            depth === 0 &&
-            (j === fn.firstTypeParameter || text(j - 1) === ",")
-          ) {
-            addBinding(j, scope, "type");
-          }
-          if (text(j) === "<") depth++;
-          else if (text(j) === ">") depth--;
-          j = skipGroup(j);
-        }
-      }
-      collectBindings(fn.firstParameter, fn.lastParameter, scope);
-      if (fn.name !== undefined && localFunctionNames.has(fn.name))
-        addBinding(fn.name, scope);
-    }
-    const word = text(i);
-    if (word === "{" || (word === "(" && text(i - 1) === "for")) {
-      const close = skipGroup(i);
-      const end = close === i ? scope.end : close + 1;
-      scope = {
-        parent: scope,
-        bindings: new Map(),
-        types: new Map(),
-        end: word === "(" ? Math.min(scope.end, functionEnd(end)) : end,
-        objectLiteral:
-          word === "{" && OBJECT_LITERAL_PREFIXES.has(text(i - 1) ?? ""),
-      };
-    }
-    scopes.push(scope);
-
-    if (text(i - 1) === "." || text(i - 1) === "?.") continue;
-    if (word === "let" || word === "const" || word === "var") {
-      if (text(i + 1) === "enum") continue;
-      let target = scope;
-      if (word === "var") {
-        while (target.parent && !target.functionScope) target = target.parent;
-      }
-      let start = i + 1;
-      while (start < tokens.length) {
-        const end = expressionEnd(start, true);
-        collectBindings(start, end, target);
-        if (text(end) !== ",") break;
-        start = end + 1;
-      }
-    } else if (word === "function") {
-      const name = text(i + 1) === "*" ? i + 2 : i + 1;
-      if (!localFunctionNames.has(name)) addBinding(name, scope);
-    } else if (
-      word === "interface" ||
-      (word === "type" && text(i + 2) === "=")
-    ) {
-      addBinding(i + 1, scope, "type");
-      if (word === "type") markType(i + 3, expressionEnd(i + 3, true));
-      else if (text(i + 2) === "{") markType(i + 3, skipGroup(i + 2));
-    } else if (word === "class" || word === "enum" || word === "namespace") {
-      addBinding(i + 1, scope, "both");
-    } else if (
-      word === "import" &&
-      text(i + 1) !== "(" &&
-      text(i + 1) !== "."
-    ) {
-      let j = text(i + 1) === "type" ? i + 2 : i + 1;
-      for (
-        ;
-        j < tokens.length && text(j) !== "from" && tokens[j].kind !== "literal";
-        j++
-      ) {
-        if (text(j + 1) === "as") {
-          notReferences.add(j);
-          j += 2;
-        } else if (text(j) === "{" && tokens[j].pair === undefined) {
-          break;
-        } else if (
-          isName(j) &&
-          (text(j - 1) === "{" || text(j - 1) === ",") &&
-          (text(j + 1) === "}" || text(j + 1) === ",")
-        ) {
-          const importedName = tokens[j].text;
-          renamedText.set(j, (name) => importedName + " as " + name);
-        }
-        addBinding(j, scope, text(i + 1) === "type" ? "type" : "both");
-        if (text(j) === ";" || text(j + 1) === "=") break;
-      }
-    }
-  }
-
-  const references = tokens.map((token, i) => {
-    if (!isName(i)) return false;
-    if (declarations.has(i)) return true;
-    const previous = text(i - 1);
-    if (
-      notReferences.has(i) ||
-      previous === "." ||
-      previous === "?." ||
-      previous === "#"
-    )
-      return false;
-    if (
-      text(i + 1) === ":" &&
-      (previous === "{" || previous === "," || previous === ";")
-    )
-      return false;
-    if (
-      scopes[i].objectLiteral &&
-      (previous === "{" || previous === ",") &&
-      (text(i + 1) === "," || text(i + 1) === "}")
-    ) {
-      renamedText.set(i, (name) => token.text + ": " + name);
-    }
-    return true;
-  });
-  return { scopes, declarations, references, renamedText, typeReferences };
+  return {
+    scopes,
+    declarations,
+    references,
+    resolve,
+    sharesExport,
+    prefixes,
+    suffixes,
+    unsure,
+    parameterProperties,
+  };
 }
 
-const PARAMETER_MODIFIERS = new Set([
-  "public",
-  "private",
-  "protected",
-  "readonly",
-  "override",
-]);
-const RETURN_TYPE_END = new Set([";", ")", "]", "}"]);
-const METHOD_PREFIXES = new Set([
-  "{",
-  "}",
-  ";",
-  ",",
-  "*",
-  "async",
-  "get",
-  "set",
-  "static",
-  ...PARAMETER_MODIFIERS,
-]);
-const TYPE_BRACE_PREFIXES = new Set([":", "|", "&", "<", ",", "?", "=>", "is"]);
-const EXPRESSION_END = new Set([",", ";", ")", "]", "}", "in", "of"]);
-const OBJECT_LITERAL_PREFIXES = new Set(["=", "(", "[", ",", ":", "return"]);
-const FUNCTION_EXPRESSION_PREFIX = new Set([
-  "=",
-  "(",
-  "[",
-  ",",
-  ":",
-  "return",
-  "=>",
-]);
-
-function findLocalBinding(model: ITextModel, position: IPosition) {
-  const { tokens } = scanJsTs(model.getValue());
-  const index = tokens.findIndex(
+/** Finds the word at a position; its end belongs to it. */
+function findWord(tokens: readonly CodeToken[], position: IPosition): number {
+  return tokens.findIndex(
     (token) =>
       token.kind === "word" &&
       token.line === position.lineNumber &&
       token.col <= position.column &&
-      position.column <= token.col + token.text.length,
+      position.column <= token.endCol,
   );
-  if (index < 0) return null;
-  const { scopes, declarations, references, renamedText, typeReferences } =
-    indexLocalBindings(tokens);
-  if (!references[index]) return null;
-  const token = tokens[index];
-  const bindingAt = (i: number) =>
-    declarations.get(i) ??
-    resolveBinding(scopes[i], tokens[i].text, typeReferences.has(i));
-  const binding = bindingAt(index);
-  if (!binding) return null;
-  return { token, tokens, binding, scopes, references, renamedText, bindingAt };
+}
+
+function findLocalBinding(model: ITextModel, position: IPosition) {
+  const { tokens, jsx, tooDeep } = scanJsTs(model.getValue());
+  const index = findWord(tokens, position);
+  if (index < 0 || tooDeep) return null;
+  const bindings = indexLocalBindings(tokens);
+  const binding = bindings.resolve(index);
+  return binding
+    ? { ...bindings, binding, index, token: tokens[index], tokens, jsx }
+    : null;
+}
+
+function findRenamable(model: ITextModel, position: IPosition) {
+  const local = findLocalBinding(model, position);
+  // The names of JSX attributes and text are not tokens of their own, so a
+  // rename could change them.
+  if (!local || local.jsx) return null;
+  // A parameter property is a class member too. Subclasses and other files can
+  // use it, and its new name can be taken by another member.
+  return local.parameterProperties.has(local.binding.declaration)
+    ? null
+    : local;
 }
 
 function localRenameEdits(
@@ -1787,34 +2656,47 @@ function localRenameEdits(
   position: IPosition,
   newName: string,
 ): WorkspaceEdit | null {
-  const local = findLocalBinding(model, position);
+  const local = findRenamable(model, position);
   if (!local) return null;
-  const { binding, scopes, tokens, references, renamedText, bindingAt } = local;
-  if (newName === binding.declaration.text) return { edits: [] };
+  const { binding, scopes, tokens, references, resolve } = local;
+  const oldName = tokens[binding.declaration].text;
+  if (newName === oldName) return { edits: [] };
   const hasName = (scope: BindingScope) =>
-    scope.bindings.has(newName) || scope.types.has(newName);
+    scope.names.has(newName) || scope.types.has(newName);
   if (hasName(binding.scope)) return null;
+  if (
+    PRIMITIVE_TYPES.has(newName) &&
+    binding.scope.types.get(oldName) === binding
+  )
+    return null;
+  /** True when a scope between `scope` and the binding has the new name. */
+  const isCaptured = (scope: BindingScope | undefined): boolean => {
+    let captured = false;
+    for (; scope; scope = scope.parent) {
+      if (scope === binding.scope) return captured;
+      captured ||= hasName(scope);
+    }
+    return false;
+  };
   const edits: WorkspaceTextEdit[] = [];
   for (let i = 0; i < tokens.length; i++) {
     if (!references[i]) continue;
-    const token = tokens[i];
-    if (token.text === binding.declaration.text && bindingAt(i) === binding) {
-      for (
-        let scope: BindingScope | undefined = scopes[i];
-        scope && scope !== binding.scope;
-        scope = scope.parent
-      ) {
-        if (hasName(scope)) return null;
-      }
-      const replacement = renamedText.get(i);
+    const { text } = tokens[i];
+    if (text === oldName && local.sharesExport(i, binding)) return null;
+    if (text === oldName && resolve(i) === binding) {
+      if (local.unsure.has(i)) return null;
+      if (isCaptured(scopes[i])) return null;
       edits.push({
         resource: model.uri,
         textEdit: {
-          range: tokenRange(token),
-          text: replacement ? replacement(newName) : newName,
+          range: tokenRange(tokens[i]),
+          text:
+            (local.prefixes.get(i) ?? "") +
+            newName +
+            (local.suffixes.get(i) ?? ""),
         },
       });
-    } else if (token.text === newName) {
+    } else if (text === newName) {
       for (
         let scope: BindingScope | undefined = scopes[i];
         scope;
@@ -1845,7 +2727,7 @@ function findActiveCallContext(tokens: readonly CodeToken[]): {
     } else if (text === "(") {
       const calleeIndex = tokens[i - 1]?.text === "?." ? i - 2 : i - 1;
       const callee = tokens[calleeIndex];
-      if (callee?.kind === "word" && !RESERVED_KEYWORDS.has(callee.text)) {
+      if (callee?.kind === "word" && !RESERVED_WORDS.has(callee.text)) {
         const separator = tokens[calleeIndex - 1]?.text;
         const receiver =
           separator === "." || separator === "?."
@@ -1973,6 +2855,9 @@ export function registerJsTsLanguageFeatures(
             suggestions.push({
               label: kw,
               kind: CompletionItemKind.Keyword,
+              ...(Object.hasOwn(KEYWORD_DOCS, kw)
+                ? { documentation: KEYWORD_DOCS[kw] }
+                : {}),
               insertText: kw,
               range,
             });
@@ -1999,45 +2884,39 @@ export function registerJsTsLanguageFeatures(
     disposables.push(
       registry.registerHoverProvider(lang, {
         provideHover(model: ITextModel, position: IPosition) {
-          const line = model.getLineContent(position.lineNumber);
-          const wordInfo = getWordAt(line, position.column);
-          if (!wordInfo) return null;
-          const range = new Range(
-            position.lineNumber,
-            wordInfo.startCol,
-            position.lineNumber,
-            wordInfo.endCol,
-          );
+          const text = model.getValue();
+          const { tokens } = scanJsTs(text);
+          const index = findWord(tokens, position);
+          if (index < 0) return null;
+          const word = tokens[index].text;
+          const show = (value: string) => ({
+            range: tokenRange(tokens[index]),
+            contents: [{ value }],
+          });
 
-          const analysis = analyzeJsTsText(model.getValue(), lang);
-          const decl = analysis.declarations.find(
-            (d) => d.name === wordInfo.word,
+          const decl = analyzeJsTsText(text, lang).declarations.find(
+            (d) => d.name === word,
           );
           if (decl) {
             const docPart = decl.documentation
               ? `\n\n${decl.documentation}`
               : "";
-            return {
-              range,
-              contents: [
-                {
-                  value: `\`\`\`${lang}\n${decl.signature}\n\`\`\`${docPart}`,
-                },
-              ],
-            };
+            return show(`\`\`\`${lang}\n${decl.signature}\n\`\`\`${docPart}`);
           }
-
-          if (Object.hasOwn(BUILTIN_GLOBALS, wordInfo.word)) {
-            const info = BUILTIN_GLOBALS[wordInfo.word];
-            return {
-              range,
-              contents: [
-                {
-                  value: `\`\`\`${lang}\n${info.signature}\n\`\`\`\n\n${info.summary}`,
-                },
-              ],
-            };
+          if (isMemberName(tokens, index)) return null;
+          if (Object.hasOwn(BUILTIN_GLOBALS, word)) {
+            const info = BUILTIN_GLOBALS[word];
+            return show(
+              `\`\`\`${lang}\n${info.signature}\n\`\`\`\n\n${info.summary}`,
+            );
           }
+          // `async`, `interface` and `type` are also valid names.
+          const isKeyword =
+            RESERVED_WORDS.has(word) ||
+            tokens[index + 1]?.kind === "word" ||
+            (word === "async" && tokens[index + 1]?.text === "(");
+          if (isKeyword && Object.hasOwn(KEYWORD_DOCS, word))
+            return show(`\`${word}\` — ${KEYWORD_DOCS[word]}`);
 
           return null;
         },
@@ -2138,9 +3017,12 @@ export function registerJsTsLanguageFeatures(
           position: IPosition,
         ): Location | null {
           const local = findLocalBinding(model, position);
-          return local
-            ? { uri: model.uri, range: tokenRange(local.binding.declaration) }
-            : null;
+          if (!local) return null;
+          // Each overload and each merged declaration is its own definition.
+          const range = local.declarations.has(local.index)
+            ? tokenRange(local.token)
+            : tokenRange(local.tokens[local.binding.declaration]);
+          return { uri: model.uri, range };
         },
       }),
     );
@@ -2151,13 +3033,24 @@ export function registerJsTsLanguageFeatures(
           model: ITextModel,
           position: IPosition,
         ): readonly DocumentHighlight[] {
-          const line = model.getLineContent(position.lineNumber);
-          const wordInfo = getWordAt(line, position.column);
-          if (!wordInfo || RESERVED_KEYWORDS.has(wordInfo.word)) return [];
-          const scan = scanJsTs(model.getValue());
-          return findIdentifierOccurrences(scan.maskedLines, wordInfo.word).map(
-            (range) => ({ range, kind: DocumentHighlightKind.Text }),
-          );
+          const { tokens, tooDeep } = scanJsTs(model.getValue());
+          const index = findWord(tokens, position);
+          const word = tokens[index]?.text;
+          if (word === undefined || RESERVED_WORDS.has(word)) return [];
+          const declarations = tooDeep
+            ? undefined
+            : indexLocalBindings(tokens).declarations;
+          const highlights: DocumentHighlight[] = [];
+          for (const [i, token] of tokens.entries()) {
+            if (token.kind !== "word" || token.text !== word) continue;
+            highlights.push({
+              range: tokenRange(token),
+              kind: declarations?.has(i)
+                ? DocumentHighlightKind.Write
+                : DocumentHighlightKind.Read,
+            });
+          }
+          return highlights;
         },
       }),
     );
@@ -2165,7 +3058,7 @@ export function registerJsTsLanguageFeatures(
     disposables.push(
       registry.registerRenameProvider(lang, {
         resolveRenameLocation(model: ITextModel, position: IPosition) {
-          const local = findLocalBinding(model, position);
+          const local = findRenamable(model, position);
           return local
             ? { range: tokenRange(local.token), text: local.token.text }
             : null;
@@ -2177,7 +3070,7 @@ export function registerJsTsLanguageFeatures(
         ): WorkspaceEdit | null {
           if (
             !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(newName) ||
-            RESERVED_KEYWORDS.has(newName)
+            REFUSED_NAMES.has(newName)
           ) {
             return null;
           }
@@ -2225,63 +3118,19 @@ export function registerJsTsLanguageFeatures(
     );
   }
 
-  const attachedModels = new Map<
-    ITextModel,
-    { refs: number; dispose(): void }
-  >();
-  let disposed = false;
-
-  const attachModel = (model: ITextModel): EditorDisposable => {
-    if (disposed) return { dispose() {} };
-    let attachment = attachedModels.get(model);
-    if (!attachment) {
-      let publishing = false;
-      const update = (): void => {
-        const lang = model.getLanguageId();
-        if (
-          (lang === "javascript" || lang === "typescript") &&
-          languages.includes(lang)
-        ) {
-          publishing = true;
-          const { diagnostics } = analyzeJsTsText(model.getValue(), lang);
-          markerService.setModelMarkers(model, owner, diagnostics);
-        } else if (publishing) {
-          publishing = false;
-          markerService.setModelMarkers(model, owner, []);
-        }
-      };
-      const contentSub = model.onDidChangeContent(update);
-      const languageSub = model.onDidChangeLanguage(update);
-      attachment = {
-        refs: 0,
-        dispose(): void {
-          attachedModels.delete(model);
-          contentSub.dispose();
-          languageSub.dispose();
-          if (publishing) markerService.setModelMarkers(model, owner, []);
-        },
-      };
-      attachedModels.set(model, attachment);
-      update();
-    }
-    const shared = attachment;
-    shared.refs++;
-    let released = false;
-    return {
-      dispose(): void {
-        if (released || disposed) return;
-        released = true;
-        if (--shared.refs === 0) shared.dispose();
-      },
-    };
-  };
-
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
+    languageIds: languages,
+    modelRegistry: options.modelRegistry,
+    analyze: (model) =>
+      analyzeJsTsText(model.getValue(), model.getLanguageId() as JsTsLanguageId)
+        .diagnostics,
+  });
   return {
-    attachModel,
+    attachModel: diagnostics.attachModel,
     dispose(): void {
-      if (disposed) return;
-      disposed = true;
-      for (const attached of attachedModels.values()) attached.dispose();
+      diagnostics.dispose();
       for (const d of disposables) d.dispose();
       disposables.length = 0;
     },
