@@ -6,12 +6,18 @@ import {
   liveTextureCount,
   textureMemoryBytes,
 } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
+import { WebglRenderer, readWebglPixelsSync } from "@fourjs/render-webgl";
 import { WebgpuRenderer } from "@fourjs/render-webgpu";
 import * as F from "../src/compat/webgpu.js";
 
+vi.mock("@fourjs/render-webgl", async (importOriginal) => ({
+  ...(await importOriginal()),
+  readWebglPixelsSync: vi.fn(),
+}));
+
 afterEach(() => {
   vi.restoreAllMocks();
+  readWebglPixelsSync.mockReset();
 });
 const memory = () => [
   liveRenderTargetCount(),
@@ -36,7 +42,7 @@ function device(gpu = false) {
     .mockResolvedValue(new Uint8Array(24).buffer);
   const sync = gpu
     ? undefined
-    : vi.spyOn(backend, "readPixelsSync").mockImplementation((target) => {
+    : vi.fn((target) => {
         const values = target.width * target.height * 4;
         if (target.format === "rgba16float")
           return new Float32Array(values).fill(1.5).buffer;
@@ -47,6 +53,12 @@ function device(gpu = false) {
   const renderer = new Renderer({
     canvas: { width: 64, height: 64, style: {}, getContext: () => null },
   });
+  if (sync) {
+    readWebglPixelsSync.mockImplementation((native, ...args) => {
+      expect(native).toBe(renderer.native);
+      return sync(...args);
+    });
+  }
   return { renderer, render, sync, read, capabilities };
 }
 

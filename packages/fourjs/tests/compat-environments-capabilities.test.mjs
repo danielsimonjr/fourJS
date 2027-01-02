@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   decodeFloat16,
   encodeFloat16,
@@ -6,7 +6,7 @@ import {
   liveTextureCount,
   textureMemoryBytes,
 } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
+import { WebglRenderer, readWebglPixelsSync } from "@fourjs/render-webgl";
 import { recorded } from "../../../tools/reference/recorded.mjs";
 import * as F from "../src/compat/three.js";
 import {
@@ -18,6 +18,15 @@ import { DebugEnvironment } from "../src/compat/addons/environments/DebugEnviron
 import { ColorEnvironment } from "../src/compat/addons/environments/ColorEnvironment.js";
 import WebGL from "../src/compat/addons/capabilities/WebGL.js";
 import WebGPU from "../src/compat/addons/capabilities/WebGPU.js";
+
+vi.mock("@fourjs/render-webgl", async (importOriginal) => ({
+  ...(await importOriginal()),
+  readWebglPixelsSync: vi.fn(),
+}));
+
+afterEach(() => {
+  readWebglPixelsSync.mockReset();
+});
 
 const recording = recorded(
   new URL("./environment-reference.test.mjs", import.meta.url),
@@ -42,7 +51,8 @@ function makeFakeWebGLRenderer(fillAtlas) {
       floatRenderTargets: true,
     },
   });
-  native.readPixelsSync = vi.fn((surface) => {
+  readWebglPixelsSync.mockImplementation((backend, surface) => {
+    expect(backend).toBe(native);
     const out = new Float32Array(surface.width * surface.height * 4);
     fillAtlas(out, surface.width, surface.height);
     return out.buffer;
