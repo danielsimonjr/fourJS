@@ -12,6 +12,7 @@ import {
   UIWidget,
   type UIWidgetOptions,
   type WidgetActivationSource,
+  type WidgetAccessibilityItem,
 } from "./widget.js";
 
 /** Orientation of a {@link Toolbar}. */
@@ -126,6 +127,20 @@ export class Toolbar extends UIWidget {
     return this.#items[this.#focusedIndex]?.id ?? null;
   }
 
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return this.#items.map((item, index) => ({
+      key: item.id,
+      role: item.separator ? "separator" : "button",
+      label: item.label,
+      active: index === this.#focusedIndex,
+      disabled: item.disabled,
+      pressed:
+        !item.separator && (item.toggle || item.group !== undefined)
+          ? item.pressed
+          : undefined,
+    }));
+  }
+
   /** Replaces all toolbar items and focuses the first enabled interactive item. */
   setItems(items: readonly ToolbarItemInit[]): void {
     const ids = new Set<string>();
@@ -210,6 +225,7 @@ export class Toolbar extends UIWidget {
       item: { ...target },
       pressed: target.pressed,
     });
+    if (this.disposed) return true;
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
   }
@@ -482,6 +498,7 @@ export class ToastHost extends UIWidget {
     const toast = this.#toasts.find((t) => t.id === id);
     if (!toast || !toast.actionLabel) return false;
     this.#onAction?.({ id: toast.id, toast: { ...toast } });
+    if (this.disposed) return true;
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
   }
@@ -632,6 +649,32 @@ export class AssetGrid extends UIWidget {
       .map((item) => item.id);
   }
 
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    const { startRow, endRow, items } = this.visibleRange();
+    const rows: WidgetAccessibilityItem[] = [];
+    for (let row = startRow; row <= endRow; row++) {
+      const start = (row - startRow) * this.#columns;
+      const children = items
+        .slice(start, start + this.#columns)
+        .map((item, column) => ({
+          key: item.id,
+          role: "gridcell",
+          label: item.name,
+          active: row * this.#columns + column === this.#focusedIndex,
+          selected: this.#selection.has(item.id),
+          columnIndex: column + 1,
+        }));
+      rows.push({
+        key: String(row),
+        role: "row",
+        label: "",
+        rowIndex: row + 1,
+        children,
+      });
+    }
+    return rows;
+  }
+
   /** Updates column count (minimum 1). */
   setColumns(columns: number): void {
     this.#columns = Math.max(
@@ -737,6 +780,7 @@ export class AssetGrid extends UIWidget {
     const item = this.#filtered[this.#focusedIndex];
     if (!item || this.disabled || !this.enabled || this.disposed) return false;
     this.#onActivate?.({ item, index: this.#focusedIndex });
+    if (this.disposed) return true;
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
   }

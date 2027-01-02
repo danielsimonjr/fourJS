@@ -480,7 +480,7 @@ export class ColorPicker extends UIWidget {
           current,
         });
       }
-      this.#onColorChange?.(currentState, previous);
+      if (!this.disposed) this.#onColorChange?.(currentState, previous);
     });
   }
 

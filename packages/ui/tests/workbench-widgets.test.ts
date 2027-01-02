@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { SceneKeyEvent } from "@fourjs/input";
 import {
+  AssetGrid,
+  BreadcrumbBar,
+  ColorPicker,
   ContextMenu,
   DockTabs,
+  MenuBar,
   Panel,
   PropertyGrid,
+  StatusBar,
+  ToastHost,
+  Toolbar,
   type WorkbenchContextMenuItem,
   type PropertyDescriptor,
   type UIWidget,
@@ -38,6 +45,158 @@ function dispatchKey(widget: UIWidget, key: string, extra?: KeyModifiers) {
 }
 
 describe("workbench widget interaction", () => {
+  it("stops publishing when a color value listener disposes the picker", () => {
+    const onColorChange = vi.fn();
+    const picker = new ColorPicker({ onColorChange });
+    const onValueChange = vi.fn(() => picker.dispose());
+    picker.on("uivaluechange", onValueChange);
+    picker.setHex("#000000");
+    expect(onValueChange).toHaveBeenCalledTimes(1);
+    expect(picker.disposed).toBe(true);
+    expect(onColorChange).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => { widget: UIWidget; activate: () => boolean }]>([
+    [
+      "Toolbar",
+      () => {
+        const widget = new Toolbar({
+          items: [{ id: "tool", label: "Tool" }],
+          onActivate: () => widget.dispose(),
+        });
+        return { widget, activate: () => widget.activate("tool") };
+      },
+    ],
+    [
+      "ToastHost",
+      () => {
+        const widget = new ToastHost({ onAction: () => widget.dispose() });
+        const id = widget.push({ message: "Saved", actionLabel: "Undo" });
+        return { widget, activate: () => widget.triggerAction(id) };
+      },
+    ],
+    [
+      "AssetGrid",
+      () => {
+        const widget = new AssetGrid({
+          items: [{ id: "box", name: "Box", category: "model" }],
+          onActivate: () => widget.dispose(),
+        });
+        return { widget, activate: () => widget.activateFocused() };
+      },
+    ],
+    [
+      "ContextMenu",
+      () => {
+        const widget = new ContextMenu({
+          items: [{ id: "copy", label: "Copy", type: "action" }],
+          onSelect: () => widget.dispose(),
+        });
+        widget.openAt(0, 0);
+        return { widget, activate: () => widget.activate("copy") };
+      },
+    ],
+    [
+      "MenuBar",
+      () => {
+        const widget = new MenuBar({
+          menus: [
+            {
+              id: "file",
+              label: "File",
+              items: [{ id: "save", label: "Save" }],
+            },
+          ],
+          onAction: () => widget.dispose(),
+        });
+        return { widget, activate: () => widget.triggerItem("file", "save") };
+      },
+    ],
+    [
+      "StatusBar",
+      () => {
+        const widget = new StatusBar({
+          items: [{ id: "help", text: "Help", clickable: true }],
+          onActivate: () => widget.dispose(),
+        });
+        return { widget, activate: () => widget.activateItem("help") };
+      },
+    ],
+    [
+      "BreadcrumbBar",
+      () => {
+        const widget = new BreadcrumbBar({
+          segments: [{ id: "scene", label: "Scene" }],
+          onSelect: () => widget.dispose(),
+        });
+        return { widget, activate: () => widget.select("scene") };
+      },
+    ],
+  ])(
+    "does not emit uiactivate when the %s callback disposes the widget",
+    (_name, create) => {
+      const { widget, activate } = create();
+      const events: string[] = [];
+      widget.on("uiactivate", () => {
+        events.push("uiactivate");
+      });
+      expect(activate()).toBe(true);
+      expect(widget.disposed).toBe(true);
+      expect(events).toEqual([]);
+    },
+  );
+
+  it("reports the active index of each nested close at the time it changed", () => {
+    const changes: number[][] = [];
+    const tabs = new DockTabs({
+      tabs: ["a", "b", "c"].map((id) => ({ id, label: id, closable: true })),
+      onChange: (id) => {
+        if (id === "b") tabs.closeTab(id);
+      },
+    });
+    tabs.on("uivaluechange", ({ previous, current }) =>
+      changes.push([previous, current]),
+    );
+    tabs.closeTab("a");
+    expect(tabs.activeId).toBe("c");
+    expect(changes).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
+  });
+
+  it.each(["select", "closeTab"] as const)(
+    "stops publishing when a dock tab %s callback disposes the widget",
+    (method) => {
+      const onValueChange = vi.fn();
+      const tabs = new DockTabs({
+        tabs: [
+          { id: "a", label: "A", closable: true },
+          { id: "b", label: "B" },
+        ],
+        onChange: () => tabs.dispose(),
+      });
+      tabs.on("uivaluechange", onValueChange);
+      tabs[method](method === "select" ? "b" : "a");
+      expect(tabs.disposed).toBe(true);
+      expect(onValueChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("stops publishing when a property change callback disposes the widget", () => {
+    const onValueChange = vi.fn();
+    const grid = new PropertyGrid({
+      properties: [
+        { key: "x", label: "X", group: "G", type: "number", value: 1 },
+      ],
+      onChange: () => grid.dispose(),
+    });
+    grid.on("uivaluechange", onValueChange);
+    grid.setValue("x", 2);
+    expect(grid.disposed).toBe(true);
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it("moves retained keyboard focus to an open menu and clears it on close", () => {
     const root = new Panel();
     const tabs = new DockTabs();

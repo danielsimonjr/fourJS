@@ -1,6 +1,10 @@
 import type { SceneKeyEvent } from "@fourjs/input";
 import { requireFinite } from "./numbers.js";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  type UIWidgetOptions,
+  type WidgetAccessibilityValue,
+} from "./widget.js";
 
 /** RGBA color tuple with channels clamped to `[0, 1]`. */
 export type RgbaColor = readonly [number, number, number, number];
@@ -174,6 +178,11 @@ export class ColorRampEditor extends UIWidget {
   /** Currently selected stop identifier. */
   get selectedStopId(): string | null {
     return this.#selectedStopId;
+  }
+
+  override get accessibilityValue(): WidgetAccessibilityValue | null {
+    const stop = this.#stops.find((entry) => entry.id === this.#selectedStopId);
+    return stop ? { min: 0, max: 1, now: stop.position } : null;
   }
 
   /** Active interpolation mode between adjacent stops. */
