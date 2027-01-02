@@ -114,16 +114,25 @@ export class GLTFGaussianSplatLoaderExtension {
       fail("A mesh cannot mix Gaussian splat and other primitives.");
     const name = mesh?.name || `mesh_${String(meshIndex)}`;
     const splats: GaussianSplat[] = [];
-    for (const primitive of primitives) {
-      const splat = await this.#loadPrimitive(primitive);
-      splat.name = name;
-      splats.push(splat);
+    try {
+      for (const primitive of primitives) {
+        const splat = await this.#loadPrimitive(primitive);
+        splat.name = name;
+        splats.push(splat);
+      }
+      if (splats.length === 1) return splats[0];
+      const group = new Group();
+      group.name = name;
+      group.add(...splats);
+      return group;
+    } catch (error) {
+      for (const splat of splats) {
+        splat.removeFromParent();
+        splat.native.dispose();
+        splat.geometry.dispose();
+      }
+      throw error;
     }
-    if (splats.length === 1) return splats[0];
-    const group = new Group();
-    group.name = name;
-    group.add(...splats);
-    return group;
   }
 
   async #loadPrimitive(

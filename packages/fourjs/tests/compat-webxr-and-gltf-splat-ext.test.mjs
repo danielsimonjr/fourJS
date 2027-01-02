@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { GaussianSplatMesh } from "@fourjs/render";
 import {
   BoxGeometry,
   Mesh,
@@ -340,6 +341,22 @@ describe("three/addons/loaders/GLTFGaussianSplatLoaderExtension", () => {
     expect([...source.sphericalHarmonics.slice(0, 6)]).toEqual([
       10, 0, -10, 1, 2, 3,
     ]);
+  });
+
+  it("disposes a previously built splat when a later primitive fails", async () => {
+    const dispose = vi.spyOn(GaussianSplatMesh.prototype, "dispose");
+    try {
+      const extension = extensionFor(
+        splatPrimitive(),
+        splatPrimitive({ [`${KHR}:ROTATION`]: undefined }),
+      );
+      await expect(extension.loadMesh(0)).rejects.toThrow(
+        "ROTATION is required",
+      );
+      expect(dispose).toHaveBeenCalledOnce();
+    } finally {
+      dispose.mockRestore();
+    }
   });
 
   it("returns null without splats and rejects what it cannot decode", async () => {

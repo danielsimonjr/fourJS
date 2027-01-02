@@ -249,6 +249,42 @@ describe("three/addons/generators/* compatibility layer", () => {
     }
   });
 
+  it("uses the current batch transform when culling a moved tree", () => {
+    const forest = new ForestGenerator(new TerrainGenerator({ size: 40 }), {
+      count: 20,
+      from: 100,
+      to: 200,
+    });
+    try {
+      const batch = forest.build();
+      expect(batch.children[0].visible).toBe(true);
+      batch.setMatrixAt(0, new Matrix4().makeTranslation(1000, 0, 0));
+      forest.setCameraPosition(0);
+      expect(batch.children[0].visible).toBe(false);
+      batch.setMatrixAt(0, new Matrix4());
+      forest.setCameraPosition(0);
+      expect(batch.children[0].visible).toBe(true);
+    } finally {
+      forest.dispose();
+    }
+  });
+
+  it("uses authored pedestrian seeds for pose selection and proportions", () => {
+    const generator = new PersonGenerator();
+    try {
+      const matrix = new Matrix4();
+      const explicit = generator.build([{ matrix, pose: "walk", seed: 1 }]);
+      expect(explicit.children[0].name).toBe("walk");
+      expect(explicit.children[0].children[0].scale.y).toBeCloseTo(1.02155);
+      const automatic = generator.build([{ matrix, seed: 1 }]);
+      expect(automatic.children[0].name).toBe("stand");
+      expect(automatic.children[0].children[0].scale.y).toBeCloseTo(1.02155);
+      expect(automatic.children[0].children[0].userData.seed).toBe(1);
+    } finally {
+      generator.dispose();
+    }
+  });
+
   it("builds CarGenerator, PersonGenerator and SidewalkGenerator over native city builders", () => {
     const carGen = new CarGenerator();
     const cars = carGen.build([

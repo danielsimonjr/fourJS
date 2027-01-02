@@ -37,6 +37,7 @@ export class Profiler {
     {
       element: ReturnType<typeof createInspectorElement<"button">>;
       select: () => void;
+      updateVisibility: () => void;
     }
   >();
   private restoredSize: { width: number; height: number } | null = null;
@@ -74,13 +75,18 @@ export class Profiler {
     const element = createInspectorElement("button");
     element.type = "button";
     element.textContent = tab.name;
-    element.hidden = tab.isBuiltin && !tab.builtinVisible;
     const select = () => this.setActiveTab(tab.id);
+    const updateVisibility = () => {
+      element.hidden = !tab.visible || (tab.isBuiltin && !tab.builtinVisible);
+      tab.domElement.hidden = this.activeTabId !== tab.id || !tab.visible;
+    };
     element.addEventListener("click", select);
-    this.tabButtons.set(tab.id, { element, select });
+    tab.domElement.addEventListener("visibilitychange", updateVisibility);
+    this.tabButtons.set(tab.id, { element, select, updateVisibility });
     this.tabStrip.appendChild(element);
     this.panels.appendChild(tab.domElement);
-    if (selectTab) this.setActiveTab(tab.id);
+    updateVisibility();
+    if (selectTab && !element.hidden) this.setActiveTab(tab.id);
     else {
       tab.setActive(false);
       tab.domElement.hidden = true;
@@ -97,14 +103,26 @@ export class Profiler {
     const button = this.tabButtons.get(id);
     if (button) {
       button.element.removeEventListener("click", button.select);
-      this.tabStrip.removeChild(button.element);
+      tab.domElement.removeEventListener(
+        "visibilitychange",
+        button.updateVisibility,
+      );
+      if (Array.from(this.tabStrip.children).includes(button.element))
+        this.tabStrip.removeChild(button.element);
       this.tabButtons.delete(id);
     }
-    this.panels.removeChild(tab.domElement);
+    if (Array.from(this.panels.children).includes(tab.domElement))
+      this.panels.removeChild(tab.domElement);
     tab.setActive(false);
     tab.dispose();
-    if (this.activeTabId === id)
-      this.setActiveTab(this.tabs.keys().next().value ?? "");
+    if (this.activeTabId === id) {
+      const next = [...this.tabs.keys()].find(
+        (tabId) =>
+          this.tabButtons.get(tabId)?.element.hidden === false &&
+          !this.detachedWindows.has(tabId),
+      );
+      this.setActiveTab(next ?? "");
+    }
     return true;
   }
 
@@ -216,7 +234,10 @@ export class Profiler {
 
   /** Updates collapsed trigger widget anchor styles. */
   updateWidgetPosition(): void {
-    this.domElement.style.alignSelf = `${this.verticalAlign}-${this.horizontalAlign}`;
+    this.domElement.style.alignSelf =
+      this.verticalAlign === "top" ? "start" : "end";
+    this.domElement.style.justifySelf =
+      this.horizontalAlign === "left" ? "start" : "end";
   }
 
   /** Checks tab header overflow scroll state. */

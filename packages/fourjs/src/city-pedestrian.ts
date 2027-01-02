@@ -367,22 +367,37 @@ function shoeSection(z: number, width: number, top: number) {
   ];
 }
 
+/** Overrides the generated pose or seed for one pedestrian placement. */
+export interface PedestrianInstanceOptions {
+  readonly pose?: "walk" | "stand";
+  readonly seed?: number;
+}
+
 /** Splits placements into deterministic standing and walking batches with individual proportions and material seeds. */
-export function pedestrianInstances(placements: readonly Matrix4[]) {
+export function pedestrianInstances(
+  placements: readonly Matrix4[],
+  options: readonly PedestrianInstanceOptions[] = [],
+) {
   const walk = { matrices: [] as Matrix4[], seeds: [] as number[] },
     stand = { matrices: [] as Matrix4[], seeds: [] as number[] },
     matrix = new Matrix4();
   for (let i = 0; i < placements.length; i++) {
-    const h1 = (((i * 2654435761) >>> 0) % 1000) / 1000,
-      h2 = (((i * 1597334677) >>> 0) % 1000) / 1000,
-      h3 = (((i * 3812015801) >>> 0) % 1000) / 1000;
+    const entry = options[i];
+    const seed = entry?.seed ?? i;
+    const h1 = ((Math.imul(seed, 2654435761) >>> 0) % 1000) / 1000,
+      h2 = ((Math.imul(seed, 1597334677) >>> 0) % 1000) / 1000,
+      h3 = ((Math.imul(seed, 3812015801) >>> 0) % 1000) / 1000;
     const scale = 0.92 + h2 * 0.15,
       width = scale * (0.9 + h3 * 0.2);
-    const bucket = h1 < 0.65 ? walk : stand;
+    const bucket =
+      entry?.pose === "stand" || (!entry?.pose && h1 >= 0.65) ? stand : walk;
+    const placement = placements[i].clone();
     bucket.matrices.push(
-      placements[i].clone().multiply(matrix.makeScale(width, scale, width)),
+      entry?.pose && entry.seed === undefined
+        ? placement
+        : placement.multiply(matrix.makeScale(width, scale, width)),
     );
-    bucket.seeds.push(i);
+    bucket.seeds.push(seed);
   }
   return { walk, stand };
 }

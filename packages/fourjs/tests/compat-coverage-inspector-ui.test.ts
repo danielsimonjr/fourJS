@@ -16,10 +16,12 @@ import { Item } from "../src/compat/addons/inspector/ui/Item.js";
 import { List } from "../src/compat/addons/inspector/ui/List.js";
 import { Profiler } from "../src/compat/addons/inspector/ui/Profiler.js";
 import { Tab } from "../src/compat/addons/inspector/ui/Tab.js";
+import { Timeline } from "../src/compat/addons/inspector/tabs/Timeline.js";
 import {
   createInspectorElement,
   formatBytes,
   getText,
+  HeadlessInspectorElement,
   info,
   splitCamelCase,
   splitPath,
@@ -34,6 +36,227 @@ import {
   ValueSlider,
   ValueString,
 } from "../src/compat/addons/inspector/ui/Values.js";
+
+class BrowserElement extends HeadlessInspectorElement {
+  private parent?: BrowserElement;
+  type = "";
+  min = "";
+  max = "";
+  private currentValue = "";
+
+  constructor(tag: string) {
+    super(tag, "");
+    for (const property of ["alignSelf", "justifySelf"]) {
+      let value = "";
+      Object.defineProperty(this.style, property, {
+        get: () => value,
+        set: (next: string) => {
+          if (["", "start", "end", "center"].includes(next)) value = next;
+        },
+      });
+    }
+  }
+
+  get value(): string {
+    return this.currentValue;
+  }
+
+  set value(next: string) {
+    this.currentValue =
+      this.type === "range"
+        ? String(
+            Math.max(
+              Number(this.min),
+              Math.min(Number(this.max), Number(next)),
+            ),
+          )
+        : next;
+  }
+
+  override appendChild(child: BrowserElement): BrowserElement {
+    child.parent?.removeChild(child);
+    child.parent = this;
+    super.appendChild(child);
+    return child;
+  }
+
+  override removeChild(child: BrowserElement): BrowserElement {
+    if (child.parent !== this)
+      throw new DOMException("Node is not a child", "NotFoundError");
+    child.parent = undefined;
+    super.removeChild(child);
+    return child;
+  }
+}
+
+function useBrowserElements(): void {
+  vi.stubGlobal("document", {
+    createElement: (tag: string) => new BrowserElement(tag),
+  });
+}
+
+describe("inspector browser state", () => {
+  it("shows the node list when a restored preview is unavailable", () => {
+    useBrowserElements();
+    setItem("fourjs-inspector-viewer-last", {
+      viewMode: "node",
+      selectedNodeId: "missing",
+    });
+    try {
+      const viewer = new Viewer();
+      viewer.addNodeItem("available");
+      const list = Array.from(viewer.domElement.children).find(
+        (child) => child.className === "inspector-viewer-list",
+      );
+      expect(list?.hidden).toBe(false);
+      expect(list?.textContent).toBe("available");
+    } finally {
+      setItem("fourjs-inspector-viewer-last", null);
+    }
+  });
+
+  it("draws two previews when split mode is enabled", () => {
+    const draw = vi.fn();
+    vi.stubGlobal("document", {
+      createElement: (tag: string) =>
+        Object.assign(new BrowserElement(tag), {
+          getContext: () => ({ clearRect() {}, drawImage: draw }),
+        }),
+    });
+    const viewer = new Viewer();
+    const primary = { width: 2, height: 2 };
+    const comparison = { width: 3, height: 3 };
+    viewer.addNodeItem("primary", { source: primary, width: 2, height: 2 });
+    viewer.addNodeItem("comparison", {
+      source: comparison,
+      width: 3,
+      height: 3,
+    });
+    viewer.showNodeView("primary");
+    draw.mockClear();
+    viewer.startSplitMode();
+    expect(draw.mock.calls).toEqual([
+      [primary, 0, 0, 2, 2],
+      [comparison, 0, 0, 3, 3],
+    ]);
+    expect(viewer.domElement.textContent).toContain("Stop comparison");
+  });
+
+  it("sets independent valid style values for both alignment axes", () => {
+    useBrowserElements();
+    const profiler = new Profiler();
+    profiler.setHorizontalAlign("left");
+    profiler.setVerticalAlign("top");
+    expect(profiler.domElement.style.alignSelf).toBe("start");
+    expect(profiler.domElement.style.justifySelf).toBe("start");
+    profiler.setHorizontalAlign("right");
+    expect(profiler.domElement.style.alignSelf).toBe("start");
+    expect(profiler.domElement.style.justifySelf).toBe("end");
+  });
+
+  it("removes an unattached registered tab without asking the DOM to remove it", () => {
+    useBrowserElements();
+    const profiler = new Profiler();
+    const tab = new Tab({ id: "detached" });
+    profiler.tabs.set(tab.id, tab);
+    expect(profiler.removeTab(tab.id)).toBe(true);
+    expect(profiler.tabs.has(tab.id)).toBe(false);
+  });
+
+  it("updates registered buttons when built-in visibility changes", () => {
+    useBrowserElements();
+    const profiler = new Profiler();
+    const tab = new Tab({ id: "metrics" });
+    profiler.addBuiltinTab(tab);
+    const button = profiler.domElement.children[0].children[0];
+    tab.hideBuiltin();
+    expect(button.hidden).toBe(true);
+    tab.showBuiltin();
+    expect(button.hidden).toBe(false);
+  });
+
+  it("selects a visible tab when the active tab is removed", () => {
+    useBrowserElements();
+    const profiler = new Profiler();
+    const active = new Tab({ id: "active" });
+    const hidden = new Tab({ id: "hidden" });
+    const visible = new Tab({ id: "visible" });
+    profiler.addTab(active).addTab(hidden).addTab(visible);
+    hidden.hide();
+    profiler.removeTab(active.id);
+    expect(profiler.activeTabId).toBe(visible.id);
+    expect(visible.domElement.hidden).toBe(false);
+  });
+
+  it("initializes a slider from the clamped range value", () => {
+    useBrowserElements();
+    const slider = new ValueSlider(20, 1, 10, 1);
+    expect(slider.domElement).toHaveProperty("value", "10");
+    expect(slider.getValue()).toBe(10);
+  });
+
+  it("activates a grid layout and restores the list layout", () => {
+    useBrowserElements();
+    const list = new List();
+    list.setGridStyle(2).setViewMode("grid");
+    expect(list.domElement.style.display).toBe("grid");
+    expect(list.domElement.style.gridTemplateColumns).toBe("repeat(2, 1fr)");
+    list.setViewMode("list");
+    expect(list.domElement.style.display).toBe("");
+  });
+
+  it("keeps one entry when adding an item twice or moving it to a different owner", () => {
+    useBrowserElements();
+    const list = new List();
+    const parent = new Item("parent");
+    const child = new Item("child");
+    list.add(child).add(child);
+    expect(list.items).toEqual([child]);
+    expect(list.domElement.children).toHaveLength(1);
+    parent.add(child).add(child);
+    expect(list.items).toEqual([]);
+    expect(list.domElement.children).toHaveLength(0);
+    expect(parent.children).toEqual([child]);
+    expect(parent.domElement.children[1].children).toHaveLength(1);
+  });
+});
+
+describe("asynchronous timeline capture", () => {
+  it("records late renderer statistics and discards rejected render calls", async () => {
+    const statistics = { drawCalls: 0, triangles: 0, instances: 0 };
+    const renderer = {
+      statistics,
+      async renderAsync(fail = false) {
+        await Promise.resolve();
+        if (fail) throw new Error("render failed");
+        statistics.drawCalls += 2;
+        statistics.triangles += 5;
+        statistics.instances += 3;
+      },
+    };
+    const timeline = new Timeline();
+    timeline.setRenderer(renderer);
+    timeline.startRecording();
+    const result = renderer.renderAsync();
+    timeline.update();
+    expect(timeline.frames).toHaveLength(0);
+    await result;
+    timeline.update();
+    expect(timeline.frames[0]?.calls).toEqual([
+      {
+        method: "renderAsync",
+        depth: 0,
+        drawCalls: 2,
+        triangles: 5,
+        instances: 3,
+      },
+    ]);
+    await expect(renderer.renderAsync(true)).rejects.toThrow("render failed");
+    timeline.update();
+    expect(timeline.frames).toHaveLength(1);
+    timeline.stopRecording();
+  });
+});
 
 /** Sets what a browser control would hold, then reports the edit. */
 function edit(
@@ -323,6 +546,8 @@ describe("inspector tabs", () => {
           hidden: false,
           width: 128,
           height: 128,
+          style: {},
+          setAttribute() {},
           appendChild() {},
           getContext: () => context,
         }),
@@ -409,7 +634,8 @@ describe("Profiler", () => {
     profiler.show();
     profiler.setHorizontalAlign("left");
     profiler.setVerticalAlign("top");
-    expect(profiler.domElement.style.alignSelf).toBe("top-left");
+    expect(profiler.domElement.style.alignSelf).toBe("start");
+    expect(profiler.domElement.style.justifySelf).toBe("start");
     const win = profiler.createPreviewWindow();
     const other = profiler.createPreviewWindow("o");
     profiler.bringWindowToFront(win);

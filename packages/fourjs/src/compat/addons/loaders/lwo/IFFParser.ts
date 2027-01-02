@@ -45,7 +45,13 @@ export class IFFParser {
             view.getUint8(11),
           )
         : "";
-    const asset = parseLwoBuffer(buffer);
+    const parser =
+      version === "LWO2"
+        ? this.lwo2Parser
+        : version === "LWO3"
+          ? this.lwo3Parser
+          : undefined;
+    const asset = parser ? parser.parseBlock(buffer) : parseLwoBuffer(buffer);
     const materials: IFFTree["materials"] = Object.fromEntries(
       Array.from(asset.surfaces, ([name, color]) => {
         const surface = asset.surfaceNodes?.get(name);
