@@ -729,6 +729,7 @@ export function registerSqlLanguageFeatures(
         analyzeSqlText(model.getValue()).diagnostics,
       ),
     (model) => markerService.setModelMarkers(model, owner, []),
+    languageIds,
   );
   return {
     attachModel: diagnostics.attachModel,

@@ -180,14 +180,14 @@ export class SnippetLibrary {
 
   /** Serializes all snippets for `languageId` into a VS Code-compatible JSON map. */
   toJson(languageId: string): string {
-    const out: Record<
+    const out = Object.create(null) as Record<
       string,
       {
         prefix: string | readonly string[];
         body: string[];
         description?: string;
       }
-    > = Object.create(null);
+    >;
     for (const snippet of this.getSnippets(languageId)) {
       out[snippet.name] = {
         prefix: snippet.prefix,

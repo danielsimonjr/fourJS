@@ -754,7 +754,7 @@ function scanXmlText(text: string) {
       parent?.scopeNamespaces ??
       new Map([["xml", "http://www.w3.org/XML/1998/namespace"]]);
     let localNamespaces: Map<string, string> | undefined;
-    const attributes: Record<string, string> = Object.create(null);
+    const attributes = Object.create(null) as Record<string, string>;
     const prefixedAttributes: Array<{
       readonly prefix: string;
       readonly name: string;
