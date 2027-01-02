@@ -3,6 +3,8 @@ import { Style } from "./Style.js";
 import type { Tab } from "./Tab.js";
 import { createInspectorElement, type InspectorElementLike } from "./utils.js";
 
+const LAYOUT_KEY = "fourjs-profiler-layout";
+
 /** Detached inspector window descriptor created by {@link Profiler}. */
 export interface ProfilerWindowState {
   readonly id: string;
@@ -308,33 +310,67 @@ export class Profiler {
 
   /** Persists current profiler layout to storage. */
   saveLayout(): void {
-    setItem("fourjs-profiler-layout", {
+    setItem(LAYOUT_KEY, {
       position: this.position,
       width: this.width,
       height: this.height,
       detached: [...this.detachedWindows.keys()],
+      tabOrder: [...this.tabs.keys()],
+      activeTabId: this.activeTabId,
     });
   }
 
   /** Restores profiler layout from storage if present. */
   loadLayout(): void {
     const saved = getItem<{
-      position?: "bottom" | "right" | "top" | "left";
-      width?: number;
-      height?: number;
-    }>("fourjs-profiler-layout");
-    if (!saved) return;
-    if (saved.position) this.position = saved.position;
-    if (typeof saved.width === "number") this.width = saved.width;
-    if (typeof saved.height === "number") this.height = saved.height;
+      position?: unknown;
+      width?: unknown;
+      height?: unknown;
+      tabOrder?: unknown;
+      activeTabId?: unknown;
+    }>(LAYOUT_KEY);
+    if (!saved || typeof saved !== "object") return;
+    const { position, width, height, tabOrder, activeTabId } = saved;
+    if (
+      position === "bottom" ||
+      position === "right" ||
+      position === "top" ||
+      position === "left"
+    )
+      this.position = position;
+    if (typeof width === "number" && Number.isFinite(width) && width > 0)
+      this.width = width;
+    if (typeof height === "number" && Number.isFinite(height) && height > 0)
+      this.height = height;
+    if (Array.isArray(tabOrder)) {
+      const order = new Set([
+        ...tabOrder.filter((id): id is string => typeof id === "string"),
+        ...this.tabs.keys(),
+      ]);
+      const buttons = new Set(Array.from(this.tabStrip.children));
+      for (const id of order) {
+        const tab = this.tabs.get(id);
+        if (!tab) continue;
+        this.tabs.delete(id);
+        this.tabs.set(id, tab);
+        const button = this.tabButtons.get(id)?.element;
+        if (button && buttons.has(button)) {
+          this.tabStrip.removeChild(button);
+          this.tabStrip.appendChild(button);
+        }
+      }
+    }
+    if (typeof activeTabId === "string" && this.tabs.has(activeTabId))
+      this.setActiveTab(activeTabId);
     this.notifyLayoutChange();
   }
 
   /** Restores detached tab windows listed in saved layout state. */
   restoreDetachedTabs(): void {
-    const saved = getItem<{ detached?: string[] }>("fourjs-profiler-layout");
-    for (const id of saved?.detached ?? []) {
-      this.detachTab(id);
+    const saved = getItem<{ detached?: unknown }>(LAYOUT_KEY);
+    if (!Array.isArray(saved?.detached)) return;
+    for (const id of saved.detached) {
+      if (typeof id === "string") this.detachTab(id);
     }
   }
 

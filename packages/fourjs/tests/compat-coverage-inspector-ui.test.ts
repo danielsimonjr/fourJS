@@ -222,6 +222,66 @@ describe("inspector browser state", () => {
 });
 
 describe("asynchronous timeline capture", () => {
+  it("marks overlapping counter intervals unavailable and measures an isolated render", async () => {
+    const statistics = { drawCalls: 0, triangles: 0, instances: 0 };
+    const renderer = {
+      statistics,
+      async renderAsync() {
+        await Promise.resolve();
+        statistics.drawCalls++;
+        statistics.triangles += 2;
+        statistics.instances += 3;
+      },
+    };
+    const timeline = new Timeline();
+    timeline.setRenderer(renderer);
+    timeline.startRecording();
+
+    await Promise.all([renderer.renderAsync(), renderer.renderAsync()]);
+    timeline.update();
+    const unavailable = {
+      method: "renderAsync",
+      depth: 0,
+      drawCalls: null,
+      triangles: null,
+      instances: null,
+    };
+    expect(timeline.frames[0]?.calls).toEqual([unavailable, unavailable]);
+    expect(timeline.getCallDetail(unavailable)).toContain("unavailable");
+    expect(statistics.drawCalls).toBe(2);
+
+    await renderer.renderAsync();
+    timeline.update();
+    expect(timeline.frames[1]?.calls).toEqual([
+      { ...unavailable, drawCalls: 1, triangles: 2, instances: 3 },
+    ]);
+    timeline.stopRecording();
+  });
+
+  it("counts a synchronous render once when an asynchronous render delegates to it", async () => {
+    const statistics = { drawCalls: 0, triangles: 0, instances: 0 };
+    const renderer = {
+      statistics,
+      render() {
+        statistics.drawCalls++;
+      },
+      async renderAsync() {
+        await Promise.resolve();
+        this.render();
+      },
+    };
+    const timeline = new Timeline();
+    timeline.setRenderer(renderer);
+    timeline.startRecording();
+    await renderer.renderAsync();
+    timeline.update();
+    expect(timeline.frames[0]?.calls).toMatchObject([
+      { method: "renderAsync", drawCalls: null },
+      { method: "render", drawCalls: 1 },
+    ]);
+    timeline.stopRecording();
+  });
+
   it("records late renderer statistics and discards rejected render calls", async () => {
     const statistics = { drawCalls: 0, triangles: 0, instances: 0 };
     const renderer = {
@@ -568,6 +628,72 @@ describe("inspector tabs", () => {
 });
 
 describe("Profiler", () => {
+  it("restores the tab order and active tab after registration in a different order", () => {
+    useBrowserElements();
+    const key = "fourjs-profiler-layout";
+    try {
+      const original = new Profiler();
+      original
+        .addTab(new Tab({ id: "b", name: "Second" }))
+        .addTab(new Tab({ id: "a", name: "First" }));
+      original.setActiveTab("b");
+      original.saveLayout();
+
+      const restored = new Profiler();
+      restored
+        .addTab(new Tab({ id: "a", name: "First" }))
+        .addTab(new Tab({ id: "b", name: "Second" }))
+        .addTab(new Tab({ id: "c", name: "New" }));
+      restored.loadLayout();
+      restored.restoreDetachedTabs();
+
+      expect([...restored.tabs.keys()]).toEqual(["b", "a", "c"]);
+      const buttons = Array.from(restored.domElement.children[0].children);
+      expect(buttons.map((button) => button.textContent)).toEqual([
+        "Second",
+        "First",
+        "New",
+      ]);
+      expect(
+        buttons.map((button) => button.getAttribute("aria-pressed")),
+      ).toEqual(["true", "false", "false"]);
+      expect(restored.activeTabId).toBe("b");
+    } finally {
+      setItem(key, null);
+    }
+  });
+
+  it.each([
+    ["detached object", '{"detached":{}}'],
+    ["null layout", "null"],
+    ["wrong field types", '{"position":"center","width":"300","detached":"a"}'],
+    ["negative or non-finite dimensions", '{"width":-1,"height":1e400}'],
+    ["invalid JSON", "not JSON"],
+  ])("keeps the default layout for %s", (_case, raw) => {
+    useBrowserElements();
+    const key = "fourjs-profiler-layout";
+    let stored: string | null = null;
+    vi.stubGlobal("localStorage", {
+      getItem: () => stored,
+      setItem: (_key: string, value: string) => {
+        stored = value;
+      },
+    });
+    setItem(key, null);
+    stored = raw;
+    try {
+      const profiler = new Profiler().addTab(new Tab({ id: "a" }));
+      profiler.loadLayout();
+      profiler.restoreDetachedTabs();
+      expect(profiler.position).toBe("bottom");
+      expect(profiler.getSize()).toEqual({ width: 480, height: 260 });
+      expect(profiler.detachedWindows.size).toBe(0);
+      expect(profiler.activeTabId).toBe("a");
+    } finally {
+      setItem(key, null);
+    }
+  });
+
   it("keeps one active tab while tabs come and go", () => {
     const profiler = new Profiler();
     const first = new Tab({ id: "a" });

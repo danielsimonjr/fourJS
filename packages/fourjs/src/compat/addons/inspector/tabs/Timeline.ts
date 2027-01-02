@@ -59,6 +59,10 @@ export class Timeline extends Tab {
   private disconnect: (() => void) | undefined;
   private calls: TimelineCall[] = [];
   private readonly pending = new Set<TimelineCall>();
+  private readonly counterWindows = new WeakMap<
+    object,
+    { pending: number; revision: number }
+  >();
   private depth = 0;
   private nextFrameId = 0;
   private frameDeltaMs = 0;
@@ -145,10 +149,17 @@ export class Timeline extends Tab {
     const methods = OBSERVED_METHODS.filter(
       (name) => typeof target[name] === "function",
     );
+    const counterWindow = this.counterWindows.get(target) ?? {
+      pending: 0,
+      revision: 0,
+    };
+    this.counterWindows.set(target, counterWindow);
     this.disconnect = observeInspectorMethods(
       target,
       methods,
       (method, run) => {
+        const revision = counterWindow.revision;
+        if (counterWindow.pending > 0) counterWindow.revision++;
         const stats = target.statistics;
         const before = stats && {
           drawCalls: stats.drawCalls,
@@ -177,14 +188,25 @@ export class Timeline extends Tab {
             typeof (result as Partial<PromiseLike<unknown>> | undefined)
               ?.then === "function"
           ) {
+            // A nested call can start an asynchronous interval before run returns.
+            if (
+              counterWindow.pending > 0 &&
+              revision === counterWindow.revision
+            )
+              counterWindow.revision++;
+            counterWindow.pending++;
             this.pending.add(call);
+            const finish = () => {
+              counterWindow.pending--;
+              return this.pending.delete(call);
+            };
             return Promise.resolve(result).then(
               (value) => {
-                if (this.pending.delete(call)) record();
+                if (finish() && revision === counterWindow.revision) record();
                 return value;
               },
               (error: unknown) => {
-                if (this.pending.delete(call))
+                if (finish())
                   this.calls = this.calls.filter((entry) => entry !== call);
                 throw error;
               },
@@ -301,8 +323,11 @@ export class Timeline extends Tab {
 
   /** Formats a concise single-call summary string. */
   getCallDetail(call: { method?: string; drawCalls?: number | null }): string {
-    const calls = call.drawCalls ?? 0;
-    return `${call.method ?? "call"} (${calls} draws)`;
+    const draws =
+      call.drawCalls == null
+        ? "draw count unavailable"
+        : `${call.drawCalls} draws`;
+    return `${call.method ?? "call"} (${draws})`;
   }
 
   /** Formats a structured call/frame detail object as JSON. */
