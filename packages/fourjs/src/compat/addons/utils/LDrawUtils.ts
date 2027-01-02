@@ -9,6 +9,8 @@ export class LDrawUtils {
     object.updateWorldMatrix(true, true);
     const byMaterial = new Map<MeshSurface, BufferGeometry[]>();
     const extras: Object3D[] = [];
+    const result = new Group();
+    result.name = object.name;
 
     object.traverseVisible((child) => {
       if (child instanceof Mesh && child.constructor === Mesh) {
@@ -16,6 +18,12 @@ export class LDrawUtils {
         const { geometry, material } = mesh;
         const cloned = geometry.clone();
         cloned.applyMatrix4(child.matrixWorld);
+        const { start, count } = cloned.drawRange;
+        const available = cloned.index?.count ?? cloned.native.vertexCount;
+        if (start !== 0 || count < available) {
+          result.add(new Mesh(cloned, material));
+          return;
+        }
         let list = byMaterial.get(material);
         if (!list) byMaterial.set(material, (list = []));
         list.push(cloned);
@@ -24,8 +32,6 @@ export class LDrawUtils {
       }
     });
 
-    const result = new Group();
-    result.name = object.name;
     for (const [material, geometries] of byMaterial) {
       const merged =
         geometries.length === 1

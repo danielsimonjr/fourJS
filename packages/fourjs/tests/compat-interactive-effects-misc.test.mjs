@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { WebglRenderer } from "@fourjs/render-webgl";
 import {
+  BatchedMesh,
   BoxGeometry,
+  Color,
   Group,
   InstancedMesh,
   LightProbe,
@@ -92,6 +94,35 @@ describe("three/addons/interactive/* (4/4 complete)", () => {
     expect(box.instances).toEqual({});
   });
 
+  it("reports live batch ids using the compatibility mesh uuid", () => {
+    const scene = new Scene();
+    const camera = new OrthographicCamera(-2, 2, 2, -2, 0.1, 20);
+    camera.position.z = 5;
+    const geometry = new BoxGeometry();
+    const batch = new BatchedMesh(3, 24, 36);
+    const shape = batch.addGeometry(geometry);
+    const deleted = batch.addInstance(shape);
+    const outside = batch.addInstance(shape);
+    const inside = batch.addInstance(shape);
+    batch.deleteInstance(deleted);
+    batch.setMatrixAt(outside, new Matrix4().makeTranslation(10, 0, 0));
+    scene.add(batch);
+    const box = new SelectionBox(camera, scene);
+    expect(box.select(new Vector3(-0.5, 0.5), new Vector3(0.5, -0.5))).toEqual(
+      [],
+    );
+    expect(box.batches[batch.uuid]).toEqual([inside]);
+    expect(box.instances).toEqual({});
+    box.select(new Vector3(0.7, 0.8), new Vector3(0.8, 0.7));
+    expect(box.batches[batch.uuid]).toEqual([]);
+    scene.remove(batch);
+    box.select();
+    expect(box.batches).toEqual({});
+    batch.dispose();
+    batch.material.dispose();
+    geometry.dispose();
+  });
+
   it("tracks DOM drag box geometry and disposes listeners in SelectionHelper", () => {
     const listeners = new Map();
     const div = {
@@ -130,6 +161,92 @@ describe("three/addons/interactive/* (4/4 complete)", () => {
     expect(listeners.size).toBe(0);
   });
 
+  it("uses containing block coordinates for a scaled marquee overlay", () => {
+    const containingBlock = {
+      offsetWidth: 100,
+      offsetHeight: 100,
+      clientLeft: 2,
+      clientTop: 3,
+      scrollLeft: 5,
+      scrollTop: 7,
+      getBoundingClientRect: () => ({
+        left: 100,
+        top: 200,
+        width: 200,
+        height: 300,
+      }),
+    };
+    const div = {
+      classList: { add: vi.fn() },
+      style: {},
+      offsetParent: containingBlock,
+      parentElement: null,
+    };
+    const helper = new SelectionHelper(
+      {
+        domElement: {
+          parentElement: { appendChild: vi.fn() },
+          ownerDocument: { createElement: () => div },
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        },
+      },
+      "selectBox",
+    );
+    helper.onSelectStart({ clientX: 120, clientY: 230 });
+    helper.onSelectMove({ clientX: 160, clientY: 290 });
+    expect(div.style).toMatchObject({
+      left: "13px",
+      top: "14px",
+      width: "20px",
+      height: "20px",
+    });
+  });
+
+  it.each(["pointerleave", "pointercancel", "lostpointercapture", "dispose"])(
+    "ends a marquee drag on %s",
+    (end) => {
+      const listeners = new Map();
+      const div = {
+        classList: { add: vi.fn() },
+        style: {},
+        parentElement: null,
+      };
+      const parent = {
+        appendChild: () => {
+          div.parentElement = parent;
+        },
+        removeChild: () => {
+          div.parentElement = null;
+        },
+      };
+      const helper = new SelectionHelper(
+        {
+          domElement: {
+            parentElement: parent,
+            ownerDocument: { createElement: () => div },
+            addEventListener: (type, fn) => listeners.set(type, fn),
+            removeEventListener: (type) => listeners.delete(type),
+          },
+        },
+        "selectBox",
+      );
+      const start = { clientX: 20, clientY: 30 };
+      const move = listeners.get("pointermove");
+      listeners.get("pointerdown")(start);
+      move({ clientX: 40, clientY: 60 });
+      expect(div.parentElement).toBe(parent);
+      if (end === "dispose") helper.dispose();
+      else listeners.get(end)?.(start);
+      expect(helper.isDown).toBe(false);
+      expect(div.parentElement).toBeNull();
+      move({ clientX: 60, clientY: 90 });
+      expect(div.style.width).toBe("20px");
+      helper.dispose();
+      expect(listeners.size).toBe(0);
+    },
+  );
+
   it("wraps native InteractiveGroup and exposes HTMLMesh constructor", () => {
     const group = new InteractiveGroup();
     expect(group.isGroup).toBe(true);
@@ -143,6 +260,19 @@ describe("three/addons/interactive/* (4/4 complete)", () => {
     group.disconnect();
     group.dispose();
     expect(typeof HTMLMesh).toBe("function");
+  });
+
+  it("picks using the target from a single XR controller event", () => {
+    const group = new InteractiveGroup();
+    const mesh = new Mesh(new PlaneGeometry(), new MeshBasicMaterial());
+    group.add(mesh);
+    const ray = new Group();
+    ray.position.z = 5;
+    const listener = vi.fn();
+    mesh.addEventListener("click", listener);
+    group.onXRControllerEvent({ type: "select", target: ray });
+    expect(listener).toHaveBeenCalledOnce();
+    expect(listener.mock.calls[0][0].target).toBe(mesh);
   });
 
   it("dispatches pointer and controller hits on the selected compatibility mesh", () => {
@@ -271,6 +401,8 @@ describe("three/addons/effects/* (5/5 complete)", () => {
     const fakeRenderer = {
       autoClear: false,
       render: vi.fn(),
+      setSize: vi.fn(),
+      getPixelRatio: () => 1,
       getRenderTarget: () => target,
       setRenderTarget: (value) => {
         target = value;
@@ -340,6 +472,106 @@ describe("three/addons/effects/* (5/5 complete)", () => {
     camera.dispose();
     scene.dispose();
   });
+
+  it.each([
+    { name: "AnaglyphEffect", Effect: AnaglyphEffect },
+    { name: "ParallaxBarrierEffect", Effect: ParallaxBarrierEffect },
+  ])(
+    "$name resizes the renderer and both eye targets at pixel ratio two",
+    ({ Effect }) => {
+      const eyes = [];
+      let target = null;
+      const renderer = {
+        autoClear: true,
+        setSize: vi.fn(),
+        getPixelRatio: () => 2,
+        getDrawingBufferSize: (size) => size.set(1280, 720),
+        getRenderTarget: () => target,
+        setRenderTarget: (value) => {
+          target = value;
+        },
+        render: () => eyes.push([target.width, target.height]),
+        native: { renderEffect: vi.fn() },
+      };
+      const effect = new Effect(renderer, 32, 32);
+      const scene = new Scene();
+      const camera = new PerspectiveCamera();
+      effect.render(scene, camera);
+      expect(eyes).toEqual([
+        [32, 32],
+        [32, 32],
+      ]);
+      effect.setSize(640, 360);
+      effect.render(scene, camera);
+      expect(renderer.setSize).toHaveBeenCalledWith(640, 360);
+      expect(eyes.slice(2)).toEqual([
+        [1280, 720],
+        [1280, 720],
+      ]);
+      expect(target).toBeNull();
+      effect.dispose();
+    },
+  );
+
+  it("renders only outlines and restores the renderer and scene after a draw error", () => {
+    const scene = new Scene();
+    const camera = new PerspectiveCamera();
+    const mesh = new Mesh(new BoxGeometry(), new MeshToonMaterial());
+    const background = new Color(0xffffff);
+    scene.add(mesh);
+    scene.background = background;
+    const layers = mesh.native.layers;
+    const renderer = {
+      autoClear: true,
+      shadowMap: { enabled: true },
+      render: vi.fn(),
+    };
+    renderer.render.mockImplementation(() => {
+      expect(renderer.autoClear).toBe(false);
+      expect(renderer.shadowMap.enabled).toBe(false);
+      expect(scene.background).toBeNull();
+      expect(mesh.native.material.colorWrite).toBe(false);
+      expect(mesh.native.material.depthWrite).toBe(true);
+      expect(mesh.native.children[0].material.colorWrite).toBe(true);
+      expect(mesh.native.children[0].layers).toBe(layers);
+      throw Error("outline draw");
+    });
+    const effect = new OutlineEffect(renderer);
+    expect(() => effect.renderOutline(scene, camera)).toThrow("outline draw");
+    expect(renderer.autoClear).toBe(true);
+    expect(renderer.shadowMap.enabled).toBe(true);
+    expect(scene.background).toBe(background);
+    expect(mesh.native.layers).toBe(layers);
+    expect(mesh.native.material.colorWrite).toBe(true);
+    expect(mesh.native.children).toHaveLength(0);
+    effect.dispose();
+  });
+
+  it.each([false, true])(
+    "respects defaultKeepAlive=%s for detached hulls",
+    (keepAlive) => {
+      const scene = new Scene();
+      const camera = new PerspectiveCamera();
+      const mesh = new Mesh(new BoxGeometry(), new MeshToonMaterial());
+      const hulls = [];
+      const renderer = { render: () => hulls.push(mesh.native.children[0]) };
+      const effect = new OutlineEffect(renderer, {
+        defaultKeepAlive: keepAlive,
+      });
+      scene.add(mesh);
+      effect.render(scene, camera);
+      scene.remove(mesh);
+      effect.render(scene, camera);
+      scene.add(mesh);
+      effect.render(scene, camera);
+      expect(hulls[0]).toBeDefined();
+      expect(hulls[1]).toBeUndefined();
+      expect(hulls[2]).toBeDefined();
+      expect(hulls[2] === hulls[0]).toBe(keepAlive);
+      expect(mesh.native.children).toHaveLength(0);
+      effect.dispose();
+    },
+  );
 });
 
 describe("three/addons/{objects,helpers,utils,misc}/* native-backed routes", () => {
@@ -361,6 +593,46 @@ describe("three/addons/{objects,helpers,utils,misc}/* native-backed routes", () 
     expect(Math.max(...positions)).toBeCloseTo(7.5);
     expect(second.position.x).toBe(7);
     expect(group.children).toEqual([first, second]);
+  });
+
+  it("preserves the effective draw ranges of indexed and non-indexed LDraw meshes", () => {
+    for (const geometry of [
+      new BoxGeometry(),
+      new BoxGeometry().toNonIndexed(),
+    ]) {
+      const group = new Group();
+      const material = new MeshStandardMaterial();
+      const first = new Mesh(geometry, material);
+      const second = new Mesh(geometry.clone(), material);
+      first.geometry.setDrawRange(0, 3);
+      second.geometry.setDrawRange(3, 3);
+      second.position.x = 7;
+      group.add(first, second);
+      const result = LDrawUtils.mergeObject(group);
+      expect(
+        result.children.map((mesh) => mesh.geometry.drawRange),
+      ).toMatchObject([
+        { start: 0, count: 3 },
+        { start: 3, count: 3 },
+      ]);
+      expect(
+        Math.max(...result.children[1].geometry.getAttribute("position").array),
+      ).toBeCloseTo(7.5);
+    }
+  });
+
+  it("copies the TubePainter color into newly painted vertices", () => {
+    const painter = new TubePainter();
+    const color = new Color(0xff0000);
+    painter.setColor(color);
+    color.set(0x0000ff);
+    painter.stroke(new Vector3(), new Vector3(0, 1, 0));
+    painter.setColor(new Color(0x00ff00));
+    painter.stroke(new Vector3(1, 0, 0), new Vector3(1, 1, 0));
+    painter.update();
+    const colors = painter.mesh.geometry.getAttribute("color");
+    expect(Array.from(colors.array.slice(0, 3))).toEqual([1, 0, 0]);
+    expect(Array.from(colors.array.slice(-3))).toEqual([0, 1, 0]);
   });
 
   it("constructs SkyMesh, WaterMesh, Water2Mesh, LensflareMesh, GPU helpers, LDrawUtils, Gyroscope, and TubePainter", () => {

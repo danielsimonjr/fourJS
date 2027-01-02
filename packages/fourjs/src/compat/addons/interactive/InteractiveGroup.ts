@@ -9,6 +9,10 @@ interface PointerRendererHost {
   >[0];
 }
 
+type XRAction = Parameters<NativeInteractiveGroup["onXRControllerEvent"]>[0];
+type XRTarget =
+  Object3D | Parameters<NativeInteractiveGroup["onXRControllerEvent"]>[1];
+
 /** Pointer and WebXR interaction group backed by native {@link NativeInteractiveGroup}. */
 class CompatInteractiveGroup extends Group {
   declare readonly native: NativeInteractiveGroup;
@@ -53,13 +57,23 @@ class CompatInteractiveGroup extends Group {
     this.native.onPointerEvent(event.type, event);
   }
 
+  /** Picks from the target ray of an XR action event. */
+  onXRControllerEvent(event: {
+    readonly type: XRAction;
+    readonly target: XRTarget;
+  }): void;
+  onXRControllerEvent(type: XRAction, controller: XRTarget): void;
   onXRControllerEvent(
-    type: "move" | "select" | "selectstart" | "selectend",
-    controller:
-      Object3D | Parameters<NativeInteractiveGroup["onXRControllerEvent"]>[1],
+    event: XRAction | { readonly type: XRAction; readonly target: XRTarget },
+    controller?: XRTarget,
   ): void {
-    const ray = controller instanceof Object3D ? controller.native : controller;
-    this.native.onXRControllerEvent(type, ray);
+    const type = typeof event === "string" ? event : event.type;
+    const target = typeof event === "string" ? controller : event.target;
+    if (target)
+      this.native.onXRControllerEvent(
+        type,
+        target instanceof Object3D ? target.native : target,
+      );
   }
 
   disconnectionPointerEvents(): void {

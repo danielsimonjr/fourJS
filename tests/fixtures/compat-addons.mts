@@ -2478,13 +2478,19 @@ export function interactiveEffectsAndMisc(
   dom: HTMLElement,
 ) {
   const box = new SelectionBox(camera, scene);
+  const batches: Record<string, number[]> = box.batches;
   const helper = new SelectionHelper(renderer, "selectBox");
   const group = new InteractiveGroup();
+  group.onXRControllerEvent({
+    type: "select",
+    target: renderer.xr.getController(0),
+  });
   const htmlMesh = new HTMLMesh(dom);
   const stereo = new StereoEffect(renderer);
   const anaglyph = new AnaglyphEffect(renderer, 64, 64);
   const barrier = new ParallaxBarrierEffect(renderer, 64, 64);
-  const outline = new OutlineEffect(renderer);
+  const outline = new OutlineEffect(renderer, { defaultKeepAlive: true });
+  outline.renderOutline(scene, camera);
   const sky = new SkyMesh();
   const plane = new PlaneGeometry(4, 4);
   const w1 = new WaterMesh(plane);
@@ -2497,8 +2503,10 @@ export function interactiveEffectsAndMisc(
   const merged = LDrawUtils.mergeObject(scene);
   const gyro = new Gyroscope();
   const painter = new TubePainter();
+  painter.setColor(new Color(0xff0000));
   return {
     box,
+    batches,
     helper,
     group,
     htmlMesh,

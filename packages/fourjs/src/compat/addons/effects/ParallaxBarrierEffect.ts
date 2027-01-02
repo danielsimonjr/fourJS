@@ -19,7 +19,7 @@ export class ParallaxBarrierEffect {
   }
 
   setSize(width: number, height: number): void {
-    this.#eyes.setSize(width, height);
+    this.#eyes.setSize(this.#renderer, width, height);
   }
 
   render(scene: Object3D, camera: PerspectiveCamera): void {

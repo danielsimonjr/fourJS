@@ -1,9 +1,32 @@
 import { Vector2 } from "../../math.js";
 
+const dragEndEvents = [
+  "pointerup",
+  "pointercancel",
+  "pointerleave",
+  "lostpointercapture",
+] as const;
+
+interface MarqueeOffsetParent {
+  readonly offsetWidth?: number;
+  readonly offsetHeight?: number;
+  readonly clientLeft: number;
+  readonly clientTop: number;
+  readonly scrollLeft: number;
+  readonly scrollTop: number;
+  getBoundingClientRect(): {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  };
+}
+
 interface MarqueeElement {
   classList: { add(name: string): void };
   style: Record<string, string>;
   parentElement: { removeChild(child: unknown): void } | null;
+  offsetParent?: MarqueeOffsetParent | null;
 }
 
 interface MarqueeDomHost {
@@ -69,19 +92,18 @@ class CompatSelectionHelper {
     };
     renderer.domElement.addEventListener("pointerdown", this.#onPointerDown);
     renderer.domElement.addEventListener("pointermove", this.#onPointerMove);
-    renderer.domElement.addEventListener("pointerup", this.#onPointerUp);
-    renderer.domElement.addEventListener("pointercancel", this.#onPointerUp);
+    for (const event of dragEndEvents)
+      renderer.domElement.addEventListener(event, this.#onPointerUp);
   }
 
   onSelectStart(event: MarqueePointerEvent): void {
-    this.element.style.display = "none";
     this.renderer.domElement.parentElement?.appendChild(this.element);
-    this.element.style.left = `${event.clientX}px`;
-    this.element.style.top = `${event.clientY}px`;
-    this.element.style.width = "0px";
-    this.element.style.height = "0px";
-    this.startPoint.x = event.clientX;
-    this.startPoint.y = event.clientY;
+    this.startPoint.set(event.clientX, event.clientY);
+    this.pointTopLeft.copy(this.startPoint);
+    this.pointBottomRight.copy(this.startPoint);
+    this.element.style.display = "block";
+    this.#positionOverlay();
+    this.element.style.display = "none";
   }
 
   onSelectMove(event: MarqueePointerEvent): void {
@@ -90,10 +112,26 @@ class CompatSelectionHelper {
     this.pointBottomRight.y = Math.max(this.startPoint.y, event.clientY);
     this.pointTopLeft.x = Math.min(this.startPoint.x, event.clientX);
     this.pointTopLeft.y = Math.min(this.startPoint.y, event.clientY);
-    this.element.style.left = `${this.pointTopLeft.x}px`;
-    this.element.style.top = `${this.pointTopLeft.y}px`;
-    this.element.style.width = `${this.pointBottomRight.x - this.pointTopLeft.x}px`;
-    this.element.style.height = `${this.pointBottomRight.y - this.pointTopLeft.y}px`;
+    this.#positionOverlay();
+  }
+
+  #positionOverlay(): void {
+    const parent = this.element.offsetParent;
+    const bounds = parent?.getBoundingClientRect();
+    const scaleX =
+      bounds?.width && parent?.offsetWidth
+        ? bounds.width / parent.offsetWidth
+        : 1;
+    const scaleY =
+      bounds?.height && parent?.offsetHeight
+        ? bounds.height / parent.offsetHeight
+        : 1;
+    const left = (this.pointTopLeft.x - (bounds?.left ?? 0)) / scaleX;
+    const top = (this.pointTopLeft.y - (bounds?.top ?? 0)) / scaleY;
+    this.element.style.left = `${left + (parent ? parent.scrollLeft - parent.clientLeft : 0)}px`;
+    this.element.style.top = `${top + (parent ? parent.scrollTop - parent.clientTop : 0)}px`;
+    this.element.style.width = `${(this.pointBottomRight.x - this.pointTopLeft.x) / scaleX}px`;
+    this.element.style.height = `${(this.pointBottomRight.y - this.pointTopLeft.y) / scaleY}px`;
   }
 
   onSelectOver(): void {
@@ -110,14 +148,8 @@ class CompatSelectionHelper {
       "pointermove",
       this.#onPointerMove,
     );
-    this.renderer.domElement.removeEventListener(
-      "pointerup",
-      this.#onPointerUp,
-    );
-    this.renderer.domElement.removeEventListener(
-      "pointercancel",
-      this.#onPointerUp,
-    );
+    for (const event of dragEndEvents)
+      this.renderer.domElement.removeEventListener(event, this.#onPointerUp);
   }
 }
 

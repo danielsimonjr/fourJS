@@ -1,5 +1,6 @@
 import { TubeBrush } from "@fourjs/geometry";
 import { BufferAttribute } from "../../attributes.js";
+import type { Color } from "../../basic.js";
 import { BufferGeometry } from "../../geometry.js";
 import { Mesh } from "../../mesh.js";
 import type { Vector3 } from "../../math.js";
@@ -37,6 +38,11 @@ export class TubePainter {
     if (!Number.isFinite(value) || value <= 0)
       throw new RangeError("TubePainter size must be finite and positive.");
     this.#brush.radius = value * 0.01;
+  }
+
+  /** Copies the linear RGB color for subsequent stroke samples. */
+  setColor(color: Color): void {
+    this.#brush.color = [color.r, color.g, color.b, 1];
   }
 
   update(): void {

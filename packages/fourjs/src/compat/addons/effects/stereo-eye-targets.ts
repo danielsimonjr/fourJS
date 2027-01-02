@@ -8,8 +8,10 @@ export interface StereoEffectRenderer extends Pick<
   WebGLRenderer,
   | "autoClear"
   | "getDrawingBufferSize"
+  | "getPixelRatio"
   | "getRenderTarget"
   | "setRenderTarget"
+  | "setSize"
   | "render"
 > {
   readonly native: Pick<WebGLRenderer["native"], "renderEffect">;
@@ -26,10 +28,12 @@ export class StereoEyeTargets {
     this.right = new RenderTarget(width, height);
   }
 
-  /** Resizes both eye targets to whole pixels. */
-  setSize(width: number, height: number): void {
-    const w = Math.max(1, Math.floor(width));
-    const h = Math.max(1, Math.floor(height));
+  /** Resizes the renderer in logical pixels and the targets in physical pixels. */
+  setSize(renderer: StereoEffectRenderer, width: number, height: number): void {
+    renderer.setSize(width, height);
+    const ratio = renderer.getPixelRatio();
+    const w = Math.max(1, Math.floor(width * ratio));
+    const h = Math.max(1, Math.floor(height * ratio));
     this.left.setSize(w, h);
     this.right.setSize(w, h);
   }
