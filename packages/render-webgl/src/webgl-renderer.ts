@@ -1174,12 +1174,7 @@ function applyEffectDestination(
       y = Math.round(dest.y),
       w = Math.max(0, Math.round(dest.width)),
       h = Math.max(0, Math.round(dest.height));
-    if (
-      Math.abs(x) <= 0x7fffffff &&
-      Math.abs(y) <= 0x7fffffff &&
-      w <= 0x7fffffff &&
-      h <= 0x7fffffff
-    )
+    if (Math.max(Math.abs(x), Math.abs(y), w, h) <= 0x7fffffff)
       setViewRectangle(gl, x, y, w, h, clip);
     else setViewRectangle(gl, 0, 0, 0, 0);
   }
@@ -2430,8 +2425,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         let itemScissorActive = false;
         // Only the scissor affects gl.clear. A surface clear must still
         // restore this eye's rectangle before drawing its background or items.
-        if (view.clearSurface)
-          gl.scissor(clear.x, clear.y, clear.width, clear.height);
+        if (view.clearSurface) setGlScissor(gl, clear);
         else setViewRectangle(gl, x, y, width, height, viewScissor);
 
         let mask = GL.DEPTH_BUFFER_BIT;
@@ -2593,12 +2587,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             renderItemFace(item, viewMirrored),
           );
           if (itemScissorActive) {
-            gl.scissor(
-              viewScissor.x,
-              viewScissor.y,
-              viewScissor.width,
-              viewScissor.height,
-            );
+            setGlScissor(gl, viewScissor);
             itemScissorActive = false;
           }
           // §65 (R-9), and only when the application assigned a batcher: does a
@@ -3322,14 +3311,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           drawGeometryRange(gl, record, item, statistics);
         }
         state.face = applyGlFace(gl, state.face, 0);
-        if (itemScissorActive) {
-          gl.scissor(
-            viewScissor.x,
-            viewScissor.y,
-            viewScissor.width,
-            viewScissor.height,
-          );
-        }
+        if (itemScissorActive) setGlScissor(gl, viewScissor);
       }
       resolveSurface?.();
       // Nested transmission captures share the outer render's palettes.

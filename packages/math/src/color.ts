@@ -633,10 +633,10 @@ export function parseColor(css: string, out?: ColorRGBA): ColorRGBA {
     result[3] = 0;
     return result;
   }
-  if (!Object.hasOwn(CSS_COLOR_NAMES, keyword)) {
+  if (!Object.hasOwn(NAMED_COLORS, keyword)) {
     refuse(css);
   }
-  const named = CSS_COLOR_NAMES[keyword];
+  const named = NAMED_COLORS[keyword];
   result[0] = (named >> 16) / 255;
   result[1] = ((named >> 8) & 0xff) / 255;
   result[2] = (named & 0xff) / 255;

@@ -19,6 +19,9 @@ export interface EnvironmentLight {
 const environments = new WeakMap<Node, EnvironmentLight>();
 type Surface = StandardRenderItem["material"];
 let overrides: WeakMap<Surface, EnvironmentLight> | undefined;
+let readOverride:
+  | ((material: Surface) => EnvironmentLight | undefined)
+  | undefined;
 let untexturedIntensities: WeakMap<Node, number> | undefined;
 
 /** Read the root's environment strength, including a configured untextured scene. */
@@ -130,12 +133,17 @@ export function setMaterialEnvironment(
   )
     return;
   const light = environment(texture, intensity, rotation);
-  (overrides ??= new WeakMap()).set(material, light);
+  if (!overrides) {
+    const store = new WeakMap<Surface, EnvironmentLight>();
+    overrides = store;
+    readOverride = (surface) => live(store.get(surface));
+  }
+  overrides.set(material, light);
 }
 
 /** Get only the live material override. Missing values inherit the scene's lighting. */
 export function getMaterialEnvironment(
   material: Surface,
 ): EnvironmentLight | undefined {
-  return live(overrides?.get(material));
+  return readOverride?.(material);
 }

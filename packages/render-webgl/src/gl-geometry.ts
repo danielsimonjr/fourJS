@@ -1124,13 +1124,16 @@ export function drawGeometryRange(
 ): void {
   const start = item.drawStart ?? 0,
     count = item.drawCount ?? record.count;
-  const instances = item.geometry.drawRange?.instanceCount;
-  const offset = start * (record.indexType === GL.UNSIGNED_SHORT ? 2 : 4);
-  if (instances !== undefined && instances !== Infinity) {
-    if (instances === 0) return;
-    const context = gl as WebglContext & InstanceGlContext;
-    if (record.indexType === null)
-      context.drawArraysInstanced(record.mode, start, count, instances);
+  const instances = item.geometry.drawRange?.instanceCount ?? Infinity;
+  if (instances === 0) return;
+  const context = gl as WebglContext & InstanceGlContext;
+  if (record.indexType === null) {
+    if (instances === Infinity) gl.drawArrays(record.mode, start, count);
+    else context.drawArraysInstanced(record.mode, start, count, instances);
+  } else {
+    const offset = start * (record.indexType === GL.UNSIGNED_SHORT ? 2 : 4);
+    if (instances === Infinity)
+      gl.drawElements(record.mode, count, record.indexType, offset);
     else
       context.drawElementsInstanced(
         record.mode,
@@ -1139,11 +1142,12 @@ export function drawGeometryRange(
         offset,
         instances,
       );
-    if (statistics)
-      countDraw(statistics, record.mode === GL.TRIANGLES, count, instances);
-    return;
   }
-  if (record.indexType === null) gl.drawArrays(record.mode, start, count);
-  else gl.drawElements(record.mode, count, record.indexType, offset);
-  if (statistics) countDraw(statistics, record.mode === GL.TRIANGLES, count);
+  if (statistics)
+    countDraw(
+      statistics,
+      record.mode === GL.TRIANGLES,
+      count,
+      instances === Infinity ? 1 : instances,
+    );
 }

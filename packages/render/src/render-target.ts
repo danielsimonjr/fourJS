@@ -595,10 +595,7 @@ export class RenderTarget implements Disposable {
       throw new RangeError(
         "Multisample targets require attachment-only depth.",
       );
-    const before = this.byteLength;
-    this.#depthTexture = enabled;
-    noteRenderTarget(0, this.byteLength - before);
-    this.#version++;
+    this.#updateStorage(this.#width, this.#height, enabled);
   }
 
   /**
@@ -701,9 +698,14 @@ export class RenderTarget implements Disposable {
       );
     }
     validateSize(width, height);
+    this.#updateStorage(width, height, this.#depthTexture);
+  }
+
+  #updateStorage(width: number, height: number, depthTexture: boolean): void {
     const before = this.byteLength;
     this.#width = width;
     this.#height = height;
+    this.#depthTexture = depthTexture;
     noteRenderTarget(0, this.byteLength - before);
     this.#version += 1;
   }
