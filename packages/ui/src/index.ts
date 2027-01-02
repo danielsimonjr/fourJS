@@ -183,3 +183,170 @@ export {
 } from "./widget.js";
 export { Chart, type ChartOptions } from "./chart.js";
 export { Gauge, type GaugeOptions } from "./gauge.js";
+export {
+  NodeGraphWidget,
+  type NodeGraphChangeEvent,
+  type NodeGraphEdge,
+  type NodeGraphGroup,
+  type NodeGraphGroupInit,
+  type NodeGraphNode,
+  type NodeGraphNodeInit,
+  type NodeGraphPoint,
+  type NodeGraphPort,
+  type NodeGraphPortDirection,
+  type NodeGraphSnapshot,
+  type NodeGraphTypeMatcher,
+  type NodeGraphViewport,
+  type NodeGraphWidgetOptions,
+} from "./node-graph.js";
+export {
+  KeyframeDopeSheet,
+  type DopeSheetChangeEvent,
+  type DopeSheetEasing,
+  type DopeSheetKeyframe,
+  type DopeSheetKeyframeInit,
+  type DopeSheetKeyframeRef,
+  type DopeSheetSnapshot,
+  type DopeSheetTrack,
+  type DopeSheetTrackInit,
+  type KeyframeDopeSheetOptions,
+} from "./dope-sheet.js";
+export {
+  LogConsoleWidget,
+  type LogConsoleChangeEvent,
+  type LogConsoleWidgetOptions,
+  type LogEntry,
+  type LogEntryInit,
+  type LogFilter,
+  type LogLevel,
+} from "./log-console.js";
+export {
+  TransformInspectorWidget,
+  type QuatTuple,
+  type TransformChannel,
+  type TransformInspectorAxis,
+  type TransformInspectorChangeEvent,
+  type TransformInspectorOptions,
+  type TransformInspectorSnapshot,
+  type TransformInspectorSpace,
+  type TransformRotationMode,
+  type TransformRotationUnit,
+  type Vec3Tuple,
+} from "./transform-inspector.js";
+export {
+  LayerMatrixWidget,
+  type LayerDefinition,
+  type LayerMatrixCell,
+  type LayerMatrixChangeEvent,
+  type LayerMatrixSnapshot,
+  type LayerMatrixWidgetOptions,
+} from "./layer-matrix.js";
+export {
+  ViewportHudWidget,
+  getViewportPresetOrientation,
+  type ViewportCameraPreset,
+  type ViewportFrameStatsInput,
+  type ViewportGizmoMode,
+  type ViewportGizmoSpace,
+  type ViewportHudChangeEvent,
+  type ViewportHudSnapshot,
+  type ViewportHudWidgetOptions,
+  type ViewportOverlayFlags,
+  type ViewportOverlayRegion,
+  type ViewportPresetOrientation,
+  type ViewportShadingMode,
+  type ViewportTelemetry,
+} from "./viewport-hud.js";
+export {
+  DataTableWidget,
+  type DataTableAlignment,
+  type DataTableChangeEvent,
+  type DataTableChangeReason,
+  type DataTableColumn,
+  type DataTableSortDirection,
+  type DataTableSortState,
+  type DataTableVisibleSlice,
+  type DataTableWidgetOptions,
+} from "./data-table.js";
+export {
+  FlameGraphWidget,
+  type FlameGraphChangeEvent,
+  type FlameGraphChangeReason,
+  type FlameGraphFrame,
+  type FlameGraphSample,
+  type FlameGraphSnapshot,
+  type FlameGraphWidgetOptions,
+} from "./flame-graph.js";
+export {
+  HotkeyCheatsheetWidget,
+  normalizeHotkeyChord,
+  type HotkeyBinding,
+  type HotkeyBindingInit,
+  type HotkeyCheatsheetChangeEvent,
+  type HotkeyCheatsheetChangeReason,
+  type HotkeyCheatsheetOptions,
+  type HotkeyConflict,
+} from "./hotkey-cheatsheet.js";
+export {
+  TexturePreviewWidget,
+  type TextureChannelMode,
+  type TexturePixelSample,
+  type TexturePreviewChangeEvent,
+  type TexturePreviewChangeReason,
+  type TexturePreviewMetadata,
+  type TexturePreviewOptions,
+} from "./texture-preview.js";
+export {
+  MATERIAL_SWATCH_PRESETS,
+  MaterialSwatchWidget,
+  type MaterialAlphaMode,
+  type MaterialRgbTuple,
+  type MaterialSwatchChangeEvent,
+  type MaterialSwatchChangeReason,
+  type MaterialSwatchOptions,
+  type MaterialSwatchParameters,
+  type MaterialSwatchPresetName,
+} from "./material-swatch.js";
+export {
+  CameraRigWidget,
+  focalLengthToVerticalFovDeg,
+  verticalFovDegToFocalLength,
+  type CameraAspectPreset,
+  type CameraBookmark,
+  type CameraBookmarkInput,
+  type CameraProjectionKind,
+  type CameraRigChangeEvent,
+  type CameraRigChangeReason,
+  type CameraRigOptions,
+} from "./camera-rig.js";
+export {
+  LIGHT_RIG_PRESETS,
+  LightRigWidget,
+  kelvinToLinearRgb,
+  type LightRigChangeEvent,
+  type LightRigChangeReason,
+  type LightRigEntry,
+  type LightRigEntryInit,
+  type LightRigEntryPatch,
+  type LightRigKind,
+  type LightRigOptions,
+  type LightRigPresetName,
+} from "./light-rig.js";
+export {
+  EnvironmentMapWidget,
+  type EnvironmentFogConfig,
+  type EnvironmentFogMode,
+  type EnvironmentFogPatch,
+  type EnvironmentMapChangeEvent,
+  type EnvironmentMapChangeReason,
+  type EnvironmentMapOptions,
+  type EnvironmentSourceKind,
+} from "./environment-map.js";
+export {
+  AnimationClipPlayerWidget,
+  type AnimationClipDescriptor,
+  type AnimationClipLoopMode,
+  type AnimationClipPlayerChangeEvent,
+  type AnimationClipPlayerChangeReason,
+  type AnimationClipPlayerOptions,
+} from "./animation-clip-player.js";

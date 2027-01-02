@@ -226,18 +226,35 @@ describe("HTML close-tag completion", () => {
   });
 
   it("scans repeated unterminated tags in linear time", async () => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const registration = registerHtmlLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService: new MarkerService(),
+    });
     const time = async (n: number) => {
       const source = "<a ".repeat(n) + "</";
+      // The model is not part of the scan, so its creation is not in the time.
+      const model = modelRegistry.createModel(source, "html");
+      const end = model.getPositionAt(source.length);
       let least = Infinity;
       for (let attempt = 0; attempt < 3; attempt++) {
         const start = performance.now();
-        await expected(source);
+        await registry.provideCompletionItems(
+          model,
+          end,
+          undefined as never,
+          new CancellationTokenSource().token,
+        );
         least = Math.min(least, performance.now() - start);
       }
       return least;
     };
     const small = await time(4000);
-    expect((await time(32000)) / Math.max(small, 4)).toBeLessThan(30);
+    const large = await time(32000);
+    registration.dispose();
+    expect(large / Math.max(small, 4)).toBeLessThan(30);
   });
 });
 

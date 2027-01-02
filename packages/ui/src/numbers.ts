@@ -43,6 +43,15 @@ export function requireNonNegative(
   return value;
 }
 
+/** Resolves the pixel height used by table and profiler rows. */
+export function resolveRowHeight(owner: string, value: number): number {
+  const height = Math.floor(requireFinite(owner, "rowHeight", value));
+  if (height > Number.MAX_SAFE_INTEGER) {
+    throw new RangeError(`${owner}: rowHeight exceeds the safe integer range`);
+  }
+  return Math.max(12, height);
+}
+
 /**
  * `value` clamped into `[min, max]` and, when `step > 0`, snapped onto the grid
  * `min + n · step`.

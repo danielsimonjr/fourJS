@@ -18,7 +18,6 @@ import type { ITextModel } from "../model/text-model-types.js";
 import type {
   EditorDisposable,
   IModelContentChangedEvent,
-  Uri,
 } from "../model/uri-events.js";
 
 /** ASCII carriage return character code (`'\r'`). */
@@ -46,6 +45,52 @@ export interface SnippetVariables {
   readonly TM_FILENAME?: string;
   /** Additional custom variables accessible by name. */
   readonly [key: string]: string | undefined;
+}
+
+/** Deterministic context for resolving VS Code / TextMate snippet variables. */
+export interface SnippetExpansionContext {
+  readonly filePath?: string;
+  readonly selectedText?: string;
+  readonly currentLine?: string;
+  readonly lineNumber?: number;
+  readonly column?: number;
+  readonly lineComment?: string;
+  /** Instant for the $CURRENT_* variables, in UTC. Without it they are undefined. */
+  readonly now?: Date;
+  readonly extraVariables?: Readonly<Record<string, string>>;
+}
+
+/** Resolves the file, selection, line and date variables of a snippet from its context. */
+export function resolveSnippetVariables(
+  context: SnippetExpansionContext,
+): SnippetVariables {
+  const { now } = context;
+  const filePath = context.filePath ?? "untitled";
+  const normalized = filePath.replaceAll("\\", "/");
+  const slash = normalized.lastIndexOf("/");
+  const filename = normalized.slice(slash + 1);
+  const dot = filename.lastIndexOf(".");
+  const pad2 = (value: number) => String(value).padStart(2, "0");
+  return {
+    TM_FILENAME: filename,
+    TM_FILENAME_BASE: dot > 0 ? filename.slice(0, dot) : filename,
+    TM_DIRECTORY: slash === -1 ? "" : normalized.slice(0, slash),
+    TM_FILEPATH: filePath,
+    TM_SELECTED_TEXT: context.selectedText ?? "",
+    TM_CURRENT_LINE: context.currentLine ?? "",
+    TM_LINE_NUMBER: String(context.lineNumber ?? 1),
+    LINE_COMMENT: context.lineComment ?? "//",
+    ...(now && {
+      CURRENT_YEAR: String(now.getUTCFullYear()),
+      CURRENT_YEAR_SHORT: String(now.getUTCFullYear()).slice(-2),
+      CURRENT_MONTH: pad2(now.getUTCMonth() + 1),
+      CURRENT_DATE: pad2(now.getUTCDate()),
+      CURRENT_HOUR: pad2(now.getUTCHours()),
+      CURRENT_MINUTE: pad2(now.getUTCMinutes()),
+      CURRENT_SECOND: pad2(now.getUTCSeconds()),
+    }),
+    ...context.extraVariables,
+  };
 }
 
 /**
@@ -552,15 +597,6 @@ function indentMultilineTemplate(template: string, lineIndent: string): string {
   return template.replace(/\r\n|\n/g, (newline) => `${newline}${lineIndent}`);
 }
 
-function extractFilenameFromUri(uri: Uri): string {
-  const path = uri.path;
-  if (path.length === 0) {
-    return "";
-  }
-  const slashIdx = path.lastIndexOf("/");
-  return slashIdx >= 0 ? path.slice(slashIdx + 1) : path;
-}
-
 interface TrackedSnippetTabstop {
   readonly index: number;
   readonly defaultText: string;
@@ -706,10 +742,12 @@ export class SnippetController implements EditorDisposable {
     const lineIndent = indentMatch ? indentMatch[1] : "";
 
     const mergedVariables: Record<string, string | undefined> = {
-      TM_SELECTED_TEXT: model.getValueInRange(selection),
-      TM_CURRENT_LINE: currentLine,
-      TM_LINE_NUMBER: String(startPos.lineNumber),
-      TM_FILENAME: extractFilenameFromUri(model.uri),
+      ...resolveSnippetVariables({
+        filePath: model.uri.path,
+        selectedText: model.getValueInRange(selection),
+        currentLine,
+        lineNumber: startPos.lineNumber,
+      }),
       ...variables,
     };
 

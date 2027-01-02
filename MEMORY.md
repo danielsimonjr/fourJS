@@ -55,6 +55,30 @@ readable; never delete the pointer itself.
 
 ## Standing facts
 
+- 2026-12-31 — **Studio lighting, environment, and animation widgets in `@fourjs/ui`:** Added `LightRigWidget`, `EnvironmentMapWidget`, and `AnimationClipPlayerWidget` in `@fourjs/ui` (`fourJS/ui`).
+
+- 2026-12-31 — **Editor bookmarks and Shell/SQL language services in `@fourjs/ui/editor`:** Added `editor-bookmarks.ts`, `shell-language-service.ts`, and `sql-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`).
+
+- 2026-12-31 — **Studio material, texture, and camera widgets in `@fourjs/ui`:** Added `TexturePreviewWidget`, `MaterialSwatchWidget`, and `CameraRigWidget` in `@fourjs/ui` (`fourJS/ui`).
+
+- 2026-12-31 — **Editor macros, user snippet library, and INI language service in `@fourjs/ui/editor`:** Added `editor-macros.ts`, `snippet-library.ts`, and `ini-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`).
+
+- 2026-12-31 — **Data table, profiler flamegraph, and hotkey cheatsheet widgets in `@fourjs/ui`:** Added `DataTableWidget`, `FlameGraphWidget`, and `HotkeyCheatsheetWidget` directly on `main` (respecting `@fourjs/ui`'s dependency boundary, keeping zero `ui-demo` bundle impact and >=95% package coverage).
+
+- 2026-12-31 — **Compatibility CSM, material, and multi-pass shader descriptors:** Added 12 RFC 0012-compliant `three/addons/{csm/CSMShader,shaders/*}` modules directly on `main` (disjoint from `#2019` screen shaders), exposing exact r187 named exports, Gaussian `BlurShaderUtils`, Siamese magic-square `generateMagicSquareNoise`, and `generatePdSamplePointInitializer` with zero runtime GLSL compilation.
+
+- 2026-12-31 — **3D transform, layer matrix, and viewport HUD widgets in `@fourjs/ui`:** Added `TransformInspectorWidget`, `LayerMatrixWidget`, and `ViewportHudWidget` directly on `main` (respecting `@fourjs/ui`'s dependency boundary, keeping zero `ui-demo` bundle impact and >=95% package coverage).
+
+- 2026-12-31 — **Document outline, diff review session, and XML language service in `@fourjs/ui/editor`:** Added pure-TS `editor-outline.ts`, `diff-review.ts`, and `xml-language-service.ts` exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), keeping zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
+- 2026-12-31 — **Multi-tab editor workbench layout and built-in TOML language service in `@fourjs/ui/editor`:** Added `editor-tabs.ts` (`EditorTabGroupModel`, `EditorWorkbenchLayout`) and pure-TS `toml-language-service.ts` (`registerTomlLanguage`, `analyzeTomlText`, `formatTomlText`, `registerTomlLanguageFeatures`) exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
+- 2026-12-31 — **Multi-model workspace services and built-in YAML language service in `@fourjs/ui/editor`:** Added pure-TS `workspace-service.ts` (`matchUriGlob`, `searchWorkspace`, `replaceInWorkspace`, `queryWorkspaceSymbols`, `collectWorkspaceProblems`) and `yaml-language-service.ts` (`registerYamlLanguage`, `analyzeYamlText`, `formatYamlText`, `registerYamlLanguageFeatures`) exported via `@fourjs/ui/editor` (`fourJS/ui/editor`), maintaining zero `ui-demo` bundle impact and >=95% `@fourjs/ui` package coverage.
+
+- 2026-12-31 — **Studio node graph, dope sheet, and log console widgets in `@fourjs/ui`:** Added tree-shakeable `node-graph.ts` (`NodeGraphWidget`), `dope-sheet.ts` (`KeyframeDopeSheet`), and `log-console.ts` (`LogConsoleWidget`) exported from `@fourjs/ui` (`sideEffects: false`, zero `ui-demo` bundle impact, strictly second-based timing per §7a and deterministic caller-supplied timestamps per §33).
+
+- 2026-12-31 — **`@fourjs/ui/editor` built-in JavaScript & TypeScript language service:** Added pure-TS `analyzeJsTsText`, `formatJsTsText`, and `registerJsTsLanguageFeatures` in `packages/ui/src/editor/language/js-ts-language-service.ts` covering completions, member completions, hover, signature help, go-to-definition, comment/string-safe highlights, safe rename, outline symbols, folding ranges, formatting, and live diagnostics for `"javascript"` and `"typescript"` with zero external workers and zero impact on `ui-demo`.
+
 - 2026-12-31 — **Compatibility `ShaderPass` and 33 native-backed `three/addons/shaders/*` descriptors:** `ShaderPass` compiles only typed `@fourjs/render` screen-effect descriptors carrying `TYPED_SHADER_EFFECT_BUILDER` and refuses arbitrary raw GLSL objects with `FourError("UNTRUSTED_INPUT_REJECTED", { reason: "glsl-program-source" })` per RFC 0012.
 
 - 2026-12-31 — **Compat WebGPU & TSL pipeline, storage, and physical accessor expansion**:
@@ -7058,6 +7082,9 @@ Keep decoding behind native byte and dimension checks, and publish results only 
 
 The compatibility reader can replace the native buffers it wraps. Give each editable document a separate set of native resource objects. Its disposal releases the whole set, including geometry outside the visible scene. Native instances of the same parsed asset continue to share resources with one another.
 
+- 2026-12-31 — **Compat CSM, LightProbeGenerator, FlakesTexture, ConvexObjectBreaker, and geometry utils:** Added 9 native-backed `three/addons/*` routes directly on `main` (`textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/{CSMFrustum,CSM,CSMHelper}.js`, `misc/ConvexObjectBreaker.js`, `utils/{GeometryCompressionUtils,MeshletGeometryUtils,UVsDebug}.js`). Compressed normal/position/UV attributes override `toFloat32()` to unpack via `@fourjs/geometry` (`unpackOctNormals`, `unpackUnsignedNormals`, `dequantizeAttribute`) so native renderers still render compressed meshes without GLSL chunk patching (RFC 0012).
+- 2026-12-31 — **Compat GLSL/ShaderToy transpiler:** Added all 8 `three/addons/transpiler/*` modules directly on `main` (`AST`, `GLSLDecoder`, `Linker`, `ShaderToyDecoder`, `TSLEncoder`, `Transpiler`, `TranspilerUtils`, `WGSLEncoder`), completing `three/addons/transpiler/*` 8/8 for source-to-TSL/WGSL migration while keeping runtime shaders on fourJS's closed IR (RFC 0012).
+
 ### 2026-12-30 — Curved editor tracks
 
 Probe positions at one quarter, one half and three quarters of each source interval before splitting it. Use the source adapter to measure deviations from linear or spherical playback. The 0.001 threshold applies at those probes and leaves narrow variations between them possible. Limit refinement depth to 16 and require distinct float32 times. Count extra material draws and every imported file toward the 20,000-key project limit.
@@ -7207,6 +7234,6 @@ Thirteen additional `three/addons/*` routes (`Reflector`, `Refractor`, `Water`, 
 - 2026-12-31 — **Compat CSM, LightProbeGenerator, FlakesTexture, ConvexObjectBreaker, and geometry utils (`agy/compat-csm-lights-and-geometry-utils`):** Added 9 native-backed `three/addons/*` routes directly on `main` (`textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/{CSMFrustum,CSM,CSMHelper}.js`, `misc/ConvexObjectBreaker.js`, `utils/{GeometryCompressionUtils,MeshletGeometryUtils,UVsDebug}.js`). Compressed normal/position/UV attributes override `toFloat32()` to unpack via `@fourjs/geometry` (`unpackOctNormals`, `unpackUnsignedNormals`, `dequantizeAttribute`) so native renderers still render compressed meshes without GLSL chunk patching (RFC 0012).
 - 2026-12-31 — **Compat GLSL/ShaderToy transpiler (`agy/compat-transpiler`):** Added all 8 `three/addons/transpiler/*` modules directly on `main` (`AST`, `GLSLDecoder`, `Linker`, `ShaderToyDecoder`, `TSLEncoder`, `Transpiler`, `TranspilerUtils`, `WGSLEncoder`), completing `three/addons/transpiler/*` 8/8 for source-to-TSL/WGSL migration while keeping runtime shaders on fourJS's closed IR (RFC 0012).
 
-- 2026-12-31 — **`@fourjs/ui/editor` WGSL & GLSL shader language services (`agy/ui-editor-shader-language-services`):** Added `packages/ui/src/editor/language/shader-language-service.ts` (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) directly on `main`, providing pure-TS diagnostics, outline symbols, folding, formatting, hover docs, and completions for WGSL and GLSL with >=95% package coverage and 0 bytes added to `ui-demo`.
+- 2026-12-31 — **`@fourjs/ui/editor` WGSL & GLSL shader language services:** Added `packages/ui/src/editor/language/shader-language-service.ts` (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) directly on `main`, providing pure-TS diagnostics, outline symbols, folding, formatting, hover docs, and completions for WGSL and GLSL with >=95% package coverage and 0 bytes added to `ui-demo`.
 
-- 2026-12-31 — **Compat WebXR UI, SVG renderer, GaussianSplat, and TTFLoader (`agy/compat-webxr-svg-and-splats`):** Exported `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` and added 9 net-new native-backed `three/addons/*` routes directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/{Projector,SVGRenderer}.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.
+- 2026-12-31 — **Compat WebXR UI, SVG renderer, GaussianSplat, and TTFLoader:** Exported `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` and added 9 net-new native-backed `three/addons/*` routes directly on `main`: `loaders/TTFLoader.js`, `objects/GaussianSplat.js`, `utils/GaussianSplatUtils.js`, `renderers/{Projector,SVGRenderer}.js`, and `webxr/{VRButton,ARButton,XRButton,Text2D}.js`.

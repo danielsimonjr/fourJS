@@ -958,6 +958,54 @@
       "types": "./dist/compat/addons/webxr/Text2D.d.ts",
       "import": "./dist/compat/addons/webxr/Text2D.js"
     },
+    "./compat/addons/csm/CSMShader.js": {
+      "types": "./dist/compat/addons/csm/CSMShader.d.ts",
+      "import": "./dist/compat/addons/csm/CSMShader.js"
+    },
+    "./compat/addons/shaders/ToonShader.js": {
+      "types": "./dist/compat/addons/shaders/ToonShader.d.ts",
+      "import": "./dist/compat/addons/shaders/ToonShader.js"
+    },
+    "./compat/addons/shaders/SubsurfaceScatteringShader.js": {
+      "types": "./dist/compat/addons/shaders/SubsurfaceScatteringShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SubsurfaceScatteringShader.js"
+    },
+    "./compat/addons/shaders/VolumeShader.js": {
+      "types": "./dist/compat/addons/shaders/VolumeShader.d.ts",
+      "import": "./dist/compat/addons/shaders/VolumeShader.js"
+    },
+    "./compat/addons/shaders/WaterRefractionShader.js": {
+      "types": "./dist/compat/addons/shaders/WaterRefractionShader.d.ts",
+      "import": "./dist/compat/addons/shaders/WaterRefractionShader.js"
+    },
+    "./compat/addons/shaders/BokehShader2.js": {
+      "types": "./dist/compat/addons/shaders/BokehShader2.d.ts",
+      "import": "./dist/compat/addons/shaders/BokehShader2.js"
+    },
+    "./compat/addons/shaders/DepthLimitedBlurShader.js": {
+      "types": "./dist/compat/addons/shaders/DepthLimitedBlurShader.d.ts",
+      "import": "./dist/compat/addons/shaders/DepthLimitedBlurShader.js"
+    },
+    "./compat/addons/shaders/GTAOShader.js": {
+      "types": "./dist/compat/addons/shaders/GTAOShader.d.ts",
+      "import": "./dist/compat/addons/shaders/GTAOShader.js"
+    },
+    "./compat/addons/shaders/PoissonDenoiseShader.js": {
+      "types": "./dist/compat/addons/shaders/PoissonDenoiseShader.d.ts",
+      "import": "./dist/compat/addons/shaders/PoissonDenoiseShader.js"
+    },
+    "./compat/addons/shaders/SMAAShader.js": {
+      "types": "./dist/compat/addons/shaders/SMAAShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SMAAShader.js"
+    },
+    "./compat/addons/shaders/SSAOShader.js": {
+      "types": "./dist/compat/addons/shaders/SSAOShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SSAOShader.js"
+    },
+    "./compat/addons/shaders/SSRShader.js": {
+      "types": "./dist/compat/addons/shaders/SSRShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SSRShader.js"
+    },
     "./compat/addons/postprocessing/ShaderPass.js": {
       "types": "./dist/compat/addons/postprocessing/ShaderPass.d.ts",
       "import": "./dist/compat/addons/postprocessing/ShaderPass.js"

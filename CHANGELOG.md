@@ -290,6 +290,81 @@ Edit and reload shared material settings, render and pick sprites, inspect bone 
 sRGB transfer tests compare with the r187 recording within four ULP (relative),
 because `Math.pow` last bits differ between platforms.
 
+### 2026-12-31 — Lighting rig, environment map, and animation clip player widgets in `@fourjs/ui`
+
+- Add tree-shakeable `LightRigWidget` (`kelvinToLinearRgb`, `LIGHT_RIG_PRESETS`, solo mode, JSON import/export), `EnvironmentMapWidget` (IBL source, EV exposure, 3-axis rotation, fog), and `AnimationClipPlayerWidget` (deterministic play/pause/stop/scrub/repeat/pingpong transport) to `@fourjs/ui`.
+- Disposal stops clip playback and releases the listeners of all three widgets. `LightRigWidget` requires finite light positions and limits the size and depth of an imported document.
+- `LightRigWidget.fromJson` rejects wrongly typed fields and duplicate ids. `AnimationClipPlayerWidget.step` handles a ping-pong step of any length and holds the playhead at speed 0.
+- Keep large clip playheads finite, restart one-shots in the playback direction, protect clip and light records and presets, bound linear fog, and stop playback and notifications after disposal.
+
+### 2026-12-31 — Editor bookmarks and Shell/SQL language services in `@fourjs/ui/editor`
+
+- Add `EditorBookmarkManager` (wrap-around next/prev navigation, line-edit tracking, validated JSON persistence) and pure TypeScript Shell (`analyzeShellText`, `registerShellLanguage`, `registerShellLanguageFeatures`) and SQL (`analyzeSqlText`, `formatSqlText`, `registerSqlLanguage`, `registerSqlLanguageFeatures`) language services to `@fourjs/ui/editor`.
+- The SQL formatter keeps strings, quoted identifiers, bind parameters and line endings. The shell analysis accepts multi-line strings, heredocs, one-line functions and keywords used as arguments. The SQL analysis reads quoted names in full and warns about an `UPDATE` or `DELETE` whose only `WHERE` is in a subquery.
+- Preserve SQL literals and quoted identifiers, check row-wide statements after CTEs, recognize shell select loops, case patterns and heredocs, and validate bookmark updates without exposing stored records.
+
+### 2026-12-31 — Texture preview, material swatch, and camera rig widgets in `@fourjs/ui`
+
+- Add tree-shakeable `TexturePreviewWidget` (channel isolation, zoom/pan, mip inspection, EV exposure bias, pixel sampler), `MaterialSwatchWidget` (PBR parameter editor, studio presets, dirty tracking, JSON import/export that rejects a wrongly typed name or parameter), and `CameraRigWidget` (perspective/ortho lens controls, 35mm focal-length/FOV conversion, aspect presets, view bookmarks that callers cannot change in place) to `@fourjs/ui`.
+- Keep texture readouts current across display changes, protect metadata and presets from mutation, saturate large zooms, and restore camera framing, clip planes and sensor height from bookmarks.
+
+### 2026-12-31 — Editor macros, user snippet library, and INI language service in `@fourjs/ui/editor`
+
+- Add deterministic `EditorMacroRecorder` and `EditorMacroRegistry` (JSON serialization, bounded step replay), VS Code-compatible `SnippetLibrary` and `expandUserSnippet`, and a pure TypeScript INI/`.env`/`.properties` Monarch grammar and language service (`analyzeIniText`, `formatIniText`, `registerIniLanguage`, `registerIniLanguageFeatures`) to `@fourjs/ui/editor`.
+- The INI formatter keeps section names, header comments, continuation lines and line endings, and adds no spaces around `=` in `.env` files. A macro or snippet import with a malformed entry changes nothing. Macro replay requires finite limits. Keys below a malformed INI section header belong to no section.
+- Preserve Java properties and multiline dotenv values, recognize common dotenv filenames, keep diagnostics attached for each model user, surface rejected macro edits, and preserve snippet names, prefixes and variables during completion.
+
+### 2026-12-31 — DataTableWidget, FlameGraphWidget, and HotkeyCheatsheetWidget in `@fourjs/ui`
+
+- Add `DataTableWidget` to `@fourjs/ui` for sortable, filterable, multi-select virtualized tabular data with resizable columns and keyboard row navigation/activation.
+- Add `FlameGraphWidget` to `@fourjs/ui` for deterministic hierarchical frame-timing profiling with self/total duration calculation, subtree zoom, search highlighting, and category self-time breakdown.
+- Add `HotkeyCheatsheetWidget` and `normalizeHotkeyChord` to `@fourjs/ui` for searchable shortcut inspection, live rebinding, context-aware conflict detection, and override export/import. Named keys keep the `KeyboardEvent.key` spelling, such as `ArrowUp`.
+- Render interactive data rows, flame bars and shortcut controls in the browser view, keep row focus through sorting, measure overlapping profiler spans by elapsed time, and validate shortcut overrides before applying them.
+
+### 2026-12-31 — Compatibility CSM, surface/volume material, and multi-pass shader descriptors
+
+- Add 12 RFC 0012-compliant `three/addons/*` compatibility modules directly on `main`: `csm/CSMShader.js`, `shaders/ToonShader.js`, `shaders/SubsurfaceScatteringShader.js`, `shaders/VolumeShader.js`, `shaders/WaterRefractionShader.js`, `shaders/BokehShader2.js`, `shaders/DepthLimitedBlurShader.js` (`BlurShaderUtils` Gaussian kernel weights/offsets/configure), `shaders/GTAOShader.js` (`generateMagicSquareNoise` odd-order Siamese magic-square `DataTexture`), `shaders/PoissonDenoiseShader.js` (`generatePdSamplePointInitializer`), `shaders/SMAAShader.js`, `shaders/SSAOShader.js`, and `shaders/SSRShader.js`.
+- Match r187 blur taps, GTAO noise and the three-argument Poisson initializer, expose the GTAO scene clip box, and make shader parameters editable in TypeScript.
+
+### 2026-12-31 — 3D TransformInspectorWidget, LayerMatrixWidget, and ViewportHudWidget in `@fourjs/ui`
+
+- `TransformInspectorWidget` converts world-space values through the parent, keeps its rotation snap angle when the unit changes, and stores its snap settings in snapshots. `LayerMatrixWidget` rejects duplicate layers and keeps all 32 rows symmetric. `ViewportHudWidget` clips its overlay regions to the viewport. All three ignore keys that bubble from a child and release their listeners on disposal.
+
+- Add `TransformInspectorWidget` to `@fourjs/ui` for retained-mode 3D position, synchronized intrinsic XYZ Euler / normalized quaternion rotation, uniform-locked scale, snapping, keyboard nudging, and direct `@fourjs/scene` `Node` binding.
+- Add `LayerMatrixWidget` to `@fourjs/ui` for named 32-bit visibility/render layer bitmasks and symmetric N × N collision matrices with locked layers and keyboard grid navigation.
+- Add `ViewportHudWidget` and `getViewportPresetOrientation` to `@fourjs/ui` for camera view presets, shading & gizmo controls, grid/snap toggles, deterministic rolling render telemetry, and hit-testable overlay regions.
+- Render transform, layer and viewport controls in the built-in browser view, preserve world transforms and single-axis edits, validate snapshots and telemetry capacity, and keep HUD hit regions disjoint.
+
+### 2026-12-31 — Document outline, diff review session, and built-in XML/SVG/MaterialX/Collada language service in `@fourjs/ui/editor`
+
+- Add `EditorOutlineModel` (hierarchical symbol tree, position/name/kind sorting, ancestor-preserving fuzzy & kind filtering, collapse state, and active-cursor breadcrumb tracking) to `@fourjs/ui/editor`.
+- Add `parseUnifiedDiff`, `formatUnifiedDiff`, `createUnifiedDiffFromText`, and `DiffReviewSession` (multi-file unified diff round-tripping, selective per-hunk accept/reject patch application, pending hunk navigation, and inline review comment threads) to `@fourjs/ui/editor`. Patches follow the standard rules for a missing final newline, line endings stay as they are, and an accepted hunk that does not match the text throws `DiffPatchConflictError`.
+- Add built-in pure-TS XML / SVG / MaterialX / Collada language registration and language service (`XML_MONARCH_LANGUAGE`, `XML_LANGUAGE_CONFIGURATION`, `registerXmlLanguage`, `analyzeXmlText`, `formatXmlText`, `registerXmlLanguageFeatures`) with live well-formedness & namespace diagnostics, outline symbols, folding, formatting, matching-tag highlights, synchronized open/close tag rename, hover docs, and completions.
+- Keep outline selection on identifiable symbols during refresh, validate and round-trip unified patches, and preserve mixed XML content while improving diagnostics and closing-tag completion.
+
+### 2026-12-31 — Multi-tab editor workbench layout and built-in TOML language service in `@fourjs/ui/editor`
+
+- Add `EditorTabGroupModel` and `EditorWorkbenchLayout` to `@fourjs/ui/editor` for preview/permanent/pinned tab management, MRU activation history, per-tab `ICodeEditorViewState` preservation, closed-tab reopen stack, bulk close actions, and split editor groups.
+- Add built-in pure TypeScript TOML language registration and language service (`TOML_MONARCH_LANGUAGE`, `TOML_LANGUAGE_CONFIGURATION`, `registerTomlLanguage`, `analyzeTomlText`, `formatTomlText`, `registerTomlLanguageFeatures`) with live diagnostics (duplicate keys/tables, empty/unclosed table headers, missing `=`, unclosed strings, unmatched inline brackets, §96 64-level nesting cap), nested outline symbols, folding ranges, canonical formatting, hover, key highlights, and completions without external workers.
+- Keep tab moves and reopen state consistent, and fix TOML literal formatting, path diagnostics, value completion, and live marker attachment.
+
+### 2026-12-31 — Multi-model workspace services and built-in YAML language service in `@fourjs/ui/editor`
+
+- Add multi-model workspace services (`matchUriGlob`, `searchWorkspace`, `replaceInWorkspace`, `queryWorkspaceSymbols`, `collectWorkspaceProblems`) to `@fourjs/ui/editor` for deterministic glob-filtered cross-file search, undoable bulk replace, fuzzy-ranked workspace symbols, and cross-file diagnostic aggregation.
+- Add built-in pure TypeScript YAML language registration and language service (`YAML_MONARCH_LANGUAGE`, `YAML_LANGUAGE_CONFIGURATION`, `registerYamlLanguage`, `analyzeYamlText`, `formatYamlText`, `registerYamlLanguageFeatures`) with live diagnostics (duplicate keys, tab indentation, undefined aliases, unclosed quotes, unmatched flow brackets, §96 depth cap), outline symbols, folding ranges, formatting, hover, definition, highlights, synchronized rename, and completions without external workers.
+- Preserve YAML scalar content, scope mapping keys and anchors correctly, keep live markers current, and skip closed models during workspace replacement.
+
+### 2026-12-31 — Node graph, keyframe dope sheet, and log console studio widgets in `@fourjs/ui`
+
+- Add tree-shakeable `NodeGraphWidget` (typed input/output ports, DAG cycle rejection, Kahn topological sort, marquee selection, groups, pan/zoom framing, undo/redo snapshots), `KeyframeDopeSheet` (second-based multi-track keyframe editing, collapsible groups, mute/solo/lock, frame snapping, batch shift/scale, copy/paste, undo/redo), and `LogConsoleWidget` (bounded ring buffer, duplicate collapsing, level/channel/regex filtering, command history, text export) to `@fourjs/ui`.
+- Render graph, dope-sheet, and console controls in the browser, and fix graph imports and snapshots, keyframe editing and selection, and log capacity validation.
+
+### 2026-12-31 — `@fourjs/ui/editor` built-in JavaScript & TypeScript language service
+
+- Add pure TypeScript built-in JavaScript and TypeScript language service (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) to `@fourjs/ui/editor` with live syntax/duplicate/`const`-initializer diagnostics, hierarchical outline symbols, folding ranges, deterministic formatting, keyword/built-in/member/local completions, hover docs, signature help, go-to-definition, comment/string-safe highlights, and safe local symbol rename.
+- Preserve literal whitespace when formatting and fix JS/TS diagnostics, navigation, rename, completion ranges, and signature help.
+- Renames follow parameters of functions and methods with a return type. YAML compares double-quoted keys after it decodes their escapes. SQL keeps the strings inside array constructors and subscripts. Diagnostics clear when a model changes its language, and a cancelled node drag no longer blocks the next keyboard activation.
+
 ### 2026-12-31 — Document ConvolutionShader.buildKernel
 
 - Add the missing doc comment on `ConvolutionShader.buildKernel`, which failed the code documentation gate.
