@@ -22,6 +22,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
 
+### 2027-01-01 — Environment map filtering
+
+- Speed up PMREM generation by reusing sample angles and weights across cube faces.
+
 ### 2027-01-01 — Rhino test coverage
 
 - Run the Rhino legacy damaged-field checks separately for each archive.
