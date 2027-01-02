@@ -1150,6 +1150,23 @@ function positionInRange(pos: IPosition, range: IRange): boolean {
   return true;
 }
 
+/**
+ * Returns the text of the start tag that is still open at the end of `text`,
+ * or `null` outside a start tag and inside a quoted attribute value.
+ */
+function openStartTag(text: string): string | null {
+  // Comments, CDATA, quoted values of a tag, and whole or unterminated tags.
+  const token =
+    /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<(?![!?/])(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^"'<>])*>?/g;
+  let last: RegExpExecArray | null = null;
+  for (let m = token.exec(text); m !== null; m = token.exec(text)) last = m;
+  if (last === null || last.index + last[0].length !== text.length) return null;
+  const tag = last[0];
+  if (tag.startsWith("<!") || tag.endsWith(">")) return null;
+  const unquoted = tag.replace(/"[^"]*"|'[^']*'/g, "");
+  return /["']/.test(unquoted) ? null : tag;
+}
+
 function findTagAtPosition(
   elements: readonly XmlElementRecord[],
   position: IPosition,
@@ -1331,11 +1348,11 @@ export function registerXmlLanguageFeatures(
           return { suggestions };
         }
 
-        // Attribute completion inside an unclosed start tag
-        const lastLt = before.lastIndexOf("<");
-        const lastGt = before.lastIndexOf(">");
-        if (lastLt > lastGt) {
-          const attrMatch = /\s([\w.:-]*)$/.exec(before);
+        // Attribute completion inside an unclosed start tag, which may span lines
+        const head = model.getValue().slice(0, model.getOffsetAt(position));
+        const tag = openStartTag(head);
+        if (tag !== null) {
+          const attrMatch = /\s([\w.:-]*)$/.exec(tag);
           if (attrMatch) {
             const prefix = attrMatch[1];
             const range = new Range(

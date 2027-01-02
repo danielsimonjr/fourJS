@@ -10,16 +10,25 @@ import {
   type BasisTranscoder,
   type DracoDecoder,
   type GltfMeshoptDecoder,
+  type GltfLoaderOptions,
   type TexelDecodeLike,
 } from "@fourjs/assets";
 import { Loader } from "../../file-loader.js";
 import type { DRACOLoader } from "./DRACOLoader.js";
 import type { KTX2Loader } from "./KTX2Loader.js";
 import { convertGltf, type GLTF } from "./gltf-scene.js";
+import type {
+  GLTFGaussianSplatLoaderExtension,
+  GLTFSplatParserLike,
+} from "./GLTFGaussianSplatLoaderExtension.js";
 export type { GLTF } from "./gltf-scene.js";
 
 type Input = string | ArrayBuffer | ArrayBufferView | Record<string, unknown>;
 type Bitmap = { width: number; height: number; close(): void };
+type SplatPluginFactory = (
+  parser: GLTFSplatParserLike,
+) => GLTFGaussianSplatLoaderExtension;
+type SplatDecoder = NonNullable<GltfLoaderOptions["gaussianSplats"]>;
 
 // The native loader checks the probed size and expansion ratio before this
 // browser decoder runs. The package is also usable without DOM declarations.
@@ -65,13 +74,49 @@ async function bitmapPixels(data: ArrayBuffer) {
   }
 }
 
-/** Loads triangles, line primitives and points through the bounded fourJS glTF 2.0 and GLB decoder. */
+/** Loads glTF 2.0 or GLB triangles, lines, points and registered Gaussian splats. */
 export class GLTFLoader extends Loader<GLTF> {
   #meshopt?: GltfMeshoptDecoder;
   #dracoLoader: DRACOLoader | null = null;
   #ktx2Loader: KTX2Loader | null = null;
   #pixels: TexelDecodeLike = bitmapPixels;
   #parses = new Set<AbortController>();
+  #splatPlugin?: SplatPluginFactory;
+
+  /** Registers the Gaussian splat extension for subsequent loads. */
+  register(factory: SplatPluginFactory): this {
+    this.#splatPlugin = factory;
+    return this;
+  }
+
+  #splatDecoder(): SplatDecoder | undefined {
+    const factory = this.#splatPlugin;
+    if (!factory) return undefined;
+    const extensions = new WeakMap<
+      Parameters<SplatDecoder>[0],
+      GLTFGaussianSplatLoaderExtension
+    >();
+    return (...args) => {
+      const [context] = args;
+      let extension = extensions.get(context);
+      if (!extension) {
+        extension = factory({
+          json: context.document,
+          getDependency(_type, index) {
+            const { array, itemSize } = context.readFloatAccessor(index);
+            return Promise.resolve({
+              count: array.length / itemSize,
+              itemSize,
+              getComponent: (element: number, component: number) =>
+                array[element * itemSize + component],
+            });
+          },
+        });
+        extensions.set(context, extension);
+      }
+      return extension.decodePrimitive(...args);
+    };
+  }
 
   /** Attach a compatibility {@link DRACOLoader} for `KHR_draco_mesh_compression`. */
   setDRACOLoader(dracoLoader: DRACOLoader | null) {
@@ -123,6 +168,7 @@ export class GLTFLoader extends Loader<GLTF> {
       basisTranscoder,
       supportedFormats,
       basisOrientation,
+      gaussianSplats: this.#splatDecoder(),
       decodeTexture: this.#pixels,
       decodeWebp: this.#pixels,
       decodeAvif: this.#pixels,

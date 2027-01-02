@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { it, expect } from "vitest";
-import { createUsdLoader } from "../src/index.js";
+import { createUsdLoader, parseUsdBuffer } from "../src/index.js";
 import { zip } from "./model-zip.js";
 const load = (
   text: string | Buffer,
@@ -145,4 +145,20 @@ it("decodes adjacent hexadecimal and octal UTF-8 bytes as OpenUSD strings", asyn
   expect(layer.metadata.get("customLayerData")).toEqual(
     new Map([["text", "café / A / q / u03bb"]]),
   );
+});
+
+it("parseUsdBuffer parses USDA synchronously and enforces size and decoder guards", () => {
+  const bytes = new TextEncoder().encode('#usda 1.0\ndef Xform "Root" {}');
+  expect(parseUsdBuffer(bytes).roots.length).toBe(1);
+  expect(() => parseUsdBuffer(bytes, { maximumBytes: 4 })).toThrow(
+    /maximumBytes/,
+  );
+  const origDecoder = globalThis.TextDecoder;
+  try {
+    // @ts-expect-error testing missing global TextDecoder guard
+    globalThis.TextDecoder = undefined;
+    expect(() => parseUsdBuffer(bytes)).toThrow(/UTF-8 decoder/);
+  } finally {
+    globalThis.TextDecoder = origDecoder;
+  }
 });

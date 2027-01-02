@@ -10,7 +10,9 @@ import { authoredColors } from "./color-management.js";
 import { Material, type MaterialParameters } from "./material.js";
 export { FrontSide, BackSide, DoubleSide } from "./material.js";
 import {
+  NodeMaterial,
   UnlitMaterial,
+  type ShaderGraph,
   type StandardMaterial,
   type SpriteMaterial,
 } from "@fourjs/materials";
@@ -334,6 +336,7 @@ export abstract class MeshMaterialView<
   M extends UnlitMaterial | StandardMaterial | SpriteMaterial,
 > extends Material {
   declare protected nativeMaterial: M;
+  #inspectorMaterial: NodeMaterial | undefined;
   #map: Texture | RenderTargetTexture | null = null;
   readonly #color: MaterialColor;
   protected constructor(material: M) {
@@ -348,6 +351,29 @@ export abstract class MeshMaterialView<
   override get native(): M {
     return this.nativeMaterial;
   }
+  /** The material submitted by meshes that use this compatibility surface. */
+  get renderMaterial(): M | NodeMaterial {
+    const shader = this.#inspectorMaterial;
+    // Subclasses refresh pending state in their native getter, so read through it.
+    const base = this.native;
+    if (!shader) return base;
+    shader.visible = base.visible;
+    shader.transparent = base.transparent;
+    shader.opacity = base.opacity;
+    shader.depthTest = base.depthTest;
+    shader.depthWrite = base.depthWrite;
+    shader.colorWrite = base.colorWrite;
+    shader.side = base.side;
+    return shader;
+  }
+
+  /** Replaces the rendered surface graph while retaining the original material. */
+  setInspectorShaderGraph(graph?: ShaderGraph): void {
+    const next = graph ? new NodeMaterial(structuredClone(graph)) : undefined;
+    this.#inspectorMaterial?.dispose();
+    this.#inspectorMaterial = next;
+  }
+
   get map(): Texture | RenderTargetTexture | null {
     return this.#map;
   }
@@ -420,6 +446,10 @@ export abstract class MeshMaterialView<
       vertexColors: this.vertexColors,
       wireframe: this.wireframe,
     };
+  }
+  override dispose(): void {
+    this.setInspectorShaderGraph();
+    super.dispose();
   }
 }
 

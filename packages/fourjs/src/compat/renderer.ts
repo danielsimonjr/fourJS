@@ -20,6 +20,8 @@ import {
   setCubeBackground,
   setEnvironmentLight,
   setSceneTextureBackground,
+  type ColorLutEffect,
+  type EffectRenderPass,
 } from "@fourjs/render";
 import {
   GlBatching,
@@ -58,6 +60,7 @@ import { Scene, type Object3D } from "./object3d.js";
 import { ArrayCamera, type Camera } from "./cameras.js";
 import { LOD } from "./lod.js";
 import { type Vector2, Vector4 } from "./math.js";
+import { createGradePass } from "../inspector-grade-graph.js";
 
 interface Surface {
   width: number;
@@ -85,7 +88,8 @@ const host: Host = globalThis as Host;
 
 /** Canvas options common to the explicit WebGL and WebGPU adapters. */
 export interface RendererOptions {
-  canvas?: BrowserCanvas;
+  /** An HTML canvas or an `OffscreenCanvas`. */
+  canvas?: Surface;
   /** Allow copying the WebGPU presentation texture. */
   canvasCapture?: boolean;
   alpha?: boolean;
@@ -150,6 +154,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   #face = 0;
   #level = 0;
   #output?: NativeTarget;
+  #grade?: ReturnType<typeof createGradePass>;
   #frame?: number;
   #loop: Loop | null = null;
   #generation = 0;
@@ -344,6 +349,23 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
   getRenderTarget() {
     return this.#target;
   }
+  /** Installs a grade on the default framebuffer and returns a scoped release function. */
+  bindColorGrading(effect: ColorLutEffect): () => void {
+    if (this.#disposed) throw new Error("Renderer is disposed.");
+    this.#grade?.suspend();
+    const grade = createGradePass(
+      effect,
+      (output) => output,
+      () => true,
+    );
+    this.#grade = grade;
+    return () => {
+      if (this.#grade !== grade) return;
+      grade.suspend();
+      this.#grade = undefined;
+    };
+  }
+
   /** Copy a bottom-left rectangle from a 2D target or capture-enabled canvas into a device texture. */
   copyFramebufferToTexture(
     texture: FramebufferTexture,
@@ -587,7 +609,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
       !xr && !target && (srgb || this.toneMapping !== NoToneMapping)
         ? outputEffect(this.toneMapping, this.toneMappingExposure, srgb)
         : null;
-    if (convert) {
+    const grade = !xr && !target ? this.#grade : undefined;
+    if (convert || grade) {
       this.#output ??= new NativeTarget({
         width,
         height,
@@ -640,19 +663,21 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     if (depth && !(depth instanceof CubeDepthTexture) && target)
       depth[resolveDepth](this.native, target);
     if (slice && target) this.copyLayer(target, slice);
-    if (convert && target) {
+    if ((convert || grade) && target) {
       // A change of tone mapping between panes must not recolor an earlier
       // pane. Keep the output UV domain full-size and clip writes only.
       const pass = {
         kind: "effect" as const,
         source: target.colorTexture,
-        effect: convert,
+        effect: convert ?? { kind: "copy" as const },
+      };
+      const present = (output: EffectRenderPass) => {
+        if (grade) grade.draw(this.native, output);
+        else this.native.renderEffect(output);
       };
       const whole = views.find((view) => view.normalized || view.clearSurface);
       if (whole) {
-        this.native.renderEffect(
-          whole.scissor ? { ...pass, scissor: whole.scissor } : pass,
-        );
+        present(whole.scissor ? { ...pass, scissor: whole.scissor } : pass);
       } else {
         // Resolve only the union of partial eyes. Every effect reads the
         // same linear target, so overlaps cannot apply exposure twice.
@@ -661,8 +686,7 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
           const scissor = view.scissor
             ? intersectScissor(view, view.scissor)
             : { x, y, width, height };
-          if (scissor.width && scissor.height)
-            this.native.renderEffect({ ...pass, scissor });
+          if (scissor.width && scissor.height) present({ ...pass, scissor });
         }
       }
     }
@@ -743,6 +767,8 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     this.#disposed = true;
     void this.setAnimationLoop(null);
     this.presentation?.dispose();
+    this.#grade?.suspend();
+    this.#grade = undefined;
     this.#output?.dispose();
     this.native.dispose();
   }

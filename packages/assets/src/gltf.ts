@@ -1524,6 +1524,9 @@ type NormalizedPolicy =
  * options, so helper signatures stay legible.
  */
 export interface ParseContext {
+  /** Source document and bounded accessor reads for optional primitive decoders. */
+  readonly document: Readonly<Record<string, unknown>>;
+  readFloatAccessor(index: number): { array: Float32Array; itemSize: number };
   readonly quantized: boolean;
   readonly gaussianSplats?: GltfGaussianDecoder;
   remainingSparseBytes: number;
@@ -2805,6 +2808,22 @@ async function parseGltf(
     }
   }
   const context: ParseContext = {
+    document,
+    readFloatAccessor(index) {
+      const accessor = context.accessors[index];
+      if (!accessor)
+        throw new RangeError(`Unknown glTF accessor ${String(index)}.`);
+      return {
+        array: readFloats(
+          context,
+          index,
+          [accessor.type],
+          "quantized",
+          `accessors[${String(index)}]`,
+        ),
+        itemSize: TYPE_COMPONENTS[accessor.type],
+      };
+    },
     quantized:
       (Array.isArray(used) && used.includes(QUANTIZATION_EXTENSION)) ||
       (Array.isArray(required) && required.includes(QUANTIZATION_EXTENSION)),

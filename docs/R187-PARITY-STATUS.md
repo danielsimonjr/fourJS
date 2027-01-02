@@ -215,6 +215,42 @@ records both features and the [vertical alignment and word spacing tests](https:
 
 **Specification and hardware evidence.** All 43 §120 MVP requirements ship. The audit links implementation and test evidence for each item. Chromium ran these WebGL2 and WebGPU pixel comparisons with SwiftShader. The §86 frame-rate and scale targets still need measurements on qualifying physical hardware. Headset sessions, physical multitouch, raw pointer permissions and direct WebGPU worker presentation have their own evidence limits. The verified worker WebGPU path presents via readback on the tested software adapter. [Browser adapter settings](../playwright.config.ts) · [Specification §86](SPECIFICATION.md#86-performance-targets) · [§120 verdict](AUDIT-120.md#verdict) · [§86 measurements](../benchmarks/README.md) · [Control hardware cases](guides/three-control-behaviors.md) · [Worker presentation](#offscreen-evidence) · [Platform capabilities](COMPATIBILITY.md)
 
+### Renderer lighting, compute, and drawing routes
+
+fourJS does not export these r187 add-on routes. They need renderer lighting hooks, GPU compute, or scene inputs.
+
+- `three/addons/gpgpu/BitonicSort.js`
+- `three/addons/lighting/ClusteredLighting.js`
+- `three/addons/lighting/DynamicLighting.js`
+- `three/addons/lighting/LightMapper.js`
+- `three/addons/lighting/vxgi/VXGIConeTracer.js`
+- `three/addons/lighting/vxgi/VXGIIrradiance.js`
+- `three/addons/lighting/vxgi/VXGINode.js`
+- `three/addons/lighting/vxgi/VXGISceneCollector.js`
+- `three/addons/lighting/vxgi/VXGIVolume.js`
+- `three/addons/pipelines/MeshletDrawingPipeline.js`
+- `three/addons/pipelines/VisibilityBufferDrawingPipeline.js`
+
+`three/addons/gpgpu/CountingSort.js` supports stable CPU sorting. Its `compute`, `setBinNode`, `orderRead`, and `enableWebGLBuffers` members throw.
+
+### TSL math, shadows, and WebGL nodes
+
+The `three/addons/tsl/utils/TAAUtils.js` route provides `computeHaltonOffsets`. The r187 exports `clipAABB`, `flickerReduction`, `sampleCurrentDepth`, `samplePreviousDepth` are unavailable.
+
+The following r187 modules are unavailable. The existing implementations lack behavioral evidence or renderer support.
+
+- `three/addons/tsl/math/Bayer.js`
+- `three/addons/tsl/math/curlNoise.js`
+- `three/addons/tsl/math/voronoiNoise.js`
+- `three/addons/tsl/utils/GroundedSkybox.js`
+- `three/addons/tsl/utils/RNoise.js`
+- `three/addons/tsl/utils/Raymarching.js`
+- `three/addons/tsl/utils/SoftParticles.js`
+- `three/addons/tsl/utils/SpecularHelpers.js`
+- `three/addons/tsl/shadows/TileShadowNode.js`
+- `three/addons/tsl/shadows/TileShadowNodeHelper.js`
+- `three/addons/tsl/WebGLNodesHandler.js`
+
 ### TSL post-processing display nodes
 
 The following r187 routes are unavailable in fourJS. The former routes lack the input sampling, history, or output verification that their operations require.

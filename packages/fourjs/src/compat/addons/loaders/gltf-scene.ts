@@ -1,7 +1,7 @@
 import type { GltfAsset } from "@fourjs/assets";
 import type { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import type { StandardMaterial } from "@fourjs/materials";
-import { Mesh as NativeMesh } from "@fourjs/render";
+import { GaussianSplatMesh, Mesh as NativeMesh } from "@fourjs/render";
 import {
   Bone as NativeBone,
   MorphWeights,
@@ -41,6 +41,7 @@ import {
 } from "../../primitive-materials.js";
 import { Matrix4, Vector3 } from "../../math.js";
 import { Group, type Object3D } from "../../object3d.js";
+import { GaussianSplat } from "../objects/GaussianSplat.js";
 import {
   gltfExtras,
   gltfSurface,
@@ -105,12 +106,12 @@ function checkFeatures(asset: GltfAsset) {
     asset.meshes.some((mesh) =>
       mesh.primitives.some(
         (p) =>
-          p.gaussianSplats || (mesh.morphTargetCount && p.mode !== "triangles"),
+          mesh.morphTargetCount && (p.gaussianSplats || p.mode !== "triangles"),
       ),
     )
   )
     throw new Error(
-      "Use instantiateGltf for non-triangle morph targets or Gaussian splats.",
+      "Use instantiateGltf for morph targets on non-triangle or Gaussian splat primitives.",
     );
   for (const node of asset.nodes) {
     if (node.skin === null) continue;
@@ -156,6 +157,7 @@ export function convertGltf(asset: GltfAsset): GLTF {
   const generated = new Set<{ dispose(): void }>();
   const skins = new Map<NativeSkeleton, SurfaceMesh[]>();
   const morphMeshes = new Map<Float32Array, Object3D[]>();
+  const splatGeometry = new Set<BufferGeometry>();
   function draw(source: NativeMesh<StandardMaterial>) {
     const buffer = source.bindGeometry;
     const primitive = records.get(buffer)!;
@@ -227,10 +229,17 @@ export function convertGltf(asset: GltfAsset): GLTF {
     return mesh;
   }
   function convert(node: Node): Object3D {
-    const object =
-      node instanceof NativeMesh
-        ? draw(node as NativeMesh<StandardMaterial>)
-        : optics(node);
+    let object: Object3D;
+    if (node instanceof GaussianSplatMesh) {
+      const cloud = new GaussianSplat(node);
+      splatGeometry.add(cloud.geometry);
+      object = cloud;
+    } else {
+      object =
+        node instanceof NativeMesh
+          ? draw(node as NativeMesh<StandardMaterial>)
+          : optics(node);
+    }
     objects.set(node, object);
     if (object instanceof Camera) cameras.push(object);
     object.name = node.name;
@@ -241,7 +250,7 @@ export function convertGltf(asset: GltfAsset): GLTF {
     object.quaternion.copy(node.rotation);
     const { pivot } = node.transform;
     if (pivot.x || pivot.y || pivot.z) object.pivot = new Vector3().copy(pivot);
-    for (const child of node.children) object.add(convert(child));
+    for (const child of [...node.children]) object.add(convert(child));
     return object;
   }
   const dispose = () => {
@@ -251,9 +260,11 @@ export function convertGltf(asset: GltfAsset): GLTF {
     for (const variants of materials.values())
       for (const resource of variants.values()) resource.dispose();
     for (const texture of textures) texture.dispose();
+    for (const resource of splatGeometry) resource.dispose();
     geometry.clear();
     materials.clear();
     textures.clear();
+    splatGeometry.clear();
     instance.dispose();
   };
   try {

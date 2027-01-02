@@ -129,6 +129,111 @@ import {
   ready,
 } from "three/addons/utils/MeshletGeometryUtils.js";
 import { UVsDebug } from "three/addons/utils/UVsDebug.js";
+import { IFFParser } from "three/addons/loaders/lwo/IFFParser.js";
+import { LWO2Parser } from "three/addons/loaders/lwo/LWO2Parser.js";
+import { LWO3Parser } from "three/addons/loaders/lwo/LWO3Parser.js";
+import { USDAParser } from "three/addons/loaders/usd/USDAParser.js";
+import { USDCParser } from "three/addons/loaders/usd/USDCParser.js";
+import { SpecType, USDComposer } from "three/addons/loaders/usd/USDComposer.js";
+import {
+  ColladaParser,
+  getElementsByTagName,
+  parseFloats,
+  parseId,
+  parseInts,
+  parseStrings,
+} from "three/addons/loaders/collada/ColladaParser.js";
+import { ColladaComposer } from "three/addons/loaders/collada/ColladaComposer.js";
+import {
+  createArchiveResolver,
+  isZipBuffer,
+  readMtlxArchive,
+} from "three/addons/loaders/materialx/MaterialXArchive.js";
+import { MaterialXDocument } from "three/addons/loaders/materialx/MaterialXDocument.js";
+import {
+  mxHextileComputeBlendWeights,
+  mxHextileCoord,
+} from "three/addons/loaders/materialx/MaterialXHextile.js";
+import { createStrictInterfaceValidator } from "three/addons/loaders/materialx/MaterialXInterfaceValidation.js";
+import {
+  MaterialXLog,
+  MaterialXLogCodes,
+} from "three/addons/loaders/materialx/MaterialXLog.js";
+import {
+  getNodeDefNames,
+  resolveNodeDef,
+} from "three/addons/loaders/materialx/MaterialXNodeDefs.js";
+import MaterialXNodeInterfaceRegistry from "three/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js";
+import { MtlXLibrary } from "three/addons/loaders/materialx/MaterialXNodeLibrary.js";
+import {
+  MaterialXSurfaceMappings,
+  getSupportedSurfaceCategories,
+} from "three/addons/loaders/materialx/MaterialXSurfaceMappings.js";
+import {
+  resolveTextureAddressMode,
+  toVec3Channels,
+} from "three/addons/loaders/materialx/MaterialXUtils.js";
+import {
+  compileNodeFromRegistry,
+  createMaterialXCompileRegistry,
+} from "three/addons/loaders/materialx/compile/MaterialXCompileRegistry.js";
+import {
+  parseMaterialXNodeTree,
+  parseMaterialXText,
+} from "three/addons/loaders/materialx/parse/MaterialXParser.js";
+import { Extension } from "three/addons/inspector/Extension.js";
+import { Inspector } from "three/addons/inspector/Inspector.js";
+import { RendererInspector } from "three/addons/inspector/RendererInspector.js";
+import { getItem, setItem } from "three/addons/inspector/Storage.js";
+import { Console } from "three/addons/inspector/tabs/Console.js";
+import { Memory } from "three/addons/inspector/tabs/Memory.js";
+import { Parameters } from "three/addons/inspector/tabs/Parameters.js";
+import { Performance } from "three/addons/inspector/tabs/Performance.js";
+import { Settings } from "three/addons/inspector/tabs/Settings.js";
+import { Timeline } from "three/addons/inspector/tabs/Timeline.js";
+import { Viewer } from "three/addons/inspector/tabs/Viewer.js";
+import { Graph } from "three/addons/inspector/ui/Graph.js";
+import { Item } from "three/addons/inspector/ui/Item.js";
+import { List } from "three/addons/inspector/ui/List.js";
+import { Profiler } from "three/addons/inspector/ui/Profiler.js";
+import { Style } from "three/addons/inspector/ui/Style.js";
+import { Tab } from "three/addons/inspector/ui/Tab.js";
+import { ValueSlider } from "three/addons/inspector/ui/Values.js";
+import { formatBytes } from "three/addons/inspector/ui/utils.js";
+import { ColorGrading } from "three/addons/inspector/extensions/color-grading/ColorGrading.js";
+import { ColorWheel } from "three/addons/inspector/extensions/color-grading/ColorWheel.js";
+import { CurveEditor } from "three/addons/inspector/extensions/color-grading/CurveEditor.js";
+import { LUT3DStyle } from "three/addons/inspector/extensions/color-grading/LUT3DStyle.js";
+import {
+  LUT_PRESETS,
+  applyColorTransform,
+  createDefaultParams,
+  evaluateSpline,
+  exportCubeFormat,
+  exportLUTCanvas,
+  generate3DLUTData,
+  hsvToRgb,
+  parseCubeFormat,
+  rgbToHsv,
+  sample3DLUT,
+} from "three/addons/inspector/extensions/color-grading/LUTMath.js";
+import { BrightnessModule } from "three/addons/inspector/extensions/color-grading/modules/BrightnessModule.js";
+import { ColorWheelModule } from "three/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js";
+import { ContrastModule } from "three/addons/inspector/extensions/color-grading/modules/ContrastModule.js";
+import { CurvesModule } from "three/addons/inspector/extensions/color-grading/modules/CurvesModule.js";
+import { ExposureHueModule } from "three/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js";
+import { ExposureModule } from "three/addons/inspector/extensions/color-grading/modules/ExposureModule.js";
+import { HueModule } from "three/addons/inspector/extensions/color-grading/modules/HueModule.js";
+import { ImportedCubeModule } from "three/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js";
+import { Module } from "three/addons/inspector/extensions/color-grading/modules/Module.js";
+import { OutputModule } from "three/addons/inspector/extensions/color-grading/modules/OutputModule.js";
+import { RendererModule } from "three/addons/inspector/extensions/color-grading/modules/RendererModule.js";
+import { SatVibranceModule } from "three/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js";
+import { SaturationModule } from "three/addons/inspector/extensions/color-grading/modules/SaturationModule.js";
+import { VibranceModule } from "three/addons/inspector/extensions/color-grading/modules/VibranceModule.js";
+import { WhiteBalanceModule } from "three/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js";
+import TSLGraphEditor from "three/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js";
+import { TSLGraphLoader } from "three/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js";
 import { Program } from "three/addons/transpiler/AST.js";
 import GLSLDecoder from "three/addons/transpiler/GLSLDecoder.js";
 import Linker from "three/addons/transpiler/Linker.js";
@@ -137,6 +242,91 @@ import TSLEncoder from "three/addons/transpiler/TSLEncoder.js";
 import Transpiler from "three/addons/transpiler/Transpiler.js";
 import { isBuiltinType } from "three/addons/transpiler/TranspilerUtils.js";
 import WGSLEncoder from "three/addons/transpiler/WGSLEncoder.js";
+import { Volume } from "three/addons/misc/Volume.js";
+import { VolumeSlice } from "three/addons/misc/VolumeSlice.js";
+import { MorphAnimMesh } from "three/addons/misc/MorphAnimMesh.js";
+import { MorphBlendMesh } from "three/addons/misc/MorphBlendMesh.js";
+import { TileCreasedNormalsPlugin } from "three/addons/misc/TileCreasedNormalsPlugin.js";
+import {
+  Finishes,
+  GetWoodPreset,
+  WoodGenuses,
+  WoodNodeMaterial,
+} from "three/addons/materials/WoodNodeMaterial.js";
+import { LDrawConditionalLineMaterial } from "three/addons/materials/LDrawConditionalLineMaterial.js";
+import { LDrawConditionalLineMaterial as LDrawNodeMaterial } from "three/addons/materials/LDrawConditionalLineNodeMaterial.js";
+import { decompress as decompressGl } from "three/addons/utils/WebGLTextureUtils.js";
+import { decompress as decompressGpu } from "three/addons/utils/WebGPUTextureUtils.js";
+import { InteractionManager } from "three/addons/interaction/InteractionManager.js";
+import { LightProbeGrid } from "three/addons/lighting/LightProbeGrid.js";
+import { LightProbeGridWebGL } from "three/addons/lighting/LightProbeGridWebGL.js";
+import {
+  replaceSunLights,
+  restoreSunLights,
+} from "three/addons/lighting/LightProbeGridUtils.js";
+import { LightProbeGridHelper } from "three/addons/helpers/LightProbeGridHelper.js";
+import { LightProbeGridHelperWebGL } from "three/addons/helpers/LightProbeGridHelperWebGL.js";
+import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
+import { RectAreaLightTexturesLib } from "three/addons/lights/RectAreaLightTexturesLib.js";
+import { SunLight } from "three/addons/lights/SunLight.js";
+import type { SunLightShadow } from "three/addons/lights/SunLightShadow.js";
+import { RapierPhysics } from "three/addons/physics/RapierPhysics.js";
+import { RapierHelper } from "three/addons/helpers/RapierHelper.js";
+import {
+  CityGenerator,
+  createBuildingMaterial,
+  createRoadMaterial,
+} from "three/addons/generators/CityGenerator.js";
+import {
+  ForestGenerator,
+  createForestMaterial,
+} from "three/addons/generators/ForestGenerator.js";
+import { TerrainGenerator } from "three/addons/generators/TerrainGenerator.js";
+import {
+  TreeGenerator,
+  createTreeMaterial,
+} from "three/addons/generators/TreeGenerator.js";
+import { BenchGenerator } from "three/addons/generators/city/BenchGenerator.js";
+import { CarGenerator } from "three/addons/generators/city/CarGenerator.js";
+import {
+  bumpNormal,
+  part,
+} from "three/addons/generators/city/CityGeneratorUtils.js";
+import { HydrantGenerator } from "three/addons/generators/city/HydrantGenerator.js";
+import {
+  InstancedMeshGenerator,
+  createInstances,
+  updateInstances,
+} from "three/addons/generators/city/InstancedMeshGenerator.js";
+import { PersonGenerator } from "three/addons/generators/city/PersonGenerator.js";
+import { SidewalkGenerator } from "three/addons/generators/city/SidewalkGenerator.js";
+import {
+  SkyscraperGenerator,
+  buildingPalette,
+  createSkyscraperMaterial,
+  pickBuildingColor,
+} from "three/addons/generators/city/SkyscraperGenerator.js";
+import { StreetTreeGenerator } from "three/addons/generators/city/StreetTreeGenerator.js";
+import { StreetlightGenerator } from "three/addons/generators/city/StreetlightGenerator.js";
+import { TrafficlightGenerator } from "three/addons/generators/city/TrafficlightGenerator.js";
+import { TrashcanGenerator } from "three/addons/generators/city/TrashcanGenerator.js";
+import { float } from "three/tsl";
+import { GPUComputationRenderer } from "three/addons/misc/GPUComputationRenderer.js";
+import { MD2Character } from "three/addons/misc/MD2Character.js";
+import { MD2CharacterComplex } from "three/addons/misc/MD2CharacterComplex.js";
+import { ProgressiveLightMap } from "three/addons/misc/ProgressiveLightMap.js";
+import { ProgressiveLightMap as ProgressiveLightMapGPU } from "three/addons/misc/ProgressiveLightMapGPU.js";
+import {
+  RollerCoasterGeometry,
+  RollerCoasterLiftersGeometry,
+  RollerCoasterShadowGeometry,
+  SkyGeometry,
+  TreesGeometry,
+} from "three/addons/misc/RollerCoaster.js";
+import { Sculptor } from "three/addons/misc/Sculptor.js";
+import { SculptorMesh } from "three/addons/misc/SculptorMesh.js";
+import { areaCenter, toolBrush } from "three/addons/misc/SculptorTools.js";
+import { falloff } from "three/addons/misc/SculptorUtils.js";
 import { TTFLoader } from "three/addons/loaders/TTFLoader.js";
 import { GaussianSplat } from "three/addons/objects/GaussianSplat.js";
 import {
@@ -161,7 +351,7 @@ import { VolumeRenderShader1 } from "three/addons/shaders/VolumeShader.js";
 import { WaterRefractionShader } from "three/addons/shaders/WaterRefractionShader.js";
 import {
   BokehDepthShader,
-  BokehShader,
+  BokehShader as BokehShader2,
 } from "three/addons/shaders/BokehShader2.js";
 import {
   BlurShaderUtils,
@@ -226,6 +416,88 @@ import { UnpackDepthRGBAShader } from "three/addons/shaders/UnpackDepthRGBAShade
 import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
 import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
 import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
+import { AfterimageShader } from "three/addons/shaders/AfterimageShader.js";
+import { BokehShader } from "three/addons/shaders/BokehShader.js";
+import { DigitalGlitch } from "three/addons/shaders/DigitalGlitch.js";
+import { DotScreenShader } from "three/addons/shaders/DotScreenShader.js";
+import { FilmShader } from "three/addons/shaders/FilmShader.js";
+import { HalftoneShader } from "three/addons/shaders/HalftoneShader.js";
+import { SAOShader } from "three/addons/shaders/SAOShader.js";
+import { VelocityShader } from "three/addons/shaders/VelocityShader.js";
+import { AmmoPhysics } from "three/addons/physics/AmmoPhysics.js";
+import { JoltPhysics } from "three/addons/physics/JoltPhysics.js";
+import { Flow } from "three/addons/modifiers/CurveModifierGPU.js";
+import initJank from "three/addons/offscreen/jank.js";
+import "three/addons/offscreen/offscreen.js";
+import initOffscreenScene from "three/addons/offscreen/scene.js";
+
+export function verifyLoaderSubmodules() {
+  return {
+    IFFParser,
+    LWO2Parser,
+    LWO3Parser,
+    USDAParser,
+    USDCParser,
+    SpecType,
+    USDComposer,
+    ColladaParser,
+    ColladaComposer,
+    getElementsByTagName,
+    parseFloats,
+    parseId,
+    parseInts,
+    parseStrings,
+  };
+}
+
+export function verifyInspectorExtensions() {
+  return {
+    ColorGrading,
+    ColorWheel,
+    CurveEditor,
+    LUT3DStyle,
+    LUT_PRESETS,
+    applyColorTransform,
+    createDefaultParams,
+    evaluateSpline,
+    exportCubeFormat,
+    exportLUTCanvas,
+    generate3DLUTData,
+    hsvToRgb,
+    parseCubeFormat,
+    rgbToHsv,
+    sample3DLUT,
+    BrightnessModule,
+    ColorWheelModule,
+    ContrastModule,
+    CurvesModule,
+    ExposureHueModule,
+    ExposureModule,
+    HueModule,
+    ImportedCubeModule,
+    Module,
+    OutputModule,
+    RendererModule,
+    SatVibranceModule,
+    SaturationModule,
+    VibranceModule,
+    WhiteBalanceModule,
+    TSLGraphEditor,
+    TSLGraphLoader,
+  };
+}
+import { CountingSort } from "three/addons/gpgpu/CountingSort.js";
+import { computeHaltonOffsets } from "three/addons/tsl/utils/TAAUtils.js";
+import { OculusHandModel } from "three/addons/webxr/OculusHandModel.js";
+import { OculusHandPointerModel } from "three/addons/webxr/OculusHandPointerModel.js";
+import { setupWebGLXRFallback } from "three/addons/webxr/WebGLXRFallback.js";
+import { XRControllerModelFactory } from "three/addons/webxr/XRControllerModelFactory.js";
+import { XREstimatedLight } from "three/addons/webxr/XREstimatedLight.js";
+import { XRHandMeshModel } from "three/addons/webxr/XRHandMeshModel.js";
+import { XRHandModelFactory } from "three/addons/webxr/XRHandModelFactory.js";
+import { XRHandPrimitiveModel } from "three/addons/webxr/XRHandPrimitiveModel.js";
+import { XRPlanes } from "three/addons/webxr/XRPlanes.js";
+import { GLTFGaussianSplatLoaderExtension } from "three/addons/loaders/GLTFGaussianSplatLoaderExtension.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -1768,6 +2040,76 @@ export function surfacesRenderersAndUtils(
   };
 }
 
+export function checkMaterialXSubmodules(
+  bytes: Uint8Array,
+  xml: string,
+): unknown {
+  const doc = new MaterialXDocument();
+  const log = new MaterialXLog();
+  const validator = createStrictInterfaceValidator(
+    MaterialXNodeInterfaceRegistry,
+    log,
+  );
+  const registry = createMaterialXCompileRegistry();
+  const hex = mxHextileCoord([0.5, 0.5]);
+  return {
+    zip: isZipBuffer(bytes),
+    readMtlxArchive,
+    createArchiveResolver,
+    doc,
+    weights: mxHextileComputeBlendWeights([0.5, 0.3, 0.2]),
+    hex,
+    validator,
+    code: MaterialXLogCodes.UNKNOWN_NODE,
+    defs: getNodeDefNames(),
+    addDef: resolveNodeDef("add", "float"),
+    lib: MtlXLibrary,
+    mappings: MaterialXSurfaceMappings,
+    cats: getSupportedSurfaceCategories(),
+    wrap: resolveTextureAddressMode("periodic"),
+    v3: toVec3Channels(1),
+    compiled: compileNodeFromRegistry(registry, {
+      category: "constant",
+      type: "float",
+      inputs: [{ name: "value", type: "float", value: "1" }],
+    }),
+    tree: parseMaterialXNodeTree(parseMaterialXText(xml)),
+  };
+}
+
+export function createCompatInspectorSession() {
+  Style.init();
+  setItem("compat-inspector", true);
+  const inspector = new Inspector();
+  const ri = new RendererInspector();
+  const ext = new Extension("sample");
+  ext.init(inspector);
+  return {
+    inspector,
+    ri,
+    ext,
+    stored: getItem("compat-inspector"),
+    tabs: [
+      new Console(),
+      new Memory(),
+      new Parameters(),
+      new Performance(),
+      new Settings(),
+      new Timeline(),
+      new Viewer(),
+      new Tab({ id: "extra" }),
+    ],
+    ui: {
+      graph: new Graph(),
+      item: new Item("label", "val"),
+      list: new List("group"),
+      profiler: new Profiler(),
+      slider: new ValueSlider(0.5, 0, 1, 0.1),
+      bytes: formatBytes(2048),
+    },
+  };
+}
+
 export function checkTranspilerAddons(source: string): {
   tsl: string;
   wgsl: string;
@@ -1781,6 +2123,151 @@ export function checkTranspilerAddons(source: string): {
     wgsl: new Transpiler(decoder, new WGSLEncoder()).parse(source),
     builtin: isBuiltinType("vec3"),
     program,
+  };
+}
+
+export async function volumeMorphWoodAndTiles() {
+  const volume = new Volume(2, 2, 2, "float32", new Float32Array(8));
+  const slice: VolumeSlice = volume.extractSlice("z", 0);
+  const anim = new MorphAnimMesh();
+  const blend = new MorphBlendMesh();
+  const plugin = new TileCreasedNormalsPlugin();
+  const wood = WoodNodeMaterial.fromPreset(WoodGenuses[0], Finishes[0]);
+  const preset = GetWoodPreset("walnut", "gloss");
+  const ldraw = new LDrawConditionalLineMaterial();
+  const ldrawNode = new LDrawNodeMaterial();
+  const glTex = decompressGl(slice.texture, 64);
+  const gpuTex = await decompressGpu(slice.texture, 64);
+  return {
+    slice,
+    anim,
+    blend,
+    plugin,
+    wood,
+    preset,
+    ldraw,
+    ldrawNode,
+    glTex,
+    gpuTex,
+  };
+}
+
+export async function lightingAndPhysics(canvas: HTMLCanvasElement) {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(50, 1, 0.1, 100);
+  const interaction = new InteractionManager().connect(canvas, camera);
+  const grid = new LightProbeGrid(4, 2, 4, 2, 2, 2);
+  const gridWebGL = new LightProbeGridWebGL(2, 2, 2, 1, 1, 1);
+  const gridHelper = new LightProbeGridHelper(grid, 0.1);
+  const gridHelperWebGL = new LightProbeGridHelperWebGL(gridWebGL, 0.1);
+  const sun = new SunLight(0xffffff, 2);
+  const sunShadow: SunLightShadow = sun.shadow;
+  sunShadow.updateMatrices(sun);
+  scene.add(grid, gridHelper, sun, sun.target);
+  const swapped = replaceSunLights(scene);
+  restoreSunLights(swapped);
+  RectAreaLightUniformsLib.init();
+  const ltcTextures = RectAreaLightTexturesLib.init();
+  const physics = await RapierPhysics();
+  physics.addScene(scene);
+  const physicsHelper = new RapierHelper(physics);
+  physicsHelper.update();
+  return {
+    interaction,
+    gridHelperWebGL,
+    ltcTextures,
+    physics,
+    physicsHelper,
+  };
+}
+
+export function buildProceduralWorld() {
+  const terrain = new TerrainGenerator({
+    seed: 1,
+    size: 40,
+    segments: 8,
+    talusPasses: 1,
+  });
+  const terrainMesh = terrain.build();
+  const forest = new ForestGenerator(terrain, { seed: 2, count: 4 });
+  const forestGroup = forest.build(terrain, createForestMaterial());
+  const tree = new TreeGenerator({ seed: 3, levels: 1 }).build(
+    createTreeMaterial(),
+  );
+  const city = new CityGenerator({ blocksX: 1, blocksZ: 1, seed: 4 });
+  const cityGroup = city.buildProxy();
+  const tower = new SkyscraperGenerator({ seed: 5, totalHeight: 16 }).build(
+    createSkyscraperMaterial({ color: pickBuildingColor(buildingPalette[0]) }),
+  );
+  const bench = new BenchGenerator().build();
+  const car = new CarGenerator().build();
+  const hydrant = new HydrantGenerator().build();
+  const person = new PersonGenerator().build();
+  const sidewalk = new SidewalkGenerator().build();
+  const streetTree = new StreetTreeGenerator().build();
+  const streetlight = new StreetlightGenerator().build();
+  const trafficlight = new TrafficlightGenerator().build();
+  const trashcan = new TrashcanGenerator().build();
+  const baseInstanced = new InstancedMeshGenerator(() =>
+    part(terrainMesh.geometry, 1),
+  );
+  const batch = createInstances(
+    terrainMesh.geometry,
+    createBuildingMaterial(),
+    [],
+  );
+  updateInstances(batch, []);
+  const roadMat = createRoadMaterial();
+  const normal = bumpNormal(float(0.25), 0.5);
+  return {
+    terrainMesh,
+    forestGroup,
+    tree,
+    cityGroup,
+    tower,
+    bench,
+    car,
+    hydrant,
+    person,
+    sidewalk,
+    streetTree,
+    streetlight,
+    trafficlight,
+    trashcan,
+    baseInstanced,
+    batch,
+    roadMat,
+    normal,
+  };
+}
+
+export function exerciseMiscAddons(camera: PerspectiveCamera) {
+  const gpu = new GPUComputationRenderer(4, 4, null);
+  const md2 = new MD2Character();
+  const md2Complex = new MD2CharacterComplex();
+  const lm = new ProgressiveLightMap(null, 16);
+  const lmGpu = new ProgressiveLightMapGPU(null, 16);
+  const sky = new SkyGeometry(4);
+  const sMesh = new SculptorMesh();
+  const center = areaCenter(sMesh, []);
+  toolBrush(sMesh, [], center, [0, 1, 0], 1, 0.1);
+  return {
+    gpu,
+    md2,
+    md2Complex,
+    lm,
+    lmGpu,
+    sky,
+    sMesh,
+    falloff: falloff(0.5, 1),
+    types: [
+      RollerCoasterGeometry,
+      RollerCoasterLiftersGeometry,
+      RollerCoasterShadowGeometry,
+      TreesGeometry,
+      Sculptor,
+      camera,
+    ],
   };
 }
 
@@ -1820,7 +2307,7 @@ export function verifyCsmMaterialMultipassShaders() {
     SubsurfaceScatteringShader,
     VolumeRenderShader1,
     WaterRefractionShader,
-    BokehShader,
+    BokehShader2,
     BokehDepthShader,
     DepthLimitedBlurShader,
     weights,
@@ -1879,4 +2366,79 @@ export function verifyScreenShaders() {
     VerticalTiltShiftShader,
     VignetteShader,
   };
+}
+
+export function verifyPostprocessAndVelocityShaders() {
+  // Callers write the uniform values of a descriptor.
+  FilmShader.uniforms.time.value = 1.5;
+  AfterimageShader.uniforms.damp.value = 0.8;
+  // The r187 uniform names of the velocity shader.
+  const previousModel = VelocityShader.uniforms.modelMatrixPrev.value;
+  return {
+    previousModel,
+    AfterimageShader,
+    BokehShader,
+    DigitalGlitch,
+    DotScreenShader,
+    FilmShader,
+    HalftoneShader,
+    SAOShader,
+    VelocityShader,
+  };
+}
+
+export function checkPhysicsModifiersOffscreenAndSunNodes() {
+  return {
+    AmmoPhysics,
+    JoltPhysics,
+    Flow,
+    initJank,
+    offscreen: initOffscreenScene({ canvas: new OffscreenCanvas(1, 1) }),
+  };
+}
+
+export function checkCountingSort(): ArrayLike<number> {
+  const sort = new CountingSort(2, { binCount: 4, workgroupSize: 64 });
+  sort.computeCPU((index) => 1 - index);
+  return sort.orderAttribute.array;
+}
+
+export function checkTslMathUtilsAndShadows() {
+  return { computeHaltonOffsets };
+}
+
+export function checkWebxrAndSplatExtension() {
+  const controller = new Scene();
+  return {
+    hand: new OculusHandModel(controller),
+    pointer: new OculusHandPointerModel(controller, controller),
+    fallback: setupWebGLXRFallback({}),
+    controllerFactory: new XRControllerModelFactory(),
+    estimatedLight: new XREstimatedLight({}),
+    handMesh: new XRHandMeshModel(controller, controller),
+    handFactory: new XRHandModelFactory(),
+    handPrimitive: new XRHandPrimitiveModel(
+      controller,
+      controller,
+      null,
+      "left",
+    ),
+    planes: new XRPlanes({}),
+    splatExt: GLTFGaussianSplatLoaderExtension,
+  };
+}
+
+export function checkBrowserElements() {
+  // The widgets and the parser accept and return the element types of the browser.
+  document.body.append(new Graph().domElement);
+  const color = new ColorWheel({ document });
+  const curve = new CurveEditor({ document });
+  for (const { domElement } of [color, curve])
+    if (domElement) document.body.append(domElement);
+  document.body.append(exportLUTCanvas(new Float32Array(24), 2, document));
+  const node: Element = getElementsByTagName(
+    document.documentElement,
+    "node",
+  )[0];
+  return node;
 }

@@ -158,6 +158,19 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [ ] Add renderer support for the [removed r187 routes](docs/R187-PARITY-STATUS.md#renderer-lighting-compute-and-drawing-routes) with behavior tests.
+  - GPU compute: `BitonicSort.js` and GPU `CountingSort.js`.
+  - Renderer lighting: `ClusteredLighting.js`, `DynamicLighting.js`, and `LightMapper.js`.
+  - Voxel lighting: `VXGIConeTracer.js`, `VXGIIrradiance.js`, `VXGINode.js`, `VXGISceneCollector.js`, and `VXGIVolume.js`.
+  - Draw pipelines: `MeshletDrawingPipeline.js` and `VisibilityBufferDrawingPipeline.js`.
+
+- [ ] Verify and add the [unavailable TSL math, shadow, and WebGL routes](docs/R187-PARITY-STATUS.md#tsl-math-shadows-and-webgl-nodes).
+  - Math: `Bayer.js`, `curlNoise.js`, and `voronoiNoise.js`.
+  - Shader utilities: `GroundedSkybox.js`, `RNoise.js`, `Raymarching.js`, `SoftParticles.js`, and `SpecularHelpers.js`.
+  - Shadow tiles: `TileShadowNode.js` and `TileShadowNodeHelper.js`.
+  - Renderer integration: `WebGLNodesHandler.js`.
+  - TAA utilities: `clipAABB`, `flickerReduction`, `sampleCurrentDepth`, `samplePreviousDepth`.
+
 - [ ] Implement and verify the [unavailable TSL post-processing display nodes](docs/R187-PARITY-STATUS.md#tsl-post-processing-display-nodes).
   - `three/addons/tsl/display/AfterImageNode.js`
   - `three/addons/tsl/display/BilateralBlurNode.js`

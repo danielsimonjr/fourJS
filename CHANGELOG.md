@@ -23,6 +23,34 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Restore the full text of 39 math pages in the API reference, such as `Matrix4`, `Quaternion` and `Vector3`. They hold 529 verified examples.
 - Correct statements on those pages that did not match the source.
 
+### 2026-12-31 — Compatibility LWO, USD, and COLLADA loader sub-modules
+
+- Add synchronous `parseLwoBuffer` and `parseUsdBuffer` helpers to `@fourjs/assets`.
+- Preserve LightWave surface names and loader limits, compose authored COLLADA draws and animation, and honor USD transform order and face holes.
+- Add 8 native-backed `three/addons/loaders/*` parser/composer sub-modules directly on `main`: `lwo/{IFFParser,LWO2Parser,LWO3Parser}.js`, `usd/{USDAParser,USDCParser,USDComposer}.js`, and `collada/{ColladaParser,ColladaComposer}.js`.
+
+### 2026-12-31 — Compatibility MaterialX parser, archive, compile registry, and surface mapping sub-modules
+
+- Export `readMaterialXArchive`, `ModelBudget`, and `visitModelXml` from `@fourjs/assets`.
+- Add all 12 native-backed `three/addons/loaders/materialx/*` compatibility modules directly on `main`: `MaterialXArchive.js`, `MaterialXDocument.js`, `MaterialXHextile.js`, `MaterialXInterfaceValidation.js`, `MaterialXLog.js`, `MaterialXNodeDefs.js`, `MaterialXNodeInterfaceRegistry.js`, `MaterialXNodeLibrary.js`, `MaterialXSurfaceMappings.js`, `MaterialXUtils.js`, `compile/MaterialXCompileRegistry.js`, and `parse/MaterialXParser.js`.
+- Bind connected constants and base-color images, diagnose cycles and unsupported displacement, honor typed interfaces and thin-film thickness, and correct hex-tiling weights.
+
+### 2026-12-31 — Inspector core, UI, and built-in tab add-ons
+
+- Add 19 native-backed `three/addons/inspector/*` compatibility routes (`Extension`, `Inspector`, `RendererInspector`, `Storage`, `tabs/{Console,Memory,Parameters,Performance,Settings,Timeline,Viewer}`, `ui/{Graph,Item,List,Profiler,Style,Tab,Values,utils}`) wired to live fourJS resource counters and `groupTimelineCalls`.
+- Keep inspector settings readable after browser storage failures. Report the active parent for nested renderer passes.
+- Mount and activate inspector tabs, render editable controls, graphs and registered previews, record renderer calls and timings, and restore panel dimensions and saved settings.
+- `tabs/Performance` shows `cpuFrameTime` and `gpuFrameTime` (seconds) as milliseconds.
+- `tabs/Console` renders its log (at most 200 rows) in the panel.
+- `tabs/Memory` counts render-target bytes once.
+- `ui/Item` calls its item-click listeners on a click on the label.
+
+### 2026-12-31 — Compatibility inspector extensions (color grading & TSL graph)
+
+- Add all 22 `three/addons/inspector/extensions/*` compatibility modules directly on `main`: `color-grading/{ColorGrading,ColorWheel,CurveEditor,LUT3DStyle,LUTMath}.js`, all 15 `color-grading/modules/*.js` grading stages, and `tsl-graph/{TSLGraphEditor,TSLGraphLoader}.js`.
+- Apply live color grades and native surface graphs, restore ordered grading stacks, edit wheel and curve canvases, and load base64 shader graph bundles.
+- Back LUT math, presets, cubic Hermite spline curves, `.cube` parsing/export, and shader graph validation directly on native `fourJS` inspector modules, `@fourjs/math`, `@fourjs/assets`, and `@fourjs/materials` with zero runtime `eval`/`Function` usage.
+
 ### 2027-01-01 — API reference
 
 - The website has a new API reference at `/reference/`, in the style of the MathTS reference. It has a page for each of the 4,709 exports of the packages, with the import line, the complete types and the public members. `repo-tools api` builds it from the source on each deploy. The TypeDoc pages stay at `/api/`.
@@ -39,6 +67,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2027-01-01 — Rhino test coverage
 
 - Run the Rhino legacy damaged-field checks separately for each archive.
+
+### 2026-12-31 — Compatibility lighting, Rapier physics, and HTML interaction add-ons
+
+- Add 12 native-backed Three.js r187 add-on compatibility routes: `interaction/InteractionManager.js`, `lighting/LightProbeGrid.js`, `lighting/LightProbeGridWebGL.js`, `lighting/LightProbeGridUtils.js`, `helpers/LightProbeGridHelper.js`, `helpers/LightProbeGridHelperWebGL.js`, `lights/RectAreaLightUniformsLib.js`, `lights/RectAreaLightTexturesLib.js`, `lights/SunLight.js`, `lights/SunLightShadow.js`, `physics/RapierPhysics.js`, and `helpers/RapierHelper.js`.
+- `RectAreaLightUniformsLib.init()` and `RectAreaLightTexturesLib.init()` succeed but create nothing, because fourJS area lights need no LTC table. Each `RectAreaLightTexturesLib.LTC_*` texture throws an error when it is read.
+- `RapierPhysics.dispose()` removes the body and the collider that it added to each mesh, so a new controller can use the mesh. It keeps a component that the application put there.
+- `RapierPhysics` uses the exact triangles of a plain `BufferGeometry`. It also supports box, sphere, icosahedron, cylinder, capsule and cone geometries. For any other geometry type it logs an error and adds no body. `step()` also dispatches the collision events of the world. `addMesh()` throws for a mesh below a transformed parent and for a mesh of another physics world.
 
 ### 2026-12-31 — Editor script JS diagnostics, full tone-mapping curves, and multi-bounce path-tracer fog
 
@@ -134,6 +169,52 @@ The editor now converts glTF cubic splines and supported Object JSON smooth and 
 
 - Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers. The formatter ignores braces inside block comments.
 - The shader services ignore declarations and braces inside comments, nest WGSL block comments, and accept only published GLSL `#version` numbers and profiles.
+
+### 2026-12-31 — Compatibility Volume, Morph meshes, WoodNodeMaterial, LDraw, and texture decompression add-ons
+
+- Add 10 native-backed Three.js r187 add-on compatibility routes: `misc/Volume.js`, `misc/VolumeSlice.js`, `misc/MorphAnimMesh.js`, `misc/MorphBlendMesh.js`, `misc/TileCreasedNormalsPlugin.js`, `materials/WoodNodeMaterial.js`, `materials/LDrawConditionalLineMaterial.js`, `materials/LDrawConditionalLineNodeMaterial.js`, `utils/WebGLTextureUtils.js`, and `utils/WebGPUTextureUtils.js`.
+- `WoodNodeMaterial` draws its grain, uses the r187 clearcoat of each finish and changes its grain with `setGrain()`. `MorphAnimMesh` and `MorphBlendMesh` write the weights that the renderer reads, and `MorphAnimMesh.playAnimation()` throws an error for an unknown name. The WebGPU `decompress()` rejects its promise for an invalid texture.
+- `Volume` throws when the element count of its data differs from `xLength * yLength * zLength`, as r187 does.
+- The x-axis `VolumeSlice` samples z along the plane width and y along the height, so voxels match the rotated plane.
+- `VolumeSlice.repaint()` applies a changed `index` or `axis`. `WoodNodeMaterial.copy()` copies the species, finish and grain.
+- A replay of a `MorphBlendMesh` clip drops the weights of its earlier frames. A mesh without morph targets accepts the animation calls.
+- `LDrawConditionalLineMaterial` draws every segment. It does not test the control points.
+
+### 2026-12-31 — Physics, GPU curve modifier, and offscreen add-ons
+
+- `addMesh()` preserves a replacement body or collider that the application added to a registered mesh.
+- Add 6 native-backed `three/addons/*` routes: `physics/{AmmoPhysics,JoltPhysics}`, `modifiers/CurveModifierGPU`, and `offscreen/{jank,offscreen,scene}` backed by `@fourjs/physics`, `@fourjs/physics-rapier`, and `CurveFlow`.
+- `dispose()` of `AmmoPhysics` and `JoltPhysics` removes the body and the collider that it added to each mesh. A component that the application put there stays. `CurveModifierGPU` moves every morph target along the curve, not only the first.
+- `offscreen/scene.js` draws to the transferred canvas with the WebGL2 renderer. Colliders fitted to geometry bounds keep the centre of the bounds. Physics setters throw for an instance index other than 0. `addMesh()` throws for a mesh below a transformed parent and for a mesh of another physics world.
+- `SunLightNode.js`, `SunShadowNode.js` and `CSMShadowNode.js` have no route, because they extend the r187 light node graph and the native renderer applies sun light and shadows itself. The `canvas` option of the compatibility renderers accepts an `OffscreenCanvas`.
+- List the side-effect-only `offscreen/offscreen.js` entry in the umbrella package's `sideEffects`, so bundlers keep its worker listener. The barrel test allows no runtime export for that entry only and checks that the import installs the listener. The test loads that entry through Node, without a second transform of the whole graph.
+
+### 2026-12-31 — Procedural city, terrain, tree and forest compatibility generators
+
+- Add all 16 `three/addons/generators/*` compatibility routes (`CityGenerator`, `ForestGenerator`, `TerrainGenerator`, `TreeGenerator`, and all 12 `generators/city/*` modules) backed by native `@fourjs/geometry` and `fourJS` procedural builders.
+- `ForestGenerator` places 5,000 trees by default, not 500,000, because each tree is a separate scene node. `setCameraPosition()` hides distant trees with the r187 `from` and `to` distances.
+
+### 2026-12-31 — Sculptor, MD2 character, RollerCoaster, lightmap and GPGPU compatibility add-ons
+
+- Add all 10 remaining `three/addons/misc/*` compatibility routes (`RollerCoaster`, `Sculptor`, `SculptorMesh`, `SculptorTools`, `SculptorUtils`, `MD2Character`, `MD2CharacterComplex`, `ProgressiveLightMap`, `ProgressiveLightMapGPU`, `GPUComputationRenderer`) backed by native `@fourjs/geometry`, `@fourjs/render`, and `fourJS`.
+- `GPUComputationRenderer` textures, the `ProgressiveLightMap` atlas and `Sculptor` edits reach the rendered mesh. MD2 character meshes take part in `traverse()` and raycasts. `Md2Character.syncWeapon()` and `Md2CharacterComplex.updateBehaviors()` and `updateAnimations()` are new.
+
+### 2026-12-31 — CountingSort compatibility add-on
+
+- Add `three/addons/gpgpu/CountingSort.js` with the r187 constructor, `computeCPU(binFn)` and `orderAttribute`. An invalid bin throws and keeps the previous order. The members that need TSL storage buffers or a compute pass throw.
+- Reject nested calls to the same counting sorter and preserve the previous order when a bin callback throws.
+- The compatibility guide lists the r187 lighting, VXGI, `BitonicSort` and drawing pipeline add-ons as unavailable and names the native replacements.
+
+### 2026-12-31 — TSL Halton jitter helper
+
+- Add `computeHaltonOffsets` on the `three/addons/tsl/utils/TAAUtils.js` route.
+
+### 2026-12-31 — Complete WebXR add-ons and glTF Gaussian splat loader extension
+
+- Add the remaining 9 `three/addons/webxr/*` routes (`OculusHandModel`, `OculusHandPointerModel`, `WebGLXRFallback`, `XRControllerModelFactory`, `XREstimatedLight`, `XRHandMeshModel`, `XRHandModelFactory`, `XRHandPrimitiveModel`, `XRPlanes`) and `three/addons/loaders/GLTFGaussianSplatLoaderExtension.js` backed by native `@fourjs/render` `GaussianSplatMesh`.
+- `GLTFGaussianSplatLoaderExtension` reads the `KHR_gaussian_splatting:*` attributes, returns a `GaussianSplat` and rejects incomplete primitives. It does not decode SPZ-compressed splats.
+- Update WebXR poses during scene traversal, release disconnected models, and read light estimates from active XR sessions.
+- Load configured WebXR hand and controller assets and support Gaussian splats in `GLTFLoader` through extension registration.
 
 ### 2026-12-31 — r187 TSL post-processing display nodes
 
@@ -322,6 +403,7 @@ because `Math.pow` last bits differ between platforms.
 - Add `FlameGraphWidget` to `@fourjs/ui` for deterministic hierarchical frame-timing profiling with self/total duration calculation, subtree zoom, search highlighting, and category self-time breakdown.
 - Add `HotkeyCheatsheetWidget` and `normalizeHotkeyChord` to `@fourjs/ui` for searchable shortcut inspection, live rebinding, context-aware conflict detection, and override export/import. Named keys keep the `KeyboardEvent.key` spelling, such as `ArrowUp`.
 - Render interactive data rows, flame bars and shortcut controls in the browser view, keep row focus through sorting, measure overlapping profiler spans by elapsed time, and validate shortcut overrides before applying them.
+- `DataTableWidget`: the first arrow key without a focus selects the first row. Keys work with `interactive: false`, not when disabled, and the key listener is removed on disposal.
 
 ### 2026-12-31 — Compatibility CSM, surface/volume material, and multi-pass shader descriptors
 
@@ -336,6 +418,9 @@ because `Math.pow` last bits differ between platforms.
 - Add `LayerMatrixWidget` to `@fourjs/ui` for named 32-bit visibility/render layer bitmasks and symmetric N × N collision matrices with locked layers and keyboard grid navigation.
 - Add `ViewportHudWidget` and `getViewportPresetOrientation` to `@fourjs/ui` for camera view presets, shading & gizmo controls, grid/snap toggles, deterministic rolling render telemetry, and hit-testable overlay regions.
 - Render transform, layer and viewport controls in the built-in browser view, preserve world transforms and single-axis edits, validate snapshots and telemetry capacity, and keep HUD hit regions disjoint.
+- `TransformInspectorWidget`, `LayerMatrixWidget`, `ViewportHudWidget`: keys work with `interactive: false`, not when disabled, and the key listener is removed on disposal.
+- `TransformInspectorWidget`: ArrowUp and ArrowDown no longer scroll the page.
+- `KeyframeDopeSheet`, `NodeGraphWidget`, `LogConsoleWidget`: the key listener is removed on disposal.
 
 ### 2026-12-31 — Document outline, diff review session, and built-in XML/SVG/MaterialX/Collada language service in `@fourjs/ui/editor`
 
@@ -343,6 +428,7 @@ because `Math.pow` last bits differ between platforms.
 - Add `parseUnifiedDiff`, `formatUnifiedDiff`, `createUnifiedDiffFromText`, and `DiffReviewSession` (multi-file unified diff round-tripping, selective per-hunk accept/reject patch application, pending hunk navigation, and inline review comment threads) to `@fourjs/ui/editor`. Patches follow the standard rules for a missing final newline, line endings stay as they are, and an accepted hunk that does not match the text throws `DiffPatchConflictError`.
 - Add built-in pure-TS XML / SVG / MaterialX / Collada language registration and language service (`XML_MONARCH_LANGUAGE`, `XML_LANGUAGE_CONFIGURATION`, `registerXmlLanguage`, `analyzeXmlText`, `formatXmlText`, `registerXmlLanguageFeatures`) with live well-formedness & namespace diagnostics, outline symbols, folding, formatting, matching-tag highlights, synchronized open/close tag rename, hover docs, and completions.
 - Keep outline selection on identifiable symbols during refresh, validate and round-trip unified patches, and preserve mixed XML content while improving diagnostics and closing-tag completion.
+- XML attribute completion works on every line of a start tag, and is not offered inside a quoted value.
 
 ### 2026-12-31 — Multi-tab editor workbench layout and built-in TOML language service in `@fourjs/ui/editor`
 
@@ -378,6 +464,13 @@ because `Math.pow` last bits differ between platforms.
 - Correct the typed screen shaders. `BasicShader` writes constant `vec4(1, 0, 0, 0.5)`. `UnpackDepthRGBAShader` reads depth from red. `FXAAShader` selects the r187 filter. `BlendShader` and `DOFMipMapShader` read both inputs, whichever one the read buffer fills.
 - `ShaderPass` frees the textures it clones, accepts a native write target, and refuses a write buffer that has no target.
 - Add 33 native-backed `three/addons/shaders/*` screen-space shader descriptors (`ACESFilmicToneMappingShader`, `BasicShader`, `BleachBypassShader`, `BlendShader`, `BrightnessContrastShader`, `ColorCorrectionShader`, `ColorifyShader`, `ConvolutionShader`, `CopyShader`, `DOFMipMapShader`, `ExposureShader`, `FXAAShader`, `FocusShader`, `FreiChenShader`, `GammaCorrectionShader`, `HorizontalBlurShader`, `HorizontalTiltShiftShader`, `HueSaturationShader`, `KaleidoShader`, `LuminosityHighPassShader`, `LuminosityShader`, `MirrorShader`, `NormalMapShader`, `OutputShader`, `RGBShiftShader`, `SepiaShader`, `SobelOperatorShader`, `TechnicolorShader`, `TriangleBlurShader`, `UnpackDepthRGBAShader`, `VerticalBlurShader`, `VerticalTiltShiftShader`, `VignetteShader`).
+
+### 2026-12-31 — Compatibility post-processing and velocity shader descriptors
+
+- Add the remaining 8 RFC 0012-compliant `three/addons/shaders/*` compatibility descriptors directly on `main`: `AfterimageShader.js`, `BokehShader.js`, `DigitalGlitch.js`, `DotScreenShader.js`, `FilmShader.js`, `HalftoneShader.js`, `SAOShader.js`, and `VelocityShader.js`.
+- `VelocityShader` has the uniforms of r187, such as `modelMatrixPrev`, in place of depth reprojection inputs. `SAOShader.defines` holds the four defines of r187.
+- TypeScript callers can write the uniform values of these 8 descriptors.
+- The depth-of-field comparison scans silhouette margins only for the texels that a tap reads, so its package test takes a fifth of the time.
 
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 

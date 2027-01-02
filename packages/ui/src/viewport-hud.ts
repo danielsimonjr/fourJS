@@ -258,20 +258,22 @@ export class ViewportHudWidget extends UIWidget {
     this.addSubscription(() => {
       this.#listeners.clear();
     });
-    this.on("keydown", (event: SceneKeyEvent) => {
-      if (event.target !== this || !this.interactive) return;
-      const k = event.key.toLowerCase();
-      if (k === "q") this.setGizmoMode("select");
-      else if (k === "w") this.setGizmoMode("translate");
-      else if (k === "e") this.setGizmoMode("rotate");
-      else if (k === "r") this.setGizmoMode("scale");
-      else if (k === "x")
-        this.setGizmoSpace(this.#gizmoSpace === "world" ? "local" : "world");
-      else if (k === "g") this.setOverlayFlags({ showGrid: !this.#showGrid });
-      else if (k === "1") this.setCameraPreset("front");
-      else if (k === "3") this.setCameraPreset("right");
-      else if (k === "7") this.setCameraPreset("top");
-    });
+    this.addSubscription(
+      this.on("keydown", (event: SceneKeyEvent) => {
+        if (event.target !== this || this.disabled || !this.enabled) return;
+        const k = event.key.toLowerCase();
+        if (k === "q") this.setGizmoMode("select");
+        else if (k === "w") this.setGizmoMode("translate");
+        else if (k === "e") this.setGizmoMode("rotate");
+        else if (k === "r") this.setGizmoMode("scale");
+        else if (k === "x")
+          this.setGizmoSpace(this.#gizmoSpace === "world" ? "local" : "world");
+        else if (k === "g") this.setOverlayFlags({ showGrid: !this.#showGrid });
+        else if (k === "1") this.setCameraPreset("front");
+        else if (k === "3") this.setCameraPreset("right");
+        else if (k === "7") this.setCameraPreset("top");
+      }),
+    );
   }
 
   /** Active camera preset view. */
