@@ -8,12 +8,19 @@ import {
   type MenuBarActionEvent,
 } from "../src/index.js";
 
-function press(widget: MenuBar | BreadcrumbBar, key: string): SceneKeyEvent {
+function press(
+  widget: MenuBar | BreadcrumbBar,
+  key: string,
+  repeat = false,
+  ctrl = false,
+): SceneKeyEvent {
   const event = new SceneKeyEvent({
     type: "keydown",
     key,
     code: key,
     target: widget,
+    repeat,
+    modifiers: { ctrl, alt: false, meta: false, shift: false },
   });
   dispatchKeyEvent(event, [widget]);
   return event;
@@ -317,7 +324,7 @@ describe("BreadcrumbBar", () => {
 
     // Keyboard navigation
     press(crumbs, "ArrowLeft");
-    expect(crumbs.activeIndex).toBe(2);
+    expect(crumbs.activeIndex).toBe(0);
     press(crumbs, "Home");
     expect(crumbs.activeIndex).toBe(0);
     press(crumbs, "End");
@@ -326,7 +333,7 @@ describe("BreadcrumbBar", () => {
     expect(crumbs.activeIndex).toBe(3); // clamped at end
     press(crumbs, "ArrowLeft");
     press(crumbs, "Enter");
-    expect(selected).toEqual(["rig"]);
+    expect(selected).toEqual(["root"]);
 
     // Space activates active segment too
     const onEmit = vi.fn();
@@ -354,4 +361,152 @@ describe("BreadcrumbBar", () => {
     press(crumbs, "Enter");
     press(crumbs, "KeyX");
   });
+});
+
+describe("chrome widget state", () => {
+  const items = [
+    { id: "a", label: "A" },
+    { id: "sep", label: "", separator: true },
+    { id: "b", label: "B" },
+    { id: "sep", label: "", separator: true },
+  ];
+
+  it("returns snapshots from every getter and callback", () => {
+    const actions: MenuBarActionEvent[] = [];
+    const bar = new MenuBar({
+      menus: [{ id: "m", label: "M", items }],
+      onAction: (event) => actions.push(event),
+    });
+    bar.openMenu("m");
+    Object.assign(bar.menus[0].items[0], { disabled: true });
+    Object.assign(bar.activeItem as object, { disabled: true });
+    expect(bar.triggerItem("m", "a")).toBe(true);
+    Object.assign(actions[0].item, { disabled: true });
+    expect(bar.triggerItem("m", "a")).toBe(true);
+
+    const status = new StatusBar({ items: [{ id: "s", text: "ok" }] });
+    for (const copy of [
+      status.items[0],
+      status.getItem("s"),
+      status.itemsByAlignment("left")[0],
+      status.setItem({ id: "s", text: "ok" }),
+    ]) {
+      Object.assign(copy as object, { text: "changed" });
+    }
+    expect(status.getItem("s")?.text).toBe("ok");
+
+    const crumbs = new BreadcrumbBar({ segments: [{ id: "r", label: "R" }] });
+    Object.assign(crumbs.segments[0], { label: "changed" });
+    const [entry] = crumbs.visibleSegments();
+    if (entry.kind === "segment") Object.assign(entry.segment, { label: "x" });
+    expect(crumbs.segments[0].label).toBe("R");
+  });
+
+  it("rejects duplicate menu and item ids and keeps the menus", () => {
+    const bar = new MenuBar({ menus: [{ id: "m", label: "M", items }] });
+    const menu = { id: "x", label: "X", items: [] };
+    expect(() => bar.setMenus([menu, menu])).toThrow(/duplicate id "x"/);
+    expect(() =>
+      bar.setMenus([{ ...menu, items: [items[0], items[0]] }]),
+    ).toThrow(/duplicate id "a"/);
+    expect(bar.menus.map((m) => m.id)).toEqual(["m"]);
+  });
+
+  it("moves the highlight off an item that becomes disabled", () => {
+    const bar = new MenuBar({ menus: [{ id: "m", label: "M", items }] });
+    bar.openMenu("m");
+    bar.setItemDisabled("m", "b", true);
+    expect(bar.activeItem?.id).toBe("a");
+    bar.setItemDisabled("m", "b", false);
+    bar.setItemDisabled("m", "a", true);
+    expect(bar.activeItem?.id).toBe("b");
+    bar.setItemDisabled("m", "b", true);
+    expect(bar.activeItem).toBeNull();
+    bar.setItemDisabled("m", "a", false);
+    expect(bar.activeItem?.id).toBe("a");
+    expect(bar.setItemDisabled("m", "sep", true)).toBe(false);
+  });
+
+  it("bounds maxVisible and selects the focused duplicate", () => {
+    const selected: number[] = [];
+    const crumbs = new BreadcrumbBar({
+      segments: ["r", "x", "y", "x", "leaf"].map((id) => ({ id, label: id })),
+      maxVisible: 1,
+      onSelect: (_segment, index) => selected.push(index),
+    });
+    expect(crumbs.visibleSegments().map((e) => e.kind)).toEqual(["segment"]);
+    crumbs.setMaxVisible(2);
+    expect(crumbs.visibleSegments().map((e) => e.kind)).toEqual([
+      "ellipsis",
+      "segment",
+    ]);
+    crumbs.setMaxVisible(0);
+    expect(crumbs.visibleSegments()).toHaveLength(5);
+    press(crumbs, "ArrowLeft");
+    press(crumbs, "Enter");
+    expect(selected).toEqual([3]);
+    expect(() => crumbs.setMaxVisible(Number.NaN)).toThrow(RangeError);
+  });
+
+  it("can replace menus and breadcrumbs with their current contents", () => {
+    const bar = new MenuBar({ menus: [{ id: "m", label: "M", items }] });
+    bar.setMenus(bar.menus);
+    expect(bar.menus.map((menu) => menu.id)).toEqual(["m"]);
+
+    const crumbs = new BreadcrumbBar({ segments: [{ id: "r", label: "R" }] });
+    crumbs.setSegments(crumbs.segments);
+    expect(crumbs.segments).toEqual([{ id: "r", label: "R" }]);
+  });
+
+  it("runs an item only after a fresh activation press", () => {
+    const onAction = vi.fn();
+    const bar = new MenuBar({
+      menus: [{ id: "m", label: "M", items: [{ id: "a", label: "A" }] }],
+      onAction,
+    });
+
+    press(bar, "Enter");
+    expect(press(bar, "Enter", true).defaultPrevented).toBe(false);
+    expect(press(bar, "Enter", false, true).defaultPrevented).toBe(false);
+    expect(bar.openMenuId).toBe("m");
+    expect(onAction).not.toHaveBeenCalled();
+    press(bar, "Enter");
+    press(bar, "Enter", true);
+    expect(bar.openMenuId).toBeNull();
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["disabled", "inactive", "disposed"] as const)(
+    "refuses programmatic activation while %s",
+    (state) => {
+      const onAction = vi.fn();
+      const onActivate = vi.fn();
+      const onSelect = vi.fn();
+      const bar = new MenuBar({
+        menus: [{ id: "m", label: "M", items: [{ id: "a", label: "A" }] }],
+        onAction,
+      });
+      const status = new StatusBar({
+        items: [{ id: "s", text: "Status", clickable: true }],
+        onActivate,
+      });
+      const crumbs = new BreadcrumbBar({
+        segments: [{ id: "r", label: "Root" }],
+        onSelect,
+      });
+      for (const widget of [bar, status, crumbs]) {
+        if (state === "disabled") widget.disabled = true;
+        else if (state === "inactive") widget.enabled = false;
+        else widget.dispose();
+      }
+
+      expect(bar.openMenu("m")).toBe(false);
+      expect(bar.triggerItem("m", "a")).toBe(false);
+      expect(status.activateItem("s")).toBe(false);
+      expect(crumbs.select("r")).toBe(false);
+      expect(onAction).not.toHaveBeenCalled();
+      expect(onActivate).not.toHaveBeenCalled();
+      expect(onSelect).not.toHaveBeenCalled();
+    },
+  );
 });

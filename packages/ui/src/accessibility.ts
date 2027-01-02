@@ -52,6 +52,7 @@ import type { Node } from "@fourjs/scene";
 
 import { Button } from "./button.js";
 import { Checkbox, Toggle } from "./checkable.js";
+import { StatusBar } from "./chrome-widgets.js";
 import { ProgressIndicator } from "./progress.js";
 import { RadioButton } from "./radio.js";
 import { Slider } from "./slider.js";
@@ -111,6 +112,7 @@ export interface ElementLike {
   disabled?: boolean;
   checked?: boolean;
   type?: string;
+  textContent?: string | null;
   style?: ElementStyleLike;
 }
 
@@ -538,6 +540,14 @@ function writeProjection(
     element.setAttribute("aria-description", description);
   } else {
     element.removeAttribute("aria-description");
+  }
+
+  if (widget instanceof StatusBar) {
+    const text = widget.items
+      .filter((item) => item.visible)
+      .map((item) => item.text)
+      .join(". ");
+    if (element.textContent !== text) element.textContent = text;
   }
 
   if (widget.disabled) {

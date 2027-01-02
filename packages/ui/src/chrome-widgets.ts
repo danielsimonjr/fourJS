@@ -6,6 +6,8 @@
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
+import { isActivationKey } from "./button.js";
+import { requireFinite } from "./numbers.js";
 import { UIWidget, type UIWidgetOptions } from "./widget.js";
 
 /** Item inside a top-level {@link MenuBar} dropdown menu. */
@@ -13,13 +15,13 @@ export interface MenuBarItem {
   /** Unique item identifier within its parent menu. */
   readonly id: string;
   /** Visible item label. */
-  label: string;
+  readonly label: string;
   /** Optional keyboard shortcut hint (e.g. `"Ctrl+S"`). */
-  shortcut?: string;
+  readonly shortcut?: string;
   /** Whether the item is disabled and skipped during keyboard navigation. */
-  disabled: boolean;
+  readonly disabled: boolean;
   /** Whether this entry is a visual separator rather than an actionable item. */
-  separator: boolean;
+  readonly separator: boolean;
 }
 
 /** Input descriptor for creating a {@link MenuBarItem}. */
@@ -41,11 +43,11 @@ export interface MenuBarMenu {
   /** Unique menu identifier. */
   readonly id: string;
   /** Visible menu trigger label. */
-  label: string;
+  readonly label: string;
   /** Whether this top-level menu is disabled. */
-  disabled: boolean;
+  readonly disabled: boolean;
   /** Ordered dropdown items inside this menu. */
-  readonly items: MenuBarItem[];
+  readonly items: readonly MenuBarItem[];
 }
 
 /** Input descriptor for creating a {@link MenuBarMenu}. */
@@ -78,12 +80,29 @@ export interface MenuBarOptions extends UIWidgetOptions {
   readonly onAction?: (event: MenuBarActionEvent) => void;
 }
 
+/** Menu record with the items that {@link MenuBar} can replace. */
+interface MenuRecord extends MenuBarMenu {
+  readonly items: MenuBarItem[];
+}
+
+function requireUniqueIds(what: string, ids: readonly string[]): void {
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) throw new RangeError(`${what}: duplicate id "${id}".`);
+    seen.add(id);
+  }
+}
+
+function canActivate(widget: UIWidget): boolean {
+  return widget.enabled && !widget.disabled && !widget.disposed;
+}
+
 /**
  * Retained-mode application menu bar supporting top-level menu focus, dropdown
  * open/close state, disabled/separator skipping, and WAI-ARIA `menubar` navigation.
  */
 export class MenuBar extends UIWidget {
-  readonly #menus: MenuBarMenu[] = [];
+  readonly #menus: MenuRecord[] = [];
   readonly #onAction?: (event: MenuBarActionEvent) => void;
   #focusedMenuIndex = -1;
   #openMenuId: string | null = null;
@@ -110,9 +129,12 @@ export class MenuBar extends UIWidget {
     );
   }
 
-  /** Ordered top-level menus in the menu bar. */
+  /** Snapshots of the top-level menus in display order. */
   get menus(): readonly MenuBarMenu[] {
-    return this.#menus;
+    return this.#menus.map((menu) => ({
+      ...menu,
+      items: menu.items.map((item) => ({ ...item })),
+    }));
   }
 
   /** Identifier of the currently open dropdown menu, or `null` when closed. */
@@ -130,15 +152,28 @@ export class MenuBar extends UIWidget {
     return this.#activeItemIndex;
   }
 
-  /** Currently highlighted item inside the open dropdown, or `null`. */
+  /** Snapshot of the highlighted item inside the open dropdown, or `null`. */
   get activeItem(): MenuBarItem | null {
-    const menu = this.#currentOpenMenu();
-    if (!menu || this.#activeItemIndex < 0) return null;
-    return menu.items[this.#activeItemIndex] ?? null;
+    const item = this.#currentOpenMenu()?.items.at(this.#activeItemIndex);
+    return item && this.#activeItemIndex >= 0 ? { ...item } : null;
   }
 
-  /** Replaces all top-level menus and resets open/focus state. */
+  /**
+   * Replaces all top-level menus and resets open/focus state. Throws a
+   * `RangeError`, and changes nothing, for a duplicate menu id or a duplicate
+   * item id in one menu. Separators can share an id.
+   */
   setMenus(menus: readonly MenuBarMenuInit[]): void {
+    requireUniqueIds(
+      "MenuBar",
+      menus.map((m) => m.id),
+    );
+    for (const m of menus) {
+      requireUniqueIds(
+        `MenuBar menu "${m.id}"`,
+        m.items.filter((item) => !item.separator).map((item) => item.id),
+      );
+    }
     this.#menus.length = 0;
     for (const m of menus) {
       this.#menus.push({
@@ -162,6 +197,7 @@ export class MenuBar extends UIWidget {
 
   /** Opens the specified top-level menu by id. Returns `false` if missing or disabled. */
   openMenu(menuId: string): boolean {
+    if (!canActivate(this)) return false;
     const idx = this.#menus.findIndex((m) => m.id === menuId);
     if (idx < 0) return false;
     const menu = this.#menus[idx];
@@ -185,14 +221,15 @@ export class MenuBar extends UIWidget {
   setItemDisabled(menuId: string, itemId: string, disabled: boolean): boolean {
     const menu = this.#menus.find((m) => m.id === menuId);
     if (!menu) return false;
-    const item = menu.items.find((i) => i.id === itemId);
-    if (!item) return false;
-    item.disabled = disabled;
-    if (
-      this.#openMenuId === menuId &&
-      (this.#activeItemIndex < 0 || this.activeItem?.disabled)
-    ) {
-      this.#activeItemIndex = this.#firstActionableIndex(menu);
+    const index = this.#itemIndex(menu, itemId);
+    if (index < 0) return false;
+    menu.items[index] = { ...menu.items[index], disabled };
+    if (menu.id === this.#openMenuId) {
+      // The highlight needs an enabled item, and takes the first one it gets.
+      const active = menu.items.at(this.#activeItemIndex);
+      if (this.#activeItemIndex < 0 || active?.disabled) {
+        this.#activeItemIndex = this.#firstActionableIndex(menu);
+      }
     }
     this.notifyContentChange();
     return true;
@@ -204,10 +241,11 @@ export class MenuBar extends UIWidget {
     itemId: string,
     source: "keyboard" | "programmatic" = "programmatic",
   ): boolean {
+    if (!canActivate(this)) return false;
     const menu = this.#menus.find((m) => m.id === menuId);
     if (!menu || menu.disabled) return false;
-    const item = menu.items.find((i) => i.id === itemId);
-    if (!item || item.disabled || item.separator) return false;
+    const item = menu.items.at(this.#itemIndex(menu, itemId));
+    if (item?.id !== itemId || item.disabled || item.separator) return false;
     const payload: MenuBarActionEvent = {
       menuId: menu.id,
       itemId: item.id,
@@ -223,7 +261,11 @@ export class MenuBar extends UIWidget {
     return true;
   }
 
-  #currentOpenMenu(): MenuBarMenu | null {
+  #itemIndex(menu: MenuRecord, itemId: string): number {
+    return menu.items.findIndex((i) => i.id === itemId && !i.separator);
+  }
+
+  #currentOpenMenu(): MenuRecord | null {
     if (this.#openMenuId === null) return null;
     return this.#menus.find((m) => m.id === this.#openMenuId) ?? null;
   }
@@ -275,12 +317,7 @@ export class MenuBar extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (
-      event.target !== this ||
-      event.defaultPrevented ||
-      this.disabled ||
-      !this.enabled
-    ) {
+    if (event.target !== this || event.defaultPrevented || !canActivate(this)) {
       return;
     }
     const openMenu = this.#currentOpenMenu();
@@ -327,8 +364,8 @@ export class MenuBar extends UIWidget {
           this.notifyContentChange();
         }
         return;
-      case "Enter":
-      case " ":
+      default:
+        if (!isActivationKey(event)) return;
         event.preventDefault();
         if (openMenu) {
           const item = this.activeItem;
@@ -336,8 +373,6 @@ export class MenuBar extends UIWidget {
         } else if (this.#focusedMenuIndex >= 0) {
           this.openMenu(this.#menus[this.#focusedMenuIndex].id);
         }
-        return;
-      default:
         return;
     }
   }
@@ -354,17 +389,17 @@ export interface StatusBarItem {
   /** Unique slot identifier. */
   readonly id: string;
   /** Visible status text. */
-  text: string;
+  readonly text: string;
   /** Alignment section. */
-  align: StatusBarAlignment;
+  readonly align: StatusBarAlignment;
   /** Semantic severity tone. */
-  tone: StatusBarTone;
+  readonly tone: StatusBarTone;
   /** Optional tooltip text. */
-  tooltip?: string;
+  readonly tooltip?: string;
   /** Whether clicking/activating this item triggers callbacks. */
-  clickable: boolean;
+  readonly clickable: boolean;
   /** Whether this slot is currently visible. */
-  visible: boolean;
+  readonly visible: boolean;
 }
 
 /** Input descriptor for creating a {@link StatusBarItem}. */
@@ -432,19 +467,20 @@ export class StatusBar extends UIWidget {
     }
   }
 
-  /** All registered status items in insertion order. */
+  /** Snapshots of all registered status items in insertion order. */
   get items(): readonly StatusBarItem[] {
-    return this.#items;
+    return this.#items.map((item) => ({ ...item }));
   }
 
   /** Returns visible items assigned to the given alignment region. */
   itemsByAlignment(align: StatusBarAlignment): readonly StatusBarItem[] {
-    return this.#items.filter((item) => item.visible && item.align === align);
+    return this.items.filter((item) => item.visible && item.align === align);
   }
 
-  /** Looks up a status item by id. */
+  /** Returns a snapshot of a status item by id. */
   getItem(id: string): StatusBarItem | undefined {
-    return this.#items.find((item) => item.id === id);
+    const item = this.#items.find((entry) => entry.id === id);
+    return item && { ...item };
   }
 
   /** Inserts or replaces a status item by id. */
@@ -465,19 +501,23 @@ export class StatusBar extends UIWidget {
       this.#items.push(entry);
     }
     this.notifyContentChange();
-    return entry;
+    return { ...entry };
   }
 
   /** Updates fields on an existing status item. Returns `false` if not found. */
   updateItem(id: string, patch: StatusBarItemPatch): boolean {
-    const item = this.getItem(id);
-    if (!item) return false;
-    if (patch.text !== undefined) item.text = patch.text;
-    if (patch.align !== undefined) item.align = patch.align;
-    if (patch.tone !== undefined) item.tone = patch.tone;
-    if (patch.tooltip !== undefined) item.tooltip = patch.tooltip;
-    if (patch.clickable !== undefined) item.clickable = patch.clickable;
-    if (patch.visible !== undefined) item.visible = patch.visible;
+    const index = this.#items.findIndex((item) => item.id === id);
+    if (index < 0) return false;
+    const item = this.#items[index];
+    this.#items[index] = {
+      id,
+      text: patch.text ?? item.text,
+      align: patch.align ?? item.align,
+      tone: patch.tone ?? item.tone,
+      tooltip: patch.tooltip ?? item.tooltip,
+      clickable: patch.clickable ?? item.clickable,
+      visible: patch.visible ?? item.visible,
+    };
     this.notifyContentChange();
     return true;
   }
@@ -499,6 +539,7 @@ export class StatusBar extends UIWidget {
 
   /** Activates a clickable, visible status item by id. */
   activateItem(id: string): boolean {
+    if (!canActivate(this)) return false;
     const item = this.getItem(id);
     if (!item || !item.visible || !item.clickable) return false;
     this.#onActivate?.(item.id, item);
@@ -531,11 +572,19 @@ export type BreadcrumbDisplayEntry =
       readonly hiddenCount: number;
     };
 
+function normalizeMaxVisible(value: number): number {
+  const count = Math.floor(requireFinite("BreadcrumbBar", "maxVisible", value));
+  return Math.max(0, count);
+}
+
 /** Construction options for {@link BreadcrumbBar}. */
 export interface BreadcrumbBarOptions extends UIWidgetOptions {
   /** Initial ordered path segments. */
   readonly segments?: readonly BreadcrumbSegment[];
-  /** Maximum visible display entries before collapsing middle segments (`0` = unlimited). */
+  /**
+   * Maximum visible display entries. `0` is unlimited. `1` shows only the
+   * leaf, and `2` shows the ellipsis and leaf when the path is longer.
+   */
   readonly maxVisible?: number;
   /** Optional callback invoked when a segment is selected. */
   readonly onSelect?: (segment: BreadcrumbSegment, index: number) => void;
@@ -546,7 +595,7 @@ export interface BreadcrumbBarOptions extends UIWidgetOptions {
  * segment push/pop/truncation, and middle-ellipsis collapsing for deep hierarchies.
  */
 export class BreadcrumbBar extends UIWidget {
-  readonly #segments: BreadcrumbSegment[] = [];
+  #segments: BreadcrumbSegment[] = [];
   readonly #onSelect?: (segment: BreadcrumbSegment, index: number) => void;
   #maxVisible: number;
   #activeIndex = -1;
@@ -561,7 +610,7 @@ export class BreadcrumbBar extends UIWidget {
         ...options.accessibility,
       },
     });
-    this.#maxVisible = Math.max(0, Math.floor(options.maxVisible ?? 0));
+    this.#maxVisible = normalizeMaxVisible(options.maxVisible ?? 0);
     this.#onSelect = options.onSelect;
     if (options.segments) {
       this.setSegments(options.segments);
@@ -575,7 +624,7 @@ export class BreadcrumbBar extends UIWidget {
 
   /** Ordered path segments from root to current leaf. */
   get segments(): readonly BreadcrumbSegment[] {
-    return this.#segments;
+    return this.#segments.map((segment) => ({ ...segment }));
   }
 
   /** Index of the keyboard-focused segment, or `-1` when empty. */
@@ -585,10 +634,7 @@ export class BreadcrumbBar extends UIWidget {
 
   /** Replaces all path segments and focuses the trailing segment. */
   setSegments(segments: readonly BreadcrumbSegment[]): void {
-    this.#segments.length = 0;
-    for (const seg of segments) {
-      this.#segments.push({ id: seg.id, label: seg.label });
-    }
+    this.#segments = segments.map(({ id, label }) => ({ id, label }));
     this.#activeIndex = this.#segments.length - 1;
     this.notifyContentChange();
   }
@@ -619,30 +665,53 @@ export class BreadcrumbBar extends UIWidget {
     return true;
   }
 
-  /** Updates the maximum visible display entry count (`0` disables collapsing). */
+  /** Updates {@link BreadcrumbBarOptions.maxVisible}. */
   setMaxVisible(maxVisible: number): void {
-    this.#maxVisible = Math.max(0, Math.floor(maxVisible));
+    this.#maxVisible = normalizeMaxVisible(maxVisible);
+    if (
+      !this.visibleSegments().some(
+        (entry) =>
+          entry.kind === "segment" && entry.index === this.#activeIndex,
+      )
+    ) {
+      this.#activeIndex = this.#segments.length - 1;
+    }
     this.notifyContentChange();
   }
 
   /** Returns visible segments, collapsing interior items into an ellipsis when needed. */
   visibleSegments(): readonly BreadcrumbDisplayEntry[] {
     const total = this.#segments.length;
-    if (this.#maxVisible < 3 || total <= this.#maxVisible) {
-      return this.#segments.map((segment, index) => ({
+    if (this.#maxVisible === 0 || total <= this.#maxVisible) {
+      return this.segments.map((segment, index) => ({
         kind: "segment",
         segment,
         index,
       }));
     }
+    const leafIndex = total - 1;
+    if (this.#maxVisible <= 2) {
+      const leaf = {
+        kind: "segment" as const,
+        segment: { ...this.#segments[leafIndex] },
+        index: leafIndex,
+      };
+      return this.#maxVisible === 1
+        ? [leaf]
+        : [{ kind: "ellipsis", hiddenCount: leafIndex }, leaf];
+    }
     const tailCount = this.#maxVisible - 2;
     const tailStart = total - tailCount;
     const entries: BreadcrumbDisplayEntry[] = [
-      { kind: "segment", segment: this.#segments[0], index: 0 },
+      { kind: "segment", segment: { ...this.#segments[0] }, index: 0 },
       { kind: "ellipsis", hiddenCount: tailStart - 1 },
     ];
     for (let i = tailStart; i < total; i++) {
-      entries.push({ kind: "segment", segment: this.#segments[i], index: i });
+      entries.push({
+        kind: "segment",
+        segment: { ...this.#segments[i] },
+        index: i,
+      });
     }
     return entries;
   }
@@ -652,10 +721,16 @@ export class BreadcrumbBar extends UIWidget {
     segmentId: string,
     source: "keyboard" | "programmatic" = "programmatic",
   ): boolean {
-    const idx = this.#segments.findIndex((s) => s.id === segmentId);
-    if (idx < 0) return false;
+    return this.#selectIndex(
+      this.#segments.findIndex((s) => s.id === segmentId),
+      source,
+    );
+  }
+
+  #selectIndex(idx: number, source: "keyboard" | "programmatic"): boolean {
+    if (idx < 0 || !canActivate(this)) return false;
     this.#activeIndex = idx;
-    const segment = this.#segments[idx];
+    const segment = { ...this.#segments[idx] };
     this.notifyContentChange();
     this.#onSelect?.(segment, idx);
     this.emit("uiactivate", {
@@ -667,45 +742,43 @@ export class BreadcrumbBar extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (
-      event.target !== this ||
-      event.defaultPrevented ||
-      this.disabled ||
-      !this.enabled
-    ) {
+    if (event.target !== this || event.defaultPrevented || !canActivate(this)) {
       return;
     }
-    const count = this.#segments.length;
-    if (count === 0) return;
+    if (this.#segments.length === 0) return;
+    const visible = this.visibleSegments().filter(
+      (entry) => entry.kind === "segment",
+    );
+    const last = visible.length - 1;
+    const focused = visible.findIndex(
+      (entry) => entry.index === this.#activeIndex,
+    );
+    const current = focused < 0 ? last : focused;
     switch (event.key) {
       case "ArrowLeft":
         event.preventDefault();
-        this.#activeIndex = Math.max(0, this.#activeIndex - 1);
+        this.#activeIndex = visible[Math.max(0, current - 1)].index;
         this.notifyContentChange();
         return;
       case "ArrowRight":
         event.preventDefault();
-        this.#activeIndex = Math.min(count - 1, this.#activeIndex + 1);
+        this.#activeIndex = visible[Math.min(last, current + 1)].index;
         this.notifyContentChange();
         return;
       case "Home":
         event.preventDefault();
-        this.#activeIndex = 0;
+        this.#activeIndex = visible[0].index;
         this.notifyContentChange();
         return;
       case "End":
         event.preventDefault();
-        this.#activeIndex = count - 1;
+        this.#activeIndex = visible[last].index;
         this.notifyContentChange();
         return;
-      case "Enter":
-      case " ": {
-        event.preventDefault();
-        const seg = this.#segments[this.#activeIndex];
-        if (seg) this.select(seg.id, "keyboard");
-        return;
-      }
       default:
+        if (!isActivationKey(event)) return;
+        event.preventDefault();
+        this.#selectIndex(visible[current].index, "keyboard");
         return;
     }
   }

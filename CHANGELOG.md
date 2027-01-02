@@ -12,6 +12,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add tree-shakeable `MenuBar`, `StatusBar`, and `BreadcrumbBar` retained-mode widgets to `@fourjs/ui` with WAI-ARIA `menubar`/`status`/`navigation` roles, keyboard navigation, middle-ellipsis path collapsing, and aligned status slots.
 - Keep menu focus on an enabled item when availability changes. Leave child control keystrokes to the child.
+- Return snapshots of menu, status, and breadcrumb entries. Ignore repeated menu activation keys, keep keyboard focus on visible breadcrumb entries, and update the accessibility status region when visible text changes.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 

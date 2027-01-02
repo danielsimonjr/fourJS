@@ -18,6 +18,7 @@ import {
 } from "../src/accessibility.js";
 import { Button } from "../src/button.js";
 import { Checkbox, Toggle } from "../src/checkable.js";
+import { StatusBar } from "../src/chrome-widgets.js";
 import { Panel } from "../src/panel.js";
 import { ProgressIndicator } from "../src/progress.js";
 import { RadioButton } from "../src/radio.js";
@@ -160,6 +161,24 @@ describe("installAccessibilityMirror (§75)", () => {
     installed.push(mirror);
     return { mirror, document };
   }
+
+  it("updates the status region with visible status text", () => {
+    const bar = new StatusBar({
+      items: [
+        { id: "camera", text: "Camera offline" },
+        { id: "hidden", text: "Hidden item", visible: false },
+      ],
+    });
+    const { document } = install(bar);
+    const element = projected(document, bar);
+    expect(element?.getAttribute("role")).toBe("status");
+    expect(element?.textContent).toBe("Camera offline");
+
+    bar.updateItem("camera", { text: "Camera online" });
+    expect(element?.textContent).toBe("Camera online");
+    bar.clear();
+    expect(element?.textContent).toBe("");
+  });
 
   it("projects a button's label, role, disabled, and tabIndex", () => {
     const button = new Button({
