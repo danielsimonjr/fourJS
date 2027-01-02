@@ -39,8 +39,10 @@ export function createLiveDiagnostics({
     if (!attachment) {
       let publishing = false;
       const clear = () => {
-        if (publishing) markerService.setModelMarkers(model, owner, []);
+        if (!publishing) return;
+        // A marker listener can publish again, so reset the flag first.
         publishing = false;
+        markerService.setModelMarkers(model, owner, []);
       };
       const update = () => {
         if (!languageIds.includes(model.getLanguageId())) return clear();

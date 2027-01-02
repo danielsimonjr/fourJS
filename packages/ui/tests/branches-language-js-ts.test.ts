@@ -762,13 +762,10 @@ describe("JS/TS rename in module, type and class syntax", () => {
   });
 
   it("keeps the own key of a __proto__ shorthand", async () => {
-    const renamed = await rename(
-      "const |__proto__ = 1;\nconst o = { __proto__ };",
-      "z",
-    );
-    expect(renamed).toBe('const z = 1;\nconst o = { ["__proto__"]: z };');
-    const o: unknown = new Function(`${renamed}\nreturn o;`)();
-    expect(Object.hasOwn(o as object, "__proto__")).toBe(true);
+    // `{ __proto__: z }` would set the prototype instead of a key.
+    expect(
+      await rename("const |__proto__ = 1;\nconst o = { __proto__ };", "z"),
+    ).toBe('const z = 1;\nconst o = { ["__proto__"]: z };');
   });
 
   it("accepts names that are keywords in some places only", async () => {

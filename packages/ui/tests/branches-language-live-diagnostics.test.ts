@@ -72,6 +72,24 @@ describe("live diagnostics of attached models", () => {
     handle.dispose();
   });
 
+  it("clears the markers of a language that returns while they are removed", () => {
+    const markers = new MarkerService();
+    const handle = registerSqlLanguageFeatures(new LanguageRegistry(), {
+      markerService: markers,
+    });
+    const model = new TextModel("select 'open", "sql");
+    const count = () => markers.getModelMarkers({ resource: model.uri }).length;
+    handle.attachModel(model);
+    const listener = markers.onDidChangeMarkers(() => {
+      listener.dispose();
+      model.setLanguage("sql");
+    });
+    model.setLanguage("plaintext");
+    expect(count()).toBe(1);
+    handle.dispose();
+    expect(count()).toBe(0);
+  });
+
   it("ignores the release of an attachment whose model was disposed", () => {
     const markers = new MarkerService();
     const handle = registerSqlLanguageFeatures(new LanguageRegistry(), {
