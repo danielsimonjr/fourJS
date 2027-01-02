@@ -2611,14 +2611,18 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
   };
   const references = tokens.map((_, i) => isReference(i));
 
-  const lookUp = (i: number, table: "names" | "types") => {
+  const lookUp = (
+    i: number,
+    table: "names" | "types",
+    accepts: (binding: LocalBinding) => boolean = () => true,
+  ) => {
     for (
       let scope: BindingScope | undefined = scopes[i];
       scope;
       scope = scope.parent
     ) {
       const binding = scope[table].get(tokens[i].text);
-      if (binding) return binding;
+      if (binding && accepts(binding)) return binding;
     }
     return undefined;
   };
@@ -2641,13 +2645,10 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
         : lookUp(i, "types");
     const value = lookUp(i, "names");
     if (value) return value;
-    const type = lookUp(i, "types");
-    // An export covers a value and a type. A type that is not imported does not hide a global value.
-    return exported.has(i) ||
-      word(i - 1) === "default" ||
-      (type && typeImports.has(type.declaration))
-      ? type
-      : undefined;
+    // An export covers a value and a type. Elsewhere only an imported type can have a value.
+    return exported.has(i) || word(i - 1) === "default"
+      ? lookUp(i, "types")
+      : lookUp(i, "types", ({ declaration }) => typeImports.has(declaration));
   };
   /** True when the export of the name at `i` covers `binding` and another one. */
   const sharesExport = (i: number, binding: LocalBinding): boolean => {

@@ -849,6 +849,11 @@ describe("JS/TS rename in module, type and class syntax", () => {
         'import type * as |A from "a";\ntype B = typeof A.b;',
         'import type * as z from "a";\ntype B = typeof z.b;',
       ],
+      // A type without a value does not hide the import there.
+      [
+        'import type { |A } from "a";\nfunction f() { interface A {} type B = typeof A; let b: A; }',
+        'import type { A as z } from "a";\nfunction f() { interface A {} type B = typeof z; let b: A; }',
+      ],
       // A local type does not hide the global value.
       [
         "interface |Date {}\ntype B = typeof Date;\nlet b: Date;",
