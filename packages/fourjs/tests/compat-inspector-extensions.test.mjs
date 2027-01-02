@@ -513,6 +513,28 @@ describe("compat inspector/extensions/tsl-graph", () => {
     TSLGraphLoader.clearGraphs();
   });
 
+  it("opens a registered graph by its key and preserves separate source text", () => {
+    const loader = new TSLGraphLoader();
+    loader.parse({
+      graphs: { noId: { nodes: [] }, named: { id: "named", nodes: [] } },
+      codes: { noId: "no id source", named: "named source" },
+    });
+    try {
+      const editor = new TSLGraphEditor();
+      expect(editor.loadGraph("noId")?.id).toBe("noId");
+      expect(editor.getCode()).toBe("no id source");
+      expect(editor.loadGraph("named")?.id).toBe("named");
+      expect(editor.getCode()).toBe("named source");
+      expect(TSLGraphLoader.getCodes()).toMatchObject({
+        noId: "no id source",
+        named: "named source",
+      });
+    } finally {
+      TSLGraphLoader.deleteGraph("noId");
+      TSLGraphLoader.deleteGraph("named");
+    }
+  });
+
   it("TSLGraphEditor binds materials, loads graphs, handles commands/events/messages, and restores materials", () => {
     const editor = new TSLGraphEditor();
     editor.init({ domElement: null });

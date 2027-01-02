@@ -1,4 +1,5 @@
-import { hsvToRGB, rgbToHSV, type ColorRGB } from "@fourjs/math";
+import { rgbToHSV, type ColorRGB } from "@fourjs/math";
+import { hsvToRgbHdr } from "./hsv-hdr.js";
 import { Module } from "./Module.js";
 
 /** HSV hue rotation grading module preserving HDR luminance. */
@@ -16,14 +17,8 @@ export class HueModule extends Module {
       Math.max(0, rgb[2]),
     ];
     rgbToHSV(c, c);
-    const v = c[2];
     c[0] += hue / 360;
-    hsvToRGB(c, c);
-    if (v > 1) {
-      c[0] *= v;
-      c[1] *= v;
-      c[2] *= v;
-    }
+    hsvToRgbHdr(c);
     return [c[0], c[1], c[2]];
   }
 

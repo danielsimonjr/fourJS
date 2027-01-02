@@ -1,6 +1,7 @@
 import {
   pedestrianGeometry,
   pedestrianInstances,
+  type PedestrianInstanceOptions,
 } from "../../../../city-pedestrian.js";
 import { BufferGeometry } from "../../../geometry.js";
 import { Matrix4 } from "../../../math.js";
@@ -13,12 +14,7 @@ import {
 
 /** Placement entry accepted by {@link PersonGenerator.build}. */
 export type PersonPlacement =
-  | Matrix4
-  | {
-      matrix: Matrix4;
-      pose?: "walk" | "stand";
-      seed?: number;
-    };
+  Matrix4 | ({ matrix: Matrix4 } & PedestrianInstanceOptions);
 
 /**
  * Procedural pedestrian generator backed by native fourJS
@@ -35,34 +31,29 @@ export class PersonGenerator {
     const group = new Group();
     group.name = "People";
 
-    const walkMatrices: Matrix4[] = [];
-    const standMatrices: Matrix4[] = [];
-    const rawMatrices: Matrix4[] = [];
+    const explicit: (PedestrianInstanceOptions & { matrix: Matrix4 })[] = [];
+    const automatic: (PedestrianInstanceOptions & { matrix: Matrix4 })[] = [];
 
     for (const entry of placements) {
-      if (entry instanceof Matrix4) {
-        rawMatrices.push(entry);
-      } else if (entry.pose === "stand") {
-        standMatrices.push(entry.matrix);
-      } else if (entry.pose === "walk") {
-        walkMatrices.push(entry.matrix);
-      } else {
-        rawMatrices.push(entry.matrix);
-      }
+      const placement = entry instanceof Matrix4 ? { matrix: entry } : entry;
+      (placement.pose ? explicit : automatic).push(placement);
     }
+    const buildPlacements = (entries: typeof explicit) =>
+      pedestrianInstances(
+        entries.map(({ matrix }) => matrix),
+        entries,
+      );
+    const authored = buildPlacements(explicit);
+    const generated = buildPlacements(automatic);
 
-    if (rawMatrices.length > 0) {
-      const split = pedestrianInstances(rawMatrices);
-      for (const m of split.walk.matrices)
-        walkMatrices.push(new Matrix4().copy(m));
-      for (const m of split.stand.matrices)
-        standMatrices.push(new Matrix4().copy(m));
-    }
-
-    for (const [pose, matrices, color] of [
-      ["walk", walkMatrices, 0x53657c],
-      ["stand", standMatrices, 0x65604c],
+    for (const [pose, color] of [
+      ["walk", 0x53657c],
+      ["stand", 0x65604c],
     ] as const) {
+      const matrices = [
+        ...authored[pose].matrices,
+        ...generated[pose].matrices,
+      ];
       if (matrices.length === 0) continue;
       const geometry = new BufferGeometry(pedestrianGeometry(pose));
       const material = new MeshStandardMaterial({
@@ -71,6 +62,10 @@ export class PersonGenerator {
         metalness: 0.02,
       });
       const batch = createInstances(geometry, material, matrices);
+      const seeds = [...authored[pose].seeds, ...generated[pose].seeds];
+      batch.children.forEach((instance, i) => {
+        instance.userData.seed = seeds[i];
+      });
       batch.name = pose;
       this.#geometries.push(geometry);
       this.#materials.push(material);

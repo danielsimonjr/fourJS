@@ -252,7 +252,9 @@ export class ValueSlider extends Value<number> {
   constructor(initialValue = 0, min = 0, max = 1, stepSize = 0.01) {
     const input = inputControl("range");
     setNumericLimits(input, min, max, stepSize);
-    super(initialValue, input, (value) => {
+    const clamped = Math.max(min, Math.min(max, initialValue));
+    input.value = String(clamped);
+    super(Number(input.value), input, (value) => {
       input.value = String(value);
     });
     this.min = min;

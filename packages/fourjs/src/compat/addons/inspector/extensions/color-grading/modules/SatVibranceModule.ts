@@ -1,4 +1,5 @@
-import { hsvToRGB, rgbToHSV, type ColorRGB } from "@fourjs/math";
+import { rgbToHSV, type ColorRGB } from "@fourjs/math";
+import { hsvToRgbHdr } from "./hsv-hdr.js";
 import { Module } from "./Module.js";
 
 /** Combined HSV saturation and vibrance grading module. */
@@ -26,7 +27,7 @@ export class SatVibranceModule extends Module {
     if (vibrance !== 0) {
       c[1] += (vibrance > 0 ? 1 - c[1] : c[1]) * vibrance * 0.5;
     }
-    hsvToRGB(c, c);
+    hsvToRgbHdr(c);
     return [c[0], c[1], c[2]];
   }
 

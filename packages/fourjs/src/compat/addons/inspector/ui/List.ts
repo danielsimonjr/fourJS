@@ -1,4 +1,5 @@
 import type { Item } from "./Item.js";
+import { itemOwners } from "./item-owners.js";
 import { createValueSpan, type InspectorElementLike } from "./utils.js";
 
 /** List/grid container hosting inspector {@link Item} entries. */
@@ -17,8 +18,12 @@ export class List {
 
   /** Adds an {@link Item} to the list. */
   add(item: Item): this {
-    this.items.push(item);
+    const owner = itemOwners.get(item);
+    if (owner === this) return this;
+    owner?.remove(item);
     this.domElement.appendChild(item.domElement);
+    this.items.push(item);
+    itemOwners.set(item, this);
     return this;
   }
 
@@ -26,8 +31,9 @@ export class List {
   remove(item: Item): this {
     const idx = this.items.indexOf(item);
     if (idx >= 0) {
-      this.items.splice(idx, 1);
       this.domElement.removeChild(item.domElement);
+      this.items.splice(idx, 1);
+      itemOwners.delete(item);
     }
     return this;
   }
@@ -44,6 +50,7 @@ export class List {
     this.viewMode = mode;
     this.domElement.className =
       mode === "grid" ? "inspector-list grid" : "inspector-list";
+    this.domElement.style.display = mode === "grid" ? "grid" : "";
     return this;
   }
 }

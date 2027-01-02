@@ -35,6 +35,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2027-01-02 — Compatibility corrections
 
+- Fix inspector tab visibility, widget alignment, slider limits and list layout. Add split node previews and preserve shader graph IDs and source, HDR grading values and asynchronous renderer statistics.
+- Restore inspector tab order and selection from saved layouts. Ignore invalid layout values and report overlapping renderer measurements as unavailable.
+- Keep forest culling and pedestrian seeds in sync with their instances. Preserve light subtrees during probe baking and clean up partial Gaussian splat loads.
+- Decode LightWave forms through their format-specific parser.
 - Preserve authored matrices when compatibility loaders convert native scene trees.
 - Allow a TSL reflector node to change its capture target after construction.
 - Load compatibility texture modules without a circular dependency.

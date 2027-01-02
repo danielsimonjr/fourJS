@@ -58,6 +58,11 @@ export class Timeline extends Tab {
   private readonly trackElement = createValueSpan("");
   private disconnect: (() => void) | undefined;
   private calls: TimelineCall[] = [];
+  private readonly pending = new Set<TimelineCall>();
+  private readonly counterWindows = new WeakMap<
+    object,
+    { pending: number; revision: number }
+  >();
   private depth = 0;
   private nextFrameId = 0;
   private frameDeltaMs = 0;
@@ -92,6 +97,7 @@ export class Timeline extends Tab {
   setRenderer(renderer: unknown): void {
     if (this.renderer === renderer) return;
     this.update();
+    this.discardPending();
     this.disconnect?.();
     this.disconnect = undefined;
     this.renderer = renderer;
@@ -109,6 +115,7 @@ export class Timeline extends Tab {
   /** Stops recording renderer timeline frames. */
   stopRecording(): void {
     this.update();
+    this.discardPending();
     this.recording = false;
     this.disconnect?.();
     this.disconnect = undefined;
@@ -126,6 +133,11 @@ export class Timeline extends Tab {
     if (this.recording) this.frameDeltaMs = deltaMs;
   }
 
+  private discardPending(): void {
+    this.calls = this.calls.filter((call) => !this.pending.has(call));
+    this.pending.clear();
+  }
+
   private connect(): void {
     const renderer = this.renderer;
     if (!renderer || typeof renderer !== "object") return;
@@ -137,10 +149,17 @@ export class Timeline extends Tab {
     const methods = OBSERVED_METHODS.filter(
       (name) => typeof target[name] === "function",
     );
+    const counterWindow = this.counterWindows.get(target) ?? {
+      pending: 0,
+      revision: 0,
+    };
+    this.counterWindows.set(target, counterWindow);
     this.disconnect = observeInspectorMethods(
       target,
       methods,
       (method, run) => {
+        const revision = counterWindow.revision;
+        if (counterWindow.pending > 0) counterWindow.revision++;
         const stats = target.statistics;
         const before = stats && {
           drawCalls: stats.drawCalls,
@@ -155,17 +174,49 @@ export class Timeline extends Tab {
           instances: null as number | null,
         };
         const index = this.calls.push(call) - 1;
+        const record = () => {
+          const after = target.statistics;
+          if (!after || !before) return;
+          call.drawCalls = after.drawCalls - before.drawCalls;
+          call.triangles = after.triangles - before.triangles;
+          call.instances = after.instances - before.instances;
+        };
         this.depth++;
         try {
           const result = run();
-          if (stats && before) {
-            call.drawCalls = stats.drawCalls - before.drawCalls;
-            call.triangles = stats.triangles - before.triangles;
-            call.instances = stats.instances - before.instances;
+          if (
+            typeof (result as Partial<PromiseLike<unknown>> | undefined)
+              ?.then === "function"
+          ) {
+            // A nested call can start an asynchronous interval before run returns.
+            if (
+              counterWindow.pending > 0 &&
+              revision === counterWindow.revision
+            )
+              counterWindow.revision++;
+            counterWindow.pending++;
+            this.pending.add(call);
+            const finish = () => {
+              counterWindow.pending--;
+              return this.pending.delete(call);
+            };
+            return Promise.resolve(result).then(
+              (value) => {
+                if (finish() && revision === counterWindow.revision) record();
+                return value;
+              },
+              (error: unknown) => {
+                if (finish())
+                  this.calls = this.calls.filter((entry) => entry !== call);
+                throw error;
+              },
+            );
           }
+          record();
           return result;
         } catch (error) {
-          this.calls.splice(index);
+          for (const discarded of this.calls.splice(index))
+            this.pending.delete(discarded);
           throw error;
         } finally {
           this.depth--;
@@ -181,16 +232,17 @@ export class Timeline extends Tab {
     const elapsed = this.frameDeltaMs || now - this.lastFrameTime;
     this.frameDeltaMs = 0;
     this.lastFrameTime = now;
-    if (this.calls.length === 0) return;
+    const calls = this.calls.filter((call) => !this.pending.has(call));
+    if (calls.length === 0) return;
     const followLatest =
       this.selectedFrameIndex < 0 ||
       this.selectedFrameIndex === this.frames.length - 1;
     this.frames.push({
       id: ++this.nextFrameId,
       fps: elapsed > 0 ? 1000 / elapsed : 0,
-      calls: this.calls,
+      calls,
     });
-    this.calls = [];
+    this.calls = this.calls.filter((call) => this.pending.has(call));
     if (this.frames.length > 500) {
       this.frames.shift();
       this.selectedFrameIndex = Math.max(0, this.selectedFrameIndex - 1);
@@ -204,6 +256,7 @@ export class Timeline extends Tab {
   clear(): void {
     this.frames.length = 0;
     this.calls = [];
+    this.pending.clear();
     this.frameDeltaMs = 0;
     this.clearActiveBlocks();
     this.trackElement.textContent = "";
@@ -270,8 +323,11 @@ export class Timeline extends Tab {
 
   /** Formats a concise single-call summary string. */
   getCallDetail(call: { method?: string; drawCalls?: number | null }): string {
-    const calls = call.drawCalls ?? 0;
-    return `${call.method ?? "call"} (${calls} draws)`;
+    const draws =
+      call.drawCalls == null
+        ? "draw count unavailable"
+        : `${call.drawCalls} draws`;
+    return `${call.method ?? "call"} (${draws})`;
   }
 
   /** Formats a structured call/frame detail object as JSON. */

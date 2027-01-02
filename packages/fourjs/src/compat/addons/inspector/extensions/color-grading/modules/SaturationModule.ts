@@ -1,4 +1,5 @@
-import { hsvToRGB, rgbToHSV, type ColorRGB } from "@fourjs/math";
+import { rgbToHSV, type ColorRGB } from "@fourjs/math";
+import { hsvToRgbHdr } from "./hsv-hdr.js";
 import { Module } from "./Module.js";
 
 /** HSV saturation multiplier grading module. */
@@ -17,7 +18,7 @@ export class SaturationModule extends Module {
     ];
     rgbToHSV(c, c);
     c[1] *= saturation;
-    hsvToRGB(c, c);
+    hsvToRgbHdr(c);
     return [c[0], c[1], c[2]];
   }
 

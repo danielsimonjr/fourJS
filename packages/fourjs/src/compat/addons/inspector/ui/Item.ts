@@ -3,6 +3,7 @@ import {
   createValueSpan,
   type InspectorElementLike,
 } from "./utils.js";
+import { itemOwners } from "./item-owners.js";
 
 /** Collapsible inspector row item supporting nested child items and click callbacks. */
 export class Item {
@@ -33,8 +34,22 @@ export class Item {
 
   /** Appends a child {@link Item} to this item. */
   add(item: Item): this {
-    this.children.push(item);
+    const owner = itemOwners.get(item);
+    if (owner === this) return this;
+    for (
+      let ancestor = itemOwners.get(this);
+      ancestor;
+      ancestor = itemOwners.get(ancestor)
+    ) {
+      if (ancestor === item)
+        throw new TypeError("An inspector item cannot contain its ancestor.");
+    }
+    if (item === this)
+      throw new TypeError("An inspector item cannot contain itself.");
+    owner?.remove(item);
     this.childContainer.appendChild(item.domElement);
+    this.children.push(item);
+    itemOwners.set(item, this);
     return this;
   }
 
@@ -42,8 +57,9 @@ export class Item {
   remove(item: Item): this {
     const idx = this.children.indexOf(item);
     if (idx >= 0) {
-      this.children.splice(idx, 1);
       this.childContainer.removeChild(item.domElement);
+      this.children.splice(idx, 1);
+      itemOwners.delete(item);
     }
     return this;
   }

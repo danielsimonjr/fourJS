@@ -46,6 +46,32 @@ function dropDistance(physics, x, z) {
 }
 
 describe("compat lighting, physics, and interaction add-ons", () => {
+  it("keeps sun-light children and sibling order during a bake and restore", () => {
+    const scene = new Scene();
+    const before = new Mesh();
+    const after = new Mesh();
+    const sun = new SunLight();
+    const child = new Mesh();
+    sun.position.set(2, 3, 4);
+    child.position.set(1, 1, 1);
+    sun.add(child);
+    scene.add(before, sun, after);
+    const entries = replaceSunLights(scene);
+    const replacement = entries[0].directionalLight;
+    try {
+      expect(scene.children).toEqual([before, replacement, after]);
+      expect(replacement.children).toEqual([child]);
+      expect(child.getWorldPosition(new Vector3()).toArray()).toEqual([
+        3, 4, 5,
+      ]);
+    } finally {
+      restoreSunLights(entries);
+    }
+    expect(scene.children).toEqual([before, sun, after]);
+    expect(sun.children).toEqual([child]);
+    sun.dispose();
+  });
+
   it("projects HTMLTexture meshes onto CSS viewport via InteractionManager", () => {
     const element = {
       offsetWidth: 200,

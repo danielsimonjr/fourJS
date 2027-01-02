@@ -121,6 +121,9 @@ describe("TSLGraphEditor records", () => {
     expect(editor.getGraph("shared")?.name).toBe("s");
     expect(editor.getCode("shared")).toBe("shared()");
     expect(editor.loadGraph("shared")?.id).toBe("s");
+    expect(editor.getCode()).toBe("shared()");
+    expect(editor.getGraph("shared")?.id).toBe("s");
+    expect(TSLGraphLoader.getGraph("s")).toBeUndefined();
   });
 
   it("answers editor commands by explicit id or the active graph", () => {

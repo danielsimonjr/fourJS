@@ -158,19 +158,21 @@ export default class TSLGraphEditor {
 
   /** Loads and registers a graph record (or looks up an existing id in {@link TSLGraphLoader}). */
   loadGraph(graphOrId: string | TSLGraphRecord): TSLGraphRecord | null {
-    const graph =
-      typeof graphOrId === "string"
-        ? (this.#graphs.get(graphOrId) ??
-          TSLGraphLoader.getGraph(graphOrId) ??
-          null)
-        : structuredClone(graphOrId);
+    const lookup = typeof graphOrId === "string";
+    const graph = lookup
+      ? this.getGraph(graphOrId)
+      : structuredClone(graphOrId);
     if (!graph) return null;
-    const id = graph.id ?? graph.name ?? `graph-${this.#graphs.size + 1}`;
-    graph.id = id;
-    TSLGraphLoader.setGraph(id, graph);
+    const id = lookup
+      ? graphOrId
+      : (graph.id ?? graph.name ?? `graph-${this.#graphs.size + 1}`);
+    graph.id ??= graph.name ?? id;
+    if (!lookup) {
+      TSLGraphLoader.setGraph(id, graph);
+      if (typeof graph.code === "string") this.#codes.set(id, graph.code);
+      else this.#codes.delete(id);
+    }
     this.#graphs.set(id, graph);
-    if (typeof graph.code === "string") this.#codes.set(id, graph.code);
-    else this.#codes.delete(id);
     this.#activeId = id;
     this.#emit("loadGraph", { id, graph });
     return structuredClone(graph);
