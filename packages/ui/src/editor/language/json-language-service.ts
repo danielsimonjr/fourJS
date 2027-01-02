@@ -1,5 +1,5 @@
 /**
- * Built-in pure-TypeScript JSON language service for `@fourjs/ui/editor`.
+ * Built-in pure-TypeScript JSON language service for the editor.
  *
  * Provides deterministic, zero-dependency JSON syntax validation, duplicate-key
  * warnings, lightweight JSON Schema diagnostics, document symbols, formatting,
@@ -1044,7 +1044,7 @@ function computeCompletionContext(
 
 /**
  * Registers built-in JSON diagnostics, formatting, outline symbols,
- * completions, and hover documentation on `@fourjs/ui/editor`.
+ * completions, and hover documentation in the editor.
  */
 export function registerJsonLanguageFeatures(
   options: JsonLanguageServiceOptions = {},

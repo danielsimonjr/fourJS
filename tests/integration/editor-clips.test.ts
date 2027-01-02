@@ -880,6 +880,50 @@ describe("ordered clip layers", () => {
       );
   });
 
+  it("preserves a scale excursion between all the fixed bake probes", () => {
+    const clipped = { ...item };
+    clipped.keyframes = [
+      [0, 0.001],
+      [1, 0.001],
+      [2, 2],
+      [3, 2.12],
+      [4, 1.12],
+    ].map(([time, x]) => ({
+      time,
+      position: [0, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [x, 1, 1],
+    }));
+    const clips = [
+      {
+        name: "Walk",
+        start: 0,
+        end: 1,
+        layers: [
+          {
+            ...layer,
+            from: 0.5,
+            startWeight: 0,
+            endWeight: 1,
+            additive: true,
+          },
+        ],
+      },
+      { name: "Leap", start: 2, end: 4 },
+    ];
+    const preview = clipSampler({ clips, activeClip: "Walk" });
+    const baked = {
+      ...clipped,
+      keyframes: layerBaker(clips)(clipped, clips[0])!,
+    };
+    const time = 1 / 16;
+    expect(preview(clipped, time).scale[0]).toBeCloseTo(0.00459375, 8);
+    expect(pose(baked, time).scale[0]).toBeCloseTo(
+      preview(clipped, time).scale[0],
+      3,
+    );
+  });
+
   it("aborts a bake on collapsed source times or excessive per-object and project counts", () => {
     const near = { ...item };
     near.keyframes = [6, 8, 8.000000001, 10].map((time) => ({

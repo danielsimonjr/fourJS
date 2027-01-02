@@ -109,6 +109,131 @@ describe("built-in JavaScript/TypeScript language service (@fourjs/ui/editor)", 
     registration.dispose();
   });
 
+  it.each([
+    {
+      scope: "an imported name and local export alias",
+      source: `import { |value, other as alias } from "module";
+export { value, alias as publicAlias };
+export { value } from "other";
+alias?.value ?? value;`,
+      expected: `import { value as renamed, other as alias } from "module";
+export { renamed as value, alias as publicAlias };
+export { value } from "other";
+alias?.value ?? renamed;`,
+    },
+    {
+      scope: "a type-only import and typeof value",
+      source: `import type { |Value } from "module";
+interface Box { entry: Value; }
+const Value = "x";
+type Instance = typeof Value;`,
+      expected: `import type { Value as renamed } from "module";
+interface Box { entry: renamed; }
+const Value = "x";
+type Instance = typeof Value;`,
+    },
+    {
+      scope: "a typed asynchronous generator expression",
+      source: `const |step = 1;
+const run = async function* step(value: number = 1): AsyncGenerator<number> {
+  yield* step(value);
+};
+run(step);`,
+      expected: `const renamed = 1;
+const run = async function* step(value: number = 1): AsyncGenerator<number> {
+  yield* step(value);
+};
+run(renamed);`,
+    },
+    {
+      scope: "a catch binding that shadows an outer binding",
+      source: `const |entry = 1;
+try { read(entry); } catch (entry) { read(entry); }
+const next = entry;`,
+      expected: `const renamed = 1;
+try { read(renamed); } catch (entry) { read(entry); }
+const next = renamed;`,
+    },
+    {
+      scope: "a var visible outside a loop body",
+      source: `function run(values) {
+  for (const value of values) { var |total = value, next = total; }
+  return total;
+}`,
+      expected: `function run(values) {
+  for (const value of values) { var renamed = value, next = renamed; }
+  return renamed;
+}`,
+    },
+    {
+      scope: "a loop binding scoped to its body",
+      source: `const |entry = 1;
+async function run(entries) {
+  for await (const entry of entries) read(entry);
+  read(entry);
+}`,
+      expected: `const renamed = 1;
+async function run(entries) {
+  for await (const entry of entries) read(entry);
+  read(renamed);
+}`,
+    },
+    {
+      scope: "a value used in computed members and optional access",
+      source: `const |entry = "key";
+class Box {
+  private entry?: string;
+  get [entry]() { return this?.entry; }
+}
+const callbacks = { [entry](local = entry) { return local; } };`,
+      expected: `const renamed = "key";
+class Box {
+  private entry?: string;
+  get [renamed]() { return this?.entry; }
+}
+const callbacks = { [renamed](local = renamed) { return local; } };`,
+    },
+    {
+      scope: "an array rest binding inside an aliased object binding",
+      source: `const { source: [first, ...|rest] } = input;
+const result = { first, rest };`,
+      expected: `const { source: [first, ...renamed] } = input;
+const result = { first, rest: renamed };`,
+    },
+    {
+      scope: "an arrow parameter with an expression body",
+      source: `const run = |value => value + 1;
+const value = run(2);`,
+      expected: `const run = renamed => renamed + 1;
+const value = run(2);`,
+    },
+  ])("renames $scope", async ({ source, expected }) => {
+    const registry = new LanguageRegistry();
+    const modelRegistry = new ModelRegistry();
+    const registration = registerJsLanguageFeatures({
+      registry,
+      modelRegistry,
+      markerService: new MarkerService(),
+    });
+    const model = modelRegistry.createModel(
+      source.replace("|", ""),
+      "typescript",
+    );
+    try {
+      const edit = await registry.provideRenameEdits(
+        model,
+        model.getPositionAt(source.indexOf("|")),
+        "renamed",
+        new CancellationTokenSource().token,
+      );
+      expect(edit).not.toBeNull();
+      model.applyEdits(edit!.edits.map(({ textEdit }) => textEdit));
+      expect(model.getValue()).toBe(expected);
+    } finally {
+      registration.dispose();
+    }
+  });
+
   it("keeps regex literals, strings and comments out of rename edits", async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();

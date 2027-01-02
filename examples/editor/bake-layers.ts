@@ -193,6 +193,40 @@ function differs(a: Keyframe, b: Keyframe, sample: Keyframe, t: number) {
   );
 }
 
+// Between source anchors, a linear scale times a fading weight is quadratic.
+// Its stationary point can leave a clamp even when every fixed probe is flat.
+function linearScaleExtrema(
+  item: Item,
+  range: ClipRange,
+  { source, layer }: { source: ClipRange; layer: ClipLayer },
+) {
+  const reference = pose(item, source.start).scale;
+  const sourceLength = source.end - source.start;
+  const clipLength = range.end - range.start;
+  function unclamped(local: number) {
+    const phase = local / clipLength;
+    const weight =
+      layer.startWeight + phase * (layer.endWeight - layer.startWeight);
+    const fraction = layer.from + phase * (layer.to - layer.from);
+    const base = pose(item, range.start + local).scale;
+    const next = pose(item, source.start + sourceLength * fraction).scale;
+    return base.map(
+      (value, axis) => value + weight * (next[axis] - reference[axis]),
+    );
+  }
+  return (start: number, end: number) => {
+    const span = end - start;
+    const left = unclamped(start + span / 4);
+    const center = unclamped(start + span / 2);
+    const right = unclamped(start + (3 * span) / 4);
+    return center.map((value, axis) => {
+      const curvature = left[axis] - value + (right[axis] - value);
+      const fraction = 0.5 - (right[axis] - left[axis]) / (8 * curvature);
+      return Math.fround(start + span * fraction);
+    });
+  };
+}
+
 /** Bounded export-only mixer. No project transforms, layer settings or rest weights are edited. */
 export function layerBaker(
   ranges: readonly ClipRange[],
@@ -219,6 +253,13 @@ export function layerBaker(
     if (!layers.length) return;
     const grid = anchors(item, range, layers);
     const additive = layers.some(({ layer }) => layer.additive);
+    const first = layers[0];
+    const scaleExtrema =
+      first.layer.additive &&
+      first.layer.startWeight !== first.layer.endWeight &&
+      !item.keyframes!.some((key) => key.tangents?.scale)
+        ? linearScaleExtrema(item, range, first)
+        : undefined;
     const rest = item.keyframes!.some((k) => k.weights)
       ? item.mesh?.morphs?.map((m) => m.weight)
       : undefined;
@@ -255,6 +296,7 @@ export function layerBaker(
         const span = b.time - a.time;
         const mismatch = (v: Keyframe) =>
           differs(a, b, v, (v.time - a.time) / span);
+        let split: Keyframe | undefined;
         if (
           mismatch(m) ||
           mismatch(evaluate(a.time + span * 0.25)) ||
@@ -266,9 +308,21 @@ export function layerBaker(
               mismatch(evaluate(a.time + span * (i / 8))),
             ))
         ) {
+          split = m;
+        } else if (scaleExtrema) {
+          for (const time of scaleExtrema(a.time, b.time)) {
+            if (!(time > a.time && time < b.time)) continue;
+            const peak = evaluate(time);
+            if (mismatch(peak)) {
+              split = peak;
+              break;
+            }
+          }
+        }
+        if (split) {
           if (depth >= 28) throw Error(precision);
-          refine(a, m, depth + 1);
-          refine(m, b, depth + 1);
+          refine(a, split, depth + 1);
+          refine(split, b, depth + 1);
           return;
         }
       }
