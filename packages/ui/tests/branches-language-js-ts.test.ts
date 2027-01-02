@@ -569,6 +569,87 @@ describe("JS/TS highlights", () => {
 });
 
 describe("JS/TS rename in module, type and class syntax", () => {
+  it.each([
+    [
+      "a type-only namespace",
+      "export namespace A { export type X = 1; export interface I {} }",
+      "z",
+    ],
+    [
+      "a namespace with a value",
+      "export namespace A { export const X = 1; }",
+      "A",
+    ],
+    [
+      "nested type-only namespaces",
+      "export namespace A { export namespace Inner { export type X = 1; } }",
+      "z",
+    ],
+    [
+      "nested value namespaces",
+      "export namespace A { export namespace Inner { export const X = 1; } }",
+      "A",
+    ],
+    [
+      "a dotted type-only namespace",
+      "export namespace A.Inner.Deep { export type X = { field: number }; }",
+      "z",
+    ],
+    [
+      "a dotted value namespace",
+      "export namespace A.Inner { export const X = 1; }",
+      "A",
+    ],
+    [
+      "a type-only ambient namespace",
+      "export declare namespace A { interface X {} }",
+      "z",
+    ],
+    [
+      "an ambient namespace with a value",
+      "export declare namespace A { const X: number; }",
+      "A",
+    ],
+    [
+      "a class merged with a type-only namespace",
+      "export class A {} export namespace A { export type X = 1; }",
+      "A",
+    ],
+    [
+      "a function merged with a type-only namespace",
+      "export function A() {} export namespace A { export type X = 1; }",
+      "A",
+    ],
+    [
+      "an enum merged with a type-only namespace",
+      "export enum A { X } export namespace A { export type Y = 1; }",
+      "A",
+    ],
+    [
+      "a namespace with a later value declaration",
+      "export namespace A { export type X = 1; } export namespace A { export const Y = 2; }",
+      "A",
+    ],
+  ])("resolves typeof behind %s", async (_name, declarations, expected) => {
+    const body = `\nnamespace N {\n  ${declarations}\n  export type B = typeof `;
+    expect(
+      await rename('import type { |A } from "./mod";' + body + "A;\n}", "z"),
+    ).toBe('import type { A as z } from "./mod";' + body + expected + ";\n}");
+  });
+
+  it.each([
+    ["function first", "function |A() {} namespace A { export type X = 1; }"],
+    ["namespace first", "namespace |A { export type X = 1; } function A() {}"],
+  ])(
+    "renames a merged function and type-only namespace with %s",
+    async (_name, declarations) => {
+      const source = declarations + "\ntype T = A.X; type U = typeof A; A();";
+      expect(await rename(source, "z")).toBe(
+        source.replace("|", "").replace(/\bA\b/g, "z"),
+      );
+    },
+  );
+
   it.each<[string, string, string]>([
     [
       "an inline type import",
