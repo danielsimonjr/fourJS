@@ -236,6 +236,32 @@ The following r187 routes are unavailable in fourJS. The former routes lack the 
 - `three/addons/tsl/display/SharpenNode.js`
 - `three/addons/tsl/display/SobelOperatorNode.js`
 
+### TSL temporal, lighting, and composition nodes
+
+The following r187 routes are unavailable in fourJS. The former routes lack the camera, textures, or frame history that their operations require.
+
+- `three/addons/tsl/display/AnaglyphPassNode.js`
+- `three/addons/tsl/display/FSR1Node.js`
+- `three/addons/tsl/display/GTAONode.js`
+- `three/addons/tsl/display/GodraysNode.js`
+- `three/addons/tsl/display/LensflareNode.js`
+- `three/addons/tsl/display/OITPassNode.js`
+- `three/addons/tsl/display/ParallaxBarrierPassNode.js`
+- `three/addons/tsl/display/RecurrentDenoiseNode.js`
+- `three/addons/tsl/display/RetroPassNode.js`
+- `three/addons/tsl/display/SMAANode.js`
+- `three/addons/tsl/display/SSAAPassNode.js`
+- `three/addons/tsl/display/SSAONode.js`
+- `three/addons/tsl/display/SSGINode.js`
+- `three/addons/tsl/display/SSRNode.js`
+- `three/addons/tsl/display/SSSNode.js`
+- `three/addons/tsl/display/StereoCompositePassNode.js`
+- `three/addons/tsl/display/StereoPassNode.js`
+- `three/addons/tsl/display/TAAUNode.js`
+- `three/addons/tsl/display/TRAANode.js`
+- `three/addons/tsl/display/TemporalReprojectNode.js`
+- `three/addons/tsl/display/TransitionNode.js`
+
 ### Physical device evidence
 
 On 2026-12-14 at [f2f768ef6](https://github.com/danielsimonjr/fourJS/commit/f2f768ef6), headless Chromium 159.0.8154.6 reported ANGLE Vulkan 1.3.0, SwiftShader Device (Subzero), SwiftShader driver and zero touch points. The Linux workspace exposed neither `/dev/dri` nor `/dev/input`. These observations describe this runner only. [#1414](https://github.com/danielsimonjr/fourJS/issues/1414) records the physical checks.
