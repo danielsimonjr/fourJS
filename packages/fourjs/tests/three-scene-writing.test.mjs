@@ -168,6 +168,46 @@ it("requires explicit texture records for each textured material slot during sce
   }
 });
 
+it("can extend a native surface with external maps without relaxing default texture checks", () => {
+  const geometry = new BufferGeometry({ positions: new Float32Array(9) });
+  const map = new Texture({ width: 1, height: 1, data: new Uint8Array(4) });
+  const material = new StandardMaterial({
+    clearcoat: 0.3,
+    emissive: [0, 3, 0],
+    alphaCutoff: 0.4,
+    forceSinglePass: true,
+    depthWrite: false,
+  });
+  const mesh = new Mesh(geometry, material);
+  try {
+    const original = writeThreeObject(mesh).materials[0];
+    material.map = map;
+    expect(() => writeThreeObject(mesh)).toThrow(/texture definitions/);
+    const extended = writeThreeObject(mesh, {
+      material(source, fields) {
+        expect(source).toBe(material);
+        return { ...fields(), map: "albedo" };
+      },
+    });
+    expect(extended.materials[0]).toEqual({ ...original, map: "albedo" });
+    expect(extended.materials[0]).toMatchObject({
+      type: "MeshPhysicalMaterial",
+      alphaTest: 0.4,
+      clearcoat: 0.3,
+      emissiveIntensity: 3,
+      forceSinglePass: true,
+      depthWrite: false,
+    });
+    expect(material.map).toBe(map);
+    expect(() => writeThreeObject(mesh)).toThrow(/texture definitions/);
+  } finally {
+    mesh.dispose();
+    geometry.dispose();
+    material.dispose();
+    map.dispose();
+  }
+});
+
 it("preserves authored pivots when r187 and native scenes are edited after export", () => {
   // An r187 group with a pivot and a matrix-owned child, the child's matrix,
   // and the group's matrix after its rotation.z is set to each angle below

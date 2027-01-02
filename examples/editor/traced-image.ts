@@ -51,7 +51,8 @@ export async function tracedImage(
           else if (data.pixels) resolve(data.pixels);
           else if (data.rows) progress(data.rows);
         };
-        const transfer: ArrayBuffer[] = [];
+        // traceScene supplies only its owned, deduplicated image copies here.
+        const transfer: ArrayBuffer[] = [...(scene.materialBuffers ?? [])];
         for (const map of [job.world?.light, job.world?.backdrop]) {
           if (map) transfer.push(map.data.buffer);
           if (map?.next) transfer.push(map.next.buffer);

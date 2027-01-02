@@ -1,9 +1,32 @@
 import type { DecodedTexels } from "fourJS/assets";
 import { probeMaterialImage, tgaBitmap } from "./model-images.js";
+import { inCollection, modelPath } from "./model-folders.js";
 import type { ModelSnapshot } from "./model-snapshot.js";
 
 const local = "https://fourjs.invalid/";
 const limit = 64 * 1024 * 1024;
+
+const key = (path: string) => path.toLowerCase().normalize("NFC");
+
+// URL conversion must not turn malformed input into another file's replacement character.
+function validUnicode(path: string) {
+  if (/[\ud800-\udfff]/u.test(path))
+    throw new Error("Invalid Unicode in a model path.");
+}
+
+/** A loose file name is not a path: ":" and "\\" are legal in it. */
+function validatePath(path: string, loose = false) {
+  if (
+    path.length > 4096 ||
+    path.split("/").some((part) => !part || part === "." || part === "..") ||
+    (!loose && /[\\:]/.test(path)) ||
+    Array.from(path).some((c) => c.charCodeAt(0) < 32)
+  )
+    throw new Error("Expected a relative model file path.");
+  validUnicode(path);
+  if (new TextEncoder().encode(path).length > 4096)
+    throw new Error("A model path exceeds 4096 UTF-8 bytes.");
+}
 
 function imageUrl(type: string, data: ArrayBuffer) {
   if (data.byteLength > 3 * 1024 * 1024 - 64)
@@ -19,6 +42,7 @@ function imageUrl(type: string, data: ArrayBuffer) {
 
 /** File selection scoped to one import. Only user-supplied bytes enter native loaders. */
 export class ModelFiles {
+  readonly #root: URL;
   readonly #entries = new Map<string, File>();
   readonly #snapshot: ModelSnapshot;
   #pixels = 0;
@@ -32,44 +56,99 @@ export class ModelFiles {
     )
       throw new Error("Select up to 256 files totalling at most 64 MiB.");
     this.#snapshot = snapshot;
+    // A retained prefix catches references that leave the supplied collection after URL resolution.
+    this.#root = new URL(files.some(inCollection) ? "selection/" : "", local);
     for (const file of files) {
-      const key = file.name.toLowerCase();
-      if (this.#entries.has(key))
-        throw new Error("Choose files with distinct names.");
-      this.#entries.set(key, file);
+      const path = modelPath(file);
+      validatePath(path, !inCollection(file));
+      const id = key(path);
+      if (this.#entries.has(id))
+        throw new Error("Choose files with distinct relative paths.");
+      this.#entries.set(id, file);
     }
   }
 
   /** Give the parser a base for relative references without making network requests. */
   url(file: File) {
-    return local + encodeURIComponent(file.name);
-  }
-
-  /** Match a dropped companion by basename, rejecting external locations. */
-  find(reference: string) {
-    const path = reference.replaceAll("\\", "/");
-    if (!path.startsWith(local) && /^([a-z][\w+.-]*:|\/)/i.test(path))
-      throw new Error("External model resources are disabled.");
-    const target = new URL(path, local);
-    if (target.origin !== local.slice(0, -1))
-      throw new Error("Only local model files can be opened.");
-    return this.#entries.get(
-      decodeURIComponent(target.pathname.split("/").at(-1) ?? "").toLowerCase(),
+    return (
+      this.#root.href +
+      modelPath(file).split("/").map(encodeURIComponent).join("/")
     );
   }
 
-  /** Read a required companion or report exactly which local file is missing. */
-  readonly read = async (reference: string) => {
-    const file = this.find(reference);
+  /** For OBJ files with no library declaration, consider only adjacent material libraries. */
+  adjacent(file: File, other: File) {
+    const dir = (f: File) => {
+      const path = modelPath(f);
+      return key(path.slice(0, path.lastIndexOf("/") + 1));
+    };
+    return dir(file) === dir(other);
+  }
+
+  /** Resolve a companion relative to its referencing file. Loose selections lack directories. */
+  find(reference: string, source?: File | string) {
+    validUnicode(reference);
+    const path = reference.replaceAll("\\", "/");
+    if (
+      (source || !path.startsWith(this.#root.href)) &&
+      /^([a-z][\w+.-]*:|\/)/i.test(path.trimStart())
+    )
+      throw new Error("External model resources are disabled.");
+    const base =
+      typeof source === "string"
+        ? source
+        : source
+          ? this.url(source)
+          : this.#root;
+    // A file name can hold characters that URL syntax reads as its own: try
+    // the name as written first, then the reference as a URL.
+    const name = path.replace(/%(?![\da-f]{2})|[#?]/gi, encodeURIComponent);
+    const found = this.#lookup(name, base);
+    return found || name === path ? found : this.#lookup(path, base);
+  }
+
+  #lookup(path: string, base: URL | string) {
+    const target = new URL(path, base);
+    if (
+      !target.href.startsWith(this.#root.href) ||
+      /%2f|%5c/i.test(target.pathname)
+    )
+      throw new Error(
+        "Only relative paths within the selected files can be opened.",
+      );
+    const relative = target.pathname.slice(this.#root.pathname.length);
+    const decoded = decodeURIComponent(relative);
+    validatePath(decoded);
+    return this.#entries.get(
+      key(
+        this.#root.href === local
+          ? decoded.slice(decoded.lastIndexOf("/") + 1)
+          : decoded,
+      ),
+    );
+  }
+
+  /** Resolve a required companion or report exactly which local file is missing. */
+  require(reference: string, source?: File | string) {
+    const file = this.find(reference, source);
     if (!file)
       throw new Error(
         "Select the missing companion file: " + reference.slice(0, 120),
       );
+    return file;
+  }
+
+  /** Read a companion with the same lookup policy for each native loader. */
+  readonly read = (reference: string, source?: File | string) =>
+    this.bytes(this.require(reference, source));
+
+  /** Charge repeated references, including material libraries shared by many models. */
+  async bytes(file: File) {
     this.#reads += file.size;
     if (this.#reads > limit * 2)
       throw new Error("Too many repeated model references.");
     return new Uint8Array(await file.arrayBuffer());
-  };
+  }
 
   /** Charge both browser-decoded and transcoded material images to one batch budget. */
   readonly reservePixels = (width: number, height: number) => {
@@ -121,10 +200,14 @@ export class ModelFiles {
     }
   };
 
+  /** Find the validated encoded image for a previously decoded host bitmap. */
+  readonly original = (image: DecodedTexels) =>
+    this.#snapshot.textures.get(image.data);
+
   /** Decode embedded image data or a reference to an accompanying local image. */
-  async image(reference: string) {
+  async image(reference: string, source?: File) {
     if (!reference.startsWith("data:"))
-      return this.decode((await this.read(reference)).buffer);
+      return this.decode((await this.read(reference, source)).buffer);
     if (
       reference.length > 4 * 1024 * 1024 ||
       !/^data:image\/(png|jpeg|webp|gif|bmp|x-tga|tga);base64,/i.test(reference)

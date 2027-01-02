@@ -23,7 +23,8 @@ export type GeometryTool =
   | "Creased normals"
   | "Tessellate"
   | "Simplify"
-  | "Unwrap UVs";
+  | "Unwrap UVs"
+  | "Unwrap UV1";
 
 function modify(source: BufferGeometry, tool: GeometryTool, value: number) {
   const triangles = source.drawCount / 3;
@@ -61,9 +62,12 @@ function modify(source: BufferGeometry, tool: GeometryTool, value: number) {
     case "Simplify":
       limit(50000);
       return simplifyGeometry(source, value);
+    case "Unwrap UV1":
     case "Unwrap UVs": {
       limit(8192);
-      const atlas = unwrapUVs(source, { attribute: "uvs" });
+      const atlas = unwrapUVs(source, {
+        attribute: tool === "Unwrap UV1" ? "uvs1" : "uvs",
+      });
       if (!atlas) throw Error("Unable to fit the UV charts into an atlas.");
       return atlas.meshes[0].geometry;
     }
@@ -76,6 +80,8 @@ export function modifyGeometry(
   tool: GeometryTool,
   value = 0,
 ): Item {
+  if (item.kind === "Sprite")
+    throw Error("Use Object JSON to keep the camera-facing sprite.");
   if (item.mesh?.morphs?.length)
     throw Error("Bake morph targets before editing mesh attributes.");
   const source = item.mesh ? meshBuffers(item.mesh) : primitiveGeometry(item);
@@ -120,6 +126,9 @@ export function modifyGeometry(
     if (result.tangents) mesh.tangents = Array.from(result.tangents);
     if (result.colors) mesh.colors = Array.from(result.colors);
     if (result.uvs) mesh.uvs = Array.from(result.uvs);
+    if (result.uvs1) mesh.uvs1 = Array.from(result.uvs1);
+    else if (item.mesh?.uvs1)
+      throw Error("This operation could not preserve UV1.");
     return { ...item, kind: "Mesh", geometry: undefined, mesh };
   } finally {
     if (result !== source) result?.dispose();

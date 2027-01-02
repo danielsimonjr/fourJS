@@ -1,3 +1,4 @@
+import { restoreAppearance } from "./motion.js";
 import { presentXR, xrSupported, type XRMode } from "./xr-preview.js";
 import {
   OrbitControls,
@@ -41,8 +42,9 @@ import { background, shadowTexture, workspaceGrid } from "./studio.ts";
 import { createAssembly } from "./assemblies.ts";
 import { bindSkins } from "./imported-mesh.js";
 import { lighting, updateLens } from "./scene-nodes.ts";
+import { requireMeshExport } from "./sprite-display.js";
 import { materialMaps } from "./surface-state.ts";
-import type { TraceMaps } from "./trace-types.js";
+import type { TraceMaps, TraceDetail } from "./trace-types.js";
 import { textureCache } from "./texture-cache.ts";
 import { isHDR, panoramaCache } from "./panorama.js";
 import {
@@ -211,6 +213,7 @@ export async function createViewport(
     getScene: () => current.getScene(),
     activeCamera: () => current.activeCamera(),
     tracingMaps: () => current.tracingMaps(),
+    worldTexture: (source: string) => current.worldTexture(source),
     glb: () => current.glb(),
     withScene: <T>(fn: (group: Group) => T, restoreBindWeights = false) =>
       current.withScene(fn, restoreBindWeights),
@@ -352,7 +355,6 @@ async function startViewport(
       guide?.update(item, show, active === assembly);
       if (visible)
         assembly.draw(
-          viewport.camera,
           editor && !clean && settings.helpers && !!item.showNormals,
           editor && !clean && settings.helpers && settings.skeletonHelpers,
         );
@@ -500,9 +502,8 @@ async function startViewport(
     const space =
       settings.environment === "background"
         ? settings.backgroundColorSpace
-        : isHDR(settings.environmentImage)
-          ? "linear"
-          : "srgb";
+        : (settings.environmentColorSpace ??
+          (isHDR(settings.environmentImage) ? "linear" : "srgb"));
     const environment = panorama("light", source, space, true);
     const backdrop = panorama(
       "background",
@@ -535,7 +536,11 @@ async function startViewport(
       app.scene,
       show && mode === "equirectangular" ? backdrop : null,
       {
-        rotation: { x: 0, y: settings.backgroundRotation * rad, z: 0 },
+        rotation: {
+          x: (settings.backgroundRotationX ?? 0) * rad,
+          y: settings.backgroundRotation * rad,
+          z: (settings.backgroundRotationZ ?? 0) * rad,
+        },
         intensity: settings.backgroundIntensity,
         blurriness: settings.backgroundBlur,
       },
@@ -545,6 +550,7 @@ async function startViewport(
         ...materialMaps(assembly.item, textures.get),
         world: environment ?? undefined,
       });
+    textures.prune();
     invalidate();
   }
   function object(id: string) {
@@ -648,7 +654,7 @@ async function startViewport(
       vertices = 0,
       triangles = 0;
     for (const assembly of items.values()) {
-      const { root, item, guide, surfaces } = assembly;
+      const { root, item, guide, hits } = assembly;
       let visible = root.visible;
       for (let p = root.parent; p && visible; p = p.parent) visible = p.visible;
       assembly.visible = assembly.effects.visible = visible;
@@ -656,7 +662,7 @@ async function startViewport(
       objects++;
       vertices += assembly.vertices;
       triangles += assembly.triangles;
-      for (const { hit } of surfaces) {
+      for (const hit of hits) {
         owners.set(hit.node, item.id);
         pickables.push(hit);
       }
@@ -743,7 +749,7 @@ async function startViewport(
                 mode === "immersive-ar" ? [0, 0, 0, 0] : viewport.clearColor;
             for (const assembly of items.values()) {
               if (assembly.guide) assembly.guide.group.visible = false;
-              if (assembly.visible && views[0]) assembly.draw(views[0].camera);
+              if (assembly.visible && views[0]) assembly.draw();
             }
           },
         },
@@ -798,23 +804,39 @@ async function startViewport(
     restoreBindWeights = false,
   ): T {
     const surfaces = Array.from(items.values()).flatMap((i) => i.surfaces);
+    const preview = restoreBindWeights
+      ? Array.from(items.values())
+          .filter((a) => a.item.sampledAppearance)
+          .map((a) => ({ assembly: a, item: a.item, visible: a.root.visible }))
+      : [];
     try {
+      for (const { assembly, item } of preview) {
+        assembly.item = restoreAppearance(item);
+        assembly.root.visible = assembly.item.visible;
+      }
+      if (preview.length) refreshMaterials();
       for (const part of surfaces) part.display(true, restoreBindWeights);
       return callback(content);
     } finally {
+      for (const { assembly, item, visible } of preview) {
+        assembly.item = item;
+        assembly.root.visible = visible;
+      }
       for (const part of surfaces) part.display(false);
+      if (preview.length) refreshMaterials();
     }
   }
   function glb() {
-    return withScene((group) =>
-      exportMeshSceneGlb(group, {
+    return withScene((group) => {
+      requireMeshExport(group);
+      return exportMeshSceneGlb(group, {
         materials: true,
         onlyVisible: true,
         trs: true,
         cameras: true,
         lights: true,
-      }),
-    );
+      });
+    });
   }
   function pose() {
     const { yaw, pitch, distance } = orbit.rig;
@@ -861,7 +883,29 @@ async function startViewport(
     withScene,
     getScene: () => content,
     activeCamera: () => viewport.camera,
-    tracingMaps: () => tracingMaps,
+    tracingMaps: (): TraceMaps => {
+      // Only collect editor shader inputs when a CPU still is requested.
+      const details = new Map<Node, TraceDetail>();
+      for (const { item, surfaces } of items.values()) {
+        const s = item.surface;
+        if (!s?.maps || !(s.maps.alpha || s.maps.displacement || s.maps.bump))
+          continue;
+        const { alpha, displacement, bump } = materialMaps(item, textures.get);
+        for (const { mesh } of surfaces)
+          if (mesh.name === "Paint")
+            details.set(mesh, {
+              sampling: s.sampling,
+              alpha,
+              displacement,
+              bump,
+              displacementScale: s.displacementScale,
+              displacementBias: s.displacementBias,
+              bumpScale: s.bumpScale,
+            });
+      }
+      return { ...tracingMaps, details };
+    },
+    worldTexture: textures.get,
     object,
     geometryInfo,
     xrSupported,

@@ -35,6 +35,7 @@ describe("mixed interpolation export limits", () => {
           scale: "step",
         };
     const { clip } = sceneAnimations(root, [item])[0];
+    expect(clip.tracks.length).toBeGreaterThan(0);
     for (const track of clip.tracks) expect(track.times).toHaveLength(2000);
     for (const key of frames) key.time++;
     expect(() => sceneAnimations(root, [item])).toThrow(/2,000 keys/);
@@ -47,6 +48,38 @@ describe("mixed interpolation export limits", () => {
       key.interpolation =
         key.time % 2 ? { position: "step" } : { scale: "step" };
     expect(() => sceneAnimations(root, [item], [], true)).toThrow(/2,000 keys/);
+  });
+
+  it("counts extra packed samples but writes uniform component tracks directly in Object JSON", () => {
+    const root = new Group();
+    const { item, frames } = animated(root, 1001);
+    for (const frame of frames) {
+      frame.interpolation = { position: [0] };
+      frame.position[1] = 2 * frame.time;
+    }
+    expect(() => sceneAnimations(root, [item])).toThrow(/2,000 keys/);
+    const { clip } = sceneAnimations(root, [item], [], true)[0];
+    expect(
+      clip.tracks.find((t) => t.path.endsWith(".position.x"))?.interpolation,
+    ).toBe("step");
+    expect(
+      clip.tracks.find((t) => t.path.endsWith(".position.y"))?.interpolation,
+    ).toBe("linear");
+    expect(clip.tracks.length).toBeGreaterThan(0);
+    for (const track of clip.tracks) expect(track.times.length).toBe(1001);
+  });
+
+  it("bounds mixed quaternion refinement by key count and timestamp precision", () => {
+    const root = new Group();
+    const { item, frames } = animated(root, 2);
+    frames[0].interpolation = { rotation: [0] };
+    frames[1].rotation = [0, 36000, 36000];
+    expect(() => sceneAnimations(root, [item])).toThrow(/2,000 keys/);
+    frames[0].time = 1;
+    frames[1].time = 1 + 2 ** -23;
+    frames[1].rotation = [0, 45, 90];
+    expect(() => sceneAnimations(root, [item])).toThrow(/precision/);
+    expect(sceneAnimations(root, [item], [], true)).toHaveLength(1);
   });
 
   it("charges cut endpoints across repeated clips and leaves uniform tracks alone", () => {
@@ -88,6 +121,7 @@ describe("mixed interpolation export limits", () => {
         if (key.time % 2) key.weights = [0.25];
       }
       const { clip } = sceneAnimations(root, [item])[0];
+      expect(clip.tracks.length).toBeGreaterThan(0);
       for (const track of clip.tracks) expect(track.times).toHaveLength(2000);
       frames.at(-1)!.weights = [1];
       expect(() => sceneAnimations(root, [item])).toThrow(/2,000 keys/);

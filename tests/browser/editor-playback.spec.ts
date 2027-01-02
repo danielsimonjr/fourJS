@@ -124,6 +124,8 @@ function init() {
 function update(event) {
   if (event.time !== 0 || event.delta !== (first ? 0 : 250)) throw Error("Unexpected timing");
   first = false;
+  this.material.color.setRGB(0, 1, 0);
+  this.material.opacity = 1;
   this.position.x += event.delta / 1000;
 }`;
   await page.addInitScript((source) => {
@@ -160,6 +162,8 @@ function update(event) {
             color: "#8054e8",
             roughness: 0.5,
             metalness: 0.1,
+            material: "basic",
+            opacity: 0,
             scripts: [{ name: "Move", source }],
           },
         ],
@@ -221,10 +225,152 @@ function update(event) {
         video.onerror = () => reject(Error("WebM decode failed."));
         video.src = url;
       });
-      return [video.videoWidth, video.videoHeight, video.duration];
+      // Wait for a decoded frame at an explicit timestamp before drawing.
+      await new Promise<void>((resolve, reject) => {
+        video.onseeked = () => resolve();
+        video.onerror = () => reject(Error("WebM seek failed."));
+        video.currentTime = 0.1;
+      });
+      const canvas = document.createElement("canvas");
+      const context = canvas.getContext("2d")!;
+      context.drawImage(video, -160, -120);
+      return {
+        info: [video.videoWidth, video.videoHeight, video.duration],
+        pixel: Array.from(context.getImageData(0, 0, 1, 1).data),
+      };
     } finally {
       URL.revokeObjectURL(url);
     }
   }, Array.from(data));
-  expect(decoded).toEqual([320, 240, 0.5]);
+  expect(decoded.info).toEqual([320, 240, 0.5]);
+  // VP8 quantizes RGB values. A fully transparent object without the script
+  // would show the neutral background here.
+  expect(decoded.pixel[1]).toBeGreaterThan(180);
+  expect(decoded.pixel[0]).toBeLessThan(70);
+  expect(decoded.pixel[2]).toBeLessThan(70);
+});
+
+test("renders approved material scripts in the player and at the current still time, then restores the original paint", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1200, height: 720 });
+  let approvals = 0;
+  page.on("dialog", (dialog) => {
+    approvals++;
+    return approvals === 3 ? dialog.dismiss() : dialog.accept();
+  });
+  const item = {
+    visible: true,
+    rotation: [0, 0, 0],
+    scale: [1, 1, 1],
+    color: "#ff0000",
+    roughness: 0.5,
+    metalness: 0,
+  };
+  const source = `function update(event) {
+    if (event.time === 1250 && event.delta === 0) {
+      this.material.color.setHex(0x0000ff);
+    } else {
+      this.material.color.setRGB(0, 1, 0);
+    }
+    this.material.opacity = 1;
+  }`;
+  const project = {
+    format: "fourJS.scene-editor",
+    version: 2,
+    name: "Paint",
+    settings: {
+      cameraId: "lens",
+      background: "#000000",
+      duration: 5,
+      loop: true,
+      timeScale: 0,
+    },
+    items: [
+      {
+        ...item,
+        id: "lens",
+        kind: "Perspective Camera",
+        name: "Lens",
+        position: [0, 0, 4],
+        camera: { fov: 50, near: 0.1, far: 100 },
+      },
+      {
+        ...item,
+        id: "box",
+        kind: "Box",
+        name: "Box",
+        position: [0, 0, 0],
+        opacity: 0,
+        material: "basic",
+        scripts: [{ name: "Color", source }],
+      },
+    ],
+  };
+  const pixel = (png: Buffer) =>
+    page.evaluate(async (bytes) => {
+      const image = await createImageBitmap(
+        new Blob([Uint8Array.from(bytes)], { type: "image/png" }),
+      );
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(
+        image,
+        -Math.floor(image.width / 2),
+        -Math.floor(image.height / 2),
+      );
+      image.close();
+      return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+    }, Array.from(png));
+  const center = async () =>
+    pixel(
+      await page.screenshot({ clip: { x: 598, y: 358, width: 4, height: 4 } }),
+    );
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await page.route("**/scene.json", (route) =>
+    route.fulfill({ json: project }),
+  );
+  await page.goto(site + "player.html");
+  await expect(button("Play")).toBeEnabled({ timeout: 30000 });
+  await expect.poll(center).toEqual([0, 0, 0]);
+  expect(approvals).toBe(0);
+  await button("Play").click();
+  await expect.poll(async () => (await center())[1]).toBeGreaterThan(180);
+  await button("Stop").click();
+  await expect.poll(center).toEqual([0, 0, 0]);
+  expect(approvals).toBe(1);
+
+  await page.goto(site);
+  await expect(page.locator("body")).toHaveAttribute("data-ready", "true", {
+    timeout: 30000,
+  });
+  await page.locator("#file").setInputFiles({
+    name: "Paint.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await expect(page.locator("#stats")).toContainText("Objects 2");
+  const clock = page.getByLabel("Time in seconds", { exact: true });
+  await clock.fill("1.25");
+  await clock.press("Enter");
+  async function render() {
+    await button("Render").click();
+    await page.getByRole("menuitem", { name: "Image…", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Render image" });
+    await dialog.getByLabel("Width").fill("64");
+    await dialog.getByLabel("Height").fill("64");
+    const pending = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Render", exact: true }).click();
+    const read = await readFile(await (await pending).path());
+    await expect(page.locator('iframe[title="Script playback"]')).toHaveCount(
+      0,
+    );
+    return pixel(read);
+  }
+  const approved = await render();
+  expect(approved[2]).toBeGreaterThan(180);
+  expect(approved.slice(0, 2)).toEqual([0, 0]);
+  expect(await render()).toEqual([0, 0, 0]);
+  expect(approvals).toBe(3);
 });
