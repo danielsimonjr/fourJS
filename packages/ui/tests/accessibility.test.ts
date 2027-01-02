@@ -23,6 +23,7 @@ import {
   TimelineWidget,
 } from "../src/editor-workspace-widgets.js";
 import { Checkbox, Toggle } from "../src/checkable.js";
+import { BreadcrumbBar, MenuBar, StatusBar } from "../src/chrome-widgets.js";
 import { Panel } from "../src/panel.js";
 import {
   ColorPicker,
@@ -170,6 +171,24 @@ describe("installAccessibilityMirror (§75)", () => {
     installed.push(mirror);
     return { mirror, document };
   }
+
+  it("updates the status region with visible status text", () => {
+    const bar = new StatusBar({
+      items: [
+        { id: "camera", text: "Camera offline" },
+        { id: "hidden", text: "Hidden item", visible: false },
+      ],
+    });
+    const { document } = install(bar);
+    const element = projected(document, bar);
+    expect(element?.getAttribute("role")).toBe("status");
+    expect(element?.textContent).toBe("Camera offline");
+
+    bar.updateItem("camera", { text: "Camera online" });
+    expect(element?.textContent).toBe("Camera online");
+    bar.clear();
+    expect(element?.textContent).toBe("");
+  });
 
   it("projects a button's label, role, disabled, and tabIndex", () => {
     const button = new Button({
@@ -736,6 +755,115 @@ it("mirrors the timeline range, disclosure state and current command options", (
       options()?.map((option) => option.getAttribute("aria-label")),
     ).toEqual(["Paste"]);
     expect(options()?.[0]?.getAttribute("aria-selected")).toBe("true");
+  } finally {
+    mirror.dispose();
+  }
+});
+
+it("mirrors menu disclosure, commands, and the active item", () => {
+  const document = new FakeDocument();
+  const menu = new MenuBar({
+    menus: [
+      {
+        id: "file",
+        label: "File",
+        items: [
+          { id: "new", label: "New" },
+          { id: "line", label: "", separator: true },
+          { id: "save", label: "Save", disabled: true },
+        ],
+      },
+      { id: "help", label: "Help", disabled: true, items: [] },
+    ],
+  });
+  const mirror = installAccessibilityMirror(menu, { document });
+  try {
+    const bar = projected(document, menu)!;
+    const [file, help] = bar.children;
+    const [trigger] = file.children;
+    expect(trigger.textContent).toBe("File");
+    expect(help.children[0].textContent).toBe("Help");
+    expect(help.children[0].getAttribute("aria-disabled")).toBe("true");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(bar.getAttribute("aria-activedescendant")).toBe(trigger.id);
+    expect(file.children).toHaveLength(1);
+
+    expect(menu.openMenu("file")).toBe(true);
+    const [, popup] = file.children;
+    const [create, separator, save] = popup.children;
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(popup.getAttribute("role")).toBe("menu");
+    expect(popup.getAttribute("aria-labelledby")).toBe(trigger.id);
+    expect(create.textContent).toBe("New");
+    expect(separator.getAttribute("role")).toBe("separator");
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(bar.getAttribute("aria-activedescendant")).toBe(create.id);
+
+    menu.setItemDisabled("file", "save", false);
+    menu.setItemDisabled("file", "new", true);
+    expect(save.getAttribute("aria-disabled")).toBeNull();
+    expect(bar.getAttribute("aria-activedescendant")).toBe(save.id);
+
+    menu.closeMenu();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(file.children).toEqual([trigger]);
+    expect(bar.getAttribute("aria-activedescendant")).toBe(trigger.id);
+    menu.disabled = true;
+    expect(bar.getAttribute("aria-activedescendant")).toBeNull();
+    menu.disabled = false;
+    expect(bar.getAttribute("aria-activedescendant")).toBe(trigger.id);
+    menu.setMenus([]);
+    expect(bar.children).toHaveLength(0);
+    expect(bar.getAttribute("aria-activedescendant")).toBeNull();
+  } finally {
+    mirror.dispose();
+  }
+});
+
+it("mirrors only visible breadcrumbs and distinguishes focus from the current page", () => {
+  const document = new FakeDocument();
+  const crumbs = new BreadcrumbBar({
+    maxVisible: 3,
+    segments: [
+      { id: "root", label: "Root" },
+      { id: "folder", label: "Folder" },
+      { id: "subfolder", label: "Subfolder" },
+      { id: "leaf", label: "Leaf" },
+    ],
+  });
+  const mirror = installAccessibilityMirror(crumbs, { document });
+  try {
+    const nav = projected(document, crumbs)!;
+    const [group] = nav.children;
+    const [list] = group.children;
+    const [root, gap, leaf] = list.children.map((item) => item.children[0]);
+    expect(nav.getAttribute("role")).toBe("navigation");
+    expect(group.getAttribute("role")).toBe("group");
+    expect([root.textContent, gap.textContent, leaf.textContent]).toEqual([
+      "Root",
+      "…",
+      "Leaf",
+    ]);
+    expect(gap.getAttribute("role")).toBe("img");
+    expect(gap.getAttribute("aria-label")).toBe("2 hidden segments");
+    expect(leaf.getAttribute("aria-current")).toBe("page");
+    expect(group.getAttribute("aria-activedescendant")).toBe(leaf.id);
+
+    expect(crumbs.select("root")).toBe(true);
+    expect(group.getAttribute("aria-activedescendant")).toBe(root.id);
+    expect(root.getAttribute("aria-current")).toBeNull();
+    expect(leaf.getAttribute("aria-current")).toBe("page");
+
+    crumbs.setMaxVisible(1);
+    expect(list.children).toHaveLength(1);
+    expect(list.children[0].children[0].textContent).toBe("Leaf");
+    crumbs.disabled = true;
+    expect(group.getAttribute("aria-activedescendant")).toBeNull();
+    expect(group.getAttribute("tabindex")).toBe("-1");
+    crumbs.disabled = false;
+    crumbs.setSegments([]);
+    expect(list.children).toHaveLength(0);
+    expect(group.getAttribute("aria-activedescendant")).toBeNull();
   } finally {
     mirror.dispose();
   }

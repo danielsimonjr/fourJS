@@ -408,3 +408,23 @@ export {
   type PropertyRowType,
   type PropertyValue,
 } from "./workbench-widgets.js";
+export {
+  BreadcrumbBar,
+  MenuBar,
+  StatusBar,
+  type BreadcrumbBarOptions,
+  type BreadcrumbDisplayEntry,
+  type BreadcrumbSegment,
+  type MenuBarActionEvent,
+  type MenuBarItem,
+  type MenuBarItemInit,
+  type MenuBarMenu,
+  type MenuBarMenuInit,
+  type MenuBarOptions,
+  type StatusBarAlignment,
+  type StatusBarItem,
+  type StatusBarItemInit,
+  type StatusBarItemPatch,
+  type StatusBarOptions,
+  type StatusBarTone,
+} from "./chrome-widgets.js";

@@ -163,6 +163,13 @@ because `Math.pow` last bits differ between platforms.
 
 - Add all 8 `three/addons/transpiler/*` compatibility modules directly on `main`: `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `TSLEncoder.js`, `Transpiler.js`, `TranspilerUtils.js`, and `WGSLEncoder.js` for source-level GLSL/ShaderToy to TSL and WGSL transpilation (preserving RFC 0012's closed runtime shader IR).
 
+### 2026-12-31 — Application chrome widgets in `@fourjs/ui`
+
+- Add tree-shakeable `MenuBar`, `StatusBar`, and `BreadcrumbBar` retained-mode widgets to `@fourjs/ui` with WAI-ARIA `menubar`/`status`/`navigation` roles, keyboard navigation, middle-ellipsis path collapsing, and aligned status slots.
+- Keep menu focus on an enabled item when availability changes. Leave child control keystrokes to the child.
+- Return snapshots of menu, status, and breadcrumb entries. Ignore repeated menu activation keys, keep keyboard focus on visible breadcrumb entries, and update the accessibility status region when visible text changes.
+- Show menu commands, disclosure state, and visible breadcrumb entries in the accessibility mirror.
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.

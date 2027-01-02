@@ -30,7 +30,8 @@
  * It is clipped with visually-hidden CSS so a screen reader walks it and a
  * sighted user does not see a second set of controls over the canvas.
  *
- * One element is created per focusable, labelled, or role-bearing widget.
+ * The mirror creates an element for each focusable, labelled, or role-bearing
+ * widget. Menu bars and breadcrumb bars also project their visible entries.
  * Authored {@link WidgetAccessibility} values win; when a control authored
  * none, the mirror infers the §73 role (`button`, `checkbox`, `switch`,
  * `radio`, `slider`, `progressbar`) from the class. It never writes that
@@ -52,6 +53,7 @@ import type { Node } from "@fourjs/scene";
 
 import { Button } from "./button.js";
 import { Checkbox, Toggle } from "./checkable.js";
+import { BreadcrumbBar, MenuBar, StatusBar } from "./chrome-widgets.js";
 import { ProgressIndicator } from "./progress.js";
 import { RadioButton } from "./radio.js";
 import { Slider } from "./slider.js";
@@ -112,6 +114,7 @@ export interface ElementLike {
   disabled?: boolean;
   checked?: boolean;
   type?: string;
+  textContent?: string | null;
   style?: ElementStyleLike;
 }
 
@@ -307,6 +310,128 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     }
     writeProjection(element, widget, role);
     this.#syncItems(element, widget);
+    if (widget instanceof MenuBar) this.#syncMenuBar(element, widget);
+    if (widget instanceof BreadcrumbBar) this.#syncBreadcrumbs(element, widget);
+  }
+
+  readonly #children = new WeakMap<ElementLike, ElementLike[]>();
+
+  #child(parent: ElementLike, index: number, tag: string): ElementLike {
+    let children = this.#children.get(parent);
+    if (children === undefined) {
+      children = [];
+      this.#children.set(parent, children);
+    }
+    let child = children[index];
+    if (child === undefined) {
+      child = this.#document.createElement(tag);
+      children.push(child);
+      parent.appendChild(child);
+    }
+    return child;
+  }
+
+  #trimChildren(parent: ElementLike, count: number): void {
+    const children = this.#children.get(parent);
+    if (children === undefined) return;
+    for (const child of children.splice(count)) detach(child);
+  }
+
+  #syncMenuBar(bar: ElementLike, widget: MenuBar): void {
+    const menus = widget.menus;
+    const prefix = accessibilityElementId(widget);
+    let activeId: string | undefined;
+    for (const [index, menu] of menus.entries()) {
+      const group = this.#child(bar, index, "div");
+      group.setAttribute("role", "none");
+      const trigger = this.#child(group, 0, "span");
+      const triggerId = `${prefix}-menu-${index}`;
+      const open = menu.id === widget.openMenuId;
+      trigger.setAttribute("id", triggerId);
+      trigger.setAttribute("role", "menuitem");
+      trigger.setAttribute("aria-haspopup", "menu");
+      trigger.setAttribute("aria-expanded", String(open));
+      writeOptionalAttribute(
+        trigger,
+        "aria-disabled",
+        menu.disabled ? "true" : undefined,
+      );
+      if (trigger.textContent !== menu.label) trigger.textContent = menu.label;
+      if (index === widget.focusedMenuIndex) activeId = triggerId;
+      if (!open) {
+        this.#trimChildren(group, 1);
+        continue;
+      }
+      const popup = this.#child(group, 1, "div");
+      popup.setAttribute("role", "menu");
+      popup.setAttribute("aria-labelledby", triggerId);
+      for (const [itemIndex, item] of menu.items.entries()) {
+        const command = this.#child(popup, itemIndex, "span");
+        const commandId = `${triggerId}-item-${itemIndex}`;
+        command.setAttribute("id", commandId);
+        command.setAttribute("role", item.separator ? "separator" : "menuitem");
+        writeOptionalAttribute(
+          command,
+          "aria-disabled",
+          !item.separator && item.disabled ? "true" : undefined,
+        );
+        const label = item.separator ? "" : item.label;
+        if (command.textContent !== label) command.textContent = label;
+        if (itemIndex === widget.activeItemIndex) activeId = commandId;
+      }
+      this.#trimChildren(popup, menu.items.length);
+    }
+    this.#trimChildren(bar, menus.length);
+    writeOptionalAttribute(
+      bar,
+      "aria-activedescendant",
+      roleOf(widget) === "menubar" && !widget.disabled ? activeId : undefined,
+    );
+  }
+
+  #syncBreadcrumbs(nav: ElementLike, widget: BreadcrumbBar): void {
+    const prefix = accessibilityElementId(widget);
+    const group = this.#child(nav, 0, "div");
+    group.setAttribute("role", "group");
+    group.setAttribute("tabindex", String(tabIndexOf(widget)));
+    nav.setAttribute("tabindex", "-1");
+    const list = this.#child(group, 0, "ol");
+    const entries = widget.visibleSegments();
+    let activeId: string | undefined;
+    for (const [index, entry] of entries.entries()) {
+      const row = this.#child(list, index, "li");
+      const label = this.#child(row, 0, "span");
+      const id = `${prefix}-breadcrumb-${index}`;
+      label.setAttribute("id", id);
+      const text = entry.kind === "segment" ? entry.segment.label : "…";
+      if (label.textContent !== text) label.textContent = text;
+      writeOptionalAttribute(
+        label,
+        "role",
+        entry.kind === "ellipsis" ? "img" : undefined,
+      );
+      writeOptionalAttribute(
+        label,
+        "aria-label",
+        entry.kind === "ellipsis"
+          ? `${entry.hiddenCount} hidden segments`
+          : undefined,
+      );
+      writeOptionalAttribute(
+        label,
+        "aria-current",
+        index === entries.length - 1 ? "page" : undefined,
+      );
+      if (entry.kind === "segment" && entry.index === widget.activeIndex) {
+        activeId = id;
+      }
+    }
+    this.#trimChildren(list, entries.length);
+    writeOptionalAttribute(
+      group,
+      "aria-activedescendant",
+      widget.disabled ? undefined : activeId,
+    );
   }
 
   syncAll(): void {
@@ -455,6 +580,15 @@ function detach(element: ElementLike): void {
   }
 }
 
+function writeOptionalAttribute(
+  element: ElementLike,
+  name: string,
+  value: string | undefined,
+): void {
+  if (value === undefined) element.removeAttribute(name);
+  else element.setAttribute(name, value);
+}
+
 function collectProjected(node: Node, out: UIWidget[]): void {
   if (!node.visible || !node.enabled) return;
   if (node instanceof UIWidget && isProjected(node)) {
@@ -576,6 +710,14 @@ function writeProjection(
     element.setAttribute("aria-description", description);
   } else {
     element.removeAttribute("aria-description");
+  }
+
+  if (widget instanceof StatusBar) {
+    const text = widget.items
+      .filter((item) => item.visible)
+      .map((item) => item.text)
+      .join(". ");
+    if (element.textContent !== text) element.textContent = text;
   }
 
   if (widget.disabled) {
