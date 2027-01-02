@@ -39,6 +39,7 @@ because `Math.pow` last bits differ between platforms.
 
 - Add the remaining 8 RFC 0012-compliant `three/addons/shaders/*` compatibility descriptors directly on `main`: `AfterimageShader.js`, `BokehShader.js`, `DigitalGlitch.js`, `DotScreenShader.js`, `FilmShader.js`, `HalftoneShader.js`, `SAOShader.js`, and `VelocityShader.js`.
 - `VelocityShader` has the uniforms of r187, such as `modelMatrixPrev`, in place of depth reprojection inputs. `SAOShader.defines` holds the four defines of r187.
+- The depth-of-field comparison scans silhouette margins only for the texels that a tap reads, so its package test takes a fifth of the time.
 
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
