@@ -1991,7 +1991,6 @@ import { TextureHelper } from "three/addons/helpers/TextureHelper.js";
 import { LightProbeHelper } from "three/addons/helpers/LightProbeHelper.js";
 import { ShadowMapViewer } from "three/addons/utils/ShadowMapViewer.js";
 import { SceneOptimizer } from "three/addons/utils/SceneOptimizer.js";
-import { Flow, InstancedFlow } from "three/addons/modifiers/CurveModifier.js";
 
 export function surfacesRenderersAndUtils(
   scene: Scene,

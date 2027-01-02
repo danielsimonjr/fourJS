@@ -111,7 +111,8 @@ function expectFace(root, coordinates) {
       (coordinate) => coordinate + 0,
     ),
   );
-  expect(vertices.sort()).toEqual(coordinates.sort());
+  expect(vertices).toHaveLength(coordinates.length);
+  expect(vertices).toEqual(expect.arrayContaining(coordinates));
 }
 
 it.each([

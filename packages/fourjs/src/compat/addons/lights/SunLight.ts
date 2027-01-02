@@ -21,9 +21,13 @@ export class SunLight extends DirectionalLight {
   }
 
   /** Copies color, intensity, shadow settings, target, and solar angular diameter. */
-  override copy(source: SunLight, recursive = true): this {
+  override copy(
+    source: Parameters<DirectionalLight["copy"]>[0],
+    recursive = true,
+  ): this {
     super.copy(source, recursive);
-    this.angularDiameter = source.angularDiameter;
+    if (source instanceof SunLight)
+      this.angularDiameter = source.angularDiameter;
     return this;
   }
 
