@@ -2054,3 +2054,44 @@ describe("CodeEditor & createEditor", () => {
     });
   });
 });
+
+describe("CodeEditor controllers while detached", () => {
+  it("reports every per-model controller as null after setModel(null)", () => {
+    const editor = createEditor(null, { value: "abc" });
+    expect(editor.cursor).not.toBeNull();
+    editor.setModel(null);
+
+    expect({
+      cursor: editor.cursor,
+      viewport: editor.viewport,
+      ime: editor.ime,
+      tokenization: editor.tokenization,
+      folding: editor.folding,
+      find: editor.find,
+      suggest: editor.suggest,
+      hover: editor.hover,
+      signatureHelp: editor.signatureHelp,
+      codeActions: editor.codeActions,
+      codeLens: editor.codeLens,
+      inlayHints: editor.inlayHints,
+      peek: editor.peek,
+      rename: editor.rename,
+    }).toEqual({
+      cursor: null,
+      viewport: null,
+      ime: null,
+      tokenization: null,
+      folding: null,
+      find: null,
+      suggest: null,
+      hover: null,
+      signatureHelp: null,
+      codeActions: null,
+      codeLens: null,
+      inlayHints: null,
+      peek: null,
+      rename: null,
+    });
+    editor.dispose();
+  });
+});

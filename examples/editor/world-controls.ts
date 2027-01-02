@@ -126,6 +126,20 @@ export function worldControls(session: Session): HTMLElement[] {
           180,
           (backgroundRotation) => set({ backgroundRotation }),
         ),
+        numeric(
+          "Pitch X (°)",
+          s.backgroundRotationX ?? 0,
+          -180,
+          180,
+          (backgroundRotationX) => set({ backgroundRotationX }),
+        ),
+        numeric(
+          "Roll Z (°)",
+          s.backgroundRotationZ ?? 0,
+          -180,
+          180,
+          (backgroundRotationZ) => set({ backgroundRotationZ }),
+        ),
       );
   }
   fields.push(
@@ -139,7 +153,18 @@ export function worldControls(session: Session): HTMLElement[] {
   if (s.environment === "equirectangular")
     fields.push(
       panoramaField("Light map", s.environmentImage, (environmentImage) =>
-        set({ environmentImage }),
+        set({
+          environmentImage,
+          environmentColorSpace: isHDR(environmentImage) ? "linear" : "srgb",
+        }),
+      ),
+      options(
+        "Light color space",
+        s.environmentColorSpace ??
+          (isHDR(s.environmentImage) ? "linear" : "srgb"),
+        ["srgb", "linear", "none"],
+        (environmentColorSpace) => set({ environmentColorSpace }),
+        (key) => ({ srgb: "sRGB", linear: "Linear sRGB", none: "None" })[key],
       ),
     );
   if (s.environment !== "none")
@@ -160,6 +185,20 @@ export function worldControls(session: Session): HTMLElement[] {
         -180,
         180,
         (environmentRotation) => set({ environmentRotation }),
+      ),
+      numeric(
+        "Light pitch X (°)",
+        s.environmentRotationX ?? 0,
+        -180,
+        180,
+        (environmentRotationX) => set({ environmentRotationX }),
+      ),
+      numeric(
+        "Light roll Z (°)",
+        s.environmentRotationZ ?? 0,
+        -180,
+        180,
+        (environmentRotationZ) => set({ environmentRotationZ }),
       ),
     );
   return fields;

@@ -1,7 +1,22 @@
-import type { GltfInstance, MeshSceneClip, ThreeObjectAsset } from "fourJS";
+import { layerBaker } from "./bake-layers.js";
+import {
+  vectorCurves,
+  exportCurves,
+  attachCurves,
+} from "./curve-interchange.js";
+import { fbxWeightTracks } from "./fbx-weights.js";
+import type { FbxAsset } from "fourJS/assets";
+import type {
+  FbxInstance,
+  GltfInstance,
+  MeshSceneClip,
+  ThreeObjectAsset,
+} from "fourJS";
 import {
   AnimationClip,
   AnimationTrack,
+  booleanAdapter,
+  colorAdapter,
   findAnimationNode,
   numberAdapter,
   quaternionAdapter,
@@ -9,9 +24,18 @@ import {
   type AnimationTrackLike,
 } from "fourJS/animation";
 import { Euler, Quaternion, Vector3 } from "fourJS/math";
-import { Mesh } from "fourJS/render";
+import { Mesh, PointCloud } from "fourJS/render";
+import { StandardMaterial, UnlitMaterial } from "fourJS/materials";
 import { MorphWeights, type Node } from "fourJS/scene";
-import { outgoing, pose, previousKeyTime } from "./motion.js";
+import {
+  appearanceKey,
+  held,
+  keyTangents,
+  outgoing,
+  pose,
+  previousKeyTime,
+  rotationQuaternion,
+} from "./motion.js";
 import type { ClipRange, Item, Keyframe, KeyModes, Vec } from "./types.js";
 
 const rad = Math.PI / 180;
@@ -24,7 +48,8 @@ function clipped(item: Item, range?: ClipRange): Keyframe[] {
   if (!range) return frames;
   const { start, end } = range;
   const boundary = (at: number): Keyframe => {
-    const { position, rotation, scale, sampledWeights } = pose(item, at);
+    const sample = pose(item, at);
+    const { position, rotation, scale, sampledWeights } = sample;
     return {
       time: at - start,
       position,
@@ -32,6 +57,8 @@ function clipped(item: Item, range?: ClipRange): Keyframe[] {
       scale,
       weights: sampledWeights,
       ...outgoing(item, at),
+      ...keyTangents(item, at),
+      ...appearanceKey(sample),
     };
   };
   return [
@@ -49,6 +76,7 @@ export function sceneAnimations(
   items: readonly Item[],
   ranges: readonly ClipRange[] = [],
   byId = false,
+  bakeLayers = false,
 ): MeshSceneClip[] {
   const animated = new Map(
     items
@@ -79,16 +107,23 @@ export function sceneAnimations(
   };
   visit(root);
   if (!bindings.length) return [];
-  const countKeys = exportBudget(bindings, ranges.length);
+  if (bakeLayers && byId)
+    throw Error("Layer baking is available for GLB and glTF.");
+  if (bakeLayers && 2 * bindings.length * ranges.length > 20000)
+    throw Error(
+      "Baking layers would exceed 20,000 project keys at the clip boundaries. Reduce the number of clips.",
+    );
+  const bake = bakeLayers ? layerBaker(ranges, items) : undefined;
+  const countKeys = exportBudget(bindings, ranges.length, bakeLayers);
   return (ranges.length ? ranges : [undefined]).map((range) =>
-    sceneAnimation(bindings, byId, countKeys, range),
+    sceneAnimation(bindings, byId, countKeys, range, bake),
   );
 }
 
 // Import merges channels by target and timestamp, including each clip's ends
 // even for targets absent from that clip. Preserve existing uniform exports
 // while bounding the extra keys introduced by mixed interpolation.
-function exportBudget(bindings: Binding[], clips: number) {
+function exportBudget(bindings: Binding[], clips: number, baking: boolean) {
   const duration = clips
     ? 0
     : Math.max(...bindings.map(({ item }) => item.keyframes!.at(-1)!.time));
@@ -106,6 +141,10 @@ function exportBudget(bindings: Binding[], clips: number) {
     counts.set(node, keys);
     total += delta;
     if (added.size) expanded.add(node);
+    if (baking && (keys > 2000 || total > 20000))
+      throw Error(
+        "Baking layers would exceed 2,000 keys on one object or 20,000 project keys. Shorten the clips or reduce overlap.",
+      );
     if (expanded.has(node) && keys > 2000)
       throw new Error(
         "Mixed interpolation would exceed 2,000 keys on one object when reimported. Shorten the clips or simplify the track.",
@@ -117,87 +156,258 @@ function exportBudget(bindings: Binding[], clips: number) {
   };
 }
 
-// File tracks have one interpolation mode. A named clip normally has one mode
-// per channel. If a cut joins different modes, hold the last value through the
-// preceding representable float32 time, without changing the other channels.
+// A file track has a single mode for its full duration. For packed vectors
+// insert the final float32 sample before each jump. Sample changing components
+// there as well so the continuous motion is not also paused for the interval.
 function samples(
   frames: Keyframe[],
   key: keyof KeyModes,
   added: Set<number>,
   bind?: Float32Array,
+  component?: number,
 ) {
   const intervals = frames.slice(0, -1);
-  const held = (frame: Keyframe) => frame.interpolation?.[key] === "step";
-  if (intervals.length && intervals.every(held))
+  const mode = (frame: Keyframe) => frame.interpolation?.[key];
+  const whole = (frame: Keyframe) =>
+    component === undefined
+      ? mode(frame) === "step"
+      : held(mode(frame), component);
+  if (intervals.length && intervals.every(whole))
     return { keys: frames, interpolation: "step" as const };
-  if (!intervals.some(held))
+  if (
+    !intervals.some(
+      (frame) =>
+        whole(frame) || (component === undefined && Array.isArray(mode(frame))),
+    )
+  )
     return { keys: frames, interpolation: "linear" as const };
+  const values = (frame: Keyframe) =>
+    key === "opacity"
+      ? [frame.appearance!.opacity!]
+      : key === "color"
+        ? frame.appearance!.color!
+        : (frame[key] ?? Array.from(bind!));
   const keys = [frames[0]];
   for (let i = 1; i < frames.length; i++) {
     const a = frames[i - 1],
       b = frames[i];
-    if (held(a)) {
-      const jump =
-        key === "weights"
-          ? bind?.some(
-              (weight, slot) =>
-                (a.weights?.[slot] ?? weight) !== (b.weights?.[slot] ?? weight),
-            )
-          : a[key].some((value, axis) => value !== b[key][axis]);
-      const time = jump ? previousKeyTime(a.time, b.time) : undefined;
-      if (time !== undefined) {
-        added.add(time);
-        keys.push({ ...a, time });
-      }
+    const from = values(a),
+      to = values(b);
+    const jump = from.some(
+      (value, axis) =>
+        (component === undefined || component === axis) &&
+        held(mode(a), axis) &&
+        value !== to[axis],
+    );
+    const time = jump ? previousKeyTime(a.time, b.time) : undefined;
+    if (time !== undefined) {
+      const u = (time - a.time) / (b.time - a.time);
+      added.add(time);
+      if (key === "opacity" || key === "color") keys.push({ ...a, time });
+      else
+        keys.push({
+          ...a,
+          time,
+          tangents: undefined,
+          [key]: from.map((value, axis) =>
+            held(mode(a), axis) ? value : value + u * (to[axis] - value),
+          ),
+        });
     }
     keys.push(b);
   }
   return { keys, interpolation: "linear" as const };
 }
 
+// Interpolating quaternion endpoints can drift off a held Euler axis when
+// both other angles change. Refine only those partial Euler intervals. A final
+// one-tick jump has no interior float32 time to refine.
+function rotationSamples(keys: Keyframe[], added: Set<number>) {
+  if (!keys.some((key) => Array.isArray(key.interpolation?.rotation)))
+    return keys;
+  const result = [keys[0]];
+  function refine(a: Keyframe, b: Keyframe, depth: number) {
+    const mode = a.interpolation?.rotation;
+    if (
+      !Array.isArray(mode) ||
+      mode.some((i: number) => a.rotation[i] !== b.rotation[i])
+    )
+      return;
+    const angles = a.rotation.map((r, i) => (r + b.rotation[i]) / 2) as Vec;
+    const arc = rotationQuaternion(a.rotation).slerp(
+      rotationQuaternion(b.rotation),
+      0.5,
+    );
+    if (
+      a.rotation.every((r, i) => Math.abs(b.rotation[i] - r) <= 90) &&
+      arc.angleTo(rotationQuaternion(angles)) <= 0.001
+    )
+      return;
+    const time = a.time + (b.time - a.time) / 2;
+    if (
+      depth >= 16 ||
+      Math.fround(time) <= Math.fround(a.time) ||
+      Math.fround(time) >= Math.fround(b.time)
+    )
+      throw new Error(
+        "Mixed rotation is too sharp for the timeline precision.",
+      );
+    added.add(time);
+    if (added.size > 2000)
+      throw new Error(
+        "Mixed rotation would exceed 2,000 keys on one object. Shorten the clips or simplify the track.",
+      );
+    const middle = { ...a, time, rotation: angles };
+    refine(a, middle, depth + 1);
+    result.push(middle);
+    refine(middle, b, depth + 1);
+  }
+  for (let i = 1; i < keys.length; i++) {
+    refine(keys[i - 1], keys[i], 0);
+    result.push(keys[i]);
+  }
+  return result;
+}
+
+const axes = ["x", "y", "z"] as const;
+
 function sceneAnimation(
   bindings: readonly Binding[],
   byId: boolean,
   countKeys: ReturnType<typeof exportBudget>,
   range?: ClipRange,
+  bake?: ReturnType<typeof layerBaker>,
 ): MeshSceneClip {
   const tracks: AnimationTrackLike[] = [];
   const nodes: Node[] = [];
   for (const { node, item } of bindings) {
-    const frames = clipped(item, range);
+    const frames = (range && bake?.(item, range)) ?? clipped(item, range);
     const added = new Set<number>();
     const path =
       (byId ? node.id : "nodes." + String(nodes.length)) + ".transform.";
     nodes.push(node);
-    for (const key of ["position", "scale"] as const) {
-      const { keys, interpolation } = samples(frames, key, added);
+    // Object JSON can retain independent scalar tracks and Euler angles.
+    // Keep quaternion tracks intact if a clip also contains spherical motion.
+    const intervals = byId ? frames.slice(0, -1) : [];
+    const split = (key: keyof KeyModes) =>
+      !(
+        (key === "position" || key === "scale") &&
+        intervals.some((f) => f.tangents?.[key]?.out)
+      ) &&
+      intervals.some((f) => Array.isArray(f.interpolation?.[key])) &&
+      !(
+        key === "rotation" &&
+        intervals.some((f) => f.interpolation?.rotation === "spherical")
+      );
+    for (const key of ["position", "scale", "rotation"] as const) {
+      if (split(key)) {
+        const prefix =
+          key === "rotation" ? node.id + ".eulerRotation" : path + key;
+        for (const [axis, label] of axes.entries()) {
+          const { keys, interpolation } = samples(
+            frames,
+            key,
+            added,
+            undefined,
+            axis,
+          );
+          tracks.push(
+            new AnimationTrack({
+              path: prefix + "." + label,
+              interpolation,
+              times: keys.map(({ time }) => time),
+              adapter: numberAdapter,
+              values: keys.map(
+                (frame) => frame[key][axis] * (key === "rotation" ? rad : 1),
+              ),
+            }),
+          );
+        }
+        continue;
+      }
+      const sampled = samples(frames, key, added);
+      const keys =
+        key === "rotation"
+          ? rotationSamples(sampled.keys, added)
+          : sampled.keys;
+      const data = {
+        path: path + key,
+        interpolation: sampled.interpolation,
+        times: keys.map(({ time }) => time),
+      };
+      if (key === "rotation") {
+        tracks.push(
+          new AnimationTrack({
+            ...data,
+            adapter: quaternionAdapter,
+            values: keys.map((frame) => rotationQuaternion(frame.rotation)),
+          }),
+        );
+      } else {
+        tracks.push(
+          new AnimationTrack({
+            ...data,
+            ...exportCurves(keys, key),
+            adapter: vector3Adapter,
+            values: keys.map((frame) => new Vector3(...frame[key])),
+          }),
+        );
+      }
+    }
+    // Visibility belongs to the transform. The material and morph weights
+    // belong to its drawable child, which may have a separate time budget.
+    const counters = new Map<Node, Set<number>>([[node, added]]);
+    function counter(target: Node) {
+      if (!counters.has(target)) counters.set(target, new Set());
+      return counters.get(target)!;
+    }
+    const first = frames[0].appearance;
+    if (byId && first?.visible !== undefined) {
       tracks.push(
         new AnimationTrack({
-          path: path + key,
-          interpolation,
-          times: keys.map(({ time }) => time),
-          adapter: vector3Adapter,
-          values: keys.map((frame) => new Vector3(...frame[key])),
+          path: node.id + ".visible",
+          interpolation: "step",
+          adapter: booleanAdapter,
+          times: frames.map((f) => f.time),
+          values: frames.map((f) => f.appearance!.visible!),
         }),
       );
     }
-    const rotation = samples(frames, "rotation", added);
-    tracks.push(
-      new AnimationTrack({
-        path: path + "rotation",
-        interpolation: rotation.interpolation,
-        times: rotation.keys.map(({ time }) => time),
-        adapter: quaternionAdapter,
-        values: rotation.keys.map(({ rotation: [x, y, z] }) =>
-          new Quaternion().setFromEuler({
-            x: x * rad,
-            y: y * rad,
-            z: z * rad,
-            order: "XYZ",
+    if (byId && (first?.color || first?.opacity !== undefined)) {
+      const mesh =
+        node instanceof Mesh || node instanceof PointCloud
+          ? node
+          : node.children.find(
+              (child) => child instanceof Mesh && child.name === "Paint",
+            );
+      if (!mesh)
+        throw Error("Material animation requires a single painted mesh.");
+      const extra = counter(mesh);
+      if (first.color) {
+        const { keys, interpolation } = samples(frames, "color", extra);
+        tracks.push(
+          new AnimationTrack({
+            path: mesh.id + ".material.color",
+            interpolation,
+            adapter: colorAdapter,
+            times: keys.map((f) => f.time),
+            values: keys.map((f) => [...f.appearance!.color!, 1]),
           }),
-        ),
-      }),
-    );
+        );
+      }
+      if (first.opacity !== undefined) {
+        const { keys, interpolation } = samples(frames, "opacity", extra);
+        tracks.push(
+          new AnimationTrack({
+            path: mesh.id + ".material.opacity",
+            interpolation,
+            adapter: numberAdapter,
+            times: keys.map((f) => f.time),
+            values: keys.map((f) => f.appearance!.opacity!),
+          }),
+        );
+      }
+    }
     if (frames.some((frame) => frame.weights)) {
       // The editable transform belongs to the assembly, but glTF applies
       // weights directly to its drawable mesh.
@@ -210,16 +420,15 @@ function sceneAnimation(
       if (!(mesh instanceof Mesh) || !mesh.morphTargetWeights)
         throw new Error("A weight track needs a mesh with morph targets.");
       const index = mesh === node ? nodes.length - 1 : nodes.push(mesh) - 1;
-      const extra = mesh === node ? added : new Set<number>();
-      const { keys, interpolation } = samples(
-        frames,
-        "weights",
-        extra,
-        mesh.morphTargetWeights,
-      );
-      if (mesh !== node) countKeys(mesh, frames, extra);
-      const times = keys.map(({ time }) => time);
-      mesh.morphTargetWeights.forEach((bind, slot) => {
+      const extra = counter(mesh);
+      const weights = mesh.morphTargetWeights;
+      const packed = split("weights")
+        ? undefined
+        : samples(frames, "weights", extra, weights);
+      weights.forEach((bind, slot) => {
+        const { keys, interpolation } =
+          packed ?? samples(frames, "weights", extra, weights, slot);
+        const times = keys.map(({ time }) => time);
         tracks.push(
           new AnimationTrack({
             path: byId
@@ -233,7 +442,7 @@ function sceneAnimation(
         );
       });
     }
-    countKeys(node, frames, added);
+    for (const [target, extra] of counters) countKeys(target, frames, extra);
   }
   return {
     clip: new AnimationClip({ name: range?.name ?? "Timeline", tracks }),
@@ -297,9 +506,11 @@ function sample(
     new Vector3(angles.x, angles.y, angles.z),
   ).map((angle, i) => {
     const value = angle / rad;
-    return previous && !authored
-      ? value + 360 * Math.round((previous[i] - value) / 360)
-      : value;
+    if (!previous || authored) return value;
+    // A long quaternion sequence can unwrap past the project angle limit.
+    // Reset only the Euler display branch, preserving the same orientation.
+    const unwrapped = value + 360 * Math.round((previous[i] - value) / 360);
+    return Math.abs(unwrapped) <= 36000 ? unwrapped : value;
   }) as Vec;
   return {
     position: vector("position", node.position.clone()),
@@ -308,38 +519,147 @@ function sample(
   };
 }
 
-// glTF supplies one sampler for a vector or for all morph weights. Object JSON
-// also permits component curves, which can share a hold only if they all step.
+// Resolve the same precedence as sample(): authored components override a
+// vector curve, while missing axes inherit that vector or keep the bind pose.
 function modesFor(channels?: Channels) {
   if (!channels) return;
   const modes: KeyModes = {};
-  const grouped = new Map<keyof KeyModes, boolean>();
-  let euler = false;
-  for (const [key, track] of channels) {
-    const name = key.split(".")[0];
-    if (name === "eulerRotation") euler = true;
-    const prop =
-      name === "eulerRotation"
-        ? "rotation"
-        : name === "weight"
-          ? "weights"
-          : name;
+  const steps = (tracks: (AnimationTrackLike | undefined)[]) => {
+    const indices = tracks.flatMap((track, i) =>
+      track?.interpolation === "step" ? [i] : [],
+    );
+    if (!indices.length) return;
+    return tracks.every((track) => !track || track.interpolation === "step")
+      ? ("step" as const)
+      : indices;
+  };
+  for (const key of ["position", "scale", "rotation"] as const) {
+    const name = key === "rotation" ? "eulerRotation" : key;
+    const vector = channels.get(name);
+    const components = axes.map(
+      (axis) => channels.get(name + "." + axis) ?? vector,
+    );
+    const quaternion =
+      key === "rotation" ? channels.get("rotation") : undefined;
     if (
-      prop === "weights" ||
-      prop === "scale" ||
-      prop === "position" ||
-      prop === "rotation"
+      quaternion &&
+      quaternion.interpolation !== "step" &&
+      !components.some(Boolean)
     ) {
-      grouped.set(
-        prop,
-        grouped.get(prop) !== false && track.interpolation === "step",
-      );
+      modes.rotation = "spherical";
+      continue;
     }
+    const mode = steps(components.map((component) => component ?? quaternion));
+    if (mode) modes[key] = mode;
   }
-  for (const [key, held] of grouped) if (held) modes[key] = "step";
-  if (!euler && channels.get("rotation")?.interpolation === "linear")
-    modes.rotation = "spherical";
+  const weights = steps(
+    [0, 1, 2, 3].map((i) => channels.get("weight." + String(i))),
+  );
+  if (weights) modes.weights = weights;
+  for (const key of ["color", "opacity"] as const)
+    if (channels.get(key)?.interpolation === "step") modes[key] = "step";
   return Object.keys(modes).length ? modes : undefined;
+}
+
+// Compare the native curve against the interpolation used for its editor keys.
+// Reuse the adapter's typed scratch values throughout subdivision. Quaternion
+// lerp is shortest-arc slerp and angleTo treats opposite signs as the same pose.
+function curveProbe(track: AnimationTrackLike) {
+  const { adapter } = track;
+  const scratch = () => adapter.clone(track.values[0]);
+  const left = scratch(),
+    right = scratch(),
+    expected = scratch(),
+    actual = scratch();
+  return (start: number, end: number) => {
+    if (start >= track.endTime || end <= track.startTime) return false;
+    const a = track.sample(start, left),
+      b = track.sample(end, right);
+    // A cubic can cross its chord at the midpoint while overshooting on both sides.
+    for (let i = 1; i <= 3; i++) {
+      const u = i / 4;
+      const linear = adapter.lerp(a, b, u, expected);
+      const value = track.sample(start + (end - start) * u, actual);
+      const error =
+        typeof value === "number"
+          ? Math.abs(value - Number(linear))
+          : Array.isArray(value)
+            ? Math.max(
+                ...value.map((n: number, i: number) =>
+                  Math.abs(n - (linear as number[])[i]),
+                ),
+              )
+            : value instanceof Quaternion
+              ? value.angleTo(linear as Quaternion)
+              : (value as Vector3).distanceTo(linear as Vector3);
+      if (!Number.isFinite(error)) throw new Error("Invalid animation curve.");
+      if (error > 0.001) return true;
+    }
+    return false;
+  };
+}
+
+// Union the authored times before refining. All channels on an object share
+// each added key, including stepped channels whose values must stay held.
+function importTimes(
+  channels: Channels | undefined,
+  duration: number,
+  start: number,
+  itemKeys: number,
+  projectKeys: number,
+  curves: ReturnType<typeof vectorCurves>,
+) {
+  const times = new Set<number>([0, duration]);
+  const probes: ReturnType<typeof curveProbe>[] = [];
+  const check = () => {
+    if (itemKeys + times.size > 2000)
+      throw new Error(
+        "The animation exceeds 2,000 keys on one object. Simplify the curves or shorten the clips.",
+      );
+    if (projectKeys + times.size > 20000)
+      throw new Error(
+        "The animation exceeds 20,000 project keys. Simplify the curves or shorten the clips.",
+      );
+  };
+  check();
+  for (const track of channels?.values() ?? []) {
+    for (const time of track.times) {
+      if (time < 0 || time > 3600)
+        throw new Error("Key times must be within the editor timeline.");
+      times.add(time);
+      check();
+    }
+    if (
+      track.interpolation !== "linear" &&
+      track.interpolation !== "step" &&
+      track !== curves.get("position") &&
+      track !== curves.get("scale")
+    )
+      probes.push(curveProbe(track));
+  }
+  const ordered = () => [...times].sort((a, b) => a - b);
+  const authored = ordered();
+  if (!probes.length) return authored;
+  function refine(a: number, b: number, depth: number) {
+    if (!probes.some((probe) => probe(a, b))) return;
+    const mid = a + (b - a) / 2;
+    // Keep new times distinct when a model round-trips through float32 glTF.
+    if (
+      depth >= 16 ||
+      Math.fround(start + mid) <= Math.fround(start + a) ||
+      Math.fround(start + mid) >= Math.fround(start + b)
+    )
+      throw new Error(
+        "Animation curve is too sharp for the timeline precision.",
+      );
+    times.add(mid);
+    check();
+    refine(a, mid, depth + 1);
+    refine(mid, b, depth + 1);
+  }
+  for (let i = 1; i < authored.length; i++)
+    refine(authored[i - 1], authored[i], 0);
+  return ordered();
 }
 
 function nameFor(take: string, ranges: readonly ClipRange[]) {
@@ -357,10 +677,17 @@ function nameFor(take: string, ranges: readonly ClipRange[]) {
 function timeline(takes: Take[], ranges: ClipRange[]) {
   const result = new Map<Node, Keyframe[]>();
   const weighted = new Set<Node>();
+  // If a take omits a channel, fill its interval from the original scene.
+  const appearance = new Map<Node, Set<string>>();
   const active = takes.filter((t) => t.targets.size);
   for (const { targets } of active)
     for (const [node, channels] of targets) {
       result.set(node, []);
+      for (const key of ["visible", "color", "opacity"]) {
+        if (!channels.has(key)) continue;
+        if (!appearance.has(node)) appearance.set(node, new Set());
+        appearance.get(node)!.add(key);
+      }
       if ([...channels.keys()].some((key) => key.startsWith("weight.")))
         weighted.add(node);
     }
@@ -381,19 +708,22 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
     for (const [node, frames] of result) {
       const channels = targets.get(node);
       const modes = modesFor(channels);
-      const times = new Set<number>([0, duration]);
-      for (const track of channels?.values() ?? []) {
-        for (const time of track.times) {
-          if (time < 0 || time > 3600)
-            throw new Error("Key times must be within the editor timeline.");
-          times.add(time);
-          if (times.size > 2000) throw new Error("Too many animation keys.");
-        }
-      }
-      count += times.size;
-      if (count > 20000 || frames.length + times.size > 2000)
-        throw new Error("The animation exceeds the editor keyframe limit.");
-      for (const time of [...times].sort((a, b) => a - b)) {
+      const curves = vectorCurves(channels);
+      const times = importTimes(
+        channels,
+        duration,
+        start,
+        frames.length,
+        count,
+        curves,
+      );
+      count += times.length;
+      for (const time of times) {
+        // Distinct local float32 timestamps can coincide on a long timeline.
+        if (frames.length && start + time <= frames.at(-1)!.time)
+          throw Error(
+            "Animation keys coincide at the timeline precision. Separate the keys or put this clip first.",
+          );
         const frame: Keyframe = {
           time: start + time,
           ...sample(node, channels, time, frames.at(-1)?.rotation),
@@ -410,12 +740,85 @@ function timeline(takes: Take[], ranges: ClipRange[]) {
                 bind,
             ),
           );
+        const activeAppearance = appearance.get(node);
+        if (activeAppearance) {
+          frame.appearance = {};
+          if (activeAppearance.has("visible"))
+            frame.appearance.visible = Boolean(
+              channels?.get("visible")?.sample(time, node.visible) ??
+              node.visible,
+            );
+          if (node instanceof Mesh || node instanceof PointCloud) {
+            const mat: unknown = node.material;
+            if (
+              mat instanceof StandardMaterial ||
+              mat instanceof UnlitMaterial
+            ) {
+              const rgba =
+                mat instanceof StandardMaterial ? mat.baseColor : mat.color;
+              if (activeAppearance.has("opacity")) {
+                const bind = mat.opacity * rgba[3];
+                frame.appearance.opacity = unit(
+                  Number(channels?.get("opacity")?.sample(time, bind) ?? bind),
+                );
+              }
+              if (activeAppearance.has("color")) {
+                const color = (channels
+                  ?.get("color")
+                  ?.sample(time, [0, 0, 0, 1]) ?? rgba) as number[];
+                frame.appearance.color = [
+                  unit(color[0]),
+                  unit(color[1]),
+                  unit(color[2]),
+                ];
+              }
+            }
+          }
+        }
         frames.push(frame);
       }
+      attachCurves(curves, frames, times);
     }
     start += duration + 0.001;
   }
   return result;
+}
+
+function putTransform(
+  take: Take,
+  track: AnimationTrackLike,
+  nodes: readonly Node[],
+  selected?: ReadonlySet<Node>,
+) {
+  const match = /^nodes\.(\d+)\.transform\.(position|rotation|scale)$/.exec(
+    track.path,
+  );
+  if (!match) return;
+  const node = nodes[Number(match[1])];
+  if (node && (!selected || selected.has(node)))
+    put(take, node, match[2], track);
+}
+
+/** Import native FBX model and joint tracks plus editable progressive shape weights. */
+export function fbxAnimation(
+  asset: FbxAsset,
+  instance: FbxInstance,
+  ranges: ClipRange[],
+) {
+  const takes = instance.clips.map((clip) => {
+    const take: Take = {
+      name: clip.name,
+      duration: clip.duration,
+      targets: new Map(),
+    };
+    for (const track of clip.tracks)
+      putTransform(take, track, instance.animationTarget.nodes);
+    return take;
+  });
+  fbxWeightTracks(asset, instance, (index, mesh, slot, track) =>
+    putWeight(takes[index], mesh, String(slot), track),
+  );
+  return timeline(takes, ranges);
 }
 
 /** Import glTF transforms, joint motion and the individual slots of packed weight tracks. */
@@ -450,13 +853,7 @@ export function importedAnimation(
               if (!indexed.has(child)) putWeight(take, child, weight[2], track);
           continue;
         }
-        const match =
-          /^nodes\.(\d+)\.transform\.(position|rotation|scale)$/.exec(
-            track.path,
-          );
-        if (!match) continue;
-        const node = nodes[Number(match[1])];
-        if (selected.has(node)) put(take, node, match[2], track);
+        putTransform(take, track, nodes, selected);
       }
       return take;
     }),
@@ -464,7 +861,13 @@ export function importedAnimation(
   );
 }
 
-/** Read only typed transform and morph tracks. Never bind arbitrary object properties. */
+function unit(value: number) {
+  if (!(value >= 0 && value <= 1))
+    throw Error("Animated color and opacity must stay within [0, 1].");
+  return value;
+}
+
+/** Import only explicitly supported typed tracks. Never bind arbitrary object properties. */
 export function threeAnimation(
   asset: ThreeObjectAsset,
   ranges: ClipRange[] = [],
@@ -496,6 +899,28 @@ export function threeAnimation(
         if (weight) {
           const node = findAnimationNode(root, weight[1]);
           if (node) putWeight(take, node, weight[2] ?? "0", track);
+          continue;
+        }
+        const appearance =
+          /^(?:(.*)\.)?(visible|material\.(?:color|opacity))$/.exec(track.path);
+        if (appearance) {
+          const node = findAnimationNode(root, appearance[1]);
+          const key = appearance[2];
+          if (key === "visible") {
+            if (node && track.adapter.kind === "boolean")
+              put(take, node, key, track);
+          } else if (node instanceof Mesh || node instanceof PointCloud) {
+            const material: unknown = node.material;
+            if (!(
+              material instanceof StandardMaterial ||
+              material instanceof UnlitMaterial
+            ))
+              continue;
+            if (key === "material.color" && track.adapter.kind === "color")
+              put(take, node, "color", track);
+            if (key === "material.opacity" && track.adapter.kind === "number")
+              put(take, node, "opacity", track);
+          }
           continue;
         }
         const path = track.path.replace(/\[([xyz])\]$/, ".$1");

@@ -45,6 +45,17 @@ function preview(item) {
   target.name = item.name;
   target.type = item.kind;
   target.visible = item.visible;
+  // Only eligible objects have a material. No renderer resources cross the boundary.
+  if (item.paint) {
+    target.material = {
+      color: new FOUR.Color(...item.paint.rgb),
+      opacity: item.paint.opacity,
+    };
+  }
+  if (item.light) {
+    target.color = new FOUR.Color(...item.light.rgb);
+    target.intensity = item.light.intensity;
+  }
   target.position.fromArray(item.position);
   target.scale.fromArray(item.scale);
   target.rotation.set(
@@ -62,6 +73,9 @@ function preview(item) {
 }
 
 const targets = [];
+const paints = [];
+const lightFlags = [];
+const cameraKinds = [];
 function dispatch(event) {
   // Listeners can modify their own packet without changing later recipients.
   scene.dispatchEvent({ ...event });
@@ -76,6 +90,15 @@ globalThis.onmessage = ({ data }) => {
       const target = preview(item);
       if (target.isCamera && item.id === data.cameraId) camera = target;
       targets.push(target);
+      paints.push(!!item.paint);
+      lightFlags.push(!!item.light);
+      cameraKinds.push(
+        item.kind === "Perspective Camera"
+          ? 1
+          : item.kind === "Orthographic Camera"
+            ? 2
+            : 0,
+      );
       ids.set(item.id, target);
     }
     for (const [i, target] of targets.entries()) {
@@ -111,9 +134,10 @@ globalThis.onmessage = ({ data }) => {
     dispatch({ type: "update", time: data.time, delta: data.delta });
   }
 
-  const result = new Float64Array(targets.length * 10);
+  // One fixed row per object. The host validates every value before display.
+  const result = new Float64Array(targets.length * 14);
   let i = 0;
-  for (const item of targets) {
+  for (const [index, item] of targets.entries()) {
     const rotation =
       item.rotation.order === "XYZ"
         ? item.rotation
@@ -124,6 +148,22 @@ globalThis.onmessage = ({ data }) => {
       result[i++] = v.z;
     }
     result[i++] = item.visible ? 1 : 0;
+    if (paints[index]) {
+      const { color, opacity } = item.material;
+      for (const value of [color.r, color.g, color.b, opacity])
+        result[i++] = typeof value === "number" ? value : NaN;
+    } else if (lightFlags[index]) {
+      const { color, intensity } = item;
+      for (const value of [color?.r, color?.g, color?.b, intensity])
+        result[i++] = typeof value === "number" ? value : NaN;
+    } else if (cameraKinds[index]) {
+      const fov = cameraKinds[index] === 1 ? item.fov : 0;
+      const zoom = item.zoom;
+      result[i++] = typeof fov === "number" ? fov : NaN;
+      result[i++] = typeof zoom === "number" ? zoom : NaN;
+      result[i++] = 0;
+      result[i++] = 0;
+    } else i += 4;
   }
   send(result);
 };

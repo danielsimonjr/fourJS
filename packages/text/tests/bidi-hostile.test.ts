@@ -71,8 +71,8 @@ it("gives a formatting character that opens a paragraph that paragraph's level",
 it("resolves every paragraph as if it stood alone", () => {
   // One character of each bidi class, brackets included.
   const alphabet = [
-    ..."A\u05D0\u06281\u0660-$,\u0300\t \u2010\u200B()[]",
-    ..."\u202A\u202B\u202D\u202E\u202C\u2066\u2067\u2068\u2069",
+    ...Array.from("A\u05D0\u06281\u0660-$,\u0300\t \u2010\u200B()[]"),
+    ...Array.from("\u202A\u202B\u202D\u202E\u202C\u2066\u2067\u2068\u2069"),
   ];
   let seed = 0x9e3779b9;
   const random = (below: number): number => {

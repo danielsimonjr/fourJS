@@ -99,6 +99,7 @@ test("permits the exact playback bootstrap alongside wasm and workers", async (t
     .replaceAll("\r\n", "\n")
     .match(/<script>([^]*?)<\/script>/)[1];
   const hash = createHash("sha256").update(script).digest("base64");
+  assert.ok(frame.includes("'sha256-" + hash + "'"));
   assert.ok(policy.includes("'sha256-" + hash + "'"));
   assert.ok(policy.includes("worker-src 'self' blob:"));
   assert.ok(policy.includes("connect-src 'self'"));
