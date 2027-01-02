@@ -126,8 +126,17 @@ export class Toolbar extends UIWidget {
 
   /** Replaces all toolbar items and focuses the first enabled interactive item. */
   setItems(items: readonly ToolbarItemInit[]): void {
-    this.#items = items.map(normalizeToolbarItem);
+    const pressedGroups = new Set<string>();
+    this.#items = items.map((init) => {
+      const item = normalizeToolbarItem(init);
+      if (item.pressed && item.group) {
+        item.pressed = !pressedGroups.has(item.group);
+        pressedGroups.add(item.group);
+      }
+      return item;
+    });
     this.#focusedIndex = this.#findFirstInteractive();
+    this.notifyContentChange();
   }
 
   /** Returns whether `itemId` is currently pressed. */
@@ -147,6 +156,12 @@ export class Toolbar extends UIWidget {
   setPressed(itemId: string, pressed: boolean): boolean {
     const target = this.#items.find((item) => item.id === itemId);
     if (!target || target.separator) return false;
+    this.#updatePressed(target, pressed);
+    this.notifyContentChange();
+    return true;
+  }
+
+  #updatePressed(target: ToolbarItem, pressed: boolean): void {
     if (target.group && pressed) {
       for (const item of this.#items) {
         if (item.group === target.group) item.pressed = item.id === target.id;
@@ -154,7 +169,6 @@ export class Toolbar extends UIWidget {
     } else {
       target.pressed = pressed;
     }
-    return true;
   }
 
   /** Enables or disables an individual toolbar item by id. */
@@ -165,6 +179,7 @@ export class Toolbar extends UIWidget {
     if (!this.#isInteractive(this.#items[this.#focusedIndex])) {
       this.#focusedIndex = this.#findFirstInteractive();
     }
+    this.notifyContentChange();
     return true;
   }
 
@@ -179,10 +194,11 @@ export class Toolbar extends UIWidget {
     if (!target || target.disabled || target.separator) return false;
     this.#focusedIndex = index;
     if (target.group) {
-      this.setPressed(target.id, true);
+      this.#updatePressed(target, true);
     } else if (target.toggle) {
       target.pressed = !target.pressed;
     }
+    this.notifyContentChange();
     this.#onActivate?.({
       itemId: target.id,
       item: { ...target },
@@ -233,6 +249,7 @@ export class Toolbar extends UIWidget {
     const nextKey =
       this.orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
     const prevKey = this.orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
+    const previousIndex = this.#focusedIndex;
     if (event.key === nextKey) {
       this.#stepFocus(1);
       event.preventDefault();
@@ -251,7 +268,9 @@ export class Toolbar extends UIWidget {
         this.activate(focused, "keyboard");
         event.preventDefault();
       }
+      return;
     }
+    if (previousIndex !== this.#focusedIndex) this.notifyContentChange();
   }
 }
 
@@ -360,12 +379,23 @@ export class ToastHost extends UIWidget {
 
   /** Pauses or resumes toast countdown timers (e.g. on pointer hover). */
   setPaused(paused: boolean): void {
-    this.#paused = Boolean(paused);
+    const next = Boolean(paused);
+    if (this.#paused === next) return;
+    this.#paused = next;
+    this.notifyContentChange();
   }
 
-  /** Enqueues a toast, evicting the oldest entry if `maxVisible` is exceeded. */
+  /** Enqueues a toast, evicts the oldest if full, and rejects duplicate IDs. */
   push(options: ToastPushOptions): string {
-    const id = options.id ?? `toast-${this.#nextId++}`;
+    let id = options.id;
+    if (id !== undefined && this.#toasts.some((toast) => toast.id === id)) {
+      throw new RangeError(`ToastHost: duplicate toast id "${id}".`);
+    }
+    if (id === undefined) {
+      do {
+        id = `toast-${this.#nextId++}`;
+      } while (this.#toasts.some((toast) => toast.id === id));
+    }
     const duration = Math.max(
       0,
       options.duration !== undefined ? options.duration : this.defaultDuration,
@@ -381,11 +411,13 @@ export class ToastHost extends UIWidget {
       remaining: duration === 0 ? Infinity : duration,
     };
     this.#toasts.push(toast);
-    while (this.#toasts.length > this.maxVisible) {
-      const evicted = this.#toasts.shift();
-      if (evicted) {
-        this.#onDismiss?.({ id: evicted.id, reason: "evicted" });
-      }
+    const evicted = this.#toasts.splice(
+      0,
+      this.#toasts.length - this.maxVisible,
+    );
+    this.notifyContentChange();
+    for (const removed of evicted) {
+      this.#onDismiss?.({ id: removed.id, reason: "evicted" });
     }
     return id;
   }
@@ -396,19 +428,27 @@ export class ToastHost extends UIWidget {
       return;
     }
     const kept: ToastItem[] = [];
+    const expired: ToastItem[] = [];
+    let advanced = false;
     for (const toast of this.#toasts) {
       if (!Number.isFinite(toast.remaining)) {
         kept.push(toast);
         continue;
       }
+      advanced = true;
       toast.remaining -= deltaSeconds;
       if (toast.remaining <= 0) {
-        this.#onDismiss?.({ id: toast.id, reason: "timeout" });
+        expired.push(toast);
       } else {
         kept.push(toast);
       }
     }
+    if (!advanced) return;
     this.#toasts = kept;
+    this.notifyContentChange();
+    for (const toast of expired) {
+      this.#onDismiss?.({ id: toast.id, reason: "timeout" });
+    }
   }
 
   /** Triggers the inline action on toast `id` and notifies listeners. */
@@ -428,6 +468,7 @@ export class ToastHost extends UIWidget {
     const index = this.#toasts.findIndex((t) => t.id === id);
     if (index < 0) return false;
     const [removed] = this.#toasts.splice(index, 1);
+    this.notifyContentChange();
     if (removed) {
       this.#onDismiss?.({ id: removed.id, reason: "manual" });
     }
@@ -437,8 +478,10 @@ export class ToastHost extends UIWidget {
   /** Clears all active toasts and returns how many were dismissed. */
   clear(): number {
     const count = this.#toasts.length;
+    if (count === 0) return 0;
     const removed = this.#toasts;
     this.#toasts = [];
+    this.notifyContentChange();
     for (const toast of removed) {
       this.#onDismiss?.({ id: toast.id, reason: "clear" });
     }
@@ -556,11 +599,15 @@ export class AssetGrid extends UIWidget {
   /** Updates column count (minimum 1). */
   setColumns(columns: number): void {
     this.#columns = Math.max(1, Math.floor(columns));
+    this.notifyContentChange();
   }
 
   /** Sets the vertical scroll offset in UI units (clamped to `>= 0`). */
   setScrollTop(scrollTop: number): void {
-    this.#scrollTop = Math.max(0, scrollTop);
+    const next = Math.max(0, scrollTop);
+    if (next === this.#scrollTop) return;
+    this.#scrollTop = next;
+    this.notifyContentChange();
   }
 
   /** Replaces the backing asset list and reapplies active filters. */
@@ -596,6 +643,7 @@ export class AssetGrid extends UIWidget {
     if (this.#filtered.some((item) => item.id === id)) {
       this.#selection.add(id);
     }
+    this.notifyContentChange();
   }
 
   /** Toggles selection of `id` (behaves like {@link select} when `multiSelect` is false). */
@@ -608,11 +656,14 @@ export class AssetGrid extends UIWidget {
     else if (this.#filtered.some((item) => item.id === id)) {
       this.#selection.add(id);
     }
+    this.notifyContentChange();
   }
 
   /** Clears all selected items. */
   clearSelection(): void {
+    if (this.#selection.size === 0) return;
     this.#selection.clear();
+    this.notifyContentChange();
   }
 
   /** Computes the visible virtualized row range and slice of filtered items. */
@@ -667,6 +718,7 @@ export class AssetGrid extends UIWidget {
     );
     this.#focusedIndex =
       this.#filtered.length === 0 ? -1 : Math.max(0, focusedIndex);
+    this.notifyContentChange();
   }
 
   #onKeyDown(event: SceneKeyEvent): void {
@@ -701,6 +753,14 @@ export class AssetGrid extends UIWidget {
     if (item && event.modifiers?.shift && this.multiSelect) {
       this.#selection.add(item.id);
     }
+    const rowTop = Math.floor(next / this.#columns) * this.rowHeight;
+    const rowBottom = rowTop + this.rowHeight;
+    if (rowTop < this.#scrollTop) {
+      this.#scrollTop = rowTop;
+    } else if (rowBottom > this.#scrollTop + this.viewportHeight) {
+      this.#scrollTop = Math.min(rowTop, rowBottom - this.viewportHeight);
+    }
+    this.notifyContentChange();
     event.preventDefault();
   }
 }

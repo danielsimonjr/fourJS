@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SceneKeyEvent, dispatchKeyEvent } from "@fourjs/input";
 import {
   AssetGrid,
@@ -25,6 +25,109 @@ function press(
   dispatchKeyEvent(event, [widget]);
   return event;
 }
+
+describe("studio widget updates", () => {
+  it("updates toolbar skins when pressed state or keyboard focus changes", () => {
+    const toolbar = new Toolbar({
+      items: [
+        { id: "a", label: "A", toggle: true },
+        { id: "b", label: "B" },
+      ],
+    });
+    const redraw = vi.fn();
+    toolbar.skin = { onContentChange: redraw };
+    redraw.mockClear();
+
+    toolbar.setPressed("a", true);
+    expect(redraw).toHaveBeenCalledTimes(1);
+    press(toolbar, "End");
+    expect(toolbar.focusedItemId).toBe("b");
+    expect(redraw).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps one initial pressed item per group", () => {
+    const toolbar = new Toolbar({
+      items: [
+        { id: "a", label: "A", group: "tools", pressed: true },
+        { id: "b", label: "B", group: "tools", pressed: true },
+      ],
+    });
+    expect(toolbar.getGroupValue("tools")).toBe("a");
+    expect(toolbar.isPressed("b")).toBe(false);
+  });
+
+  it("updates toast skins when toasts enter and leave the queue", () => {
+    const host = new ToastHost();
+    const redraw = vi.fn();
+    host.skin = { onContentChange: redraw };
+    redraw.mockClear();
+
+    const id = host.push({ message: "Saved", duration: 0 });
+    expect(redraw).toHaveBeenCalledTimes(1);
+    expect(host.dismiss(id)).toBe(true);
+    expect(redraw).toHaveBeenCalledTimes(2);
+  });
+
+  it("commits expirations before a dismissal callback clears the queue", () => {
+    const onDismiss = vi.fn(({ reason }: { reason: string }) => {
+      if (reason === "timeout") host.clear();
+    });
+    const host = new ToastHost({ onDismiss });
+    host.push({ id: "short", message: "Short", duration: 1 });
+    host.push({ id: "stay", message: "Persistent", duration: 0 });
+
+    host.advance(1);
+
+    expect(host.toasts).toEqual([]);
+    expect(onDismiss.mock.calls.map(([event]) => event)).toEqual([
+      { id: "short", reason: "timeout" },
+      { id: "stay", reason: "clear" },
+    ]);
+  });
+
+  it("skips existing explicit toast IDs and rejects duplicates", () => {
+    const host = new ToastHost();
+    host.push({ id: "toast-1", message: "Explicit" });
+    const generated = host.push({ message: "Generated" });
+
+    expect(generated).not.toBe("toast-1");
+    expect(host.dismiss(generated)).toBe(true);
+    expect(host.toasts.map((toast) => toast.message)).toEqual(["Explicit"]);
+    expect(() => host.push({ id: "toast-1", message: "Duplicate" })).toThrow(
+      RangeError,
+    );
+  });
+
+  it("updates the asset skin on scroll and keeps keyboard focus in view", () => {
+    const onActivate = vi.fn();
+    const grid = new AssetGrid({
+      items: Array.from({ length: 20 }, (_, index) => ({
+        id: String(index),
+        name: String(index),
+        category: "model",
+      })),
+      columns: 2,
+      rowHeight: 20,
+      viewportHeight: 20,
+      onActivate,
+    });
+    const redraw = vi.fn();
+    grid.skin = { onContentChange: redraw };
+    redraw.mockClear();
+
+    grid.setScrollTop(20);
+    expect.soft(redraw).toHaveBeenCalledTimes(1);
+    press(grid, "End");
+    expect(grid.visibleRange().items.map((item) => item.id)).toContain("19");
+    expect(redraw).toHaveBeenCalledTimes(2);
+    press(grid, "Enter");
+    expect(onActivate).toHaveBeenCalledWith(
+      expect.objectContaining({ index: 19 }),
+    );
+    press(grid, "Home");
+    expect(grid.visibleRange().items[0]?.id).toBe("0");
+  });
+});
 
 describe("Toolbar", () => {
   it("restores keyboard focus when a tool becomes available again", () => {
