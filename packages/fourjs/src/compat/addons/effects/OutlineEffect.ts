@@ -1,4 +1,4 @@
-import { HullOutlineMaterial, type Material } from "@fourjs/materials";
+import { HullOutlineMaterial, Material } from "@fourjs/materials";
 import { Mesh as NativeMesh, MeshOutline, Renderable } from "@fourjs/render";
 import type { Camera } from "../../cameras.js";
 import { Scene, type Object3D } from "../../object3d.js";
@@ -76,8 +76,13 @@ export class OutlineEffect {
     const occluders = new Set<Material>();
     scene.native.traverse((node) => {
       if (outlinesOnly && node instanceof Renderable) {
-        for (const material of [node.material].flat()) {
-          if (material.colorWrite) occluders.add(material);
+        const authored: unknown = node.material;
+        const materials: readonly unknown[] = Array.isArray(authored)
+          ? authored
+          : [authored];
+        for (const material of materials) {
+          if (material instanceof Material && material.colorWrite)
+            occluders.add(material);
         }
       }
       if (

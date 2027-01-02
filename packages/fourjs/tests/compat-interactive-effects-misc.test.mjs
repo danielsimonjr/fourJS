@@ -268,11 +268,10 @@ describe("three/addons/interactive/* (4/4 complete)", () => {
     group.add(mesh);
     const ray = new Group();
     ray.position.z = 5;
-    const listener = vi.fn();
+    const listener = vi.fn(({ target }) => expect(target).toBe(mesh));
     mesh.addEventListener("click", listener);
     group.onXRControllerEvent({ type: "select", target: ray });
     expect(listener).toHaveBeenCalledOnce();
-    expect(listener.mock.calls[0][0].target).toBe(mesh);
   });
 
   it("dispatches pointer and controller hits on the selected compatibility mesh", () => {
