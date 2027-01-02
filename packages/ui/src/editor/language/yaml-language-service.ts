@@ -19,6 +19,7 @@ import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import { FoldingRangeKind, type FoldingRange } from "./folding-indent.js";
 import type { LanguageConfiguration, TextEdit } from "./language-config.js";
 import type { LanguageRegistry } from "./language-registry.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { IMonarchLanguage } from "./monarch-tokenizer.js";
 import {
@@ -1221,62 +1222,17 @@ export function registerYamlLanguageFeatures(
     }),
   );
 
-  const attachedModels = new Map<
-    ITextModel,
-    { refs: number; dispose(): void }
-  >();
-  let disposed = false;
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
+    languageIds: ["yaml"],
+    analyze: (model) => analyzeYamlInternal(model.getValue()).diagnostics,
+  });
 
   return {
-    attachModel(model: ITextModel): EditorDisposable {
-      if (disposed || model.isDisposed()) return { dispose() {} };
-      let shared = attachedModels.get(model);
-      if (shared) {
-        shared.refs++;
-      } else {
-        let publishing = false;
-        const refresh = (): void => {
-          if (model.getLanguageId() === "yaml") {
-            publishing = true;
-            const { diagnostics } = analyzeYamlInternal(model.getValue());
-            markerService.setModelMarkers(model, owner, diagnostics);
-          } else if (publishing) {
-            publishing = false;
-            markerService.setModelMarkers(model, owner, []);
-          }
-        };
-        const changeSub = model.onDidChangeContent(refresh);
-        const languageSub = model.onDidChangeLanguage(refresh);
-        const disposeSub = model.onWillDispose(() =>
-          attachedModels.get(model)?.dispose(),
-        );
-        shared = {
-          refs: 1,
-          dispose(): void {
-            attachedModels.delete(model);
-            changeSub.dispose();
-            languageSub.dispose();
-            disposeSub.dispose();
-            if (publishing) markerService.setModelMarkers(model, owner, []);
-          },
-        };
-        attachedModels.set(model, shared);
-        refresh();
-      }
-      const attachment = shared;
-      let released = false;
-      return {
-        dispose(): void {
-          if (released || attachedModels.get(model) !== attachment) return;
-          released = true;
-          if (--attachment.refs === 0) attachment.dispose();
-        },
-      };
-    },
-    dispose(): void {
-      if (disposed) return;
-      disposed = true;
-      for (const attachment of attachedModels.values()) attachment.dispose();
+    attachModel: diagnostics.attachModel,
+    dispose() {
+      diagnostics.dispose();
       for (const d of disposables) d.dispose();
       disposables.length = 0;
     },

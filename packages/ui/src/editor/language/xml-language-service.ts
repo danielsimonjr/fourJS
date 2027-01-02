@@ -18,6 +18,7 @@ import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import { FoldingRangeKind, type FoldingRange } from "./folding-indent.js";
 import type { LanguageConfiguration, TextEdit } from "./language-config.js";
 import type { LanguageRegistry } from "./language-registry.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { IMonarchLanguage } from "./monarch-tokenizer.js";
 import {
@@ -297,7 +298,7 @@ function pushDiagnostic(
 // XML 1.0 NameStartChar and the additional NameChar ranges.
 const nameStartChar =
   /[A-Z_:a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\u{10000}-\u{EFFFF}]/u;
-const extraNameChar = /[-.0-9\u00B7\u0300-\u036F\u203F-\u2040]/u;
+const extraNameChar = /[\u0300-\u036F\u203F-\u2040\u00B7.0-9-]/u;
 const xmlWhitespace = /[ \t\r\n]/;
 const xmlNonWhitespace = /[^ \t\r\n]/;
 
@@ -1380,32 +1381,19 @@ export function registerXmlLanguageFeatures(
     }),
   );
 
-  const attachments = new Set<EditorDisposable>();
-  let disposed = false;
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
+    languageIds: ["xml"],
+    analyze: (model) => analyzeXmlText(model.getValue()).diagnostics,
+  });
+
   return {
-    attachModel(model: ITextModel): EditorDisposable {
-      if (disposed) return { dispose() {} };
-      const update = (): void => {
-        const result = analyzeXmlText(model.getValue());
-        markerService.setModelMarkers(model, owner, result.diagnostics);
-      };
-      const sub = model.onDidChangeContent(update);
-      const attachment: EditorDisposable = {
-        dispose(): void {
-          if (!attachments.delete(attachment)) return;
-          sub.dispose();
-          markerService.setModelMarkers(model, owner, []);
-        },
-      };
-      attachments.add(attachment);
-      update();
-      return attachment;
-    },
-    dispose(): void {
-      if (disposed) return;
-      disposed = true;
-      for (const attachment of attachments) attachment.dispose();
+    attachModel: diagnostics.attachModel,
+    dispose() {
+      diagnostics.dispose();
       for (const d of disposables) d.dispose();
+      disposables.length = 0;
     },
   };
 }

@@ -36,7 +36,8 @@ export function createLiveDiagnostics({
   const attachModel = (model: ITextModel): EditorDisposable => {
     if (disposed || model.isDisposed()) return { dispose() {} };
     let attachment = models.get(model);
-    if (!attachment) {
+    if (attachment) attachment.references++;
+    else {
       let publishing = false;
       const clear = () => {
         if (!publishing) return;
@@ -59,13 +60,13 @@ export function createLiveDiagnostics({
         for (const subscription of subscriptions) subscription.dispose();
         clear();
       }
-      attachment = { references: 0, detach };
+      attachment = { references: 1, detach };
       models.set(model, attachment);
+      // A marker listener can attach and release the model again in this call.
       update();
     }
 
     const shared = attachment;
-    shared.references++;
     let released = false;
     return {
       dispose() {
