@@ -17,6 +17,7 @@ import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import { FoldingRangeKind, type FoldingRange } from "./folding-indent.js";
 import type { TextEdit } from "./language-config.js";
 import type { LanguageRegistry } from "./language-registry.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import {
   CompletionItemInsertTextRule,
@@ -592,31 +593,17 @@ export function registerMarkdownLanguageFeatures(
     }),
   );
 
-  const attachedHandles = new Set<EditorDisposable>();
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
+    languageIds: ["markdown"],
+    analyze: (model) => analyzeMarkdownText(model.getValue()).diagnostics,
+  });
 
   return {
-    attachModel(model: ITextModel): EditorDisposable {
-      const refresh = () => {
-        const { diagnostics } = analyzeMarkdownText(model.getValue());
-        markerService.setModelMarkers(model, owner, diagnostics);
-      };
-      refresh();
-      const sub = model.onDidChangeContent(refresh);
-      let released = false;
-      const detach: EditorDisposable = {
-        dispose() {
-          if (released) return;
-          released = true;
-          sub.dispose();
-          markerService.setModelMarkers(model, owner, []);
-          attachedHandles.delete(detach);
-        },
-      };
-      attachedHandles.add(detach);
-      return detach;
-    },
+    attachModel: diagnostics.attachModel,
     dispose() {
-      for (const h of Array.from(attachedHandles)) h.dispose();
+      diagnostics.dispose();
       for (const d of disposables) d.dispose();
       disposables.length = 0;
     },

@@ -757,8 +757,150 @@ describe("JS/TS rename in module, type and class syntax", () => {
       `const |a = ${"[".repeat(65)}${"]".repeat(65)};`,
       "z",
     ],
+    [
+      "the function body declares the new name",
+      "function f(|a) { const b = 1; return b; }",
+      "b",
+    ],
+    [
+      "a parameter has the new name",
+      "const f = (a, c) => { const |b = c; return b; };",
+      "a",
+    ],
+    [
+      "the catch block declares the new name",
+      "try {} catch (|a) { let b = 1; b; }",
+      "b",
+    ],
   ])("refuses the rename when %s", async (_name, source, newName) => {
     expect(await rename(source, newName)).toBeNull();
+  });
+
+  it("separates values from types and reads complete comma expressions", async () => {
+    for (const [marked, renamed] of [
+      // A value and a type with the same name are two things.
+      [
+        "const |Date = 1;\nlet d: Date = new Date();",
+        "const z = 1;\nlet d: Date = new z();",
+      ],
+      [
+        "type |Date = 1;\nlet d: Date = new Date();",
+        "type z = 1;\nlet d: z = new Date();",
+      ],
+      // These are both a value and a type.
+      ["class |A {}\nlet a: A = new A();", "class z {}\nlet a: z = new z();"],
+      ["enum |E { X }\nlet e: E = E.X;", "enum z { X }\nlet e: z = z.X;"],
+      [
+        'import { |A } from "a";\nlet a: A = new A();',
+        'import { A as z } from "a";\nlet a: z = new z();',
+      ],
+      [
+        "namespace |N { export type T = 1; }\nlet a: N.T;",
+        "namespace z { export type T = 1; }\nlet a: z.T;",
+      ],
+      // Some type positions name a value.
+      ["const |a = 1;\nlet b: typeof a;", "const z = 1;\nlet b: typeof z;"],
+      [
+        "function f(|a: unknown): a is string { return !a; }",
+        "function f(z: unknown): z is string { return !z; }",
+      ],
+      [
+        "function f(|a: unknown): asserts a is string {}",
+        "function f(z: unknown): asserts z is string {}",
+      ],
+      [
+        "function f(|a: unknown): asserts a {}",
+        "function f(z: unknown): asserts z {}",
+      ],
+      [
+        "const |a = Symbol();\ninterface I { [a]: 1; readonly [a]: 1 }",
+        "const z = Symbol();\ninterface I { [z]: 1; readonly [z]: 1 }",
+      ],
+      // A type with the same name does not hide the value there.
+      [
+        "type a = 1;\nfunction f(|a: unknown): a is string { return !a; }",
+        "type a = 1;\nfunction f(z: unknown): z is string { return !z; }",
+      ],
+      [
+        "type a = 1;\nfunction f(|a: unknown): asserts a is a {}",
+        "type a = 1;\nfunction f(z: unknown): asserts z is a {}",
+      ],
+      [
+        "type a = 1;\nconst |a = Symbol();\ninterface I { [a]: a }",
+        "type a = 1;\nconst z = Symbol();\ninterface I { [z]: a }",
+      ],
+      [
+        "const |a = Symbol();\ninterface I { [a]<T>(): T; b: [a]; c: 1\n [a] }",
+        "const z = Symbol();\ninterface I { [z]<T>(): T; b: [a]; c: 1\n [z] }",
+      ],
+      [
+        "const |a = { b: Symbol() };\ninterface I { [a.b]: 1; c: I[a] }",
+        "const z = { b: Symbol() };\ninterface I { [z.b]: 1; c: I[a] }",
+      ],
+      [
+        'import type { |A } from "a";\ntype B = typeof A;',
+        'import type { A as z } from "a";\ntype B = typeof z;',
+      ],
+      [
+        'import { type |A } from "a";\ntype B = InstanceType<typeof A>;',
+        'import { type A as z } from "a";\ntype B = InstanceType<typeof z>;',
+      ],
+      [
+        'import type * as |A from "a";\ntype B = typeof A.b;',
+        'import type * as z from "a";\ntype B = typeof z.b;',
+      ],
+      // A type without a value does not hide the import there.
+      [
+        'import type { |A } from "a";\nfunction f() { interface A {} type B = typeof A; let b: A; }',
+        'import type { A as z } from "a";\nfunction f() { interface A {} type B = typeof z; let b: A; }',
+      ],
+      // A local type does not hide the global value.
+      [
+        "interface |Date {}\ntype B = typeof Date;\nlet b: Date;",
+        "interface z {}\ntype B = typeof Date;\nlet b: z;",
+      ],
+      // An export without a declaration covers values and types.
+      [
+        "interface |I {}\nexport default I;",
+        "interface z {}\nexport default z;",
+      ],
+      ["interface |I {}\nexport { I };", "interface z {}\nexport { z as I };"],
+      // The body of a loop holds a complete comma expression.
+      [
+        "const i = 9;\nfor (let |i = 0; i < 2; i++) f(i), g(i);\nh(i);",
+        "const i = 9;\nfor (let z = 0; z < 2; z++) f(z), g(z);\nh(i);",
+      ],
+      [
+        "for (const |i of a) if (i) f(i), g(i);\nelse g(i), f(i);",
+        "for (const z of a) if (z) f(z), g(z);\nelse g(z), f(z);",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) do f(i), g(i); while (i); h(i);",
+        "const i = 9;\nfor (let z of a) do f(z), g(z); while (z); h(i);",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) if (i) f(i), g(i)\nelse { h(i) } h(i);",
+        "const i = 9;\nfor (let z of a) if (z) f(z), g(z)\nelse { h(z) } h(i);",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) try { f(i) } catch (e) { g(i) } finally { g(i) } h(i);",
+        "const i = 9;\nfor (let z of a) try { f(z) } catch (e) { g(z) } finally { g(z) } h(i);",
+      ],
+      // A block of its own can declare the name again.
+      [
+        "function f(|a) { { const z = 1; z; } }\nfor (const a of b) { a; }",
+        "function f(z) { { const z = 1; z; } }\nfor (const a of b) { a; }",
+      ],
+      [
+        "for (const |a of b) { const z = 1; z; }",
+        "for (const z of b) { const z = 1; z; }",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) b: switch (i) { case i: break b; } h(i);",
+        "const i = 9;\nfor (let z of a) b: switch (z) { case z: break b; } h(i);",
+      ],
+    ])
+      expect(await rename(marked, "z"), marked).toBe(renamed);
   });
 
   it("keeps the own key of a __proto__ shorthand", async () => {
