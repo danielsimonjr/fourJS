@@ -86,6 +86,74 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/shaders/SSAOShader.js":
       prefix + "addons/shaders/SSAOShader.js",
     "three/addons/shaders/SSRShader.js": prefix + "addons/shaders/SSRShader.js",
+    "three/addons/postprocessing/ShaderPass.js":
+      prefix + "addons/postprocessing/ShaderPass.js",
+    "three/addons/shaders/ACESFilmicToneMappingShader.js":
+      prefix + "addons/shaders/ACESFilmicToneMappingShader.js",
+    "three/addons/shaders/BasicShader.js":
+      prefix + "addons/shaders/BasicShader.js",
+    "three/addons/shaders/BleachBypassShader.js":
+      prefix + "addons/shaders/BleachBypassShader.js",
+    "three/addons/shaders/BlendShader.js":
+      prefix + "addons/shaders/BlendShader.js",
+    "three/addons/shaders/BrightnessContrastShader.js":
+      prefix + "addons/shaders/BrightnessContrastShader.js",
+    "three/addons/shaders/ColorCorrectionShader.js":
+      prefix + "addons/shaders/ColorCorrectionShader.js",
+    "three/addons/shaders/ColorifyShader.js":
+      prefix + "addons/shaders/ColorifyShader.js",
+    "three/addons/shaders/ConvolutionShader.js":
+      prefix + "addons/shaders/ConvolutionShader.js",
+    "three/addons/shaders/CopyShader.js":
+      prefix + "addons/shaders/CopyShader.js",
+    "three/addons/shaders/DOFMipMapShader.js":
+      prefix + "addons/shaders/DOFMipMapShader.js",
+    "three/addons/shaders/ExposureShader.js":
+      prefix + "addons/shaders/ExposureShader.js",
+    "three/addons/shaders/FXAAShader.js":
+      prefix + "addons/shaders/FXAAShader.js",
+    "three/addons/shaders/FocusShader.js":
+      prefix + "addons/shaders/FocusShader.js",
+    "three/addons/shaders/FreiChenShader.js":
+      prefix + "addons/shaders/FreiChenShader.js",
+    "three/addons/shaders/GammaCorrectionShader.js":
+      prefix + "addons/shaders/GammaCorrectionShader.js",
+    "three/addons/shaders/HorizontalBlurShader.js":
+      prefix + "addons/shaders/HorizontalBlurShader.js",
+    "three/addons/shaders/HorizontalTiltShiftShader.js":
+      prefix + "addons/shaders/HorizontalTiltShiftShader.js",
+    "three/addons/shaders/HueSaturationShader.js":
+      prefix + "addons/shaders/HueSaturationShader.js",
+    "three/addons/shaders/KaleidoShader.js":
+      prefix + "addons/shaders/KaleidoShader.js",
+    "three/addons/shaders/LuminosityHighPassShader.js":
+      prefix + "addons/shaders/LuminosityHighPassShader.js",
+    "three/addons/shaders/LuminosityShader.js":
+      prefix + "addons/shaders/LuminosityShader.js",
+    "three/addons/shaders/MirrorShader.js":
+      prefix + "addons/shaders/MirrorShader.js",
+    "three/addons/shaders/NormalMapShader.js":
+      prefix + "addons/shaders/NormalMapShader.js",
+    "three/addons/shaders/OutputShader.js":
+      prefix + "addons/shaders/OutputShader.js",
+    "three/addons/shaders/RGBShiftShader.js":
+      prefix + "addons/shaders/RGBShiftShader.js",
+    "three/addons/shaders/SepiaShader.js":
+      prefix + "addons/shaders/SepiaShader.js",
+    "three/addons/shaders/SobelOperatorShader.js":
+      prefix + "addons/shaders/SobelOperatorShader.js",
+    "three/addons/shaders/TechnicolorShader.js":
+      prefix + "addons/shaders/TechnicolorShader.js",
+    "three/addons/shaders/TriangleBlurShader.js":
+      prefix + "addons/shaders/TriangleBlurShader.js",
+    "three/addons/shaders/UnpackDepthRGBAShader.js":
+      prefix + "addons/shaders/UnpackDepthRGBAShader.js",
+    "three/addons/shaders/VerticalBlurShader.js":
+      prefix + "addons/shaders/VerticalBlurShader.js",
+    "three/addons/shaders/VerticalTiltShiftShader.js":
+      prefix + "addons/shaders/VerticalTiltShiftShader.js",
+    "three/addons/shaders/VignetteShader.js":
+      prefix + "addons/shaders/VignetteShader.js",
   });
 }
 

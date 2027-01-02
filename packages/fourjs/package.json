@@ -345,6 +345,142 @@
     "./compat/addons/shaders/SSRShader.js": {
       "types": "./dist/compat/addons/shaders/SSRShader.d.ts",
       "import": "./dist/compat/addons/shaders/SSRShader.js"
+    },
+    "./compat/addons/postprocessing/ShaderPass.js": {
+      "types": "./dist/compat/addons/postprocessing/ShaderPass.d.ts",
+      "import": "./dist/compat/addons/postprocessing/ShaderPass.js"
+    },
+    "./compat/addons/shaders/ACESFilmicToneMappingShader.js": {
+      "types": "./dist/compat/addons/shaders/ACESFilmicToneMappingShader.d.ts",
+      "import": "./dist/compat/addons/shaders/ACESFilmicToneMappingShader.js"
+    },
+    "./compat/addons/shaders/BasicShader.js": {
+      "types": "./dist/compat/addons/shaders/BasicShader.d.ts",
+      "import": "./dist/compat/addons/shaders/BasicShader.js"
+    },
+    "./compat/addons/shaders/BleachBypassShader.js": {
+      "types": "./dist/compat/addons/shaders/BleachBypassShader.d.ts",
+      "import": "./dist/compat/addons/shaders/BleachBypassShader.js"
+    },
+    "./compat/addons/shaders/BlendShader.js": {
+      "types": "./dist/compat/addons/shaders/BlendShader.d.ts",
+      "import": "./dist/compat/addons/shaders/BlendShader.js"
+    },
+    "./compat/addons/shaders/BrightnessContrastShader.js": {
+      "types": "./dist/compat/addons/shaders/BrightnessContrastShader.d.ts",
+      "import": "./dist/compat/addons/shaders/BrightnessContrastShader.js"
+    },
+    "./compat/addons/shaders/ColorCorrectionShader.js": {
+      "types": "./dist/compat/addons/shaders/ColorCorrectionShader.d.ts",
+      "import": "./dist/compat/addons/shaders/ColorCorrectionShader.js"
+    },
+    "./compat/addons/shaders/ColorifyShader.js": {
+      "types": "./dist/compat/addons/shaders/ColorifyShader.d.ts",
+      "import": "./dist/compat/addons/shaders/ColorifyShader.js"
+    },
+    "./compat/addons/shaders/ConvolutionShader.js": {
+      "types": "./dist/compat/addons/shaders/ConvolutionShader.d.ts",
+      "import": "./dist/compat/addons/shaders/ConvolutionShader.js"
+    },
+    "./compat/addons/shaders/CopyShader.js": {
+      "types": "./dist/compat/addons/shaders/CopyShader.d.ts",
+      "import": "./dist/compat/addons/shaders/CopyShader.js"
+    },
+    "./compat/addons/shaders/DOFMipMapShader.js": {
+      "types": "./dist/compat/addons/shaders/DOFMipMapShader.d.ts",
+      "import": "./dist/compat/addons/shaders/DOFMipMapShader.js"
+    },
+    "./compat/addons/shaders/ExposureShader.js": {
+      "types": "./dist/compat/addons/shaders/ExposureShader.d.ts",
+      "import": "./dist/compat/addons/shaders/ExposureShader.js"
+    },
+    "./compat/addons/shaders/FXAAShader.js": {
+      "types": "./dist/compat/addons/shaders/FXAAShader.d.ts",
+      "import": "./dist/compat/addons/shaders/FXAAShader.js"
+    },
+    "./compat/addons/shaders/FocusShader.js": {
+      "types": "./dist/compat/addons/shaders/FocusShader.d.ts",
+      "import": "./dist/compat/addons/shaders/FocusShader.js"
+    },
+    "./compat/addons/shaders/FreiChenShader.js": {
+      "types": "./dist/compat/addons/shaders/FreiChenShader.d.ts",
+      "import": "./dist/compat/addons/shaders/FreiChenShader.js"
+    },
+    "./compat/addons/shaders/GammaCorrectionShader.js": {
+      "types": "./dist/compat/addons/shaders/GammaCorrectionShader.d.ts",
+      "import": "./dist/compat/addons/shaders/GammaCorrectionShader.js"
+    },
+    "./compat/addons/shaders/HorizontalBlurShader.js": {
+      "types": "./dist/compat/addons/shaders/HorizontalBlurShader.d.ts",
+      "import": "./dist/compat/addons/shaders/HorizontalBlurShader.js"
+    },
+    "./compat/addons/shaders/HorizontalTiltShiftShader.js": {
+      "types": "./dist/compat/addons/shaders/HorizontalTiltShiftShader.d.ts",
+      "import": "./dist/compat/addons/shaders/HorizontalTiltShiftShader.js"
+    },
+    "./compat/addons/shaders/HueSaturationShader.js": {
+      "types": "./dist/compat/addons/shaders/HueSaturationShader.d.ts",
+      "import": "./dist/compat/addons/shaders/HueSaturationShader.js"
+    },
+    "./compat/addons/shaders/KaleidoShader.js": {
+      "types": "./dist/compat/addons/shaders/KaleidoShader.d.ts",
+      "import": "./dist/compat/addons/shaders/KaleidoShader.js"
+    },
+    "./compat/addons/shaders/LuminosityHighPassShader.js": {
+      "types": "./dist/compat/addons/shaders/LuminosityHighPassShader.d.ts",
+      "import": "./dist/compat/addons/shaders/LuminosityHighPassShader.js"
+    },
+    "./compat/addons/shaders/LuminosityShader.js": {
+      "types": "./dist/compat/addons/shaders/LuminosityShader.d.ts",
+      "import": "./dist/compat/addons/shaders/LuminosityShader.js"
+    },
+    "./compat/addons/shaders/MirrorShader.js": {
+      "types": "./dist/compat/addons/shaders/MirrorShader.d.ts",
+      "import": "./dist/compat/addons/shaders/MirrorShader.js"
+    },
+    "./compat/addons/shaders/NormalMapShader.js": {
+      "types": "./dist/compat/addons/shaders/NormalMapShader.d.ts",
+      "import": "./dist/compat/addons/shaders/NormalMapShader.js"
+    },
+    "./compat/addons/shaders/OutputShader.js": {
+      "types": "./dist/compat/addons/shaders/OutputShader.d.ts",
+      "import": "./dist/compat/addons/shaders/OutputShader.js"
+    },
+    "./compat/addons/shaders/RGBShiftShader.js": {
+      "types": "./dist/compat/addons/shaders/RGBShiftShader.d.ts",
+      "import": "./dist/compat/addons/shaders/RGBShiftShader.js"
+    },
+    "./compat/addons/shaders/SepiaShader.js": {
+      "types": "./dist/compat/addons/shaders/SepiaShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SepiaShader.js"
+    },
+    "./compat/addons/shaders/SobelOperatorShader.js": {
+      "types": "./dist/compat/addons/shaders/SobelOperatorShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SobelOperatorShader.js"
+    },
+    "./compat/addons/shaders/TechnicolorShader.js": {
+      "types": "./dist/compat/addons/shaders/TechnicolorShader.d.ts",
+      "import": "./dist/compat/addons/shaders/TechnicolorShader.js"
+    },
+    "./compat/addons/shaders/TriangleBlurShader.js": {
+      "types": "./dist/compat/addons/shaders/TriangleBlurShader.d.ts",
+      "import": "./dist/compat/addons/shaders/TriangleBlurShader.js"
+    },
+    "./compat/addons/shaders/UnpackDepthRGBAShader.js": {
+      "types": "./dist/compat/addons/shaders/UnpackDepthRGBAShader.d.ts",
+      "import": "./dist/compat/addons/shaders/UnpackDepthRGBAShader.js"
+    },
+    "./compat/addons/shaders/VerticalBlurShader.js": {
+      "types": "./dist/compat/addons/shaders/VerticalBlurShader.d.ts",
+      "import": "./dist/compat/addons/shaders/VerticalBlurShader.js"
+    },
+    "./compat/addons/shaders/VerticalTiltShiftShader.js": {
+      "types": "./dist/compat/addons/shaders/VerticalTiltShiftShader.d.ts",
+      "import": "./dist/compat/addons/shaders/VerticalTiltShiftShader.js"
+    },
+    "./compat/addons/shaders/VignetteShader.js": {
+      "types": "./dist/compat/addons/shaders/VignetteShader.d.ts",
+      "import": "./dist/compat/addons/shaders/VignetteShader.js"
     }
   },
   "files": [
