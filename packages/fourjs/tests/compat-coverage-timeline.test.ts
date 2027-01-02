@@ -151,11 +151,12 @@ describe("Timeline selection and labels", () => {
     });
     expect(block).toMatchObject({
       color: "#198342",
-      detail: "finishCompute (0 draws)",
+      detail: "finishCompute (draw count unavailable)",
     });
     expect(timeline.updateVisibleBlocks()).toBe(1);
     expect(timeline.getColorForMethod("other")).toBe("#607d8b");
-    expect(timeline.getCallDetail({})).toBe("call (0 draws)");
+    expect(timeline.getCallDetail({})).toBe("call (draw count unavailable)");
+    expect(timeline.getCallDetail({ drawCalls: 0 })).toBe("call (0 draws)");
     expect(timeline.getRenderTargetDetails({})).toBe("0x0 (0x MSAA)");
     expect(
       timeline.getRenderTargetDetails({ width: 4, height: 2, samples: 4 }),
