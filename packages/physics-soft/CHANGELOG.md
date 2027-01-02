@@ -1,5 +1,24 @@
 # @fourjs/physics-soft
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [3929d7f]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [53e2a9c]
+  - @fourjs/geometry@0.6.0
+  - @fourjs/scene@0.4.0
+  - @fourjs/math@0.4.0
+  - @fourjs/motion@0.3.0
+  - @fourjs/core@0.2.2
+
 ## 0.3.2
 
 ### Patch Changes

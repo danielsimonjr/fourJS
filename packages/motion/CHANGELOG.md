@@ -1,5 +1,21 @@
 # @fourjs/motion
 
+## 0.3.0
+
+### Minor Changes
+
+- ed2da1b: Evaluate weighted NURBS curves, surfaces and volumes using compatibility add-ons. Sample basis derivatives in original knot units with optional one-sided span selection in fourJS motion.
+
+### Patch Changes
+
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+  - @fourjs/scene@0.4.0
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 0.2.3
 
 ### Patch Changes

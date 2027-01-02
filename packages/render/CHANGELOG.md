@@ -1,5 +1,44 @@
 # @fourjs/render
 
+## 0.5.0
+
+### Minor Changes
+
+- ed2da1b: Draw compatible shapes in one batch with per-instance transforms, visibility, picking and color. Support opt-in reuse of deleted numeric IDs in native batches and retain the existing increasing IDs by default.
+- ed2da1b: Capture and sample cube faces through compatibility cameras and targets. Share native face unpacking and expose bounded synchronous WebGL readback.
+- ed2da1b: Set the canvas drawing-buffer size, viewport and scissor independently on WebGL2 and WebGPU. Native `Viewport.scissor` clips clears and per-object draws while preserving camera projection and shader viewport dimensions.
+
+  Use `EffectRenderPass.scissor` to limit output conversion to one pane and preserve earlier panes when changing exposure. WebGPU now honors destination rectangles for built-in effects as well as shader graphs.
+
+- ed2da1b: Draw into volume and array texture slices, access individual mip levels and sample textures from typed material graphs on WebGL and WebGPU. Expose the native texture chain size calculation for bounded allocations.
+- ed2da1b: Shade lines, dashes, points, sprites and shadow catchers with typed material nodes on WebGL and WebGPU. Support projected point centers, size attributes and camera-facing sprites with custom clip coordinates.
+- ed2da1b: Attach and sample depth textures from 2D and cube render targets on WebGL or WebGPU. Toggle native depth sampling while preserving the color texture identity.
+- ed2da1b: Expose instanced buffer geometry and geometry-driven attribute rates for custom vertex inputs. Honor draw counts and repeated instance attributes on WebGL2 and WebGPU.
+- ed2da1b: Allow standard and physical materials to override scene lighting with their own environment map, intensity and rotation. Release GPU cube uploads when the source texture is disposed.
+
+### Patch Changes
+
+- 396846b: Release generated Gaussian splat footprints and materials on updates and disposal while preserving caller-supplied replacements.
+- 53e2a9c: Reduce repeated work when loading models, filling paths and filtering environment maps.
+- bfbf982: Reuse sample angles and weights across cube faces to speed up PMREM generation.
+- Updated dependencies [3929d7f]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [53e2a9c]
+- Updated dependencies [ed2da1b]
+  - @fourjs/geometry@0.6.0
+  - @fourjs/scene@0.4.0
+  - @fourjs/math@0.4.0
+  - @fourjs/materials@0.3.0
+  - @fourjs/core@0.2.2
+
 ## 0.4.2
 
 ### Patch Changes

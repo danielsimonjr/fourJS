@@ -1,5 +1,23 @@
 # @fourjs/text
 
+## 1.1.0
+
+### Minor Changes
+
+- ecdc9b9: Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` and add 9 native-backed Three.js r187 compatibility add-ons (`TTFLoader`, `GaussianSplat`, `GaussianSplatUtils`, `Projector`, `SVGRenderer`, `VRButton`, `ARButton`, `XRButton`, `Text2D`).
+
+### Patch Changes
+
+- Updated dependencies [3929d7f]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [53e2a9c]
+  - @fourjs/geometry@0.6.0
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 1.0.2
 
 ### Patch Changes

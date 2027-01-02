@@ -1,5 +1,36 @@
 # @fourjs/render-webgpu
 
+## 0.5.0
+
+### Minor Changes
+
+- ed2da1b: Set the canvas drawing-buffer size, viewport and scissor independently on WebGL2 and WebGPU. Native `Viewport.scissor` clips clears and per-object draws while preserving camera projection and shader viewport dimensions.
+
+  Use `EffectRenderPass.scissor` to limit output conversion to one pane and preserve earlier panes when changing exposure. WebGPU now honors destination rectangles for built-in effects as well as shader graphs.
+
+- ed2da1b: Support optional whole-surface clears on WebGL and WebGPU viewports. Clear the gaps around inset compatibility cameras when autoClear is enabled and pass the renderer pixel ratio to screen shaders while preserving drawing-buffer dimensions.
+
+### Patch Changes
+
+- ed2da1b: Expose instanced buffer geometry and geometry-driven attribute rates for custom vertex inputs. Honor draw counts and repeated instance attributes on WebGL2 and WebGPU.
+- ed2da1b: Allow standard and physical materials to override scene lighting with their own environment map, intensity and rotation. Release GPU cube uploads when the source texture is disposed.
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [396846b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [53e2a9c]
+- Updated dependencies [bfbf982]
+  - @fourjs/render@0.5.0
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 0.4.2
 
 ### Patch Changes

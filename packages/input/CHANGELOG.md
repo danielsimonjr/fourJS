@@ -1,5 +1,23 @@
 # @fourjs/input
 
+## 0.3.5
+
+### Patch Changes
+
+- ed2da1b: Add editable materials, sprite and rig helpers, typed uniform snapshots and three camera control imports. Clear held movement when a view loses focus and clean up pointer capture on disposal.
+- Updated dependencies [3929d7f]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [53e2a9c]
+  - @fourjs/geometry@0.6.0
+  - @fourjs/scene@0.4.0
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 0.3.4
 
 ### Patch Changes

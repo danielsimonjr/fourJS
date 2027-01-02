@@ -1,5 +1,17 @@
 # @fourjs/diagnostics
 
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+  - @fourjs/scene@0.4.0
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 0.3.1
 
 ### Patch Changes
