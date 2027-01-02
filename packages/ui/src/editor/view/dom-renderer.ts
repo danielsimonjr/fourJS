@@ -127,6 +127,8 @@ export interface EditorDOMElementLike {
     readonly width: number;
     readonly height: number;
   };
+  /** Optional containment parent for pointer target resolution. */
+  readonly parentElement?: EditorDOMElementLike | null;
   /** Optional subtree containment check. */
   readonly contains?: (other: unknown) => boolean;
   /** Optional input text selection helper. */
@@ -254,6 +256,11 @@ export class EditorDOMRenderer implements EditorDisposable {
   readonly #minimapSliderEl: EditorDOMElementLike;
   readonly #minimapStripsLayer: EditorDOMElementLike;
   readonly #overviewLayer: EditorDOMElementLike;
+  readonly #vScrollbarLayer: EditorDOMElementLike;
+  readonly #vScrollbarThumbEl: EditorDOMElementLike;
+  readonly #hScrollbarLayer: EditorDOMElementLike;
+  readonly #hScrollbarThumbEl: EditorDOMElementLike;
+  readonly #lightbulbEl: EditorDOMElementLike;
   readonly #contentWidgetsLayer: EditorDOMElementLike;
   readonly #overlayWidgetsLayer: EditorDOMElementLike;
   readonly #widgetsLayer: EditorDOMElementLike;
@@ -331,6 +338,37 @@ export class EditorDOMRenderer implements EditorDisposable {
     this.#overviewLayer = this.#createLayer("overview", "four-editor-overview");
     this.#overviewLayer.style.display = "none";
 
+    this.#vScrollbarLayer = this.#createLayer(
+      "v-scrollbar",
+      "four-editor-v-scrollbar",
+    );
+    this.#vScrollbarLayer.style.display = "none";
+    this.#vScrollbarThumbEl = this.#createLayer(
+      "v-scrollbar-thumb",
+      "four-editor-v-scrollbar-thumb",
+    );
+    this.#vScrollbarLayer.appendChild(this.#vScrollbarThumbEl);
+
+    this.#hScrollbarLayer = this.#createLayer(
+      "h-scrollbar",
+      "four-editor-h-scrollbar",
+    );
+    this.#hScrollbarLayer.style.display = "none";
+    this.#hScrollbarThumbEl = this.#createLayer(
+      "h-scrollbar-thumb",
+      "four-editor-h-scrollbar-thumb",
+    );
+    this.#hScrollbarLayer.appendChild(this.#hScrollbarThumbEl);
+
+    const lightbulbEl = doc.createElement("span");
+    lightbulbEl.setAttribute("data-four-editor", "lightbulb");
+    lightbulbEl.setAttribute("role", "button");
+    lightbulbEl.setAttribute("aria-label", "Show Code Actions");
+    lightbulbEl.className = "four-editor-lightbulb";
+    lightbulbEl.textContent = "💡";
+    lightbulbEl.style.display = "none";
+    this.#lightbulbEl = lightbulbEl;
+
     const inputEl = doc.createElement("textarea");
     inputEl.setAttribute("data-four-editor", "input");
     inputEl.className = "four-editor-input";
@@ -359,6 +397,9 @@ export class EditorDOMRenderer implements EditorDisposable {
     rootEl.appendChild(this.#contentLayer);
     rootEl.appendChild(this.#minimapLayer);
     rootEl.appendChild(this.#overviewLayer);
+    rootEl.appendChild(this.#vScrollbarLayer);
+    rootEl.appendChild(this.#hScrollbarLayer);
+    rootEl.appendChild(this.#lightbulbEl);
     rootEl.appendChild(this.#contentWidgetsLayer);
     rootEl.appendChild(this.#overlayWidgetsLayer);
     rootEl.appendChild(this.#widgetsLayer);
@@ -403,6 +444,7 @@ export class EditorDOMRenderer implements EditorDisposable {
     this.#gutterLayer.style.left = px(layout.glyphMarginLeft);
     this.#gutterLayer.style.width = px(gutterWidth);
     this.#gutterLayer.style.height = px(layout.height);
+    this.#lightbulbEl.style.left = px(layout.glyphMarginLeft + 2);
 
     this.#contentLayer.style.left = px(layout.contentLeft);
     this.#contentLayer.style.width = px(layout.contentWidth);
@@ -418,6 +460,21 @@ export class EditorDOMRenderer implements EditorDisposable {
     this.#renderStickyLines(snapshot.stickyLines);
     this.#renderMinimap(snapshot);
     this.#renderOverviewMarkers(snapshot);
+    this.#renderScrollbars(snapshot);
+  }
+
+  /** Positions or hides the inline quick-fix lightbulb glyph in the gutter. */
+  renderLightbulb(topPx: number | null, heightPx?: number): void {
+    if (this.#disposed) return;
+    if (topPx === null) {
+      this.#lightbulbEl.style.display = "none";
+      return;
+    }
+    this.#lightbulbEl.style.display = "";
+    this.#lightbulbEl.style.top = px(topPx);
+    if (heightPx !== undefined) {
+      this.#lightbulbEl.style.height = px(heightPx);
+    }
   }
 
   /** Clears model-specific content while preserving the mounted editor and input. */
@@ -429,6 +486,9 @@ export class EditorDOMRenderer implements EditorDisposable {
     this.renderViewZones([]);
     this.#minimapLayer.style.display = "none";
     this.#overviewLayer.style.display = "none";
+    this.#vScrollbarLayer.style.display = "none";
+    this.#hScrollbarLayer.style.display = "none";
+    this.#lightbulbEl.style.display = "none";
     this.#inputEl.value = "";
   }
 
@@ -472,6 +532,41 @@ export class EditorDOMRenderer implements EditorDisposable {
    */
   getContentLayer(): EditorDOMElementLike {
     return this.#contentLayer;
+  }
+
+  /** Returns the minimap container element. */
+  getMinimapLayer(): EditorDOMElementLike {
+    return this.#minimapLayer;
+  }
+
+  /** Returns the minimap slider element. */
+  getMinimapSliderElement(): EditorDOMElementLike {
+    return this.#minimapSliderEl;
+  }
+
+  /** Returns the vertical custom scrollbar track element. */
+  getVerticalScrollbarLayer(): EditorDOMElementLike {
+    return this.#vScrollbarLayer;
+  }
+
+  /** Returns the vertical custom scrollbar thumb element. */
+  getVerticalScrollbarThumbElement(): EditorDOMElementLike {
+    return this.#vScrollbarThumbEl;
+  }
+
+  /** Returns the horizontal custom scrollbar track element. */
+  getHorizontalScrollbarLayer(): EditorDOMElementLike {
+    return this.#hScrollbarLayer;
+  }
+
+  /** Returns the horizontal custom scrollbar thumb element. */
+  getHorizontalScrollbarThumbElement(): EditorDOMElementLike {
+    return this.#hScrollbarThumbEl;
+  }
+
+  /** Returns the inline quick-fix lightbulb glyph element. */
+  getLightbulbElement(): EditorDOMElementLike {
+    return this.#lightbulbEl;
   }
 
   /**
@@ -677,12 +772,20 @@ export class EditorDOMRenderer implements EditorDisposable {
     }
     row.foldEl.className = foldClasses.join(" ");
     row.foldEl.setAttribute("data-fold-state", line.gutter.foldState);
-    row.foldEl.textContent =
-      line.gutter.foldState === "collapsed"
-        ? "▸"
-        : line.gutter.foldState === "expanded"
-          ? "▾"
-          : "";
+    row.foldEl.setAttribute("data-model-line", String(line.modelLineNumber));
+    if (line.gutter.foldState === "collapsed") {
+      row.foldEl.setAttribute("role", "button");
+      row.foldEl.setAttribute("aria-label", "Expand region");
+      row.foldEl.textContent = "▸";
+    } else if (line.gutter.foldState === "expanded") {
+      row.foldEl.setAttribute("role", "button");
+      row.foldEl.setAttribute("aria-label", "Collapse region");
+      row.foldEl.textContent = "▾";
+    } else {
+      row.foldEl.removeAttribute("role");
+      row.foldEl.removeAttribute("aria-label");
+      row.foldEl.textContent = "";
+    }
 
     this.#renderRowSpans(row, line.spans);
     this.#renderRowGuides(row, line.indentGuides);
@@ -881,6 +984,7 @@ export class EditorDOMRenderer implements EditorDisposable {
       el.style.top = px(sticky.topPx);
       el.setAttribute("data-model-line", String(sticky.modelLineNumber));
       el.setAttribute("data-line-number", sticky.lineNumberText);
+      el.setAttribute("role", "button");
       el.textContent = sticky.text;
     }
   }
@@ -965,6 +1069,48 @@ export class EditorDOMRenderer implements EditorDisposable {
       el.style.height = px(marker.height);
       el.style.backgroundColor = marker.color;
       el.setAttribute("data-lane", String(marker.lane));
+    }
+  }
+
+  #renderScrollbars(snapshot: EditorViewSnapshot): void {
+    const { layout, scrollTop, scrollLeft, scrollHeight, scrollWidth } =
+      snapshot;
+    const minThumb = 20;
+
+    const maxScrollTop = Math.max(0, scrollHeight - layout.height);
+    if (maxScrollTop > 0 && layout.height > 0) {
+      const thumbH = Math.min(
+        layout.height,
+        Math.max(minThumb, (layout.height * layout.height) / scrollHeight),
+      );
+      const maxThumbTop = Math.max(0, layout.height - thumbH);
+      const thumbTop = (scrollTop / maxScrollTop) * maxThumbTop;
+      this.#vScrollbarLayer.style.display = "";
+      this.#vScrollbarLayer.style.height = px(layout.height);
+      this.#vScrollbarThumbEl.style.top = px(thumbTop);
+      this.#vScrollbarThumbEl.style.height = px(thumbH);
+    } else {
+      this.#vScrollbarLayer.style.display = "none";
+    }
+
+    const maxScrollLeft = Math.max(0, scrollWidth - layout.contentWidth);
+    if (maxScrollLeft > 0 && layout.contentWidth > 0) {
+      const thumbW = Math.min(
+        layout.contentWidth,
+        Math.max(
+          minThumb,
+          (layout.contentWidth * layout.contentWidth) / scrollWidth,
+        ),
+      );
+      const maxThumbLeft = Math.max(0, layout.contentWidth - thumbW);
+      const thumbLeft = (scrollLeft / maxScrollLeft) * maxThumbLeft;
+      this.#hScrollbarLayer.style.display = "";
+      this.#hScrollbarLayer.style.left = px(layout.contentLeft);
+      this.#hScrollbarLayer.style.width = px(layout.contentWidth);
+      this.#hScrollbarThumbEl.style.left = px(thumbLeft);
+      this.#hScrollbarThumbEl.style.width = px(thumbW);
+    } else {
+      this.#hScrollbarLayer.style.display = "none";
     }
   }
 }

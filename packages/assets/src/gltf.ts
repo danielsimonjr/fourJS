@@ -293,7 +293,7 @@ export interface GltfPrimitiveRecord {
    * performs — see the module header.
    */
   readonly uvs?: Float32Array;
-  /** Secondary UV stream for mixed texture-coordinate bindings. */
+  /** Secondary UV stream for mixed bindings or an additional authored set. */
   readonly uvs1?: Float32Array;
   /** Tangent frame in the native bottom-origin UV convention. */
   readonly tangents?: Float32Array;
@@ -618,6 +618,13 @@ export interface GltfAnimationRecord {
 
 /** Construction options for {@link createGltfLoader}. */
 export interface GltfLoaderOptions {
+  /**
+   * Keep TEXCOORD_0 and TEXCOORD_1 in their authored order when a material
+   * samples only TEXCOORD_1. Use for editing or re-export. The document must
+   * supply both consecutive attributes in this case. By default, the loader
+   * promotes the sole sampled set to the primary stream.
+   */
+  readonly preserveUvSets?: boolean;
   /** Directory for external buffers and images. Defaults to the document's directory. */
   readonly resourcePath?: string;
   /** Upstream meshoptimizer decoder for KHR and EXT compressed buffer views. */
@@ -2416,6 +2423,7 @@ export function createGltfLoader(
         resourceBase: options.resourcePath
           ? options.resourcePath.replace(/\/?$/, "/")
           : url,
+        preserveUvSets: options.preserveUvSets,
         decodeTexture: options.decodeTexture,
         decodeWebp: options.decodeWebp,
         decodeAvif: options.decodeAvif,
@@ -2462,6 +2470,7 @@ function aggregateLimit(
 
 /** The resolved options {@link parseGltf} runs with. */
 interface ResolvedOptions {
+  readonly preserveUvSets?: boolean;
   readonly resourceBase: string;
   readonly meshoptDecoder?: GltfMeshoptDecoder;
   readonly fetch: FetchLike<unknown> | undefined;
@@ -4241,6 +4250,10 @@ async function parseGltf(
         "materials[" + String(i) + "]",
         "At most two simultaneous texture coordinate streams are supported.",
       );
+    // Preserve authored attributes before Draco ID remapping and accessor
+    // admission so both streams use the same validation and byte budgets.
+    if (options.preserveUvSets && sets.length === 1 && sets[0] === 1)
+      sets.unshift(0);
     if (sets.length === 2)
       materials[i] = {
         ...material,

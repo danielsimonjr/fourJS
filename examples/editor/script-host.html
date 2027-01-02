@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'sha256-+ouARvHk2N67GUjMtyyLroSk1VShqAkLBug/mhFogTo='; worker-src blob:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'sha256-3Ca7r7gIWugXqzCIDDG8UwO+X2xVVaImeGxUnOmNDh0='; worker-src blob:; base-uri 'none'; form-action 'none'"
     />
     <title>fourJS isolated playback</title>
   </head>
@@ -32,7 +32,10 @@
           if (
             !pending ||
             !(data instanceof Float64Array) ||
-            data.length > 2560
+            !(data.buffer instanceof ArrayBuffer) ||
+            data.byteLength !== data.buffer.byteLength ||
+            data.length % 14 !== 0 ||
+            data.length > 256 * 14
           ) {
             shutdown();
             return;

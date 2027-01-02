@@ -593,6 +593,43 @@ export {
 export { DiffEditor, createDiffEditor } from "./diff-editor.js";
 
 export {
+  analyzeJsonText,
+  formatJsonText,
+  registerJsonLanguageFeatures,
+  type JsonAnalysisOptions,
+  type JsonFormatOptions,
+  type JsonLanguageServiceOptions,
+  type JsonSchemaNode,
+  type JsonValidationResult,
+  type JsonValueType,
+} from "./language/json-language-service.js";
+
+export {
+  analyzeCssText,
+  formatCssText,
+  registerCssLanguageFeatures,
+  type CssAnalysisResult,
+  type CssFormatOptions,
+  type CssLanguageServiceOptions,
+} from "./language/css-language-service.js";
+
+export {
+  analyzeHtmlText,
+  formatHtmlText,
+  registerHtmlLanguageFeatures,
+  type HtmlAnalysisResult,
+  type HtmlFormatOptions,
+  type HtmlLanguageServiceOptions,
+} from "./language/html-language-service.js";
+
+export {
+  analyzeJsText,
+  registerJsLanguageFeatures,
+  type JsAnalysisResult,
+  type JsLanguageServiceOptions,
+} from "./language/js-language-service.js";
+
+export {
   analyzeMarkdownText,
   formatMarkdownText,
   registerMarkdownLanguageFeatures,

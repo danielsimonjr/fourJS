@@ -23,6 +23,7 @@ import {
   getNodeWorldPosition,
   type Node,
 } from "fourJS/scene";
+import { spriteNode } from "./sprite-display.js";
 import { cameraLens } from "./camera-lens.js";
 import { buildObject, linearColor } from "./objects.js";
 import { buildImportedMesh } from "./imported-mesh.js";
@@ -47,6 +48,8 @@ export function buildSceneNode(item: Item): Node {
       return new PerspectiveCamera();
     case "Orthographic Camera":
       return new OrthographicCamera();
+    case "Sprite":
+      return spriteNode(item);
     case "Mesh":
       return buildImportedMesh(item);
     default:

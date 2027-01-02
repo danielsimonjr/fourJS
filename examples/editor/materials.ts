@@ -7,6 +7,7 @@ import {
   materialColors,
   materialNumbers,
   materials,
+  pointStyle,
   readMaterial,
   textureSlots,
   type MapSlot,
@@ -18,6 +19,16 @@ import { graphEditor } from "./graph-editor.ts";
 import { checkCapacity } from "./project.ts";
 import type { Item, Session } from "./types.ts";
 import { fold, imagePicker, numeric, options, swatch } from "./widgets.ts";
+
+import {
+  meshUV,
+  filters,
+  minFilters,
+  wraps,
+  uvNumbers,
+  type MapSampling,
+  type UvSlot,
+} from "./texture-uv.js";
 
 type Finish = MaterialFields & Pick<Item, "color" | "roughness" | "metalness">;
 let copied: Finish | undefined;
@@ -31,6 +42,90 @@ function section(label: string) {
   };
   return details;
 }
+let activeMapping: { id: string; slot: UvSlot } | undefined;
+function coordinates(
+  item: Item,
+  slots: UvSlot[],
+  edit: (patch: SurfaceOptions) => void,
+) {
+  const panel = section("Texture coordinates");
+  const fields = ui("div");
+  function show(slot: UvSlot) {
+    activeMapping = { id: item.id, slot };
+    fields.replaceChildren();
+    const sampling = item.surface?.sampling;
+    const binding = sampling?.[slot] ?? {};
+    const update = (patch?: MapSampling) => {
+      const next = { ...sampling };
+      if (patch) next[slot] = { ...binding, ...patch };
+      else delete next[slot];
+      edit({ sampling: Object.keys(next).length ? next : undefined });
+    };
+    if (item.mesh?.uvs1)
+      fields.append(
+        options(
+          "UV set",
+          binding.channel ? "UV1" : "UV0",
+          ["UV0", "UV1"],
+          (v) => update({ channel: v === "UV1" ? 1 : 0 }),
+        ),
+      );
+    if (slot !== "light") {
+      for (const key of Object.keys(uvNumbers) as (keyof typeof uvNumbers)[]) {
+        const [name, initial] = uvNumbers[key];
+        fields.append(
+          numeric(name, binding[key] ?? initial, -1e6, 1e6, (v) =>
+            update({ [key]: v }),
+          ),
+        );
+      }
+      fields.append(
+        row(
+          "Rotate before scaling",
+          toggle(
+            "Rotate before scaling",
+            !!binding.scaleAfterRotation,
+            (scaleAfterRotation) => update({ scaleAfterRotation }),
+          ),
+        ),
+      );
+    }
+    fields.append(
+      options("Wrap U", binding.wrapS ?? "clamp-to-edge", wraps, (wrapS) =>
+        update({ wrapS }),
+      ),
+      options("Wrap V", binding.wrapT ?? "clamp-to-edge", wraps, (wrapT) =>
+        update({ wrapT }),
+      ),
+      options("Magnification", binding.filter ?? "linear", filters, (filter) =>
+        update({
+          filter,
+          minFilter: binding.minFilter ?? binding.filter ?? "linear",
+        }),
+      ),
+      options(
+        "Minification",
+        binding.minFilter ?? binding.filter ?? "linear",
+        minFilters,
+        (minFilter) => update({ minFilter }),
+      ),
+      action("Reset mapping", () => update()),
+    );
+  }
+  const selected =
+    activeMapping?.id === item.id && slots.includes(activeMapping.slot)
+      ? activeMapping.slot
+      : slots[0];
+  panel.append(
+    options("Mapped texture", selected, slots, show, (slot) =>
+      slot === "texture" ? "Color map" : mapSlots[slot],
+    ),
+    fields,
+  );
+  show(selected);
+  return panel;
+}
+
 function finish(item: Finish): Finish {
   const {
     color,
@@ -82,10 +177,9 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
   const panel = section("Advanced material");
   const points = item.mesh?.mode === "points";
   const lines = item.mesh?.mode === "lines";
-  const model =
-    lines || points
-      ? "basic"
-      : (item.material ?? (item.kind === "Sprite" ? "basic" : "standard"));
+  const sprite = item.kind === "Sprite";
+  const mesh = !sprite && !lines && !points;
+  const model = mesh ? (item.material ?? "standard") : "basic";
   const surface = item.surface ?? {};
   function change(patch: Partial<Finish>) {
     const current = session.items.find((i) => i.id === item.id);
@@ -139,8 +233,8 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
             (lineStyle) => edit({ lineStyle }),
           ),
         ]
-      : points
-        ? [row("Type", ui("span", "", "Points"))]
+      : points || sprite
+        ? [row("Type", ui("span", "", sprite ? "Sprite" : "Points"))]
         : [
             options("Type", model, materials, (material) =>
               change({ material }),
@@ -152,23 +246,40 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
               (side) => change({ side }),
             ),
           ]),
-    numeric("Opacity", item.opacity ?? 1, 0, 1, (opacity) =>
-      change({ opacity }),
-    ),
-    swatch("Emissive", item.emissive ?? "#000000", (emissive) =>
-      change({ emissive }),
-    ),
   );
-  if (points) {
-    const attenuation = surface.sizeAttenuation ?? false;
+  if (sprite) {
+    const label = "Size attenuation";
     panel.append(
       numeric(
-        "Point size",
-        surface.pointSize ?? (attenuation ? 0.05 : 3),
-        0,
-        1000,
-        (pointSize) => edit({ pointSize }),
+        "Screen rotation (°)",
+        surface.spriteRotation ?? 0,
+        -36000,
+        36000,
+        (spriteRotation) => edit({ spriteRotation }),
       ),
+      row(
+        label,
+        toggle(label, surface.sizeAttenuation ?? true, (sizeAttenuation) =>
+          edit({ sizeAttenuation }),
+        ),
+      ),
+      row(
+        "Alpha hash",
+        toggle("Alpha hash", surface.alphaHash ?? false, (alphaHash) =>
+          edit({ alphaHash }),
+        ),
+      ),
+    );
+  } else
+    panel.append(
+      swatch("Emissive", item.emissive ?? "#000000", (emissive) =>
+        change({ emissive }),
+      ),
+    );
+  if (points) {
+    const { size, sizeAttenuation: attenuation } = pointStyle(surface);
+    panel.append(
+      numeric("Point size", size, 0, 1000, (pointSize) => edit({ pointSize })),
       row(
         "Size attenuation",
         toggle("Size attenuation", attenuation, (sizeAttenuation) =>
@@ -196,7 +307,9 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
   }
   const number = (key: keyof typeof materialNumbers) => {
     const [label, initial, min, max] = materialNumbers[key];
-    return numeric(label, surface[key] ?? initial, min, max, (value) =>
+    const fallback =
+      key === "normalScaleY" ? (surface.normalScale ?? initial) : initial;
+    return numeric(label, surface[key] ?? fallback, min, max, (value) =>
       edit({ [key]: value }),
     );
   };
@@ -209,7 +322,7 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
     const warning = lineWarning(item.mesh, surface);
     if (warning) panel.append(ui("p", "", warning));
   }
-  if (!points && !lines)
+  if (mesh)
     panel.append(
       number("emissiveIntensity"),
       row(
@@ -266,19 +379,33 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
       );
       return;
     }
-    change(
-      slot === "texture"
-        ? { texture: value }
-        : { surface: { ...current.surface, maps: images } },
-    );
+    const sampling = { ...current.surface?.sampling };
+    if (!value && meshUV(slot)) delete sampling[slot];
+    change({
+      ...(slot === "texture" ? { texture: value } : {}),
+      surface: {
+        ...current.surface,
+        maps: images,
+        sampling: Object.keys(sampling).length ? sampling : undefined,
+      },
+    });
   }
   maps.append(
     imagePicker("Color map", item.texture, (value) =>
       replace("texture", value),
     ),
   );
-  const slots = textureSlots(item.material, item.mesh?.mode);
-  if (!points && !lines)
+  const slots = textureSlots(
+    item.material,
+    sprite ? "sprite" : item.mesh?.mode,
+  );
+  if (mesh) {
+    const active = slots
+      .filter(meshUV)
+      .filter((k) => (k === "texture" ? item.texture : surface.maps?.[k]));
+    if (active.length) maps.append(coordinates(item, active, edit));
+  }
+  if (mesh)
     for (const slot of Object.keys(mapSlots) as MapSlot[]) {
       const image = surface.maps?.[slot];
       // Keep a previously applied map removable after a material change.
@@ -289,7 +416,8 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
         ),
       );
       if (!image) continue;
-      if (slot === "normal") maps.append(number("normalScale"));
+      if (slot === "normal")
+        maps.append(number("normalScale"), number("normalScaleY"));
       if (slot === "bump") maps.append(number("bumpScale"));
       if (slot === "ao") maps.append(number("aoIntensity"));
       if (slot === "light") maps.append(number("lightIntensity"));
@@ -306,19 +434,20 @@ export function materialInspector(session: Session, item: Item): HTMLElement {
   );
   for (const [key, label, initial] of [
     ["vertexColors", "Vertex colors", true],
-    ["transparent", "Transparent", (item.opacity ?? 1) < 1],
+    ["transparent", "Transparent", sprite || (item.opacity ?? 1) < 1],
     ["forceSinglePass", "Single pass", false],
     ["depthTest", "Depth test", true],
-    ["depthWrite", "Depth write", (item.opacity ?? 1) >= 1],
+    ["depthWrite", "Depth write", sprite || (item.opacity ?? 1) >= 1],
   ] as const)
-    render.append(
-      row(
-        label,
-        toggle(label, surface[key] ?? initial, (value) =>
-          edit({ [key]: value }),
+    if (!sprite || key !== "vertexColors")
+      render.append(
+        row(
+          label,
+          toggle(label, surface[key] ?? initial, (value) =>
+            edit({ [key]: value }),
+          ),
         ),
-      ),
-    );
+      );
   const data = ui("textarea");
   data.ariaLabel = "Material user data";
   data.value = JSON.stringify(surface.userData ?? {}, null, 2);

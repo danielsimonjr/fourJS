@@ -4,12 +4,14 @@ import {
   type GeometryGroup,
 } from "fourJS/geometry";
 import {
+  PointMaterial,
   StandardMaterial,
   UnlitMaterial,
   type Material,
 } from "fourJS/materials";
-import { Euler, linearToSrgb } from "fourJS/math";
-import { Mesh, Texture } from "fourJS/render";
+import { Euler, linearToSrgb, Matrix3 } from "fourJS/math";
+import { nativeSampling, type UvSlot } from "./texture-uv.js";
+import { CameraFacingSprite, Mesh, PointCloud, Texture } from "fourJS/render";
 import {
   Bone,
   DirectionalLight,
@@ -21,7 +23,8 @@ import {
   type Node,
   type Skeleton,
 } from "fourJS/scene";
-import type { MapSlot, SurfaceOptions } from "./material-options.js";
+import { factorMaps, type SurfaceOptions } from "./material-options.js";
+import { spriteBlending } from "./sprite-display.js";
 import { rememberMorphs } from "./morph-targets.js";
 import { textureImage } from "./model-json.js";
 import { object } from "./project.js";
@@ -68,7 +71,14 @@ function describe(node: Node) {
       zoom: node.zoom,
       ...(node instanceof PerspectiveCamera
         ? { fov: node.fieldOfView * degrees }
-        : { size: node.top - node.bottom }),
+        : {
+            size: Math.min(10000, Math.max(0.01, node.top - node.bottom)),
+            customFrustum: true,
+            left: node.left,
+            right: node.right,
+            top: node.top,
+            bottom: node.bottom,
+          }),
     };
   } else if (
     node instanceof DirectionalLight ||
@@ -112,10 +122,15 @@ export class ModelSnapshot {
   #vertices = 0;
   #indices = 0;
   #textureChars = 0;
+  #keys = 0;
 
   #append(item: Item, name: string, parentId?: string) {
     if (this.items.length >= 256)
       throw new Error("The imported scene exceeds 256 objects.");
+    // Include extra material-group draws and all models in a multi-file import.
+    this.#keys += item.keyframes?.length ?? 0;
+    if (this.#keys > 20000)
+      throw new Error("The imported scene exceeds 20,000 project keys.");
     item.name = name.trim().slice(0, 64) || item.kind;
     if (parentId) item.parentId = parentId;
     this.items.push(item);
@@ -158,7 +173,42 @@ export class ModelSnapshot {
     return image;
   }
 
-  #finish(item: Item, material: StandardMaterial | UnlitMaterial) {
+  #sprite(item: Item, node: CameraFacingSprite) {
+    const material = node.material;
+    if (node.uvMatrix && !node.uvMatrix.equals(new Matrix3()))
+      throw new Error(
+        "Bake sprite UV transforms into the color map before importing.",
+      );
+    item.kind = "Sprite";
+    item.geometry = { centerX: node.anchor.x, centerY: node.anchor.y };
+    item.color = swatch(material.tint);
+    item.side = material.side;
+    item.opacity = material.opacity * material.tint[3];
+    item.renderOrder = node.renderOrder;
+    item.castShadow = node.castShadow;
+    item.receiveShadow = node.receiveShadow;
+    item.surface = {
+      spriteRotation: node.screenRotation * degrees,
+      sizeAttenuation: node.sizeAttenuation,
+      blending: spriteBlending(material),
+      alphaHash: material.alphaHash,
+      alphaTest: material.alphaCutoff ?? 0,
+      depthWrite: material.depthWrite,
+      depthTest: material.depthTest,
+      transparent: material.transparent,
+      forceSinglePass: material.forceSinglePass,
+    };
+    if ("generatedTexture" in material && material.generatedTexture) return;
+    const image = this.#image(material.texture);
+    if (!image) throw new Error("Expected a local sprite color map.");
+    item.texture = image;
+  }
+
+  #finish(
+    item: Item,
+    material: StandardMaterial | UnlitMaterial,
+    explicitState: boolean,
+  ) {
     const rgba =
       material instanceof StandardMaterial
         ? material.baseColor
@@ -175,9 +225,19 @@ export class ModelSnapshot {
       surface.lineStyle = "dashed";
       [surface.dashSize, surface.gapSize, surface.dashScale] = pattern;
     }
-    if (material.transparent) surface.transparent = true;
+    // The editor normally enables blending for textures and low opacity.
+    // glTF and Object JSON can explicitly keep an opaque or cutout surface.
+    if (
+      material.transparent ||
+      (explicitState &&
+        (opacity < 1 ||
+          image ||
+          (material instanceof StandardMaterial && material.transmission > 0)))
+    )
+      surface.transparent = material.transparent;
     if (!material.depthTest) surface.depthTest = false;
-    if (!material.depthWrite) surface.depthWrite = false;
+    if (!material.depthWrite || (explicitState && opacity < 1))
+      surface.depthWrite = material.depthWrite;
     if (material.forceSinglePass) surface.forceSinglePass = true;
     if (item.mesh?.colors && !material.vertexColors)
       surface.vertexColors = false;
@@ -187,8 +247,22 @@ export class ModelSnapshot {
       if (Object.keys(surface).length) item.surface = surface;
       return;
     }
+    const remember = (slot: UvSlot, map: unknown) => {
+      if (
+        !(map instanceof Texture) ||
+        (item.mesh?.mode && item.mesh.mode !== "triangles")
+      )
+        return;
+      const binding = nativeSampling(material, slot, map);
+      if (binding) (surface.sampling ??= {})[slot] = binding;
+    };
+    if (image) remember("texture", material.map);
     item.metalness = material.metalness;
     item.roughness = material.roughness;
+    if (material instanceof PointMaterial) {
+      surface.pointSize = material.size;
+      surface.sizeAttenuation = material.sizeAttenuation;
+    }
     if (material.flatShading) item.flatShading = true;
     if (material.alphaCutoff) surface.alphaTest = material.alphaCutoff;
     const strength = Math.max(...material.emissive, 1);
@@ -233,10 +307,11 @@ export class ModelSnapshot {
         surface.sheenColor = swatch(material.sheenColor.map((c) => c / sheen));
       }
     }
-    const slots: [MapSlot, unknown][] = [
+    const factors = factorMaps(material);
+    const slots: [Exclude<UvSlot, "texture">, unknown][] = [
       [material.heightMapped ? "bump" : "normal", material.normalMap],
-      ["roughness", material.roughnessMap],
-      ["metalness", material.metalnessMap],
+      ["roughness", factors.roughness],
+      ["metalness", factors.metalness],
       ["emissive", material.emissiveMap],
       ["ao", material.occlusionMap],
       ["light", material.lightMap],
@@ -258,9 +333,14 @@ export class ModelSnapshot {
       if (Object.keys(surface.maps).length + Number(!!image) >= 8)
         throw new Error("A material can use up to eight texture maps.");
       surface.maps[key] = uri;
+      remember(key, tex);
     }
     const normal = Math.max(-10, Math.min(10, material.normalScale));
-    if (surface.maps?.normal) surface.normalScale = normal;
+    if (surface.maps?.normal) {
+      surface.normalScale = normal;
+      const y = material.normalScaleY * (material.normalMapFlipY ? -1 : 1);
+      if (y !== normal) surface.normalScaleY = Math.max(-10, Math.min(10, y));
+    }
     if (surface.maps?.bump) surface.bumpScale = normal;
     if (surface.maps?.ao) surface.aoIntensity = material.occlusionStrength;
     if (surface.maps?.light)
@@ -271,6 +351,7 @@ export class ModelSnapshot {
   #mesh(
     item: Item,
     geometry: BufferGeometry,
+    explicitState: boolean,
     material?: Material,
     group?: GeometryGroup,
   ) {
@@ -303,6 +384,7 @@ export class ModelSnapshot {
     if (normals) mesh.normals = Array.from(normals);
     if (tangents) mesh.tangents = Array.from(tangents);
     if (uvs) mesh.uvs = Array.from(uvs);
+    if (geometry.uvs1) mesh.uvs1 = Array.from(geometry.uvs1);
     if (colors) mesh.colors = Array.from(colors);
     item.kind = "Mesh";
     item.mesh = mesh;
@@ -311,7 +393,7 @@ export class ModelSnapshot {
       material instanceof StandardMaterial ||
       material instanceof UnlitMaterial
     )
-      this.#finish(item, material);
+      this.#finish(item, material, explicitState);
   }
 
   /** Retain local transforms and turn multi-material draws into separately editable children. */
@@ -319,6 +401,7 @@ export class ModelSnapshot {
     root: Node,
     filename: string,
     frames?: ReadonlyMap<Node, Keyframe[]>,
+    explicitState = false,
   ): void {
     const joints = new Map<Bone, string>();
     const pending: {
@@ -336,7 +419,17 @@ export class ModelSnapshot {
       const keys = frames?.get(node);
       if (keys) item.keyframes = keys;
       const name = node.name || (node === root ? filename : "");
-      if (node instanceof Mesh) {
+      if (node instanceof CameraFacingSprite) {
+        this.#sprite(item, node);
+        this.#append(item, name, parentId);
+      } else if (node instanceof PointCloud) {
+        // The render proxy expands points into quads for the active camera.
+        // Keep the authored streams, indices and draw range instead.
+        if (!(node.material instanceof PointMaterial))
+          throw new Error("Expected a point material for the imported cloud.");
+        this.#mesh(item, node.source, explicitState, node.material);
+        this.#append(item, name, parentId);
+      } else if (node instanceof Mesh) {
         const mesh = node as Mesh<Material | readonly Material[]>;
         const { material, skeleton } = mesh;
         const geometry = mesh.bindGeometry;
@@ -355,7 +448,15 @@ export class ModelSnapshot {
                 "The animation exceeds the editor keyframe limit.",
               );
             item.keyframes = keys.map(
-              ({ time, position, rotation, scale, interpolation }) => {
+              ({
+                time,
+                position,
+                rotation,
+                scale,
+                appearance,
+                tangents,
+                interpolation,
+              }) => {
                 const modes = { ...interpolation };
                 delete modes.weights;
                 return {
@@ -363,6 +464,8 @@ export class ModelSnapshot {
                   position,
                   rotation,
                   scale,
+                  ...(appearance && { appearance }),
+                  ...(tangents && { tangents }),
                   ...(Object.keys(modes).length && { interpolation: modes }),
                 };
               },
@@ -374,6 +477,7 @@ export class ModelSnapshot {
             this.#mesh(
               draw,
               geometry,
+              explicitState,
               material[group.materialIndex] as Material | undefined,
               group,
             );
@@ -395,12 +499,22 @@ export class ModelSnapshot {
           const surface: unknown = Array.isArray(material)
             ? material[geometry.groups[0]?.materialIndex ?? 0]
             : material;
-          this.#mesh(item, geometry, surface as Material | undefined);
+          this.#mesh(
+            item,
+            geometry,
+            explicitState,
+            surface as Material | undefined,
+          );
           rememberDeformation(item);
           this.#append(item, name, parentId);
         }
       } else {
-        if (item.kind === "Group" && !item.bone && !node.children.length)
+        if (
+          item.kind === "Group" &&
+          !item.bone &&
+          !keys &&
+          !node.children.length
+        )
           return;
         this.#append(item, name, parentId);
       }

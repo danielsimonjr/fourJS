@@ -2,12 +2,20 @@ import type { BufferGeometry } from "fourJS/geometry";
 import {
   NodeMaterialBuilder,
   ShaderPointMaterial,
+  type Material,
   type StandardMaterial,
 } from "fourJS/materials";
 import { PointCloud } from "fourJS/render";
 import type { Node } from "fourJS/scene";
-import type { SurfaceOptions } from "./material-options.js";
-import { renderState } from "./surface-state.ts";
+import { pointStyle, type SurfaceOptions } from "./material-options.js";
+import { renderState } from "./surface-state.js";
+
+const authored = new WeakMap<Material, ReturnType<typeof pointStyle>>();
+
+/** The point size that the viewport uses for an authored material. */
+export function authoredPointStyle(material: Material) {
+  return authored.get(material) ?? pointStyle();
+}
 
 function pointMaterial(colors: boolean, texture: boolean, cutoff: number) {
   const b = new NodeMaterialBuilder();
@@ -47,8 +55,11 @@ export function pointDisplay(source: BufferGeometry) {
     const target = cloud.material;
     renderState(target, material, options);
     target.side = "double";
-    target.sizeAttenuation = options.sizeAttenuation ?? false;
-    target.size = options.pointSize ?? (target.sizeAttenuation ? 0.05 : 3);
+    const style = pointStyle(options);
+    authored.set(material, style);
+    const { size, sizeAttenuation } = style;
+    target.sizeAttenuation = sizeAttenuation;
+    target.size = size;
     target.setUniform("tint", [
       tint[0],
       tint[1],

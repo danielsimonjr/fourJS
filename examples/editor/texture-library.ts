@@ -53,7 +53,10 @@ export function textureLibrary(session: Session, target?: Item) {
     ),
     row("Image", source),
   );
-  const roles = textureSlots(target?.material, target?.mesh?.mode);
+  const roles = textureSlots(
+    target?.material,
+    target?.kind === "Sprite" ? "sprite" : target?.mesh?.mode,
+  );
   if (target && roles.length) {
     let slot: (typeof roles)[number] = "texture";
     group.append(

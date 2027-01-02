@@ -78,7 +78,12 @@ export function geometryTools(session: Session, item: Item): HTMLElement {
   if (data.indices) operations.push("Unroll vertices");
   operations.push("Merge vertices");
   if (triangles) {
-    operations.push("Creased normals", "Tessellate", "Unwrap UVs");
+    operations.push(
+      "Creased normals",
+      "Tessellate",
+      "Unwrap UVs",
+      "Unwrap UV1",
+    );
     if (count > 1) operations.push("Simplify");
   }
   const modifier = ui("select");
