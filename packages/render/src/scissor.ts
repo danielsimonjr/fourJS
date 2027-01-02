@@ -77,25 +77,29 @@ export function resolveViewScissors(
   width: number,
   height: number,
 ): { clear: ScissorRect; draw: ScissorRect } {
-  const clip = view.scissor;
-  if (!clip && !view.clearSurface) return { clear: rect, draw: rect };
-  const surface = { x: 0, y: 0, width, height };
-  if (!clip) return { clear: surface, draw: rect };
-  assertPixelScissor(clip);
-  const bounded = intersectScissor(surface, clip);
-  const draw = intersectScissor(rect, bounded);
-  return { clear: view.clearSurface ? bounded : draw, draw };
+  const { clearSurface, scissor } = view;
+  let draw = rect;
+  let clear = rect;
+  if (scissor || clearSurface) clear = { x: 0, y: 0, width, height };
+  if (scissor) {
+    assertPixelScissor(scissor);
+    clear = intersectScissor(clear, scissor);
+    draw = intersectScissor(rect, clear);
+  }
+  return { clear: clearSurface ? clear : draw, draw };
 }
 
 /** Check an optional scene or effect scissor before passing coordinates to a raster backend. */
 export function assertPixelScissor(clip: ScissorRect): void {
+  const { x, y, width, height } = clip;
+  const integer = Number.isSafeInteger;
   if (
-    !Number.isSafeInteger(clip.x) ||
-    !Number.isSafeInteger(clip.y) ||
-    !Number.isSafeInteger(clip.width) ||
-    !Number.isSafeInteger(clip.height) ||
-    clip.width < 0 ||
-    clip.height < 0
+    !integer(x) ||
+    !integer(y) ||
+    !integer(width) ||
+    !integer(height) ||
+    width < 0 ||
+    height < 0
   )
     throw new RangeError(
       "Expected a pixel scissor with integer coordinates and nonnegative extents.",
