@@ -24,7 +24,10 @@ import {
   type Skeleton,
 } from "fourJS/scene";
 import { factorMaps, type SurfaceOptions } from "./material-options.js";
-import { spriteBlending } from "./sprite-display.js";
+import {
+  assertEditorSpriteMaterial,
+  spriteBlending,
+} from "./sprite-display.js";
 import { rememberMorphs } from "./morph-targets.js";
 import { textureImage } from "./model-json.js";
 import { object } from "./project.js";
@@ -420,6 +423,7 @@ export class ModelSnapshot {
       if (keys) item.keyframes = keys;
       const name = node.name || (node === root ? filename : "");
       if (node instanceof CameraFacingSprite) {
+        assertEditorSpriteMaterial(node);
         this.#sprite(item, node);
         this.#append(item, name, parentId);
       } else if (node instanceof PointCloud) {

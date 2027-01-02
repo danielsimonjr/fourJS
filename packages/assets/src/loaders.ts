@@ -49,11 +49,15 @@ import { FourError } from "@fourjs/core";
 
 import type { AssetLoader, FetchResponse } from "./asset-manager.js";
 import { assertImageDecoderMemory } from "./image-memory.js";
+import { latin1 } from "./latin1.js";
 import {
   DEFAULT_MAXIMUM_DECODED_BYTES,
   DEFAULT_MAXIMUM_EXPANSION_RATIO,
   type TextureLoaderOptions,
 } from "./texture.js";
+
+const windows1252Extension =
+  "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
 
 /** Decodes text with an explicit WHATWG encoding label. Reuse the loader for cache hits. */
 export function createTextLoader(encoding: string): AssetLoader<string> {
@@ -61,7 +65,14 @@ export function createTextLoader(encoding: string): AssetLoader<string> {
   return {
     name: "text-" + decoder.encoding,
     async load(response) {
-      return decoder.decode(await response.arrayBuffer());
+      const bytes = await response.arrayBuffer();
+      // Some runtimes decode the Windows-1252 extension bytes as Latin-1 controls.
+      if (decoder.encoding === "windows-1252")
+        return latin1(new Uint8Array(bytes)).replace(
+          /[\u0080-\u009f]/g,
+          (character) => windows1252Extension[character.charCodeAt(0) - 0x80],
+        );
+      return decoder.decode(bytes);
     },
   };
 }

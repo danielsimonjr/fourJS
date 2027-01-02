@@ -16,6 +16,17 @@ const additive = customBlending({
 const multiply = customBlending({ src: "dst", dst: "zero" });
 const screen = customBlending({ src: "one", dst: "one-minus-src" });
 
+/** Check that the editor can read the sprite's authored material properties. */
+export function assertEditorSpriteMaterial(
+  node: Node,
+): asserts node is CameraFacingSprite {
+  if (
+    !(node instanceof CameraFacingSprite) ||
+    !(node.material instanceof SpriteMaterial)
+  )
+    throw new TypeError("Expected a sprite material for the editor.");
+}
+
 /** Decode exactly the blend equations we can edit and write back. */
 export function spriteBlending(
   material: SpriteMaterial,

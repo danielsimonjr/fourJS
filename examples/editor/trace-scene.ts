@@ -6,6 +6,7 @@ import {
   type UvSlot,
 } from "./texture-uv.js";
 import { authoredPointStyle } from "./point-display.js";
+import { assertEditorSpriteMaterial } from "./sprite-display.js";
 import { channel, transformUV } from "./trace-material.js";
 import { ShaderPointMaterial, StandardMaterial } from "fourJS/materials";
 import {
@@ -469,6 +470,7 @@ export function traceScene(
   function visit(node: Node) {
     if (!node.visible || !node.enabled) return;
     if (node instanceof CameraFacingSprite) {
+      assertEditorSpriteMaterial(node);
       const material = node.material;
       const opacity = material.opacity * material.tint[3];
       if (opacity > 0) {
