@@ -8,7 +8,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-- Honor reduced-motion preferences in the accessibility mirror and render GFM tables, lists and emphasis in editor Markdown.
+- Keep the accessibility mirror in sync with reduced-motion preferences. Render aligned tables, nested lists and emphasis in editor Markdown.
 - Focus context menus when they open and release focus when they close.
 - Announce toast messages and refuse toast actions while the host is disabled.
 - Keep keyboard focus in the same asset grid column when it reaches the first row.

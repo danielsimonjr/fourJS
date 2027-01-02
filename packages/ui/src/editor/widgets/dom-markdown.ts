@@ -31,7 +31,7 @@ function appendInlineMarkdown(
   text: string,
 ): void {
   const tokenPattern =
-    /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+    /`([^`]+)`|\*\*([^*]+)\*\*|\*([^*]+)\*|\[([^[\]]+)\]\(([^)\r\n]{1,2000})\)/g;
   let lastIndex = 0;
 
   for (const match of text.matchAll(tokenPattern)) {
@@ -58,7 +58,7 @@ function appendInlineMarkdown(
     } else if (match[4] !== undefined && match[5] !== undefined) {
       const label = match[4];
       const href = match[5];
-      if (SAFE_LINK_SCHEME.test(href)) {
+      if (SAFE_LINK_SCHEME.test(href) && !/[\s\p{Cc}]/u.test(href)) {
         const linkEl = doc.createElement("a");
         linkEl.className = "four-editor-md-link";
         linkEl.setAttribute("href", href);
@@ -124,27 +124,100 @@ function parseTableDelimiter(line: string): ColumnAlign[] | null {
   return aligns;
 }
 
-const BULLET_LIST_RE = /^[-*]\s+(.*)$/;
-const ORDERED_LIST_RE = /^\d+\.\s+(.*)$/;
+const LIST_MARKER = /^([ \t]*)(?:[-+*]|(\d{1,9})\.)[ \t]+(.*)$/;
+const MAX_LIST_DEPTH = 8;
+const MAX_TABLE_CELLS = 4096;
 
-function isBlockStarter(lines: readonly string[], index: number): boolean {
-  const trimmed = lines[index].trim();
-  if (
+interface ListItem {
+  indent: number;
+  start: number | undefined;
+  text: string;
+}
+
+function parseListItem(line: string | undefined): ListItem | undefined {
+  if (line === undefined) return undefined;
+  const match = LIST_MARKER.exec(line);
+  if (!match) return undefined;
+  let indent = 0;
+  for (const character of match[1]) {
+    indent += character === "\t" ? 4 - (indent % 4) : 1;
+  }
+  return {
+    indent,
+    start: match[2] === undefined ? undefined : Number(match[2]),
+    text: match[3].trimEnd(),
+  };
+}
+
+function isNonTableBlockStart(trimmed: string): boolean {
+  return (
     trimmed.length === 0 ||
     trimmed.startsWith("```") ||
     /^#{1,3}\s+/.test(trimmed) ||
     /^-{3,}$/.test(trimmed) ||
     /^\*{3,}$/.test(trimmed) ||
-    BULLET_LIST_RE.test(trimmed) ||
-    ORDERED_LIST_RE.test(trimmed)
-  ) {
-    return true;
-  }
-  return (
-    trimmed.includes("|") &&
-    index + 1 < lines.length &&
-    parseTableDelimiter(lines[index + 1]) !== null
+    LIST_MARKER.test(trimmed)
   );
+}
+
+function tableHeading(line: string, nextLine: string | undefined) {
+  if (!line.includes("|") || nextLine === undefined) return undefined;
+  const aligns = parseTableDelimiter(nextLine);
+  if (!aligns || aligns.length > MAX_TABLE_CELLS) return undefined;
+  const cells = splitTableRow(line);
+  return cells.length === aligns.length ? { cells, aligns } : undefined;
+}
+
+function appendLiteralParagraph(
+  doc: EditorDOMDocumentLike,
+  container: EditorDOMElementLike,
+  lines: readonly string[],
+): void {
+  const paragraph = doc.createElement("p");
+  paragraph.className = "four-editor-md-p";
+  paragraph.textContent = lines.join("\n");
+  container.appendChild(paragraph);
+}
+
+function appendList(
+  doc: EditorDOMDocumentLike,
+  container: EditorDOMElementLike,
+  lines: readonly string[],
+  index: number,
+  first: ListItem,
+  depth: number,
+): number {
+  const ordered = first.start !== undefined;
+  const list = doc.createElement(ordered ? "ol" : "ul");
+  list.className = "four-editor-md-list";
+  if (first.start !== undefined && first.start !== 1) {
+    list.setAttribute("start", String(first.start));
+  }
+  container.appendChild(list);
+  let item: ListItem | undefined = first;
+  while (
+    item &&
+    item.indent === first.indent &&
+    (item.start !== undefined) === ordered
+  ) {
+    const child = doc.createElement("li");
+    appendInlineMarkdown(doc, child, item.text);
+    list.appendChild(child);
+    item = parseListItem(lines[++index]);
+    while (item && item.indent > first.indent) {
+      if (depth < MAX_LIST_DEPTH) {
+        index = appendList(doc, child, lines, index, item, depth + 1);
+        item = parseListItem(lines[index]);
+      } else {
+        const overflow = index;
+        do {
+          item = parseListItem(lines[++index]);
+        } while (item && item.indent > first.indent);
+        appendLiteralParagraph(doc, child, lines.slice(overflow, index));
+      }
+    }
+  }
+  return index;
 }
 
 function renderSingleMarkdownBlock(
@@ -204,19 +277,16 @@ function renderSingleMarkdownBlock(
       continue;
     }
 
-    if (
-      trimmed.includes("|") &&
-      i + 1 < lines.length &&
-      parseTableDelimiter(lines[i + 1]) !== null
-    ) {
-      const headerCells = splitTableRow(line);
-      const aligns = parseTableDelimiter(lines[i + 1])!;
+    const header = tableHeading(line, lines[i + 1]);
+    if (header) {
+      const { cells: headerCells, aligns } = header;
+      const width = headerCells.length;
       i += 2;
       const table = doc.createElement("table");
       table.className = "four-editor-md-table";
       const thead = doc.createElement("thead");
       const headRow = doc.createElement("tr");
-      for (let c = 0; c < headerCells.length; c++) {
+      for (let c = 0; c < width; c++) {
         const th = doc.createElement("th");
         if (aligns[c]) th.style.textAlign = aligns[c];
         appendInlineMarkdown(doc, th, headerCells[c]);
@@ -226,11 +296,17 @@ function renderSingleMarkdownBlock(
       table.appendChild(thead);
 
       const tbody = doc.createElement("tbody");
-      while (i < lines.length && lines[i].trim().includes("|")) {
+      const firstRow = i;
+      const rowLimit = firstRow + Math.floor(MAX_TABLE_CELLS / width) - 1;
+      while (
+        i < rowLimit &&
+        i < lines.length &&
+        lines[i].includes("|") &&
+        !isNonTableBlockStart(lines[i].trim())
+      ) {
         const rowCells = splitTableRow(lines[i]);
         const tr = doc.createElement("tr");
-        const cols = Math.max(headerCells.length, rowCells.length);
-        for (let c = 0; c < cols; c++) {
+        for (let c = 0; c < width; c++) {
           const td = doc.createElement("td");
           if (aligns[c]) td.style.textAlign = aligns[c];
           appendInlineMarkdown(doc, td, rowCells[c] ?? "");
@@ -241,29 +317,32 @@ function renderSingleMarkdownBlock(
       }
       table.appendChild(tbody);
       container.appendChild(table);
+      const overflow = i;
+      while (
+        i < lines.length &&
+        lines[i].includes("|") &&
+        !isNonTableBlockStart(lines[i].trim())
+      ) {
+        i++;
+      }
+      if (i > overflow) {
+        appendLiteralParagraph(doc, container, lines.slice(overflow, i));
+      }
       continue;
     }
 
-    const isBullet = BULLET_LIST_RE.test(trimmed);
-    const isOrdered = !isBullet && ORDERED_LIST_RE.test(trimmed);
-    if (isBullet || isOrdered) {
-      const list = doc.createElement(isBullet ? "ul" : "ol");
-      list.className = "four-editor-md-list";
-      const pattern = isBullet ? BULLET_LIST_RE : ORDERED_LIST_RE;
-      while (i < lines.length) {
-        const m = pattern.exec(lines[i].trim());
-        if (!m) break;
-        const li = doc.createElement("li");
-        appendInlineMarkdown(doc, li, m[1]);
-        list.appendChild(li);
-        i++;
-      }
-      container.appendChild(list);
+    const listItem = parseListItem(line);
+    if (listItem) {
+      i = appendList(doc, container, lines, i, listItem, 1);
       continue;
     }
 
     const paraLines: string[] = [];
-    while (i < lines.length && !isBlockStarter(lines, i)) {
+    while (
+      i < lines.length &&
+      !isNonTableBlockStart(lines[i].trim()) &&
+      !tableHeading(lines[i], lines[i + 1])
+    ) {
       paraLines.push(lines[i]);
       i++;
     }
