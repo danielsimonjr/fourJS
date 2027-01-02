@@ -1,0 +1,44 @@
+{
+  "usage": "walkSubtree(root, visibleOnly?)",
+  "definition": "Iterate the root and its descendants in depth-first insertion order.",
+  "otherImports": [
+    "import { walkSubtree } from '@danielsimonjr/fourjs/scene';",
+    "import { walkSubtree } from '@danielsimonjr/fourjs-scene';"
+  ],
+  "details": [
+    "The default includes hidden nodes. With `visibleOnly` set to `true`, a hidden node and its descendants are skipped.",
+    "The iterator reads the live hierarchy. Finish iteration before changing parent-child relationships."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { Node, findNodesByProperty } from '@danielsimonjr/fourjs/scene';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Visit the root first.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst result = walkSubtree(root).next().value === root;\nassert.deepEqual(result, true);\nconsole.log(result);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Visit a first child's subtree before visiting the next sibling.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nconst sibling = new Item();\nroot.name = 'root';\nchild.name = 'child';\nleaf.name = 'leaf';\nsibling.name = 'sibling';\nroot.add(sibling);\nconst result = [...walkSubtree(root)].map(node => node.name);\nassert.deepEqual(result, [\"root\",\"child\",\"leaf\",\"sibling\"]);\nconsole.log(result);",
+      "output": "[\"root\",\"child\",\"leaf\",\"sibling\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare traversal count with the count of matching nodes.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nconst result = [[...walkSubtree(root)].length, findNodesByProperty(root, 'visible', true).length];\nassert.deepEqual(result, [3,3]);\nconsole.log(result);",
+      "output": "[3,3]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A visible descendant of a hidden node is skipped in visible-only traversal.",
+      "input": "class Item extends Node {}\nconst root = new Item();\nconst child = new Item();\nconst leaf = new Item();\nroot.add(child);\nchild.add(leaf);\nchild.visible = false;\nconst result = [...walkSubtree(root, true)].length;\nassert.deepEqual(result, 1);\nconsole.log(result);",
+      "output": "1",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["walkAncestors", "findNodesByProperty", "Node"]
+}

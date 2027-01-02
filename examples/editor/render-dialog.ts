@@ -1,6 +1,6 @@
 import { action, row, ui } from "./controls.js";
-import { playbackFrame, videoDuration } from "./clip-playback.js";
-import { pose } from "./motion.js";
+import { firstTime, playbackFrame, videoDuration } from "./clip-playback.js";
+import { clipSampler } from "./clip-layers.js";
 import { startScripts } from "./script-runtime.js";
 import { initialSettings, type Session, type ViewSettings } from "./types.js";
 import type { createViewport } from "./viewport.js";
@@ -73,6 +73,7 @@ export function renderDialog(
 ): void {
   const video = format === "video";
   const settings = session.settings ?? initialSettings;
+  const pose = clipSampler(settings, session.items);
   const title = video ? "Render video" : "Render image";
   const dialog = ui("dialog", "render-dialog");
   dialog.setAttribute("aria-label", title);
@@ -239,20 +240,20 @@ export function renderDialog(
       viewport.sync(scene, null, "select", false, view);
       await viewport.ready();
       signal.throwIfAborted();
-      let output: Blob;
-      if (video) {
-        let scriptError = "";
-        const player = await startScripts(
-          items,
-          (message) => {
-            scriptError = message;
-          },
-          view.cameraId,
-          { signal, aspect: w / h },
-        );
-        try {
-          signal.throwIfAborted();
-          if (scriptError) throw Error(scriptError);
+      let output: Blob | undefined;
+      let scriptError = "";
+      const player = await startScripts(
+        items,
+        (message) => {
+          scriptError = message;
+        },
+        view.cameraId,
+        { signal, aspect: w / h },
+      );
+      try {
+        signal.throwIfAborted();
+        if (scriptError) throw Error(scriptError);
+        if (video)
           output = await renderWebM(
             {
               width: w,
@@ -281,15 +282,27 @@ export function renderDialog(
                 "Frame " + String(done) + " of " + String(total);
             },
           );
-        } finally {
-          player.stop();
+        else {
+          // A still is a fresh simulation at the playhead, never a replay of prior input.
+          const sampled = await player.sample(
+            stillTime ?? firstTime(settings),
+            scene,
+          );
+          if (scriptError) throw Error(scriptError);
+          signal.throwIfAborted();
+          if (sampled.some((item, i) => item !== scene[i]))
+            viewport.sync(sampled, null, "select", false, view);
         }
-      } else if (shading.value === "trace") {
+      } finally {
+        player.stop();
+      }
+      if (!video && shading.value === "trace") {
         const [{ tracedImage }, { traceScene }] = await Promise.all([
           import("./traced-image.js"),
           import("./trace-scene.js"),
         ]);
         signal.throwIfAborted();
+        const maps = viewport.tracingMaps();
         const snapshot = viewport.withScene((root) =>
           traceScene(
             root,
@@ -298,6 +311,7 @@ export function renderDialog(
             h,
             cameras.find((item) => item.id === view.cameraId)?.camera
               ?.customFrustum,
+            maps.details,
           ),
         );
         const started = performance.now();
@@ -320,11 +334,12 @@ export function renderDialog(
               ((performance.now() - started) / 1000).toFixed(1) +
               " s";
           },
-          viewport.tracingMaps(),
+          maps,
         );
-      } else
+      } else if (!video)
         output = await image(viewport, w, h, file.value, Number(quality.value));
       signal.throwIfAborted();
+      if (!output) throw Error("Render failed.");
       download(output, file.value);
       complete = true;
     } catch (error) {

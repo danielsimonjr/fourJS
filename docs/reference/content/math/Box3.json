@@ -1,0 +1,161 @@
+{
+  "usage": "new Box3(min = (Infinity, Infinity, Infinity), max = (-Infinity, -Infinity, -Infinity))",
+  "definition": "`Box3` is a mutable 3D axis-aligned box, given by its lower corner `min` and its upper corner `max`. The faces are part of the box.",
+  "details": [
+    "Without arguments the box is empty: `min` is positive infinity and `max` is negative infinity. The first point that you add to this default empty box sets both corners.",
+    "A box is empty when `min` is larger than `max` on an axis. A box with zero size is not empty, and it contains its point.",
+    "The constructor keeps the vectors that you give it. `set` and `copy` copy the coordinates into the existing vectors, and `clone` makes new ones.",
+    "`setFromArray` reads packed x, y, z numbers and ignores an incomplete last vertex. `setFromBufferAttribute` reads the vertices through `getX`, `getY` and `getZ`.",
+    "`applyMatrix4(m)` sets the box to the axis-aligned bounds of its eight transformed corners. For a projection it includes the division by `w`. An empty box does not change.",
+    "For an empty box, `getCenter` and `getSize` give `(0, 0, 0)`, and `getBoundingSphere` gives a radius of -1. `intersectsSphere` is false for an empty box and for a sphere with a negative radius.",
+    "`intersect` gives the default empty box when the two boxes have no common point.",
+    "`toJSON` writes infinite coordinates as the strings `\"Infinity\"` and `\"-Infinity\"`, so `fromJSON` can restore an empty box from JSON text.",
+    "A point with a `NaN` coordinate makes the matching coordinates of the box `NaN`. `isEmpty` does not detect this.",
+    "The class has no `onChanged` hook. The hooks of the two corner vectors still run.",
+    "`setFromPoints` resets the bounds and includes all points from the input.",
+    "`getSize` writes the differences between the corners, or zero for empty bounds."
+  ],
+  "exampleImports": "import { Box3, Vector3, Matrix4, Sphere } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the bounds of packed vertices.",
+      "input": "const box = new Box3().setFromArray([0, 0, 0, 2, -1, 3, 1, 4, 1]);\nconsole.log(box.min.toArray(), box.max.toArray());\nassert.deepEqual(box.min.toArray(), [0, -1, 0]);\nassert.deepEqual(box.max.toArray(), [2, 4, 3]);",
+      "output": "[ 0, -1, 0 ] [ 2, 4, 3 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Center, size and a point on a face.",
+      "input": "const box = new Box3(new Vector3(0, 0, 0), new Vector3(2, 4, 6));\nconst center = box.getCenter(new Vector3()).toArray();\nconst size = box.getSize(new Vector3()).toArray();\nconst onFace = box.containsPoint(new Vector3(2, 1, 1));\nconsole.log(center, size, onFace);\nassert.deepEqual(center, [1, 2, 3]);\nassert.deepEqual(size, [2, 4, 6]);\nassert.equal(onFace, true);",
+      "output": "[ 1, 2, 3 ] [ 2, 4, 6 ] true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform a box. The result is the axis-aligned box around the turned box.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nbox.applyMatrix4(new Matrix4().makeRotationZ(Math.PI / 4));\nconst size = box.getSize(new Vector3());\nconsole.log(size.x.toFixed(4), size.y.toFixed(4), size.z);\nassert.ok(Math.abs(size.x - 2 * Math.SQRT2) < 1e-12 && Math.abs(size.y - 2 * Math.SQRT2) < 1e-12);\nassert.equal(size.z, 2);",
+      "output": "2.8284 2.8284 2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test a sphere, and get the sphere around the box.",
+      "input": "const box = new Box3(new Vector3(0, 0, 0), new Vector3(2, 4, 4));\nconst touches = box.intersectsSphere(new Sphere(new Vector3(5, 1, 1), 3));\nconst around = box.getBoundingSphere(new Sphere());\nconsole.log(touches, around.center.toArray(), around.radius);\nassert.equal(touches, true);\nassert.deepEqual(around.center.toArray(), [1, 2, 2]);\nassert.equal(around.radius, 3);",
+      "output": "true [ 1, 2, 2 ] 3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Save an empty box as JSON text and restore it.",
+      "input": "const text = JSON.stringify(new Box3());\nconst restored = new Box3().fromJSON(JSON.parse(text));\nconsole.log(text);\nconsole.log(restored.isEmpty());\nassert.equal(text, '{\"min\":[\"Infinity\",\"Infinity\",\"Infinity\"],\"max\":[\"-Infinity\",\"-Infinity\",\"-Infinity\"]}');\nassert.equal(restored.isEmpty(), true);\nassert.equal(restored.equals(new Box3()), true);",
+      "output": "{\"min\":[\"Infinity\",\"Infinity\",\"Infinity\"],\"max\":[\"-Infinity\",\"-Infinity\",\"-Infinity\"]}\ntrue",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A union contains both boxes, and an intersection is inside both boxes.",
+      "input": "const a = new Box3(new Vector3(0, 0, 0), new Vector3(4, 4, 4));\nconst b = new Box3(new Vector3(2, 2, 2), new Vector3(6, 6, 6));\nconst union = a.clone().union(b);\nconst common = a.clone().intersect(b);\nconst results = [union.containsBox(a), union.containsBox(b), a.containsBox(common), b.containsBox(common)];\nconsole.log(results);\nassert.deepEqual(results, [true, true, true, true]);",
+      "output": "[ true, true, true, true ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The distance is 0 for a point inside the box and for a point on its surface.",
+      "input": "const box = new Box3(new Vector3(0, 0, 0), new Vector3(1, 1, 1));\nconst points = [new Vector3(0.5, 0.5, 0.5), new Vector3(1, 0.5, 0.5), new Vector3(4, 5, 0.5)];\nconst distances = points.map((p) => box.distanceToPoint(p));\nconsole.log(distances);\nassert.deepEqual(distances, [0, 0, 5]);",
+      "output": "[ 0, 0, 5 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Repeated rotations of the bounds can make the box larger. Transform the original box each time, or use an `OBB`.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nbox.applyMatrix4(new Matrix4().makeRotationZ(Math.PI / 4));\nbox.applyMatrix4(new Matrix4().makeRotationZ(-Math.PI / 4));\nconst width = box.getSize(new Vector3()).x;\nconsole.log(width.toFixed(4));\nassert.ok(Math.abs(width - 4) < 1e-12);",
+      "output": "4.0000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A `NaN` coordinate stays in the box, and the box is not reported as empty.",
+      "input": "const box = new Box3().setFromPoints([new Vector3(NaN, 0, 0), new Vector3(1, 1, 1)]);\nconst broken = Number.isNaN(box.min.x);\nconsole.log(broken, box.isEmpty());\nassert.equal(broken, true);\nassert.equal(box.isEmpty(), false);",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The constructor does not copy its arguments. Use `clone` for independent corners.",
+      "input": "const corner = new Vector3(1, 1, 1);\nconst box = new Box3(new Vector3(0, 0, 0), corner);\nconst independent = box.clone();\ncorner.x = 9;\nconsole.log(box.max.x, independent.max.x);\nassert.equal(box.max.x, 9);\nassert.equal(independent.max.x, 1);",
+      "output": "9 1",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Fit the bounds to two points and read the minimum and maximum corners.",
+      "input": "const box = new Box3().setFromPoints([new Vector3(2, -1, 8), new Vector3(-2, 3, 4)]);\nconst corners = [box.min.toArray(), box.max.toArray()];\nassert.deepEqual(corners, [[-2, -1, 4], [2, 3, 8]]);\nconsole.log(JSON.stringify(corners));",
+      "output": "[[-2,-1,4],[2,3,8]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Test a face point and a point outside along the z axis.",
+      "input": "const box = new Box3(new Vector3(), new Vector3(2, 2, 2));\nconst contained = [box.containsPoint(new Vector3(1, 1, 2)), box.containsPoint(new Vector3(1, 1, 3))];\nassert.deepEqual(contained, [true, false]);\nconsole.log(JSON.stringify(contained));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the center and dimensions with their corner-derived values.",
+      "input": "const box = new Box3(new Vector3(0, 2, 4), new Vector3(4, 8, 12));\nconst values = [box.getCenter(new Vector3()).toArray(), box.getSize(new Vector3()).toArray()];\nassert.deepEqual(values, [[2, 5, 8], [4, 6, 8]]);\nconsole.log(JSON.stringify(values));",
+      "output": "[[2,5,8],[4,6,8]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A disjoint intersection is empty and reports zero dimensions.",
+      "input": "const first = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst second = new Box3(new Vector3(2, 0, 0), new Vector3(3, 1, 1));\nassert.equal(first.intersect(second).isEmpty(), true);\nconst size = first.getSize(new Vector3()).toArray();\nassert.deepEqual(size, [0, 0, 0]);\nconsole.log(JSON.stringify(size));",
+      "output": "[0,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Box2",
+    "OBB",
+    "Sphere",
+    "Vector3",
+    "boxIntersectsTriangle",
+    "rayBoxParameter"
+  ],
+  "members": {
+    "isBox3": "Always `true`. Identifies a 3D box.",
+    "min": "The lower corner. The constructor keeps the vector that you give it.",
+    "max": "The upper corner. The constructor keeps the vector that you give it.",
+    "toJSON": "Returns the corners as two arrays, with infinite coordinates as strings.",
+    "fromJSON": "Reads the corners from the format of `toJSON` into the existing vectors.",
+    "set": "Copies two corners into the existing vectors.",
+    "setFromPoints": "Sets the box to the smallest box that contains all the points. Without points the box is empty.",
+    "setFromBufferAttribute": "Sets the box to the bounds of the `count` positions of an attribute.",
+    "getBoundingSphere": "Writes the center of the box and half of its diagonal to the `center` and `radius` of `target`. An empty box gives a radius of -1.",
+    "setFromCenterAndSize": "Sets the box from its center and its full size on each axis.",
+    "clone": "Returns a new box with new corner vectors.",
+    "copy": "Copies the corners of another box.",
+    "makeEmpty": "Sets the box to the default empty box.",
+    "isEmpty": "Returns true when `min` is larger than `max` on an axis.",
+    "getCenter": "Writes the center to `target`, or `(0, 0, 0)` for an empty box.",
+    "getSize": "Writes the size on each axis to `target`, or `(0, 0, 0)` for an empty box.",
+    "expandByPoint": "Grows the box to contain a point.",
+    "expandByVector": "Moves both corners outward by a margin for each axis.",
+    "expandByScalar": "Moves both corners outward by one margin. A negative margin moves them inward.",
+    "containsPoint": "Returns true for a point inside the box or on a face.",
+    "containsBox": "Returns true when, on each axis, the other box does not start below `min` or end above `max`.",
+    "getParameter": "Writes the position of a point relative to the box. With finite bounds and positive size, it gives 0 at `min` and 1 at `max` on each axis.",
+    "intersectsBox": "Returns true when the boxes overlap or touch.",
+    "clampPoint": "Writes the closest point of the box to `target`.",
+    "distanceToPoint": "Returns the distance from the box to a point, which is 0 inside the box.",
+    "intersect": "Reduces the box to the part that it has in common with another box.",
+    "union": "Grows the box to contain another box.",
+    "translate": "Moves both corners by an offset.",
+    "setFromArray": "Sets the box to the bounds of packed x, y, z numbers.",
+    "applyMatrix4": "Sets the box to the bounds of its eight transformed corners.",
+    "intersectsSphere": "Returns true when the box and the sphere overlap or touch.",
+    "equals": "Returns true when both corners are exactly equal."
+  }
+}

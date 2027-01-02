@@ -149,6 +149,40 @@ import { VRButton } from "three/addons/webxr/VRButton.js";
 import { ARButton } from "three/addons/webxr/ARButton.js";
 import { XRButton } from "three/addons/webxr/XRButton.js";
 import { createText } from "three/addons/webxr/Text2D.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { ACESFilmicToneMappingShader } from "three/addons/shaders/ACESFilmicToneMappingShader.js";
+import { BasicShader } from "three/addons/shaders/BasicShader.js";
+import { BleachBypassShader } from "three/addons/shaders/BleachBypassShader.js";
+import { BlendShader } from "three/addons/shaders/BlendShader.js";
+import { BrightnessContrastShader } from "three/addons/shaders/BrightnessContrastShader.js";
+import { ColorCorrectionShader } from "three/addons/shaders/ColorCorrectionShader.js";
+import { ColorifyShader } from "three/addons/shaders/ColorifyShader.js";
+import { ConvolutionShader } from "three/addons/shaders/ConvolutionShader.js";
+import { CopyShader } from "three/addons/shaders/CopyShader.js";
+import { DOFMipMapShader } from "three/addons/shaders/DOFMipMapShader.js";
+import { ExposureShader } from "three/addons/shaders/ExposureShader.js";
+import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
+import { FocusShader } from "three/addons/shaders/FocusShader.js";
+import { FreiChenShader } from "three/addons/shaders/FreiChenShader.js";
+import { GammaCorrectionShader } from "three/addons/shaders/GammaCorrectionShader.js";
+import { HorizontalBlurShader } from "three/addons/shaders/HorizontalBlurShader.js";
+import { HorizontalTiltShiftShader } from "three/addons/shaders/HorizontalTiltShiftShader.js";
+import { HueSaturationShader } from "three/addons/shaders/HueSaturationShader.js";
+import { KaleidoShader } from "three/addons/shaders/KaleidoShader.js";
+import { LuminosityHighPassShader } from "three/addons/shaders/LuminosityHighPassShader.js";
+import { LuminosityShader } from "three/addons/shaders/LuminosityShader.js";
+import { MirrorShader } from "three/addons/shaders/MirrorShader.js";
+import { NormalMapShader } from "three/addons/shaders/NormalMapShader.js";
+import { OutputShader } from "three/addons/shaders/OutputShader.js";
+import { RGBShiftShader } from "three/addons/shaders/RGBShiftShader.js";
+import { SepiaShader } from "three/addons/shaders/SepiaShader.js";
+import { SobelOperatorShader } from "three/addons/shaders/SobelOperatorShader.js";
+import { TechnicolorShader } from "three/addons/shaders/TechnicolorShader.js";
+import { TriangleBlurShader } from "three/addons/shaders/TriangleBlurShader.js";
+import { UnpackDepthRGBAShader } from "three/addons/shaders/UnpackDepthRGBAShader.js";
+import { VerticalBlurShader } from "three/addons/shaders/VerticalBlurShader.js";
+import { VerticalTiltShiftShader } from "three/addons/shaders/VerticalTiltShiftShader.js";
+import { VignetteShader } from "three/addons/shaders/VignetteShader.js";
 
 export function verifyExtraAddons(scene: Scene, camera: PerspectiveCamera) {
   const flakes = new FlakesTexture(32, 32);
@@ -1727,5 +1761,44 @@ export function verifyWebxrSvgSplats() {
     ARButton,
     XRButton,
     label,
+  };
+}
+
+export function verifyScreenShaders() {
+  return {
+    pass: new ShaderPass(VignetteShader),
+    ACESFilmicToneMappingShader,
+    BasicShader,
+    BleachBypassShader,
+    BlendShader,
+    BrightnessContrastShader,
+    ColorCorrectionShader,
+    ColorifyShader,
+    ConvolutionShader,
+    CopyShader,
+    DOFMipMapShader,
+    ExposureShader,
+    FXAAShader,
+    FocusShader,
+    FreiChenShader,
+    GammaCorrectionShader,
+    HorizontalBlurShader,
+    HorizontalTiltShiftShader,
+    HueSaturationShader,
+    KaleidoShader,
+    LuminosityHighPassShader,
+    LuminosityShader,
+    MirrorShader,
+    NormalMapShader,
+    OutputShader,
+    RGBShiftShader,
+    SepiaShader,
+    SobelOperatorShader,
+    TechnicolorShader,
+    TriangleBlurShader,
+    UnpackDepthRGBAShader,
+    VerticalBlurShader,
+    VerticalTiltShiftShader,
+    VignetteShader,
   };
 }

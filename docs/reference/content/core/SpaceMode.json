@@ -1,0 +1,50 @@
+{
+  "usage": "SpaceMode",
+  "definition": "`SpaceMode` is the shared vocabulary of six coordinate-frame mode names: `\"world\"`, `\"screen\"`, `\"viewport\"`, `\"camera\"`, `\"billboard\"`, and `\"local-plane\"`.",
+  "otherImports": [
+    "import type { SpaceMode } from '@danielsimonjr/fourjs/core';",
+    "import type { SpaceMode } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "`\"world\"`: the scene's world coordinate frame and the default (`DEFAULT_SPACE_MODE`).",
+    "`\"screen\"`: pixel coordinates of the output surface.",
+    "`\"viewport\"`: normalized coordinates of the active viewport.",
+    "`\"camera\"`: the active camera's eye frame.",
+    "`\"billboard\"`: positioned in world space and oriented to face the camera.",
+    "`\"local-plane\"`: a 2D frame carried by a plane in a 3D world (mapped onto the XY frame of a `\"2d\"` physics world).",
+    "`SpaceMode` only names a frame and has no behaviour of its own. The stock draw lists use their own cameras and sprite billboards; for custom drawing and overlays with a `NodeSpace` declaration, use `NodeSpaceView` to resolve placement for each camera.",
+    "Enumerate all valid values in declaration order with `SPACE_MODES`, and test whether a mode is one in which physics normally operates (`\"world\"` or `\"local-plane\"`) with `isSimulationSpaceMode` (a `false` result does not rule out `\"screen\"` or `\"viewport\"` bodies, which `PhysicsWorld.addBody` accepts with an explicit plane mapping)."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { DEFAULT_SPACE_MODE, SPACE_MODES, isSimulationSpaceMode } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Inspect the six `SpaceMode` values and check the default mode.",
+      "input": "assert.equal(DEFAULT_SPACE_MODE, 'world');\nassert.deepEqual(SPACE_MODES, ['world', 'screen', 'viewport', 'camera', 'billboard', 'local-plane']);\nassert.equal(SPACE_MODES.includes(DEFAULT_SPACE_MODE), true);\nconsole.log(DEFAULT_SPACE_MODE, SPACE_MODES);",
+      "output": "world [\"world\",\"screen\",\"viewport\",\"camera\",\"billboard\",\"local-plane\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Partition all `SpaceMode` values into those for which `isSimulationSpaceMode` returns `true` and those for which it returns `false`.",
+      "input": "const simModes = SPACE_MODES.filter((m) => isSimulationSpaceMode(m));\nconst nonSimModes = SPACE_MODES.filter((m) => !isSimulationSpaceMode(m));\nassert.deepEqual(simModes, ['world', 'local-plane']);\nassert.deepEqual(nonSimModes, ['screen', 'viewport', 'camera', 'billboard']);\nconsole.log(simModes, nonSimModes);",
+      "output": "[\"world\",\"local-plane\"] [\"screen\",\"viewport\",\"camera\",\"billboard\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Every value in `SPACE_MODES` is unique and lowercase kebab-case.",
+      "input": "const unique = new Set(SPACE_MODES);\nassert.equal(unique.size, 6);\nassert.equal(unique.size, SPACE_MODES.length);\nassert.equal(SPACE_MODES.every((m) => /^[a-z]+(?:-[a-z]+)*$/.test(m)), true);\nconsole.log(unique.size);",
+      "output": "6",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Space mode names are exact lowercase strings; capitalized or misspelled strings are not valid `SpaceMode` values.",
+      "input": "assert.equal(SPACE_MODES.includes('World'), false);\nassert.equal(isSimulationSpaceMode('World'), false);\nassert.equal(isSimulationSpaceMode('local_plane'), false);\nconsole.log(SPACE_MODES.includes('World'), isSimulationSpaceMode('local_plane'));",
+      "output": "false false",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["DEFAULT_SPACE_MODE", "SPACE_MODES", "isSimulationSpaceMode"]
+}

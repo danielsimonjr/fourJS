@@ -67,12 +67,17 @@ export interface ViewSettings {
   backgroundColorSpace: "none" | "linear" | "srgb";
   backgroundBlur: number;
   backgroundRotation: number;
+  backgroundRotationX?: number;
+  backgroundRotationZ?: number;
   backgroundIntensity: number;
   environment:
     "studio" | "none" | "room" | "outdoor" | "background" | "equirectangular";
   environmentImage?: string;
+  environmentColorSpace?: "none" | "linear" | "srgb";
   environmentIntensity: number;
   environmentRotation: number;
+  environmentRotationX?: number;
+  environmentRotationZ?: number;
   fog: "none" | "linear" | "exp2";
   fogColor: string;
   fogNear: number;
@@ -129,6 +134,7 @@ export interface MeshData {
     weights: number[];
   };
   uvs?: number[];
+  uvs1?: number[];
   colors?: number[];
   /** Absolute target buffers and editable blend weights. */
   morphs?: {
@@ -139,13 +145,23 @@ export interface MeshData {
     tangents?: number[];
   }[];
 }
+// A list holds just those zero-based axes or morph slots until the next key.
+type Hold = "step" | readonly number[];
 /** Per-channel interpolation from this key up to the next one. Omitted channels are linear in the editor's coordinates. */
 export interface KeyModes {
-  position?: "step";
-  rotation?: "step" | "spherical";
-  scale?: "step";
-  weights?: "step";
+  position?: Hold;
+  rotation?: Hold | "spherical";
+  scale?: Hold;
+  weights?: Hold;
+  opacity?: "step";
+  color?: "step";
 }
+/** A cubic interval pairs one key's outgoing derivative with the next key's incoming derivative. */
+export type TransformChannel = "position" | "scale";
+/** Editable slopes in local units per second, independent on the two sides of a key. */
+export type KeyTangents = Partial<
+  Record<TransformChannel, { in?: Vec; out?: Vec }>
+>;
 /** Local transform and optional per-target blend weights at a time in seconds. */
 export interface Keyframe {
   time: number;
@@ -153,7 +169,15 @@ export interface Keyframe {
   rotation: Vec;
   scale: Vec;
   weights?: number[];
+  /** Appearance channels are opt-in for the entire track. Visibility always holds. */
+  appearance?: {
+    visible?: boolean;
+    opacity?: number;
+    /** Linear RGB, independent of the inspector's 8-bit sRGB color picker. */
+    color?: Vec;
+  };
   interpolation?: KeyModes;
+  tangents?: KeyTangents;
 }
 /** Editable scene object. Angles are in degrees. */
 export interface Item extends MaterialFields {
@@ -184,6 +208,11 @@ export interface Item extends MaterialFields {
   mesh?: MeshData;
   /** Evaluated by playback only. Mesh weights remain the editable rest pose. */
   sampledWeights?: number[];
+  /** Transient preview data. Keep the static values out of keyframe edits. */
+  sampledAppearance?: {
+    base: Pick<Item, "visible" | "opacity" | "color">;
+    rgb?: Vec;
+  };
   light?: {
     intensity?: number;
     distance?: number;
@@ -212,11 +241,31 @@ export interface Item extends MaterialFields {
   scripts?: { name: string; source: string }[];
 }
 
+/** Ordered overlay. Source endpoints and blend weights are normalized to [0, 1]. */
+export interface ClipLayer {
+  /** Restrict playback to one stable project object. A missing target stays silent. */
+  targetId?: string;
+  /** A set of two or more stable object IDs, mutually exclusive with targetId. */
+  targetIds?: readonly string[];
+  /** Extend each selected root to its current descendants, including nested groups. */
+  includeDescendants?: true;
+  /** Add local transform and morph deltas relative to the source clip's first pose. */
+  additive?: true;
+  source: string;
+  from: number;
+  to: number;
+  startWeight: number;
+  endWeight: number;
+}
+
 /** A named interval on the project timeline, in seconds. */
 export interface ClipRange {
   name: string;
   start: number;
   end: number;
+  /** Overlay raw named ranges in order. Referenced layers are never evaluated recursively. */
+  layers?: ClipLayer[];
+  layersMuted?: boolean;
 }
 
 /** Persisted timeline and publication choices for this document. */

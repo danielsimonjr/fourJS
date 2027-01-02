@@ -1,0 +1,93 @@
+{
+  "usage": "writeNormalMatrixOrIdentity(model, target, offset = 0, columnStride = 3)",
+  "definition": "`writeNormalMatrixOrIdentity(model, target, offset?, columnStride?)` writes the normal matrix of `model` to the typed array `target`, or writes the identity when `model` is `null` or singular.",
+  "details": [
+    "The normal matrix is the inverse transpose of the upper-left 3x3 part of `model`. The translation has no effect.",
+    "The three columns are written in column-major order, with three numbers for each column.",
+    "`offset` and `columnStride` count elements, not bytes. A stride of 4 leaves one element of padding after each column, and the function does not write to the padding.",
+    "`target` is a `Float32Array` or a `Float64Array` that the caller owns. The function returns nothing and does not change `model`.",
+    "A model is singular when its computed determinant is exactly 0. A nearly singular model gives large elements.",
+    "The matrix is not normalized. A uniform scale of 2 gives diagonal elements of 0.5, so normalize a transformed normal before you use it as a direction."
+  ],
+  "exampleImports": "import { writeNormalMatrixOrIdentity, Matrix3, Matrix4, Vector3 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Write the normal matrix of a non-uniform scale.",
+      "input": "const out = new Float32Array(9);\nwriteNormalMatrixOrIdentity(new Matrix4().makeScale(2, 4, 1), out);\nconsole.log(out);\nassert.deepEqual(Array.from(out), [0.5, 0, 0, 0, 0.25, 0, 0, 0, 1]);",
+      "output": "Float32Array(9) [\n   0.5, 0, 0, 0,\n  0.25, 0, 0, 0,\n     1\n]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write at an offset with a column stride of 4. The padding keeps its value.",
+      "input": "const out = new Float32Array(14).fill(9);\nwriteNormalMatrixOrIdentity(new Matrix4().makeScale(2, 2, 2), out, 2, 4);\nconsole.log(out);\nassert.deepEqual(Array.from(out), [9, 9, 0.5, 0, 0, 9, 0, 0.5, 0, 9, 0, 0, 0.5, 9]);",
+      "output": "Float32Array(14) [\n    9,   9, 0.5, 0, 0, 9,\n    0, 0.5,   0, 9, 0, 0,\n  0.5,   9\n]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Give `null` when there is no model matrix.",
+      "input": "const out = new Float64Array(9);\nwriteNormalMatrixOrIdentity(null, out);\nconsole.log(out);\nassert.deepEqual(Array.from(out), [1, 0, 0, 0, 1, 0, 0, 0, 1]);",
+      "output": "Float64Array(9) [\n  1, 0, 0, 0, 1,\n  0, 0, 0, 1\n]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a model that is not singular, the elements are the same as those of `Matrix3.setNormalFromMatrix4`.",
+      "input": "const model = new Matrix4().makeRotationX(0.7).scale(new Vector3(1, 2, 3));\nconst out = new Float64Array(9);\nwriteNormalMatrixOrIdentity(model, out);\nconst same = new Matrix3().fromArray(out).equals(new Matrix3().setNormalFromMatrix4(model));\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The normal matrix keeps a normal perpendicular to the surface. The model matrix does not.",
+      "input": "const model = new Matrix4().makeScale(2, 1, 1);\nconst out = new Float64Array(9);\nwriteNormalMatrixOrIdentity(model, out);\nconst tangent = new Vector3(1, 1, 0).transformDirection(model);\nconst good = new Vector3(1, -1, 0).applyMatrix3(new Matrix3().fromArray(out));\nconst bad = new Vector3(1, -1, 0).transformDirection(model);\nconst dots = [good.dot(tangent), bad.dot(tangent)];\nconsole.log(dots);\nassert.deepEqual(dots, [0, 3]);",
+      "output": "[ 0, 3 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A singular model gives the identity, and the function does not report it. Here the scale of 2 on X has no effect.",
+      "input": "const out = new Float32Array(9);\nwriteNormalMatrixOrIdentity(new Matrix4().makeScale(2, 1, 0), out);\nconsole.log(out);\nassert.deepEqual(Array.from(out), [1, 0, 0, 0, 1, 0, 0, 0, 1]);",
+      "output": "Float32Array(9) [\n  1, 0, 0, 0, 1,\n  0, 0, 0, 1\n]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The length of `target` is not checked. A typed array ignores the writes past its end, so the matrix is incomplete.",
+      "input": "const out = new Float32Array(8);\nwriteNormalMatrixOrIdentity(null, out);\nconsole.log(out);\nassert.deepEqual(Array.from(out), [1, 0, 0, 0, 1, 0, 0, 0]);",
+      "output": "Float32Array(8) [\n  1, 0, 0, 0,\n  1, 0, 0, 0\n]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Pack a normal matrix for an invertible axis scale.",
+      "input": "const target = new Float64Array(9);\nwriteNormalMatrixOrIdentity(new Matrix4().makeScale(2, 4, 8), target);\nconst diagonal = [target[0], target[4], target[8]];\nassert.deepEqual(diagonal, [0.5, 0.25, 0.125]);\nconsole.log(JSON.stringify(diagonal));",
+      "output": "[0.5,0.25,0.125]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Pack the identity with an offset and leave padding between columns.",
+      "input": "const target = new Float32Array(13).fill(99);\nwriteNormalMatrixOrIdentity(null, target, 1, 4);\nconst values = Array.from(target);\nassert.deepEqual(values, [99, 1, 0, 0, 99, 0, 1, 0, 99, 0, 0, 1, 99]);\nconsole.log(JSON.stringify(values));",
+      "output": "[99,1,0,0,99,0,1,0,99,0,0,1,99]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare contiguous output with the normal matrix from Matrix3.",
+      "input": "const model = new Matrix4().makeScale(1, 2, 4);\nconst target = new Float64Array(9);\nwriteNormalMatrixOrIdentity(model, target);\nconst entries = Array.from(target, (value) => value || 0);\nassert.deepEqual(entries, [1, 0, 0, 0, 0.5, 0, 0, 0, 0.25]);\nassert.deepEqual(entries, new Matrix3().getNormalMatrix(model).toArray().map((value) => value || 0));\nconsole.log(JSON.stringify(entries));",
+      "output": "[1,0,0,0,0.5,0,0,0,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A singular model writes identity to the destination.",
+      "input": "const target = new Float64Array(9).fill(99);\nwriteNormalMatrixOrIdentity(new Matrix4().makeScale(1, 0, 1), target);\nconst values = Array.from(target);\nassert.deepEqual(values, [1, 0, 0, 0, 1, 0, 0, 0, 1]);\nconsole.log(JSON.stringify(values));",
+      "output": "[1,0,0,0,1,0,0,0,1]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Matrix3", "Matrix4", "Vector3"]
+}

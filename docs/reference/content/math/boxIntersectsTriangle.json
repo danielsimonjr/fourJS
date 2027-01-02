@@ -1,0 +1,92 @@
+{
+  "usage": "boxIntersectsTriangle(box, triangle)",
+  "definition": "`boxIntersectsTriangle(box, triangle)` returns true when a filled triangle has at least one point in common with an axis-aligned box.",
+  "details": [
+    "The box and the triangle include their boundaries. Exact equality in the axis comparisons counts as contact. Rounding can cause the test to miss a geometric contact.",
+    "The test uses separating axes: the three face normals of the box, the normal of the triangle, and the nine cross products of a box edge and a triangle edge.",
+    "The vertex order does not change the geometry of the test. For a contact at the limit of floating-point precision, the result can depend on the vertex order.",
+    "A triangle with vertices on one line acts as a segment, and a triangle with three equal vertices acts as a point.",
+    "An empty box gives false.",
+    "Use finite coordinates for the box and triangle. The function rescales very large or very small coordinates on each axis to reduce overflow and underflow in the products.",
+    "The function does not change its arguments."
+  ],
+  "exampleImports": "import { boxIntersectsTriangle, Box3, Triangle, Vector3 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test a triangle that goes through a box.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(-3, 0, 0), new Vector3(3, 0, 0), new Vector3(0, 3, 0));\nconst hit = boxIntersectsTriangle(box, triangle);\nconsole.log(hit);\nassert.equal(hit, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Contact at a corner of the box is an intersection. A small gap is not.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(1, 1, 1), new Vector3(2, 1, 1), new Vector3(1, 2, 1));\nconst touching = boxIntersectsTriangle(box, triangle);\nconst moved = new Triangle(new Vector3(1.01, 1, 1), new Vector3(2, 1, 1), new Vector3(1.01, 2, 1));\nconst separate = boxIntersectsTriangle(box, moved);\nconsole.log(touching, separate);\nassert.equal(touching, true);\nassert.equal(separate, false);",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A triangle with vertices on one line acts as a segment.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst through = new Triangle(new Vector3(-2, 0, 0), new Vector3(3, 0, 0), new Vector3(0, 0, 0));\nconst beside = new Triangle(new Vector3(0, 3, 0), new Vector3(3, 0, 0), new Vector3(3, 0, 0));\nconst results = [through, beside].map((t) => boxIntersectsTriangle(box, t));\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[ true, false ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Overlap of the bounding boxes is necessary but not sufficient. Here the triangle goes past a corner of the box.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(0, 3, 0), new Vector3(3, 0, 0), new Vector3(3, 3, 0));\nconst bounds = new Box3().setFromPoints([triangle.a, triangle.b, triangle.c]);\nconst boundsOverlap = box.intersectsBox(bounds);\nconst hit = boxIntersectsTriangle(box, triangle);\nconsole.log(boundsOverlap, hit);\nassert.equal(boundsOverlap, true);\nassert.equal(hit, false);",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A triangle can intersect a box although none of its vertices is inside the box.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(-9, -9, 0), new Vector3(9, -9, 0), new Vector3(0, 9, 0));\nconst inside = [triangle.a, triangle.b, triangle.c].some((p) => box.containsPoint(p));\nconst hit = boxIntersectsTriangle(box, triangle);\nconsole.log(inside, hit);\nassert.equal(inside, false);\nassert.equal(hit, true);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An empty box never intersects a triangle. A box with zero size is not empty: here it is one point, and it intersects a triangle at the same point.",
+      "input": "const results = [new Box3(), new Box3(new Vector3(), new Vector3())].map((box) => boxIntersectsTriangle(box, new Triangle()));\nconsole.log(results);\nassert.deepEqual(results, [false, true]);",
+      "output": "[ false, true ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Test a triangle that crosses the box.",
+      "input": "const box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(-1, 0, 0.5), new Vector3(2, 0, 0.5), new Vector3(0, 2, 0.5));\nconst hit = boxIntersectsTriangle(box, triangle);\nassert.equal(hit, true);\nconsole.log(hit);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A triangle on the face of the box also overlaps.",
+      "input": "const box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst triangle = new Triangle(new Vector3(1, 0, 0), new Vector3(1, 1, 0), new Vector3(1, 0, 1));\nconst hit = boxIntersectsTriangle(box, triangle);\nassert.equal(hit, true);\nconsole.log(hit);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For a triangle collapsed to one point, compare the result with box containment.",
+      "input": "const box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst point = new Vector3(0.5, 0.5, 0.5);\nconst hit = boxIntersectsTriangle(box, new Triangle(point, point.clone(), point.clone()));\nassert.equal(hit, true);\nassert.equal(hit, box.containsPoint(point));\nconsole.log(hit);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Rounding can cause the test to miss contact on a decimal face.",
+      "input": "const box = new Box3(new Vector3(0.1, 0, 0), new Vector3(0.3, 1, 1));\nconst triangle = new Triangle(new Vector3(0.1, 0, 0), new Vector3(0.1, 1, 0), new Vector3(0.1, 0, 1));\nassert.equal([triangle.a, triangle.b, triangle.c].every((vertex) => box.containsPoint(vertex)), true);\nconst hit = boxIntersectsTriangle(box, triangle);\nassert.equal(hit, false);\nconsole.log(hit);",
+      "executed": true,
+      "output": "false"
+    }
+  ],
+  "seeAlso": [
+    "Box3",
+    "Triangle",
+    "capsuleTriangleContact",
+    "rayTriangleParameter"
+  ]
+}

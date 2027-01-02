@@ -1137,8 +1137,10 @@ export class ObjectLoader extends JsonLoader<Object3D> {
   parseGeometries(input?: unknown, shapes: Record<string, Shape> = {}) {
     const geometries = new Map<string, G.BufferGeometry>();
     const budget = new PrimitiveBudget();
+    const geometryRecords = records(input);
+    PrimitiveBudget.checkSphereGrids(geometryRecords);
     try {
-      for (const record of records(input)) {
+      for (const record of geometryRecords) {
         const d = doc(record),
           key = id(d.uuid);
         unique(geometries, key);

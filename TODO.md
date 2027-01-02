@@ -4,6 +4,35 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Review follow-up
 
+- [x] Wire live `@fourjs/ui/editor` JS syntax diagnostics/symbols into `examples/editor` script editing and verify Cineon/AgX/Neutral tone mapping + multi-bounce distance fog in the CPU path tracer.
+
+- [x] Add pure-TypeScript built-in JavaScript/TypeScript language service (`analyzeJsText`, `registerJsLanguageFeatures`) in `@fourjs/ui/editor` with >=95% package coverage and zero `ui-demo` bundle impact.
+
+- [x] Verify 3-axis X/Y/Z background and environment rotation across Object JSON import/export and CPU path tracing, plus trilinear ray-footprint mip filtering in `examples/editor`.
+
+- [x] Verify scripted light intensity/color, camera FOV/zoom bounds, desktop CSP policy, and live `@fourjs/ui/editor` script completions/hover docs in `examples/editor`.
+
+- [x] Add pure-TypeScript built-in JSON language service (`analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`) in `@fourjs/ui/editor` with >=95% coverage and zero `ui-demo` bundle impact.
+
+- [x] Verify clearcoat, sheen, thin-film iridescence, and refractive transmission with Beer-Lambert attenuation in the editor CPU path tracer.
+
+- [x] Wire click-to-fold gutter chevrons, sticky-scroll click-to-jump, minimap/custom scrollbar dragging, and inline clickable lightbulb glyph in `@fourjs/ui/editor`.
+
+- [x] Verify FBX model transforms, skinned motion and progressive blend shapes across editor import, save, reload and GLB export.
+
+- [x] Check script approval, bounded material values, keyed appearance, playback restoration and PNG and WebM output.
+
+- [x] Check clip editing with pointer and keyboard input, a narrow viewport, reversed playback and exported animation order.
+
+- [x] Check explicit scene replacement, additive model imports, billboard selection after image round trips and keyed appearance across preview, playback and rendered frames.
+
+- [x] Keep native material values, orthographic bounds and point-cloud sizing on editor round trips.
+- [x] Sample inherited motion when moving animated objects between parents. Reject over-budget moves before mutating the project or history.
+
+- [x] Preserve independent axis and morph timing on import, playback, insertion and export. Verify stepped and continuous curves in the same timeline.
+
+- [x] Check glTF cubic and Object JSON smooth motion against the source curves and enforce key limits across grouped and multi-file imports.
+
 - [x] Verify compatibility WebGPU/TSL pipeline, storage, background/velocity/clipping, and extended physical `material*` accessors (`PassNode`, `ToonOutlinePassNode`, `ReflectorNode`, `RTTNode`, `RenderOutputNode`, `RenderPipeline`, `RendererUtils`, `storage*`, `bufferAttribute*`, `background*`, `velocity`, `clipping*`, `subBuild`, `Three_TSL`, node enums/constants) against native `@fourjs/materials` and `@fourjs/render`.
 
 - [x] Verify compatibility `Reflector`, `Refractor`, `Water`, `Water2`, `ReflectorForSSRPass`, `CSS2DRenderer`, `CSS3DRenderer`, `AsciiEffect`, `TextureHelper`, `LightProbeHelper`, `ShadowMapViewer`, `SceneOptimizer`, and `CurveModifier` (`Flow`, `InstancedFlow`) against native implementations.
@@ -128,6 +157,46 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 - [ ] Verify sustained presentation on a host with a measured 60 Hz browser callback rate.
 
 ## Three.js functional parity
+
+- [ ] Implement and verify the [unavailable TSL post-processing display nodes](docs/R187-PARITY-STATUS.md#tsl-post-processing-display-nodes).
+  - `three/addons/tsl/display/AfterImageNode.js`
+  - `three/addons/tsl/display/BilateralBlurNode.js`
+  - `three/addons/tsl/display/BloomNode.js`
+  - `three/addons/tsl/display/ChromaticAberrationNode.js`
+  - `three/addons/tsl/display/DenoiseNode.js`
+  - `three/addons/tsl/display/DepthOfFieldNode.js`
+  - `three/addons/tsl/display/DotScreenNode.js`
+  - `three/addons/tsl/display/FXAANode.js`
+  - `three/addons/tsl/display/FilmNode.js`
+  - `three/addons/tsl/display/GaussianBlurNode.js`
+  - `three/addons/tsl/display/Lut3DNode.js`
+  - `three/addons/tsl/display/OutlineNode.js`
+  - `three/addons/tsl/display/PixelationPassNode.js`
+  - `three/addons/tsl/display/RGBShiftNode.js`
+  - `three/addons/tsl/display/SharpenNode.js`
+  - `three/addons/tsl/display/SobelOperatorNode.js`
+- [ ] Implement and verify the [unavailable TSL temporal, lighting, and composition nodes](docs/R187-PARITY-STATUS.md#tsl-temporal-lighting-and-composition-nodes).
+  - `three/addons/tsl/display/AnaglyphPassNode.js`
+  - `three/addons/tsl/display/FSR1Node.js`
+  - `three/addons/tsl/display/GTAONode.js`
+  - `three/addons/tsl/display/GodraysNode.js`
+  - `three/addons/tsl/display/LensflareNode.js`
+  - `three/addons/tsl/display/OITPassNode.js`
+  - `three/addons/tsl/display/ParallaxBarrierPassNode.js`
+  - `three/addons/tsl/display/RecurrentDenoiseNode.js`
+  - `three/addons/tsl/display/RetroPassNode.js`
+  - `three/addons/tsl/display/SMAANode.js`
+  - `three/addons/tsl/display/SSAAPassNode.js`
+  - `three/addons/tsl/display/SSAONode.js`
+  - `three/addons/tsl/display/SSGINode.js`
+  - `three/addons/tsl/display/SSRNode.js`
+  - `three/addons/tsl/display/SSSNode.js`
+  - `three/addons/tsl/display/StereoCompositePassNode.js`
+  - `three/addons/tsl/display/StereoPassNode.js`
+  - `three/addons/tsl/display/TAAUNode.js`
+  - `three/addons/tsl/display/TRAANode.js`
+  - `three/addons/tsl/display/TemporalReprojectNode.js`
+  - `three/addons/tsl/display/TransitionNode.js`
 
 - [x] Route map and transform controls, glTF import and export and shared loading through the [compatibility entry points](docs/guides/three-compatibility.md). Cover the renderer shadow switch and glTF round trips.
 

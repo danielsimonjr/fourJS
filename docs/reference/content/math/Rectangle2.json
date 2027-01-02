@@ -1,0 +1,134 @@
+{
+  "usage": "new Rectangle2(x = 0, y = 0, width = 0, height = 0)",
+  "definition": "`Rectangle2` is a mutable, half-open, axis-aligned rectangle with a corner at `x` and `y` and a size of `width` by `height`.",
+  "details": [
+    "The class does not define which visual corner `x` and `y` are, or the unit. The function that takes the rectangle defines them.",
+    "The rectangle includes its lower edges `x` and `y`, but not the edges `x + width` and `y + height`. So a point is never in two adjacent rectangles.",
+    "A rectangle with a width or height of 0 or less is empty. It contains no point and intersects nothing.",
+    "`intersects(r)` is false for rectangles that only share an edge. `intersection(r)` changes the receiver to the common area. Without a common area, the width or the height is 0.",
+    "`union(r)` changes the receiver to the bounds of both rectangles and ignores an empty one.",
+    "`expandByPoint(x, y)` grows the rectangle until the point is on an edge or inside. An empty rectangle becomes a rectangle with zero size at the point.",
+    "The class stores all numbers without a check. Negative and fractional sizes are possible.",
+    "`equalsApprox(r, epsilon = 1e-6)` compares the four numbers with an absolute tolerance. The class has no method for an exact comparison.",
+    "Mutating methods call the optional `onChanged` hook once, also when the numbers do not change. A direct field write does not call it, and `copy` and `clone` do not copy it."
+  ],
+  "exampleImports": "import { Rectangle2, Box2, Vector2 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Test points. The lower edges are inside, and the upper edges are outside.",
+      "input": "const r = new Rectangle2(10, 20, 100, 50);\nconst results = [r.containsPoint(10, 20), r.containsPoint(109.9, 69.9), r.containsPoint(110, 70)];\nconsole.log(results);\nassert.deepEqual(results, [true, true, false]);",
+      "output": "[ true, true, false ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Find the common area of two rectangles.",
+      "input": "const r = new Rectangle2(0, 0, 4, 4).intersection(new Rectangle2(2, 1, 4, 4));\nconsole.log(r.x, r.y, r.width, r.height);\nassert.deepEqual([r.x, r.y, r.width, r.height], [2, 1, 2, 3]);",
+      "output": "2 1 2 3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the bounds of two rectangles.",
+      "input": "const r = new Rectangle2(0, 0, 1, 1).union(new Rectangle2(3, 4, 1, 1));\nconsole.log(r.x, r.y, r.width, r.height);\nassert.deepEqual([r.x, r.y, r.width, r.height], [0, 0, 4, 5]);",
+      "output": "0 0 4 5",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Grow a rectangle to a point outside it.",
+      "input": "const r = new Rectangle2(0, 0, 2, 2).expandByPoint(5, -3);\nconsole.log(r.x, r.y, r.width, r.height);\nassert.deepEqual([r.x, r.y, r.width, r.height], [0, -3, 5, 5]);",
+      "output": "0 -3 5 5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A point on the common edge of two adjacent rectangles is in only one of them.",
+      "input": "const left = new Rectangle2(0, 0, 4, 4);\nconst right = new Rectangle2(4, 0, 4, 4);\nconst results = [left.containsPoint(4, 1), right.containsPoint(4, 1), left.intersects(right)];\nconsole.log(results);\nassert.deepEqual(results, [false, true, false]);",
+      "output": "[ false, true, false ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A `Box2` with the same corners includes all its edges.",
+      "input": "const rectangle = new Rectangle2(0, 0, 4, 4).containsPoint(4, 4);\nconst box = new Box2(new Vector2(0, 0), new Vector2(4, 4)).containsPoint(new Vector2(4, 4));\nconsole.log(rectangle, box);\nassert.equal(rectangle, false);\nassert.equal(box, true);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The hook runs for each mutating method, but not for a direct field write.",
+      "input": "const r = new Rectangle2(0, 0, 2, 2);\nlet calls = 0;\nr.onChanged = () => {\n  calls += 1;\n};\nr.set(0, 0, 4, 4);\nr.union(new Rectangle2());\nr.width = 8;\nconsole.log(calls);\nassert.equal(calls, 2);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`expandByPoint` puts the point on an upper edge, which is outside the rectangle. For a region of pixels, add one pixel to the size.",
+      "input": "const r = new Rectangle2(0, 0, 2, 2).expandByPoint(5, 5);\nconst before = r.containsPoint(5, 5);\nconst larger = new Rectangle2(r.x, r.y, r.width + 1, r.height + 1).containsPoint(5, 5);\nconsole.log(before, larger);\nassert.equal(before, false);\nassert.equal(larger, true);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "You cannot collect points from an empty rectangle. It has zero size after each point, so the next point replaces the previous one. Use `Box2.setFromPoints`.",
+      "input": "const r = new Rectangle2().expandByPoint(0, 0).expandByPoint(5, 5);\nconst box = new Box2().setFromPoints([new Vector2(0, 0), new Vector2(5, 5)]);\nconst size = box.getSize(new Vector2()).toArray();\nconsole.log(r.x, r.y, r.width, r.height, size);\nassert.deepEqual([r.x, r.y, r.width, r.height], [5, 5, 0, 0]);\nassert.deepEqual(size, [5, 5]);",
+      "output": "5 5 0 0 [ 5, 5 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative size makes the rectangle empty. The class does not exchange the edges.",
+      "input": "const r = new Rectangle2(4, 4, -4, -4);\nconst results = [r.isEmpty(), r.containsPoint(2, 2)];\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[ true, false ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Test a point in the rectangle and one outside.",
+      "input": "const rect = new Rectangle2(2, 3, 4, 5);\nconst results = [rect.containsPoint(2, 3), rect.containsPoint(7, 3)];\nassert.deepEqual(results, [true, false]);\nconsole.log(JSON.stringify(results));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check the excluded upper edges on both axes.",
+      "input": "const rect = new Rectangle2(2, 3, 4, 5);\nconst results = [rect.containsPoint(6, 4), rect.containsPoint(4, 8)];\nassert.deepEqual(results, [false, false]);\nconsole.log(JSON.stringify(results));",
+      "output": "[false,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A point on a shared edge belongs to exactly one adjacent rectangle.",
+      "input": "const left = new Rectangle2(0, 0, 4, 4);\nconst right = new Rectangle2(4, 0, 4, 4);\nconst membership = [left.containsPoint(4, 1), right.containsPoint(4, 1)];\nassert.deepEqual(membership, [false, true]);\nconsole.log(JSON.stringify(membership));",
+      "output": "[false,true]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A negative width makes the rectangle empty.",
+      "input": "const rect = new Rectangle2(1, 2, -3, 4);\nassert.equal(rect.containsPoint(1, 2), false);\nconst empty = rect.isEmpty();\nassert.equal(empty, true);\nconsole.log(empty);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Box2", "Vector2", "Vector4"],
+  "members": {
+    "x": "The position of the lower edge on the X axis. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "y": "The position of the lower edge on the Y axis. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "width": "The size along the X axis. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "height": "The size along the Y axis. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "onChanged": "Optional hook that mutating methods call after they write. `copy` and `clone` do not copy it.",
+    "set": "Sets the position and the size.",
+    "copy": "Copies the position and the size of another rectangle. Its hook is not copied.",
+    "clone": "Returns a new rectangle with the same numbers and no hook.",
+    "isEmpty": "Returns true when the width or the height is 0 or less.",
+    "containsPoint": "Returns true for a point inside the rectangle or on its `x` or `y` edge. The two opposite edges are outside.",
+    "equalsApprox": "Returns true when each number differs by at most `epsilon`, which defaults to 1e-6.",
+    "intersects": "Returns true when the rectangles have a common area.",
+    "intersection": "Changes the rectangle to the area that it has in common with another one.",
+    "union": "Changes the rectangle to the bounds of itself and another one. An empty rectangle is ignored.",
+    "expandByPoint": "Grows the rectangle until a point is on an edge or inside. An empty rectangle becomes a rectangle with zero size at the point."
+  }
+}

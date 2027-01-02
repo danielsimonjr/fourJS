@@ -1,0 +1,107 @@
+{
+  "usage": "capsuleTriangleContact(capsule, triangle, out)",
+  "definition": "`capsuleTriangleContact(capsule, triangle, out)` finds the contact between a capsule and a filled triangle. It writes the contact to `out` and returns `out`, or returns `null` when they do not touch.",
+  "details": [
+    "The contact is a pair of closest points: `pointOnAxis` on the central segment of the capsule, and `pointOnTriangle` on the triangle.",
+    "For separated witnesses whose squared distance is in range, `normal` has unit length and points from `pointOnTriangle` to `pointOnAxis`. Underflow can affect its length or direction. `depth` is the radius minus the distance between the two points, in the length unit of the caller. It is 0 at tangency within rounding error.",
+    "The triangle has two sides. The winding does not change `depth`, except for rounding error. When the two points are the same and neither side of the triangle holds a longer part of the segment, the winding sets the direction of `normal`. When more than one pair of points is closest, the vertex order can select the pair. At the limit of floating-point precision, the vertex order can also change `normal` and can decide if there is a contact.",
+    "When the segment goes through the triangle, the two points are the same and `depth` is the full radius. The normal is then the face normal, turned to the side on which the longer part of the segment lies.",
+    "When the two points are the same and the calculated cross product of the triangle is exactly zero, `normal` is zero. For a triangle without area, rounding can give a cross product that is not zero, and then `normal` can have unit length in a direction that rounding sets.",
+    "A capsule with equal ends acts as a sphere, and a triangle without area usually acts as a segment or a point, but with fractional coordinates rounding can give a wrong closest point.",
+    "A capsule with a negative radius gives `null`. When the result is `null`, `out` does not change.",
+    "The function does not change the capsule or the triangle."
+  ],
+  "exampleImports": "import { capsuleTriangleContact, CapsuleTriangleContact, Capsule, Triangle, Vector3 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "A capsule stands 0.25 above a face and has a radius of 0.5, so it goes 0.25 into the face.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst capsule = new Capsule(new Vector3(0, 0, 0.25), new Vector3(0, 0, 2), 0.5);\nconst contact = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\nconsole.log(contact.depth, contact.normal.toArray(), contact.pointOnTriangle.toArray());\nassert.equal(contact.depth, 0.25);\nassert.deepEqual(contact.normal.toArray(), [0, 0, 1]);\nassert.ok(contact.pointOnTriangle.equalsApprox(new Vector3(0, 0, 0)));",
+      "output": "0.25 [ 0, 0, 1 ] [ 0, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Without contact the result is `null`.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst capsule = new Capsule(new Vector3(0, 0, 1), new Vector3(0, 0, 2), 0.5);\nconst contact = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\nconsole.log(contact);\nassert.equal(contact, null);",
+      "output": "null",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The normal points to the side of the capsule, for both sides of the triangle.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst depthAndNormal = (sign) => {\n  const capsule = new Capsule(new Vector3(0, 0, 0.25 * sign), new Vector3(0, 0, 2 * sign), 0.5);\n  const contact = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\n  return [contact.depth, contact.normal.z];\n};\nconst results = [depthAndNormal(1), depthAndNormal(-1)];\nconsole.log(results);\nassert.deepEqual(results, [[0.25, 1], [0.25, -1]]);",
+      "output": "[ [ 0.25, 1 ], [ 0.25, -1 ] ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Contact with an edge. The capsule has equal ends, so it is a sphere.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst center = new Vector3(0, -2.5, 0);\nconst contact = capsuleTriangleContact(new Capsule(center, center.clone(), 1), face, new CapsuleTriangleContact());\nconsole.log(contact.depth, contact.normal.y, contact.pointOnTriangle.y);\nassert.equal(contact.depth, 0.5);\nassert.equal(contact.normal.y, -1);\nassert.equal(contact.pointOnTriangle.y, -2);",
+      "output": "0.5 -1 -2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For this contact with a separated axis, moving the capsule by `normal * depth` gives zero depth within rounding error.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst capsule = new Capsule(new Vector3(0, 0, 0.25), new Vector3(0, 0, 2), 0.5);\nconst contact = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\ncapsule.translate(contact.normal.clone().scale(contact.depth));\nconst after = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\nconsole.log(capsule.axis.start.z, after.depth);\nassert.equal(capsule.axis.start.z, 0.5);\nassert.equal(after.depth, 0);",
+      "output": "0.5 0",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The distance between the two points and `depth` add up to the radius.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst capsule = new Capsule(new Vector3(-3, 0, 0.5), new Vector3(3, 1, 1), 0.75);\nconst contact = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\nconst distance = contact.pointOnAxis.distanceTo(contact.pointOnTriangle);\nconst sum = distance + contact.depth;\nconsole.log(sum.toFixed(3));\nassert.ok(Math.abs(sum - 0.75) < 1e-12);",
+      "output": "0.750",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "After a miss, `out` still holds the previous contact. Test the return value, not `out`.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst out = new CapsuleTriangleContact();\ncapsuleTriangleContact(new Capsule(new Vector3(0, 0, 0.25), new Vector3(0, 0, 2), 0.5), face, out);\nconst miss = capsuleTriangleContact(new Capsule(new Vector3(0, 0, 5), new Vector3(0, 0, 6), 0.5), face, out);\nconsole.log(miss, out.depth);\nassert.equal(miss, null);\nassert.equal(out.depth, 0.25);",
+      "output": "null 0.25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "When the segment goes through the triangle, a move by `depth` can leave the shapes overlapping. The depth is the radius in this case.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst capsule = new Capsule(new Vector3(0, 0, -1), new Vector3(0, 0, 3), 0.25);\nconst first = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\ncapsule.translate(first.normal.clone().scale(first.depth));\nconst second = capsuleTriangleContact(capsule, face, new CapsuleTriangleContact());\nconsole.log(first.depth, second.depth, capsule.axis.start.z);\nassert.equal(first.depth, 0.25);\nassert.equal(second.depth, 0.25);\nassert.equal(capsule.axis.start.z, -0.75);",
+      "output": "0.25 0.25 -0.75",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Find contact where the central segment passes through the triangle face.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst start = new Vector3(1, 1, -1);\nconst end = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nconst hit = capsuleTriangleContact(new Capsule(start, end, 0.5), triangle, out);\nassert.equal(hit, out);\nconst data = [out.depth, out.normal.toArray()];\nassert.deepEqual(data, [0.5, [0, 0, 1]]);\nconsole.log(JSON.stringify(data));",
+      "executed": true,
+      "output": "[0.5,[0,0,1]]"
+    },
+    {
+      "section": "Scope",
+      "description": "A capsule on the reverse side can touch the face with zero depth.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst start = new Vector3(1, 1, -1);\nconst end = new Vector3(1, 1, -2);\nconst out = new CapsuleTriangleContact();\nassert.equal(capsuleTriangleContact(new Capsule(start, end, 1), triangle, out), out);\nassert.equal(out.depth, 0);\nassert.deepEqual(out.normal.toArray(), [0, 0, -1]);\nconsole.log(JSON.stringify([out.depth, out.normal.toArray()]));",
+      "executed": true,
+      "output": "[0,[0,0,-1]]"
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the depth with the distance between the witness points.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nconst radius = 2;\nassert.equal(capsuleTriangleContact(new Capsule(point, point.clone(), radius), triangle, out), out);\nconst distance = out.pointOnAxis.distanceTo(out.pointOnTriangle);\nassert.equal(distance, 1);\nassert.equal(out.depth, radius - distance);\nconsole.log(out.depth);",
+      "output": "1",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A miss leaves the supplied contact at its previous value.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nout.depth = 3;\nconst miss = capsuleTriangleContact(new Capsule(point, point.clone(), 0.5), triangle, out);\nassert.equal(miss, null);\nassert.equal(out.depth, 3);\nconsole.log(out.depth);",
+      "output": "3",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "CapsuleTriangleContact",
+    "Capsule",
+    "Triangle",
+    "boxIntersectsTriangle"
+  ]
+}

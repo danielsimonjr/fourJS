@@ -1,0 +1,149 @@
+{
+  "usage": "new Ray(origin = new Vector3(), direction = new Vector3(0, 0, -1))",
+  "definition": "`Ray` is a mutable half-line that starts at `origin` and contains the points `origin + t * direction` for `t` of 0 or more.",
+  "details": [
+    "The class does not normalize `direction`. The parameter `t` counts lengths of the direction vector, so it is a distance only for a unit direction.",
+    "`lookAt(point)` sets the direction from the origin to a point, and usually gives it unit length. When the point is the origin, the direction becomes zero. When the squared length underflows, the direction can have a length that is not 1.",
+    "The `intersect...` methods write the hit point to `target` and return it, or return `null`. The `intersects...` methods return a boolean.",
+    "`intersectBox` and `intersectSphere` find the surface. When the origin is inside, they give the exit point. `intersectsBox` and `intersectsSphere` test the solid, so they are true for an origin inside.",
+    "`distanceToPlane(plane)` returns the parameter `t`, not a distance. It is 0 when the origin is on the plane, and `null` when the ray does not reach the plane.",
+    "`intersectTriangle(a, b, c, backfaceCulling, target)` finds hits on both faces, or only on the front face when `backfaceCulling` is true. On the front side the vertices are counter-clockwise.",
+    "`closestPointToPoint` and the distance methods use only the forward half-line. For a point behind the ray, the closest point is the origin.",
+    "`applyMatrix4(m)` is for an affine matrix. It does not normalize the direction, so a hit has the same `t` before and after the transform.",
+    "The constructor keeps the vectors that you give it. `set` and `copy` copy the coordinates into the existing vectors, and `clone` makes new ones.",
+    "`at` computes the origin plus the direction scaled by the parameter, including negative parameters."
+  ],
+  "exampleImports": "import { Ray, Vector3, Matrix4, Plane, Box3, Sphere } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the first point on a sphere. The default direction is -Z.",
+      "input": "const ray = new Ray();\nconst hit = ray.intersectSphere(new Sphere(new Vector3(0, 0, -10), 2), new Vector3()).toArray();\nconsole.log(hit);\nassert.deepEqual(hit, [0, 0, -8]);",
+      "output": "[ 0, 0, -8 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Aim the ray at a point, and move along it.",
+      "input": "const ray = new Ray(new Vector3(1, 1, 0)).lookAt(new Vector3(4, 5, 0));\nconst p = ray.at(10, new Vector3());\nconsole.log(p.toArray().map((c) => c.toFixed(3)).join(' '));\nassert.ok(p.equalsApprox(new Vector3(7, 9, 0), 1e-12));\nassert.ok(Math.abs(ray.direction.length() - 1) < 1e-12);",
+      "output": "7.000 9.000 0.000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the hit point on a box. A box behind the ray gives `null`.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst ray = new Ray(new Vector3(5, 0, 0), new Vector3(-1, 0, 0));\nconst hit = ray.intersectBox(box, new Vector3()).toArray();\nconst behind = new Ray(new Vector3(5, 0, 0), new Vector3(1, 0, 0)).intersectBox(box, new Vector3());\nconsole.log(hit, behind);\nassert.deepEqual(hit, [1, 0, 0]);\nassert.equal(behind, null);",
+      "output": "[ 1, 0, 0 ] null",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the hit point on a triangle. The ray arrives at the back face, which culling ignores.",
+      "input": "const [a, b, c] = [new Vector3(-1, -1, 0), new Vector3(1, -1, 0), new Vector3(0, 1, 0)];\nconst ray = new Ray(new Vector3(0, 0, -5), new Vector3(0, 0, 1));\nconst both = ray.intersectTriangle(a, b, c, false, new Vector3());\nconst culled = ray.intersectTriangle(a, b, c, true, new Vector3());\nconsole.log(both.distanceTo(ray.origin), culled);\nassert.equal(both.distanceTo(ray.origin), 5);\nassert.equal(culled, null);",
+      "output": "5 null",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the distance to a finite segment and the two closest points.",
+      "input": "const ray = new Ray(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nconst [onRay, onSegment] = [new Vector3(), new Vector3()];\nconst squared = ray.distanceSqToSegment(new Vector3(3, -1, 2), new Vector3(3, 1, 2), onRay, onSegment);\nconsole.log(squared, onRay.toArray(), onSegment.toArray());\nassert.equal(squared, 4);\nassert.deepEqual(onRay.toArray(), [3, 0, 0]);\nassert.deepEqual(onSegment.toArray(), [3, 0, 2]);",
+      "output": "4 [ 3, 0, 0 ] [ 3, 0, 2 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A transform keeps the parameter `t` of a point.",
+      "input": "const m = new Matrix4().makeTranslation(1, 2, 3).scale(new Vector3(2, 2, 2));\nconst ray = new Ray(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nconst before = ray.at(5, new Vector3()).applyMatrix4(m).toArray();\nconst after = ray.clone().applyMatrix4(m).at(5, new Vector3()).toArray();\nconsole.log(before, after);\nassert.deepEqual(before, [11, 2, 3]);\nassert.deepEqual(after, [11, 2, 3]);",
+      "output": "[ 11, 2, 3 ] [ 11, 2, 3 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The closest point is on the half-line. For a point behind the ray, it is the origin.",
+      "input": "const ray = new Ray(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nconst ahead = ray.closestPointToPoint(new Vector3(4, 3, 0), new Vector3()).toArray();\nconst behind = ray.closestPointToPoint(new Vector3(-4, 3, 0), new Vector3()).toArray();\nconst distances = [new Vector3(4, 3, 0), new Vector3(-4, 3, 0)].map((p) => ray.distanceToPoint(p));\nconsole.log(ahead, behind, distances);\nassert.deepEqual(ahead, [4, 0, 0]);\nassert.deepEqual(behind, [0, 0, 0]);\nassert.deepEqual(distances, [3, 5]);",
+      "output": "[ 4, 0, 0 ] [ 0, 0, 0 ] [ 3, 5 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`distanceToPlane` returns the parameter `t`. For a direction with a length of 2, it is half of the distance.",
+      "input": "const plane = new Plane(new Vector3(1, 0, 0), -10);\nconst ray = new Ray(new Vector3(0, 0, 0), new Vector3(2, 0, 0));\nconst t = ray.distanceToPlane(plane);\nconst distance = t * ray.direction.length();\nconsole.log(t, distance);\nassert.equal(t, 5);\nassert.equal(distance, 10);",
+      "output": "5 10",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "From inside a box, `intersectBox` gives the exit point, not the origin.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst ray = new Ray(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nconst inside = ray.intersectsBox(box);\nconst exit = ray.intersectBox(box, new Vector3()).toArray();\nconsole.log(inside, exit);\nassert.equal(inside, true);\nassert.deepEqual(exit, [1, 0, 0]);",
+      "output": "true [ 1, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`lookAt` with the origin as the target gives a zero direction. The ray then has no surface point on a sphere, although its origin is inside.",
+      "input": "const ray = new Ray(new Vector3(1, 1, 1)).lookAt(new Vector3(1, 1, 1));\nconst hit = ray.intersectSphere(new Sphere(new Vector3(1, 1, 1), 2), new Vector3());\nconsole.log(ray.direction.toArray(), hit);\nassert.deepEqual(ray.direction.toArray(), [0, 0, 0]);\nassert.equal(hit, null);",
+      "output": "[ 0, 0, 0 ] null",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a parameter on a ray with a nonunit direction.",
+      "input": "const ray = new Ray(new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst point = ray.at(3, new Vector3()).toArray();\nassert.deepEqual(point, [7, 0, 0]);\nconsole.log(JSON.stringify(point));",
+      "output": "[7,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "From inside a box, find the surface exit.",
+      "input": "const box = new Box3(new Vector3(), new Vector3(1, 1, 1));\nconst ray = new Ray(new Vector3(0.5, 0.5, 0.5), new Vector3(1, 0, 0));\nconst target = new Vector3();\nassert.equal(ray.intersectBox(box, target), target);\nconst point = target.toArray();\nassert.deepEqual(point, [1, 0.5, 0.5]);\nconsole.log(JSON.stringify(point));",
+      "output": "[1,0.5,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Evaluate the ray at the parameter returned by the plane query.",
+      "input": "const plane = new Plane(new Vector3(1, 0, 0), -5);\nconst ray = new Ray(new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst parameter = ray.distanceToPlane(plane);\nassert.equal(parameter, 2);\nconst point = ray.at(parameter, new Vector3()).toArray();\nassert.deepEqual(point, [5, 0, 0]);\nconsole.log(JSON.stringify(point));",
+      "output": "[5,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A point behind the origin projects to the origin of the half-line.",
+      "input": "const ray = new Ray(new Vector3(), new Vector3(1, 0, 0));\nconst closest = ray.closestPointToPoint(new Vector3(-3, 2, 0), new Vector3()).toArray();\nassert.deepEqual(closest, [0, 0, 0]);\nconsole.log(JSON.stringify(closest));",
+      "output": "[0,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "rayBoxParameter",
+    "rayTriangleParameter",
+    "Line3",
+    "Plane",
+    "Box3",
+    "Sphere"
+  ],
+  "members": {
+    "origin": "The start point. The constructor keeps the vector that you give it.",
+    "direction": "The direction. The constructor defaults it to -Z and does not normalize it.",
+    "set": "Copies an origin and a direction into the existing vectors.",
+    "copy": "Copies the origin and the direction of another ray.",
+    "clone": "Returns a new ray with new vectors.",
+    "equals": "Returns true when the origin and the direction are exactly equal.",
+    "at": "Writes the point at the parameter `t` to `target`. A negative `t` gives a point behind the origin.",
+    "lookAt": "Sets the direction from the origin to a point. It usually has unit length.",
+    "recast": "Moves the origin to the point at the parameter `t`.",
+    "applyMatrix4": "Transforms the origin as a point and the direction as a direction, without normalization.",
+    "closestPointToPoint": "Writes the closest point of the ray to `target`.",
+    "distanceSqToPoint": "Returns the squared distance from the ray to a point.",
+    "distanceToPoint": "Returns the distance from the ray to a point.",
+    "distanceSqToSegment": "Returns the squared distance from the ray to a finite segment, and writes the two closest points to the optional vectors.",
+    "intersectBox": "Writes the first surface point of an axis-aligned box to `target` and returns it, or returns `null`.",
+    "intersectsBox": "Returns true when the ray touches or enters an axis-aligned box, or starts inside it.",
+    "intersectSphere": "Writes the first surface point of a sphere to `target` and returns it, or returns `null`.",
+    "intersectsSphere": "Returns true when the ray touches or enters a sphere, or starts inside it.",
+    "distanceToPlane": "Returns the parameter `t` at which the ray meets the plane, or `null`.",
+    "intersectPlane": "Writes the point at which the ray meets the plane to `target` and returns it, or returns `null`.",
+    "intersectsPlane": "Returns true when the ray meets the plane.",
+    "intersectTriangle": "Writes the hit point on a triangle to `target` and returns it, or returns `null`. Back faces are ignored when `backfaceCulling` is true."
+  }
+}

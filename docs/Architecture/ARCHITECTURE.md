@@ -620,7 +620,7 @@ Related: [OVERVIEW.md](./OVERVIEW.md) · [COMPONENTS.md](./COMPONENTS.md) ·
 
 The [documentation workflow](../../.github/workflows/doc-gates.yml) checks the cycle counts against a fresh graph. Type-only imports do not execute at runtime.
 
-| Claim                | Value | Source                                                    |
-| -------------------- | ----- | --------------------------------------------------------- |
-| runtimeCircularDeps  | 1     | [dependency-graph.json](repo-tools/dependency-graph.json) |
-| typeOnlyCircularDeps | 32    | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| Claim                | Value     | Source                                                    |
+| -------------------- | --------- | --------------------------------------------------------- |
+| runtimeCircularDeps  | 0         | [dependency-graph.json](repo-tools/dependency-graph.json) |
+| typeOnlyCircularDeps | generated | [dependency-graph.json](repo-tools/dependency-graph.json) |

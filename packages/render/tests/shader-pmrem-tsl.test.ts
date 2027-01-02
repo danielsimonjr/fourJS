@@ -457,69 +457,6 @@ describe("r187 three/tsl PMREMGenerator capture and publishing", () => {
     ).rejects.toThrow(/live cube texture/);
   });
 
-  it(
-    "publishes into a caller's own cube texture",
-    { timeout: 120_000 },
-    async () => {
-      const renderer = captureRenderer(256, (face, texel) =>
-        solid(texel, FACE_COLOURS[face]),
-      );
-      await renderer.initialize();
-      const generator = new PmremGenerator(renderer);
-      // A 64-texel request resolves up to r187's 256-texel floor, so the
-      // caller's cube has to be that size.
-      const target = new Texture({
-        width: 256,
-        height: 256,
-        dimension: "cube",
-        format: "rgba16float",
-        colorSpace: "linear",
-      });
-      try {
-        const result = await generator.fromScene(new Scene(), 0, 0.1, 100, {
-          size: 64,
-          target,
-        });
-        expect(result.texture).toBe(target);
-        expect(target.radianceMips).toHaveLength(Math.log2(256));
-      } finally {
-        target.dispose();
-        generator.dispose();
-      }
-    },
-  );
-
-  it(
-    "places the internal cube camera at the requested position",
-    { timeout: 120_000 },
-    async () => {
-      const seen: number[][] = [];
-      const renderer = captureRenderer(256, (face, texel) =>
-        solid(texel, FACE_COLOURS[face]),
-      );
-      Object.assign(renderer, {
-        render: (_root: unknown, views: readonly Viewport[]) => {
-          seen.push(views.map((view) => view.width));
-        },
-      });
-      await renderer.initialize();
-      const generator = new PmremGenerator(renderer);
-      try {
-        const result = await generator.fromScene(new Scene(), 0, 0.1, 100, {
-          size: 64,
-          position: [1, 2, 3],
-        });
-        // A 64-texel request resolves up to r187's 256-texel floor.
-        expect(result.size).toBe(PMREM_MIN_SIZE);
-        expect(seen).toHaveLength(1);
-        expect(seen[0]).toHaveLength(6);
-        expect(seen[0].every((width) => width === PMREM_MIN_SIZE)).toBe(true);
-      } finally {
-        generator.dispose();
-      }
-    },
-  );
-
   /** Reads a texel of a published result's cube texture, RGBA16F decoded. */
   function resultTexel(
     texture: Texture,
@@ -610,6 +547,13 @@ describe("r187 three/tsl PMREMGenerator capture and publishing", () => {
         expect(blurredCentre).toBeLessThan(sharpCentre - 0.1);
         expect(blurredCentre).toBeGreaterThan(0.2);
 
+        // The first mip includes both blur passes and GGX filtering. Preserve
+        // the bytes produced when every texel computed its own samples.
+        const firstMip = blurred.texture.radianceMips![0];
+        expect(createHash("sha256").update(firstMip).digest("hex")).toBe(
+          "940bf98dbf33f15568bee7864b1ac1be5fa88f1b49170ad90620209ef03185b9",
+        );
+
         // The first capture is untouched by the second: every face still reads
         // its own colour at its own index, so the two results share no buffer.
         for (let face = 0; face < 6; face++) {
@@ -634,7 +578,7 @@ describe("r187 three/tsl PMREMGenerator capture and publishing", () => {
   });
 
   it(
-    "preserves within-face texel positions through the atlas de-interleave",
+    "publishes all six views into a caller cube and preserves texel positions",
     { timeout: 120_000 },
     async () => {
       // Solid faces cannot see a row- or face-orientation error inside the
@@ -647,8 +591,12 @@ describe("r187 three/tsl PMREMGenerator capture and publishing", () => {
         (face % 2) / 4 + ((column + row) % size) / size / 8,
         1,
       ];
+      const seen: number[][] = [];
       const renderer = new NullRenderer();
       Object.assign(renderer, {
+        render: (_root: unknown, views: readonly Viewport[]) => {
+          seen.push(views.map((view) => view.width));
+        },
         readPixels: (): Promise<ArrayBuffer> => {
           const atlas = new Float32Array(3 * size * 2 * size * 4);
           const row = size * 4;
@@ -666,23 +614,45 @@ describe("r187 three/tsl PMREMGenerator capture and publishing", () => {
       });
       await renderer.initialize();
       const generator = new PmremGenerator(renderer);
-      const result = await generator.fromScene(new Scene(), 0);
-      for (const [face, column, row] of [
-        [0, 0, 0],
-        [0, 255, 255],
-        [4, 137, 91],
-        [5, 200, 63],
-        [3, 17, 240],
-        [2, 255, 0],
-        [1, 0, 255],
-      ] as const) {
-        const texel = resultTexel(result.texture, 0, face, column, row);
-        const expected = colour(face, column, row);
-        for (const [channel, value] of expected.entries())
-          expect(
-            Math.abs(texel[channel] - value),
-            `face ${face} texel (${String(column)}, ${String(row)}) channel ${channel}`,
-          ).toBeLessThan(0.001);
+      // Share one full filter pass across the view, target and texel checks.
+      // The requested size of 64 rounds up to the minimum cube size.
+      const target = new Texture({
+        width: size,
+        height: size,
+        dimension: "cube",
+        format: "rgba16float",
+        colorSpace: "linear",
+      });
+      try {
+        const result = await generator.fromScene(new Scene(), 0, 0.1, 100, {
+          size: 64,
+          position: [1, 2, 3],
+          target,
+        });
+        expect(result.texture).toBe(target);
+        expect(target.radianceMips).toHaveLength(Math.log2(size));
+        expect(result.size).toBe(PMREM_MIN_SIZE);
+        expect(seen).toEqual([Array(6).fill(PMREM_MIN_SIZE)]);
+        for (const [face, column, row] of [
+          [0, 0, 0],
+          [0, 255, 255],
+          [4, 137, 91],
+          [5, 200, 63],
+          [3, 17, 240],
+          [2, 255, 0],
+          [1, 0, 255],
+        ] as const) {
+          const texel = resultTexel(result.texture, 0, face, column, row);
+          const expected = colour(face, column, row);
+          for (const [channel, value] of expected.entries())
+            expect(
+              Math.abs(texel[channel] - value),
+              `face ${face} texel (${String(column)}, ${String(row)}) channel ${channel}`,
+            ).toBeLessThan(0.001);
+        }
+      } finally {
+        target.dispose();
+        generator.dispose();
       }
     },
   );

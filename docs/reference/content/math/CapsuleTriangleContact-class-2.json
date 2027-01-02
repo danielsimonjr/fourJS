@@ -1,0 +1,86 @@
+{
+  "usage": "new CapsuleTriangleContact()",
+  "definition": "`CapsuleTriangleContact` is the output object of `capsuleTriangleContact`. It holds a pair of closest points, the direction between them and the contact depth.",
+  "details": [
+    "The constructor takes no arguments. All vectors start at `(0, 0, 0)` and `depth` starts at 0.",
+    "The object owns its three vectors. `capsuleTriangleContact` writes into them, so you can use one object for many tests.",
+    "When the witnesses are separated and their squared distance is in range, `normal` has unit length and points from the triangle to the capsule axis. For coincident witnesses it uses the oriented face normal. It is zero for coincident witnesses when the calculated cross product is exactly zero. Underflow can affect its length or direction.",
+    "`depth` is the radius of the capsule minus the distance between the two points. After a contact it is from 0 to the radius.",
+    "The object has no field that tells if there was a contact. Only the return value of `capsuleTriangleContact` gives this.",
+    "`copy` copies all fields into the receiver and reuses its vectors."
+  ],
+  "exampleImports": "import { CapsuleTriangleContact, capsuleTriangleContact, Capsule, Triangle, Vector3 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Give the object to `capsuleTriangleContact` and read the result from it.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst contact = new CapsuleTriangleContact();\nconst capsule = new Capsule(new Vector3(0, 0, 0.25), new Vector3(0, 0, 2), 0.5);\nconst touching = capsuleTriangleContact(capsule, face, contact) !== null;\nconsole.log(touching, contact.depth, contact.normal.toArray());\nassert.equal(touching, true);\nassert.equal(contact.depth, 0.25);\nassert.deepEqual(contact.normal.toArray(), [0, 0, 1]);",
+      "output": "true 0.25 [ 0, 0, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use one object for several tests, and copy the deepest contact.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst contact = new CapsuleTriangleContact();\nconst deepest = new CapsuleTriangleContact();\nfor (const z of [0.4, 0.1, 0.3]) {\n  const capsule = new Capsule(new Vector3(0, 0, z), new Vector3(0, 0, 2), 0.5);\n  if (capsuleTriangleContact(capsule, face, contact) && contact.depth > deepest.depth) deepest.copy(contact);\n}\nconsole.log(deepest.depth, deepest.pointOnAxis.z);\nassert.equal(deepest.depth, 0.4);\nassert.equal(deepest.pointOnAxis.z, 0.1);",
+      "output": "0.4 0.1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`normal` times the distance goes from `pointOnTriangle` to `pointOnAxis`.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst contact = new CapsuleTriangleContact();\ncapsuleTriangleContact(new Capsule(new Vector3(-3, 0, 0.5), new Vector3(3, 1, 1), 0.75), face, contact);\nconst distance = 0.75 - contact.depth;\nconst rebuilt = contact.pointOnTriangle.clone().addScaled(contact.normal, distance);\nconst same = rebuilt.equalsApprox(contact.pointOnAxis, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A new object looks like a contact with a depth of 0. Do not use it before a test returns a contact.",
+      "input": "const contact = new CapsuleTriangleContact();\nconsole.log(contact.depth, contact.normal.toArray());\nassert.equal(contact.depth, 0);\nassert.deepEqual(contact.normal.toArray(), [0, 0, 0]);",
+      "output": "0 [ 0, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The next contact overwrites the vectors. A reference to `contact.normal` is not a copy.",
+      "input": "const face = new Triangle(new Vector3(-2, -2, 0), new Vector3(2, -2, 0), new Vector3(0, 2, 0));\nconst contact = new CapsuleTriangleContact();\ncapsuleTriangleContact(new Capsule(new Vector3(0, 0, 0.25), new Vector3(0, 0, 2), 0.5), face, contact);\nconst reference = contact.normal;\nconst saved = contact.normal.clone();\ncapsuleTriangleContact(new Capsule(new Vector3(0, 0, -0.25), new Vector3(0, 0, -2), 0.5), face, contact);\nconsole.log(reference.z, saved.z);\nassert.equal(reference.z, -1);\nassert.equal(saved.z, 1);",
+      "output": "-1 1",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Inspect a new contact before passing it to the query.",
+      "input": "const contact = new CapsuleTriangleContact();\nconst data = [contact.pointOnAxis.toArray(), contact.pointOnTriangle.toArray(), contact.normal.toArray(), contact.depth];\nassert.deepEqual(data, [[0, 0, 0], [0, 0, 0], [0, 0, 0], 0]);\nconsole.log(JSON.stringify(data));",
+      "output": "[[0,0,0],[0,0,0],[0,0,0],0]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the two witness positions after a hit.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nassert.equal(capsuleTriangleContact(new Capsule(point, point.clone(), 2), triangle, out), out);\nconst witnesses = [out.pointOnAxis.toArray(), out.pointOnTriangle.toArray()];\nassert.deepEqual(witnesses, [[1, 1, 1], [1, 1, 0]]);\nconsole.log(JSON.stringify(witnesses));",
+      "output": "[[1,1,1],[1,1,0]]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Copy a contact while keeping the receiver’s own vector storage.",
+      "input": "const source = new CapsuleTriangleContact();\nsource.pointOnAxis.set(1, 2, 3);\nsource.depth = 0.5;\nconst destination = new CapsuleTriangleContact();\nconst vector = destination.pointOnAxis;\nassert.equal(destination.copy(source), destination);\nassert.equal(destination.pointOnAxis, vector);\nassert.notEqual(destination.pointOnAxis, source.pointOnAxis);\nconst data = [vector.toArray(), destination.depth];\nassert.deepEqual(data, [[1, 2, 3], 0.5]);\nconsole.log(JSON.stringify(data));",
+      "output": "[[1,2,3],0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A depth of zero alone cannot distinguish a tangent hit from a miss.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst point = new Vector3(1, 1, 1);\nconst out = new CapsuleTriangleContact();\nconst miss = capsuleTriangleContact(new Capsule(point, point.clone(), 0.5), triangle, out);\nassert.equal(miss, null);\nassert.equal(out.depth, 0);\nconst hit = capsuleTriangleContact(new Capsule(point, point.clone(), 1), triangle, out);\nassert.equal(hit, out);\nassert.equal(out.depth, 0);\nconsole.log(JSON.stringify([miss === null, hit === out, out.depth]));",
+      "output": "[true,true,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["capsuleTriangleContact", "Capsule", "Triangle", "Vector3"],
+  "members": {
+    "pointOnAxis": "The closest point on the central segment of the capsule.",
+    "pointOnTriangle": "The closest point on the triangle: on its face, on an edge or at a vertex.",
+    "normal": "The direction from the triangle to the axis. It usually has unit length. When the two points are the same, it is the calculated face normal or its opposite.",
+    "depth": "The radius of the capsule minus the distance between the two points.",
+    "copy": "Copies both points and the normal into the existing vectors, and copies the scalar `depth`."
+  }
+}

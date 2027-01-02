@@ -5,7 +5,7 @@
  */
 
 import { Matrix4 } from "@fourjs/math";
-import { Renderable, Sprite, type RenderItem } from "@fourjs/render";
+import { Renderable, type RenderItem, type Sprite } from "@fourjs/render";
 import type { Viewport } from "@fourjs/scene";
 
 import type {
@@ -175,8 +175,8 @@ export class TestSpriteMaterial {
   readonly kind = "sprite" as const;
   opacity = 1;
   constructor(public texture: object) {}
-  get asMaterial(): ConstructorParameters<typeof Sprite>[0] {
-    return this as unknown as ConstructorParameters<typeof Sprite>[0];
+  get asMaterial(): Sprite["material"] {
+    return this as unknown as Sprite["material"];
   }
 }
 

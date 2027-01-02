@@ -1,0 +1,107 @@
+{
+  "usage": "new Matrix2() or new Matrix2(n11, n12, n21, n22)",
+  "definition": "`Matrix2` is a mutable 2x2 matrix, stored in column-major order in a `Float64Array` of 4 elements.",
+  "details": [
+    "The constructor without arguments gives the identity. With four arguments it reads them in row-major order, as `set` does.",
+    "`elements[column * 2 + row]` is the storage order, so `elements` holds `n11`, `n21`, `n12`, `n22`. The array object is never replaced; only its contents change.",
+    "`fromArray(values, offset = 0)` reads four numbers in column-major order. The source can be the `elements` array of the same matrix.",
+    "The class only stores the elements. It has no method for multiplication, inversion, copying or cloning.",
+    "`set`, `identity` and `fromArray` return the receiver and call the optional `onChanged` hook once, after the last write. A direct write to `elements` does not call it."
+  ],
+  "exampleImports": "import { Matrix2 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "The arguments are in row-major order, but the storage is in column-major order.",
+      "input": "const m = new Matrix2(1, 2, 3, 4);\nconsole.log(m.elements);\nassert.deepEqual(Array.from(m.elements), [1, 3, 2, 4]);",
+      "output": "Float64Array(4) [ 1, 3, 2, 4 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Without arguments the matrix is the identity.",
+      "input": "const m = new Matrix2();\nconsole.log(m.elements);\nassert.deepEqual(Array.from(m.elements), [1, 0, 0, 1]);",
+      "output": "Float64Array(4) [ 1, 0, 0, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a column-major matrix from packed storage at an offset.",
+      "input": "const packed = new Float32Array([9, 1, 3, 2, 4]);\nconst m = new Matrix2().fromArray(packed, 1);\nconsole.log(m.elements);\nassert.deepEqual(Array.from(m.elements), [1, 3, 2, 4]);",
+      "output": "Float64Array(4) [ 1, 3, 2, 4 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use the `elements` array to multiply a column vector by the matrix.",
+      "input": "const e = new Matrix2(1, 2, 3, 4).elements;\nconst [x, y] = [5, 6];\nconst product = [e[0] * x + e[2] * y, e[1] * x + e[3] * y];\nconsole.log(product);\nassert.deepEqual(product, [17, 39]);",
+      "output": "[ 17, 39 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`fromArray` with the `elements` of another matrix makes an independent copy.",
+      "input": "const a = new Matrix2(1, 2, 3, 4);\nconst b = new Matrix2().fromArray(a.elements);\na.identity();\nconsole.log(b.elements);\nassert.deepEqual(Array.from(b.elements), [1, 3, 2, 4]);",
+      "output": "Float64Array(4) [ 1, 3, 2, 4 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The storage array keeps its identity, and the hook runs once for each method call.",
+      "input": "const m = new Matrix2();\nconst storage = m.elements;\nlet calls = 0;\nm.onChanged = () => {\n  calls += 1;\n};\nm.set(1, 2, 3, 4);\nm.identity();\nm.elements[0] = 7;\nconst sameStorage = m.elements === storage;\nconsole.log(calls, sameStorage);\nassert.equal(calls, 2);\nassert.equal(sameStorage, true);",
+      "output": "2 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`fromArray` takes column-major order, but `set` takes row-major order. The same four numbers give transposed matrices.",
+      "input": "const rows = new Matrix2().set(1, 2, 3, 4).elements;\nconst columns = new Matrix2().fromArray([1, 2, 3, 4]).elements;\nconsole.log(rows, columns);\nassert.deepEqual(Array.from(rows), [1, 3, 2, 4]);\nassert.deepEqual(Array.from(columns), [1, 2, 3, 4]);",
+      "output": "Float64Array(4) [ 1, 3, 2, 4 ] Float64Array(4) [ 1, 2, 3, 4 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The number of arguments is not checked at run time. An incomplete call leaves `NaN` in the matrix.",
+      "input": "const elements = Array.from(new Matrix2(1, 2).elements, String).join(' ');\nconsole.log(elements);\nassert.equal(elements, '1 NaN 2 NaN');",
+      "output": "1 NaN 2 NaN",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Inspect an identity matrix in its element buffer.",
+      "input": "const entries = Array.from(new Matrix2().elements);\nassert.deepEqual(entries, [1, 0, 0, 1]);\nconsole.log(JSON.stringify(entries));",
+      "output": "[1,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a matrix from an offset in packed column-major storage.",
+      "input": "const matrix = new Matrix2().fromArray([99, 2, 7, 3, 8], 1);\nconst entries = Array.from(matrix.elements);\nassert.deepEqual(entries, [2, 7, 3, 8]);\nconsole.log(JSON.stringify(entries));",
+      "output": "[2,7,3,8]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The constructor and set method accept the same row order.",
+      "input": "const rows = [2, 3, 7, 8];\nconst entries = Array.from(new Matrix2().set(...rows).elements);\nassert.deepEqual(entries, [2, 7, 3, 8]);\nassert.deepEqual(entries, Array.from(new Matrix2(...rows).elements));\nconsole.log(JSON.stringify(entries));",
+      "output": "[2,7,3,8]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Read the second column at indices two and three of the buffer.",
+      "input": "const matrix = new Matrix2(1, 4, 2, 5);\nconst secondColumn = Array.from(matrix.elements.slice(2, 4));\nassert.deepEqual(secondColumn, [4, 5]);\nconsole.log(JSON.stringify(secondColumn));",
+      "output": "[4,5]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Matrix3", "Matrix4", "Vector2"],
+  "members": {
+    "elements": "The four elements in column-major order: `n11`, `n21`, `n12`, `n22`. The array object is never replaced.",
+    "onChanged": "Optional hook that `set`, `identity` and `fromArray` call after the last write.",
+    "isMatrix2": "Always `true`. Identifies a 2x2 matrix.",
+    "set": "Sets the four elements from row-major arguments.",
+    "identity": "Sets the matrix to the identity.",
+    "fromArray": "Reads four consecutive numbers in column-major order, starting at `offset`."
+  }
+}

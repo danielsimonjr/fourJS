@@ -1,0 +1,49 @@
+{
+  "usage": "kilogramsToWorldMass(kilograms, units)",
+  "definition": "`kilogramsToWorldMass(kilograms, units)` converts kilograms to world mass units.",
+  "otherImports": [
+    "import { kilogramsToWorldMass } from '@danielsimonjr/fourjs/core';",
+    "import { kilogramsToWorldMass } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The function divides its input by `units.scale.massToKilograms`.",
+    "The result depends on the scale factor. The display selector can change independently."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, SI_UNITS, worldMassToKilograms } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert with a custom world scale.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram', scale: { massToKilograms: 2 } });\nconst result = kilogramsToWorldMass(6, units);\nassert.deepEqual(result, 3);\nconsole.log(result);",
+      "output": "3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use the SI defaults, which have a scale factor of one.",
+      "input": "const result = kilogramsToWorldMass(6, SI_UNITS);\nassert.deepEqual(result, 6);\nconsole.log(result);",
+      "output": "6",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Map a converted value back with the inverse.",
+      "input": "const units = resolveUnitSystem({ mass: 'gram', scale: { massToKilograms: 2 } });\nconst result = worldMassToKilograms(kilogramsToWorldMass(6, units), units);\nassert.deepEqual(result, 6);\nconsole.log(result);",
+      "output": "6",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Changing only the display selector gives the same result.",
+      "input": "const first = resolveUnitSystem({ mass: 'gram', scale: { massToKilograms: 2 } });\nconst second = resolveUnitSystem({ mass: 'kilogram', scale: { massToKilograms: 2 } });\nconst result = [kilogramsToWorldMass(6, first), kilogramsToWorldMass(6, second)];\nassert.deepEqual(result, [3, 3]);\nconsole.log(result);",
+      "output": "[3,3]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "worldMassToKilograms",
+    "UnitScale",
+    "massToDisplay",
+    "resolveUnitSystem"
+  ]
+}

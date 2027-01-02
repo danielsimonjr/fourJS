@@ -1,0 +1,100 @@
+{
+  "usage": "parseColorRGB(css, out?)",
+  "definition": "`parseColorRGB(css, out)` parses a CSS color string into three sRGB-encoded components, discards any alpha, writes the result to `out` (or to a new tuple), and returns that tuple.",
+  "details": [
+    "The function accepts exactly the strings that `parseColor` accepts, because it calls `parseColor` and copies the first three components.",
+    "An alpha in the string is checked and then discarded. The color components are not multiplied by it.",
+    "The result is sRGB-encoded. Convert it with `srgbToLinearRGB` before you give it to a light or an emissive material, because those take linear-light values.",
+    "When `out` is given, the function reuses its internal RGBA tuple and allocates no result tuple. It writes the three channels to `out` and returns it. When `out` is omitted, it allocates a new result array for each call.",
+    "Components are not clamped to 0 to 1.",
+    "An unsupported string throws the same `TypeError` as `parseColor`, and `out` keeps its values."
+  ],
+  "exampleImports": "import { parseColorRGB, parseColor, srgbToLinearRGB } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Parse a color name and a hexadecimal color.",
+      "input": "console.log(parseColorRGB('yellow'));\nconsole.log(parseColorRGB('#0f0'));\nassert.deepEqual(parseColorRGB('yellow'), [1, 1, 0]);\nassert.deepEqual(parseColorRGB('#0f0'), [0, 1, 0]);",
+      "output": "[ 1, 1, 0 ]\n[ 0, 1, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Prepare a light color: parse the authored value, then decode it to linear-light.",
+      "input": "const light = [0, 0, 0];\nsrgbToLinearRGB(parseColorRGB('#ffcc00'), light);\nconsole.log(light.map((c) => c.toFixed(4)).join(' '));\nassert.equal(light.map((c) => c.toFixed(4)).join(' '), '1.0000 0.6038 0.0000');",
+      "output": "1.0000 0.6038 0.0000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Write into an existing tuple.",
+      "input": "const out = [0, 0, 0];\nconsole.log(parseColorRGB('hsl(240 100% 50%)', out) === out, out);\nassert.equal(parseColorRGB('hsl(240 100% 50%)', out), out);\nassert.deepEqual(out, [0, 0, 1]);",
+      "output": "true [ 0, 0, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The result is the first three components of `parseColor`.",
+      "input": "const css = 'rebeccapurple';\nconsole.log(parseColorRGB(css).join() === parseColor(css).slice(0, 3).join());\nassert.deepEqual(parseColorRGB(css), parseColor(css).slice(0, 3));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Each call without `out` returns a new array.",
+      "input": "const a = parseColorRGB('red');\nconst b = parseColorRGB('blue');\nconsole.log(a, b, a === b);\nassert.deepEqual(a, [1, 0, 0]);\nassert.deepEqual(b, [0, 0, 1]);\nassert.notEqual(a, b);",
+      "output": "[ 1, 0, 0 ] [ 0, 0, 1 ] false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The alpha is discarded, not applied. The `transparent` keyword becomes black, but a fully transparent red and a half-transparent red both stay full red.",
+      "input": "console.log(parseColorRGB('transparent'));\nconsole.log(parseColorRGB('rgba(255, 0, 0, 0)'));\nconsole.log(parseColorRGB('rgba(255, 0, 0, 0.5)'));\nassert.deepEqual(parseColorRGB('transparent'), [0, 0, 0]);\nfor (const css of ['rgba(255, 0, 0, 0)', 'rgba(255, 0, 0, 0.5)']) assert.deepEqual(parseColorRGB(css), [1, 0, 0]);",
+      "output": "[ 0, 0, 0 ]\n[ 1, 0, 0 ]\n[ 1, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "As in `parseColor`, an `rgb()` string without its blue component is not rejected when it has an alpha. The alpha is read as blue.",
+      "input": "console.log(parseColorRGB('rgb(255 0 / 50%)'));\nassert.deepEqual(parseColorRGB('rgb(255 0 / 50%)'), [1, 0, 0.5]);",
+      "output": "[ 1, 0, 0.5 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A malformed alpha still throws, although a valid one is discarded.",
+      "input": "try {\n  parseColorRGB('rgb(255 0 0 / half)');\n} catch (e) {\n  console.log(e.name + ': ' + e.message);\n}\nassert.throws(() => parseColorRGB('rgb(255 0 0 / half)'), { name: 'TypeError' });",
+      "output": "TypeError: Unrecognized color string \"rgb(255 0 0 / half)\". Use hex, rgb(), rgba(), hsl(), hsla(), transparent or a CSS color name (§60a, §85).",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Parse a CSS named color into RGB.",
+      "input": "const color = parseColorRGB(\"blue\");\nassert.deepEqual(color, [0, 0, 1]);\nconsole.log(JSON.stringify(color));",
+      "output": "[0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reuse a tuple when parsing a short hexadecimal color.",
+      "input": "const out = [0, 0, 0];\nassert.equal(parseColorRGB(\"#f80\", out), out);\nassert.deepEqual(out, [1, 8 / 15, 0]);\nconsole.log(JSON.stringify(out));",
+      "output": "[1,0.5333333333333333,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compare the result with the first three channels of the RGBA parser.",
+      "input": "const css = \"rgba(255 0 0 / 25%)\";\nconst result = parseColorRGB(css);\nassert.deepEqual(result, [1, 0, 0]);\nassert.deepEqual(result, parseColor(css).slice(0, 3));\nconsole.log(JSON.stringify(result));",
+      "output": "[1,0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Opacity in the input does not scale the RGB channels.",
+      "input": "const color = parseColorRGB(\"rgba(255 0 0 / 0%)\");\nassert.deepEqual(color, [1, 0, 0]);\nconsole.log(JSON.stringify(color));",
+      "output": "[1,0,0]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["parseColor", "srgbToLinearRGB", "ColorRGB", "hslToRGB"]
+}

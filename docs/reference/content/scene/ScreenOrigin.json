@@ -1,0 +1,41 @@
+{
+  "usage": "ScreenOrigin",
+  "definition": "Selects the surface location of the origin in camera space.",
+  "details": [
+    "The accepted values are `\"top-left\"`, `\"bottom-left\"`, and `\"centered\"`.",
+    "The top-left mode increases screen Y down the surface.",
+    "The centered mode puts the origin halfway across each dimension."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Project the origin with the top-left convention.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, origin: \"top-left\" });\nconst result = camera.position.clone().set(0, 0, 0).applyMatrix4(camera.projectionMatrix).toArray().slice(0, 2);\nassert.deepEqual(result, [-1,1]);\nconsole.log(JSON.stringify(result));",
+      "output": "[-1,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Project the origin with the bottom-left convention.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, origin: \"bottom-left\" });\nconst result = camera.position.clone().set(0, 0, 0).applyMatrix4(camera.projectionMatrix).toArray().slice(0, 2);\nassert.deepEqual(result, [-1,-1]);\nconsole.log(JSON.stringify(result));",
+      "output": "[-1,-1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Project the origin with the centered convention.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4, origin: \"centered\" });\nconst result = camera.position.clone().set(0, 0, 0).applyMatrix4(camera.projectionMatrix).toArray().slice(0, 2);\nassert.deepEqual(result, [0,0]);\nconsole.log(JSON.stringify(result));",
+      "output": "[0,0]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Rebuild the projection after changing the origin.",
+      "input": "import { ScreenCamera } from '@danielsimonjr/fourjs/scene';\nconst camera = new ScreenCamera({ width: 8, height: 4 });\ncamera.origin = 'bottom-left';\nconst before = camera.projectionMatrix.elements[5];\ncamera.updateProjectionMatrix();\nconst result = [before, camera.projectionMatrix.elements[5]];\nassert.deepEqual(result, [-0.5, 0.5]);\nconsole.log(JSON.stringify(result));",
+      "output": "[-0.5,0.5]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["SCREEN_ORIGINS", "DEFAULT_SCREEN_ORIGIN", "ScreenCamera"]
+}

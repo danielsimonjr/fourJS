@@ -1,0 +1,151 @@
+{
+  "usage": "new Triangle(a = new Vector3(), b = new Vector3(), c = new Vector3())",
+  "definition": "`Triangle` is a mutable 3D triangle with the vertices `a`, `b` and `c`. It calculates areas, normals, barycentric coordinates and closest points.",
+  "details": [
+    "The normal is the vector along `(b - a) x (c - a)`. It usually has unit length. When it points toward you, the vertices are counter-clockwise.",
+    "`isFrontFacing(direction)` is true when a ray along `direction` goes against the normal, so that it arrives at the front face.",
+    "`getBarycoord(p, target)` writes the weights of `a`, `b` and `c` to `x`, `y` and `z`. On success, the weights add up to 1 within rounding error. For a point outside the plane they are the weights of its projection on the plane.",
+    "`containsPoint(p)` tests the projection of `p` on the plane of the triangle. It does not test the distance from the plane.",
+    "`closestPointToPoint(p, target)` gives the closest point on the face, an edge or a vertex. For a triangle without area it gives a correct point only when rounding does not hide that the area is zero.",
+    "A triangle whose calculated cross product is exactly zero gives a zero normal. When the determinant of the barycentric equations is 0 or less, `getBarycoord` and `getInterpolation` return `null` and set the target to zero, and `containsPoint` returns false. Rounding can hide a triangle without area from both tests.",
+    "`getInterpolation(p, a, b, c, target)` interpolates three values of type `Vector2`, `Vector3` or `Vector4` with the weights of `p`.",
+    "The constructor keeps the vectors that you give it. `set` and `copy` copy the coordinates into the existing vectors, and `clone` makes new ones.",
+    "`getArea` returns an unsigned area and `getNormal` follows vertex order."
+  ],
+  "exampleImports": "import { Triangle, Vector2, Vector3, Plane } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Area and normal of a triangle.",
+      "input": "const triangle = new Triangle(new Vector3(0, 0, 0), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst area = triangle.getArea();\nconst normal = triangle.getNormal(new Vector3()).toArray();\nconsole.log(area, normal);\nassert.equal(area, 8);\nassert.deepEqual(normal, [0, 0, 1]);",
+      "output": "8 [ 0, 0, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Barycentric coordinates of a point, in the order a, b, c.",
+      "input": "const triangle = new Triangle(new Vector3(0, 0, 0), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst weights = triangle.getBarycoord(new Vector3(1, 1, 0), new Vector3()).toArray();\nconsole.log(weights);\nassert.deepEqual(weights, [0.5, 0.25, 0.25]);",
+      "output": "[ 0.5, 0.25, 0.25 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the closest point of the triangle. Here it is on an edge.",
+      "input": "const triangle = new Triangle(new Vector3(0, 0, 0), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst closest = triangle.closestPointToPoint(new Vector3(4, 4, 3), new Vector3()).toArray();\nconsole.log(closest);\nassert.deepEqual(closest, [2, 2, 0]);",
+      "output": "[ 2, 2, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Interpolate texture coordinates at a point.",
+      "input": "const triangle = new Triangle(new Vector3(0, 0, 0), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst uv = new Vector2();\ntriangle.getInterpolation(new Vector3(1, 2, 0), new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), uv);\nconsole.log(uv.toArray());\nassert.deepEqual(uv.toArray(), [0.25, 0.5]);",
+      "output": "[ 0.25, 0.5 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the vertices from an indexed list of points.",
+      "input": "const points = [new Vector3(0, 0, 0), new Vector3(3, 0, 0), new Vector3(3, 3, 0), new Vector3(0, 3, 0)];\nconst triangle = new Triangle().setFromPointsAndIndices(points, 0, 2, 3);\nconst midpoint = triangle.getMidpoint(new Vector3()).toArray();\nconsole.log(midpoint);\nassert.deepEqual(midpoint, [1, 2, 0]);",
+      "output": "[ 1, 2, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Interpolate an indexed attribute with the static method. The attribute needs only `getComponent(index, component)`.",
+      "input": "const colors = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];\nconst attribute = { getComponent: (index, component) => colors[index][component] };\nconst weights = new Vector3(0.5, 0.25, 0.25);\nconst color = Triangle.getInterpolatedAttribute(attribute, 0, 1, 2, weights, new Vector3()).toArray();\nconsole.log(color);\nassert.deepEqual(color, [0.5, 0.25, 0.25]);",
+      "output": "[ 0.5, 0.25, 0.25 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "If you exchange two vertices, the normal reverses and the front face becomes the back face.",
+      "input": "const triangle = new Triangle(new Vector3(0, 0, 0), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst reversed = new Triangle(triangle.a, triangle.c, triangle.b);\nconst down = new Vector3(0, 0, -1);\nconst normals = [triangle, reversed].map((t) => t.getNormal(new Vector3()).z);\nconst facing = [triangle, reversed].map((t) => t.isFrontFacing(down));\nconsole.log(normals, facing);\nassert.deepEqual(normals, [1, -1]);\nassert.deepEqual(facing, [true, false]);",
+      "output": "[ 1, -1 ] [ true, false ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The weighted sum of the vertices gives the original point on the plane.",
+      "input": "const triangle = new Triangle(new Vector3(1, 0, 2), new Vector3(4, 1, 0), new Vector3(0, 5, 1));\nconst p = triangle.getMidpoint(new Vector3());\nconst w = triangle.getBarycoord(p, new Vector3());\nconst sum = new Vector3().addScaled(triangle.a, w.x).addScaled(triangle.b, w.y).addScaled(triangle.c, w.z);\nconst same = sum.equalsApprox(p, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`containsPoint` is true for a point far above the triangle, because it tests the projection. Test the distance from the plane also.",
+      "input": "const triangle = new Triangle(new Vector3(0, 0, 0), new Vector3(4, 0, 0), new Vector3(0, 4, 0));\nconst p = new Vector3(1, 1, 100);\nconst contains = triangle.containsPoint(p);\nconst distance = triangle.getPlane(new Plane()).distanceToPoint(p);\nconsole.log(contains, distance);\nassert.equal(contains, true);\nassert.equal(distance, 100);",
+      "output": "true 100",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "When a triangle has a computed barycentric determinant of 0 or less, the result is `null` and the target becomes zero.",
+      "input": "const flat = new Triangle(new Vector3(0, 0, 0), new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst target = new Vector3(7, 7, 7);\nconst result = flat.getBarycoord(new Vector3(1, 0, 0), target);\nconsole.log(result, target.toArray());\nassert.equal(result, null);\nassert.deepEqual(target.toArray(), [0, 0, 0]);",
+      "output": "null [ 0, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "With fractional coordinates, rounding can hide that the vertices are on one line. The area is almost 0, but the normal has unit length and there are barycentric coordinates.",
+      "input": "const p = new Vector3(0.1, 0.1, 0.3);\nconst flat = new Triangle(new Vector3(0, 0, 0), p, p.clone().scale(3));\nconst length = flat.getNormal(new Vector3()).length();\nconst found = flat.getBarycoord(p, new Vector3()) !== null;\nconst tiny = flat.getArea() < 1e-15;\nconsole.log(tiny, length.toFixed(3), found);\nassert.equal(tiny, true);\nassert.ok(Math.abs(length - 1) < 1e-12);\nassert.equal(found, true);",
+      "output": "true 1.000 true",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Find the area of a right triangle.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(4, 0, 0), new Vector3(0, 3, 0));\nconst area = triangle.getArea();\nassert.equal(area, 6);\nconsole.log(area);",
+      "output": "6",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Project a point above the plane to find its barycentric coordinates.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(2, 0, 0), new Vector3(0, 2, 0));\nconst weights = new Vector3();\nassert.equal(triangle.getBarycoord(new Vector3(0.5, 0.5, 3), weights), weights);\nassert.deepEqual(weights.toArray(), [0.5, 0.25, 0.25]);\nconsole.log(JSON.stringify(weights.toArray()));",
+      "output": "[0.5,0.25,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reversing the winding reverses the normal and preserves area.",
+      "input": "const a = new Vector3(), b = new Vector3(2, 0, 0), c = new Vector3(0, 2, 0);\nconst forward = new Triangle(a, b, c), reversed = new Triangle(a, c, b);\nconst values = [forward.getNormal(new Vector3()).z, reversed.getNormal(new Vector3()).z, forward.getArea(), reversed.getArea()];\nassert.deepEqual(values, [1, -1, 2, 2]);\nconsole.log(JSON.stringify(values));",
+      "output": "[1,-1,2,2]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Collinear vertices have zero area and no barycentric coordinates.",
+      "input": "const triangle = new Triangle(new Vector3(), new Vector3(1, 0, 0), new Vector3(2, 0, 0));\nconst area = triangle.getArea();\nassert.equal(area, 0);\nassert.equal(triangle.getBarycoord(new Vector3(), new Vector3()), null);\nconsole.log(area);",
+      "output": "0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Plane",
+    "rayTriangleParameter",
+    "boxIntersectsTriangle",
+    "capsuleTriangleContact",
+    "Vector3"
+  ],
+  "members": {
+    "a": "The first vertex. The constructor keeps the vector that you give it.",
+    "b": "The second vertex. The constructor keeps the vector that you give it.",
+    "c": "The third vertex. The constructor keeps the vector that you give it.",
+    "set": "Copies three points into the existing vectors.",
+    "setFromPointsAndIndices": "Copies three points of an array, selected by index.",
+    "setFromAttributeAndIndices": "Reads three positions of an attribute, selected by index, through `getX`, `getY` and `getZ`.",
+    "getInterpolatedAttribute": "Interpolates the components of three attribute elements with given barycentric weights, and writes the result to `target`.",
+    "copy": "Copies the vertices of another triangle.",
+    "clone": "Returns a new triangle with new vertex vectors.",
+    "getNormal": "Writes the normal to `target`. The normal usually has unit length. It is zero when the calculated cross product is exactly zero.",
+    "getArea": "Returns the area, which is never negative.",
+    "getMidpoint": "Writes the centroid, the mean of the three vertices, to `target`.",
+    "getPlane": "Writes the plane of the triangle, with the same normal, to `target`.",
+    "getBarycoord": "Writes the weights of `a`, `b` and `c` for the projection of a point to `target`. Returns `null` when the determinant of the barycentric equations is 0 or less.",
+    "containsPoint": "Returns true when the projection of a point on the plane is inside the triangle or on an edge.",
+    "isFrontFacing": "Returns true when a ray along the given direction arrives at the front face.",
+    "getInterpolation": "Interpolates three vertex values at a point and writes the result to `target`. Returns `null` when the determinant of the barycentric equations is 0 or less.",
+    "closestPointToPoint": "Writes the closest point of the filled triangle to `target`.",
+    "equals": "Returns true when all vertices are exactly equal, in the same order."
+  }
+}

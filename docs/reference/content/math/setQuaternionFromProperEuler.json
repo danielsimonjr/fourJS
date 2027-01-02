@@ -1,0 +1,94 @@
+{
+  "usage": "setQuaternionFromProperEuler(out, first, middle, last, order)",
+  "definition": "`setQuaternionFromProperEuler(out, first, middle, last, order)` writes to `out` the rotation through three intrinsic angles whose first and last axes are the same, and returns `out`.",
+  "details": [
+    "The angles are in radians. They are the turns in sequence, not the angles about X, Y and Z: `first` is about the first letter of `order`, `middle` about the second letter and `last` about the third letter.",
+    "The rotations are intrinsic: each one is about an axis of the already rotated frame. For `\"ZXZ\"` the result is the quaternion product Z(first) * X(middle) * Z(last).",
+    "The components of `out` are in (x, y, z, w) order, and `w` is the scalar part. The rotation is right-handed: a positive angle is counter-clockwise when you look down the axis toward the origin.",
+    "The result has unit length within rounding error when the angles and the intermediate sums and differences are finite.",
+    "The function writes with one call of `out.set`, so the `onChanged` hook of `out` runs once.",
+    "When `middle` is 0, the result depends only on `first + last`.",
+    "For an order that uses three different axes, use `Quaternion.setFromEuler`."
+  ],
+  "exampleImports": "import { setQuaternionFromProperEuler, Quaternion, Vector3 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Turn about Z, then about the turned X axis, and then about the new Z axis.",
+      "input": "const q = setQuaternionFromProperEuler(new Quaternion(), 0.3, 0.4, 0.5, 'ZXZ');\nconsole.log(q.toArray().map((c) => c.toFixed(4)).join(' '));\nconst expected = new Quaternion(\n  Math.sin(0.2) * Math.cos(-0.1),\n  Math.sin(0.2) * Math.sin(-0.1),\n  Math.cos(0.2) * Math.sin(0.4),\n  Math.cos(0.2) * Math.cos(0.4),\n);\nassert.ok(Math.abs(q.x - expected.x) < 1e-12 && Math.abs(q.y - expected.y) < 1e-12);\nassert.ok(Math.abs(q.z - expected.z) < 1e-12 && Math.abs(q.w - expected.w) < 1e-12);",
+      "output": "0.1977 -0.0198 0.3817 0.9027",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Every proper Euler order is accepted. Each result is the product of the three axis rotations in letter order.",
+      "input": "const axes = { X: new Vector3(1, 0, 0), Y: new Vector3(0, 1, 0), Z: new Vector3(0, 0, 1) };\nconst angles = [0.3, 0.4, 0.5];\nconst results = ['XYX', 'XZX', 'YXY', 'YZY', 'ZXZ', 'ZYZ'].map((order) => {\n  const product = new Quaternion();\n  [...order].forEach((letter, i) => {\n    product.multiply(new Quaternion().setFromAxisAngle(axes[letter], angles[i]));\n  });\n  const q = setQuaternionFromProperEuler(new Quaternion(), ...angles, order);\n  const difference = Math.max(...q.toArray().map((c, i) => Math.abs(c - product.toArray()[i])));\n  return order + ' ' + (difference < 1e-12);\n});\nconsole.log(results.join('\\n'));\nassert.equal(results.every((line) => line.endsWith('true')), true);\nassert.equal(results.length, 6);",
+      "output": "XYX true\nXZX true\nYXY true\nYZY true\nZXZ true\nZYZ true",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reuse one quaternion. The function returns the same object, and the hook runs once.",
+      "input": "const out = new Quaternion();\nlet calls = 0;\nout.onChanged = () => {\n  calls += 1;\n};\nconst same = setQuaternionFromProperEuler(out, 1, 0.2, 0.1, 'YXY') === out;\nconsole.log(same, calls);\nassert.equal(same, true);\nassert.equal(calls, 1);",
+      "output": "true 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A quarter turn as the middle angle of `\"ZXZ\"` is about +X. The result is `(sin(π/4), 0, 0, cos(π/4))` in (x, y, z, w) order, and it takes +Y to +Z.",
+      "input": "const q = setQuaternionFromProperEuler(new Quaternion(), 0, Math.PI / 2, 0, 'ZXZ');\nconst turned = new Vector3(0, 1, 0).applyQuaternion(q);\nconsole.log(q.toArray().map((c) => c.toFixed(4)).join(' '));\nassert.ok(Math.abs(q.x - Math.sin(Math.PI / 4)) < 1e-12 && Math.abs(q.w - Math.cos(Math.PI / 4)) < 1e-12);\nassert.ok(q.y === 0 && q.z === 0);\nassert.ok(turned.equalsApprox(new Vector3(0, 0, 1)));",
+      "output": "0.7071 0.0000 0.0000 0.7071",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When the middle angle is 0, only the sum of the outer angles has an effect.",
+      "input": "const a = setQuaternionFromProperEuler(new Quaternion(), 0.7, 0, 0.1, 'ZYZ');\nconst b = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.8);\nconst same = a.equalsApprox(b, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The angles are not unique. `(first + π, -middle, last - π)` is the same rotation.",
+      "input": "const a = setQuaternionFromProperEuler(new Quaternion(), 0.3, 0.4, 0.5, 'ZXZ');\nconst b = setQuaternionFromProperEuler(new Quaternion(), 0.3 + Math.PI, -0.4, 0.5 - Math.PI, 'ZXZ');\nconst same = a.equalsApprox(b, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The order is not checked at run time. For a string that is not a proper Euler order, the function returns `undefined` and does not change `out`.",
+      "input": "const out = new Quaternion(1, 0, 0, 0);\nconst result = setQuaternionFromProperEuler(out, 0.3, 0.4, 0.5, 'XYZ');\nconsole.log(result, out.toArray());\nassert.equal(result, undefined);\nassert.deepEqual(out.toArray(), [1, 0, 0, 0]);",
+      "output": "undefined [ 1, 0, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Write the identity rotation using a supported order.",
+      "input": "const out = new Quaternion(1, 0, 0, 0);\nassert.equal(setQuaternionFromProperEuler(out, 0, 0, 0, \"XYX\"), out);\nconst result = out.toArray();\nassert.deepEqual(result, [0, 0, 0, 1]);\nconsole.log(JSON.stringify(result));",
+      "output": "[0,0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A nonzero middle angle in ZXZ rotates around x when the outer angles are zero.",
+      "input": "const rotation = setQuaternionFromProperEuler(new Quaternion(), 0, Math.PI / 2, 0, \"ZXZ\");\nconst direction = new Vector3(0, 1, 0).applyQuaternion(rotation);\nassert.equal(direction.x, 0);\nassert.ok(Math.abs(direction.y) < 1e-12);\nassert.ok(Math.abs(direction.z - 1) < 1e-12);\nconsole.log(JSON.stringify(direction.toArray().map((value) => Math.round(value) || 0)));",
+      "output": "[0,0,1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "With zero middle angle, compare the repeated-axis rotation with an axis-angle rotation.",
+      "input": "const actual = setQuaternionFromProperEuler(new Quaternion(), Math.PI / 4, 0, Math.PI / 4, \"XYX\");\nconst expected = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);\nassert.deepEqual(actual.toArray(), expected.toArray());\nassert.ok(Math.abs(actual.length() - 1) < 1e-12);\nconsole.log(actual.length().toFixed(6));",
+      "output": "1.000000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Different axis orders can give different rotations for identical angles.",
+      "input": "const xyx = setQuaternionFromProperEuler(new Quaternion(), 0, Math.PI / 2, 0, \"XYX\");\nconst xzx = setQuaternionFromProperEuler(new Quaternion(), 0, Math.PI / 2, 0, \"XZX\");\nconst activeMiddleAxes = [xyx.y > 0, xzx.z > 0, xyx.equals(xzx)];\nassert.deepEqual(activeMiddleAxes, [true, true, false]);\nconsole.log(JSON.stringify(activeMiddleAxes));",
+      "output": "[true,true,false]",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["ProperEulerOrder", "Quaternion", "Euler", "EulerOrder"]
+}

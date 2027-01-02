@@ -8,6 +8,139 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Preserve short scale changes when baking additive editor clips for glTF export.
+- Fix editor language services: nested CSS rules are read and no longer reformatted, JavaScript rename refuses JSX and ambiguous braces, HTML close-tag completion and hostile input run in linear time, and formatted JSON keeps its final newline.
+- Fix the editor example: traced attenuated points match the renderer, totally reflected light is weighted correctly, a clip used as a layer cannot split, and loose file names with path characters import.
+
+### 2027-01-01 — Processing performance
+
+- Reduce repeated work when loading models, filling paths and filtering environment maps.
+
+### 2027-01-01 — Complete math reference pages
+
+- Restore the full text of 39 math pages in the API reference, such as `Matrix4`, `Quaternion` and `Vector3`. They hold 529 verified examples.
+- Correct statements on those pages that did not match the source.
+
+### 2027-01-01 — API reference
+
+- The website has a new API reference at `/reference/`, in the style of the MathTS reference. It has a page for each of the 4,709 exports of the packages, with the import line, the complete types and the public members. `repo-tools api` builds it from the source on each deploy. The TypeDoc pages stay at `/api/`.
+- Add hand-written pages with verified examples for 277 exports of `@fourjs/core`, `@fourjs/math` and `@fourjs/scene`.
+
+### 2027-01-01 — Browser probe startup
+
+- Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
+
+### 2027-01-01 — Environment map filtering
+
+- Speed up PMREM generation by reusing sample angles and weights across cube faces.
+
+### 2027-01-01 — Rhino test coverage
+
+- Run the Rhino legacy damaged-field checks separately for each archive.
+
+### 2026-12-31 — Editor script JS diagnostics, full tone-mapping curves, and multi-bounce path-tracer fog
+
+- Wire `@fourjs/ui/editor`'s built-in pure-TS JavaScript language service (`registerJsLanguageFeatures`) into `examples/editor/script-intellisense.ts` for live syntax diagnostics, document symbols, folding, and identifier highlights alongside script API completions and hover docs.
+- Implement exact Cineon, AgX, and Khronos PBR Neutral tone-mapping curves in `examples/editor/path-tracer.ts` (matching `@fourjs/render`'s `shaderToneMapRgb` across all 7 viewport modes) and apply linear-space Beer-Lambert distance fog across secondary reflection and refraction bounces.
+- Import MD2 models together with their skin image in `examples/editor`. A blank skin name or a skin path outside the selected files no longer stops the import.
+- Write the color map of each material into the OBJ+MTL archive of the editor as a PNG file with a `map_Kd` line.
+- Make the CPU path tracer of the editor follow the viewport: shadow rays read the transmission map, Render Image uses the point size of the item, and each texel of an odd texture size contributes to the next mip level.
+- Keep the orientation of an Object JSON world whose background or environment rotation uses an Euler order other than `XYZ`.
+
+### 2026-12-31 — Built-in JavaScript/TypeScript language service in `@fourjs/ui/editor`
+
+- Add `analyzeJsText` and `registerJsLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JavaScript/TypeScript syntax diagnostics (unterminated strings/templates/block comments, mismatched/unclosed brackets, nesting-depth guard), hierarchical outline symbols, folding ranges, read/write identifier highlights, go-to-definition, symbol rename, hover documentation, and keyword/global/member/local completions without external workers.
+- Rename JavaScript and TypeScript bindings by scope, preserve shorthand property keys, and recognize regular-expression literals in syntax diagnostics.
+
+### 2026-12-31 — Editor 3-axis environment/background rotation and CPU path tracer mip filtering
+
+- Support full 3-axis (`X`, `Y`, `Z`) background and environment Euler rotations across Object JSON import/export (`examples/editor/model-world.ts`, `model-world-write.ts`), project settings (`types.ts`, `project.ts`), world controls (`world-controls.ts`), viewport cube background (`viewport.ts`), and the CPU path tracer (`trace-scene.ts`, `trace-environment.ts`).
+- Add ray-footprint trilinear mipmap filtering (with linear-space sRGB downsampling) for linear textures in the `examples/editor` CPU path tracer (`trace-material.ts`, `path-tracer.ts`).
+
+### 2026-12-30 — Built-in HTML5 language service in `@fourjs/ui/editor`
+
+- Add `analyzeHtmlText`, `formatHtmlText`, and `registerHtmlLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live HTML5 syntax/duplicate-attribute diagnostics (with nesting-depth guard), hierarchical outline symbols, folding ranges, matching-tag highlights and synchronized open/close tag rename, deterministic formatting, hover docs, and tag/closing-tag/attribute/value completions without external workers.
+- Preserve inline spacing, whitespace-sensitive elements, and the final line ending during formatting, accept optional end tags, and refresh diagnostics when the model language changes.
+
+### 2026-12-30 — Editor CPU path tracer sprites, lines, point clouds and Object JSON CubeTexture conversion
+
+- Support rendering camera-facing sprites (`CameraFacingSprite`), line primitives (`lines`, `line-strip`, `line-loop`), and point clouds (`PointCloud` and point meshes with vertex colors and textures) in the `examples/editor` CPU path tracer (`examples/editor/trace-scene.ts`).
+- Automatically project 6-face SDR and HDR `CubeTexture` scene backgrounds and environments in imported Object JSON projects into equirectangular panoramas (`examples/editor/model-world.ts`).
+
+### 2026-12-30 — Built-in CSS language service in `@fourjs/ui/editor`
+
+- Add `analyzeCssText`, `formatCssText`, and `registerCssLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live CSS syntax/duplicate/unknown-property diagnostics, outline symbols, document color detection and hex/`rgb()`/`rgba()` presentations, deterministic formatting, hover docs, and property/value/at-rule completions without external workers.
+- Preserve CSS selectors, at-rule preludes, URLs, escapes, custom property values, and the final line ending during formatting, skip strings and URLs for color swatches, and refresh diagnostics when the model language changes.
+
+### 2026-12-30 — Editor animated MD2 clips, companion skins and OBJ + MTL export
+
+- Upgrade `examples/editor` MD2 import (`examples/editor/md2-import.ts`) to resolve local companion skin textures and convert 2–5 frame MD2 files into editable morph targets and named 6 fps animation clips on the timeline (falling back cleanly to frame 0 for models exceeding the 4-morph-target budget).
+- Add Wavefront **OBJ + MTL (.zip)** archive export (`examples/editor/obj-mtl.ts`) generating companion `.mtl` PBR/diffuse/emissive/opacity definitions alongside `.obj` with `mtllib` and `usemtl` references that round-trip cleanly on re-import.
+
+### 2026-12-30 — Scriptable lights, camera lenses and live script IntelliSense in the editor
+
+- Preview scripted light `intensity` and `color` and camera `fov` and `zoom` in `examples/editor` isolated playback and approved renders without expanding the fixed 14-column validated worker packet.
+- Register live `@fourjs/ui/editor` completion and hover providers (`examples/editor/script-intellisense.ts`) for the fourJS script dialog.
+
+### 2026-12-30 — Built-in JSON language service in `@fourjs/ui/editor`
+
+- Add `analyzeJsonText`, `formatJsonText`, and `registerJsonLanguageFeatures` to `@fourjs/ui/editor` (`fourJS/ui/editor`) for live JSON syntax/schema markers, duplicate-key warnings, outline symbols, formatting, hover documentation, and schema-aware completions without external workers.
+- `formatJsonText` changes only whitespace. Numbers, strings, key order and duplicate keys keep their source text.
+- Insert escaped schema keys and enum values across the full quoted completion range, and refresh diagnostics when the model language changes.
+
+### 2026-12-30 — Physical scattering layers in the editor CPU path tracer
+
+- Add clearcoat, sheen, thin-film iridescence, and dielectric transmission with Beer-Lambert volume attenuation (plus their factor maps) to `examples/editor/path-tracer.ts` and `trace-scene.ts`.
+
+### 2026-12-30 — `@fourjs/ui/editor` secondary DOM pointer polish
+
+- Wire gutter fold chevron clicks, sticky scroll header click-to-jump, minimap and custom vertical/horizontal scrollbar click/drag scrolling, and an inline clickable quick-fix lightbulb glyph in `EditorDOMRenderer` and `CodeEditorDOMBridge`.
+
+### 2026-12-30 — FBX animation in editor projects
+
+- Keep the first connected layer of each FBX take on import. Reopen bone animations and progressive blend shapes from the saved project and bake their motion to glTF.
+
+### 2026-12-30 — Material controls in playback scripts
+
+- Preview scripted color and opacity on single-material meshes in playback and approved renders. Restore the saved scene after playback and require fresh approval if the script changes before startup.
+
+### 2026-12-30 — Editor clip controls
+
+- Draw, trim, split and reorder named ranges on the timeline. Set exact boundaries from the playhead, snap markers to nearby keys and undo a range edit without changing the keyframes.
+
+### 2026-12-30 — Scene lighting, sprite editing and appearance animation
+
+Open and save Object JSON scenes with local backgrounds, environment maps and fog. Edit camera-facing sprites, animate visibility and key the color or opacity of supported meshes. A model dropped into an existing project keeps the current world settings.
+
+### 2026-12-30 — Scene interchange and parenting
+
+The editor retains material alpha and lighting properties, explicit orthographic framing and indexed point draws in Object JSON scenes. A custom scene writer can now request the native scalar fields before supplying its own texture identifiers. Moving animated objects between parents samples their inherited motion, including curved paths.
+
+### 2026-12-30 — Independent animation channels
+
+Transform axes and morph weights can now hold their values while neighboring channels move. Saved projects and Object JSON preserve those separate timings. Packed glTF channels approximate each jump over a single float32 time interval.
+
+### 2026-12-30 — Curved animation imports
+
+The editor now converts glTF cubic splines and supported Object JSON smooth and Bézier tracks into editable keys. The timeline samples the curve more often where its motion departs from linear or spherical playback. Original handles and tangents are discarded.
+
+### 2027-01-01 — Changeset package names
+
+- CI reports changesets that name a package absent from the workspace.
+
+### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
+
+- Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers. The formatter ignores braces inside block comments.
+- The shader services ignore declarations and braces inside comments, nest WGSL block comments, and accept only published GLSL `#version` numbers and profiles.
+
+### 2026-12-31 — r187 TSL post-processing display nodes
+
+- Record 16 unavailable routes in the r187 parity status and backlog.
+
+### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
+
+- `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.
+
 ### 2026-12-31 — Compatibility media stack gates
 
 - Document `compressedNormalEncoding`. Record the transpiler AST classes that share names with TSL functions and `Uniform` as independent definitions in the duplicate-symbol allowlist.
@@ -157,6 +290,18 @@ Edit and reload shared material settings, render and pick sprites, inspect bone 
 sRGB transfer tests compare with the r187 recording within four ULP (relative),
 because `Math.pow` last bits differ between platforms.
 
+### 2026-12-31 — Document ConvolutionShader.buildKernel
+
+- Add the missing doc comment on `ConvolutionShader.buildKernel`, which failed the code documentation gate.
+
+### 2026-12-31 — Compatibility `ShaderPass` and 33 native-backed screen-space shader descriptors
+
+- `ShaderPass.clear` clears the requested write buffer before the draw, as r187 does. It cleared the target that was bound, which can be another surface.
+- Add `three/addons/postprocessing/ShaderPass.js` (`ShaderPass`) backed by `@fourjs/render`'s closed screen-effect IR, rejecting arbitrary raw GLSL strings with `FourError("UNTRUSTED_INPUT_REJECTED")` per RFC 0012.
+- Correct the typed screen shaders. `BasicShader` writes constant `vec4(1, 0, 0, 0.5)`. `UnpackDepthRGBAShader` reads depth from red. `FXAAShader` selects the r187 filter. `BlendShader` and `DOFMipMapShader` read both inputs, whichever one the read buffer fills.
+- `ShaderPass` frees the textures it clones, accepts a native write target, and refuses a write buffer that has no target.
+- Add 33 native-backed `three/addons/shaders/*` screen-space shader descriptors (`ACESFilmicToneMappingShader`, `BasicShader`, `BleachBypassShader`, `BlendShader`, `BrightnessContrastShader`, `ColorCorrectionShader`, `ColorifyShader`, `ConvolutionShader`, `CopyShader`, `DOFMipMapShader`, `ExposureShader`, `FXAAShader`, `FocusShader`, `FreiChenShader`, `GammaCorrectionShader`, `HorizontalBlurShader`, `HorizontalTiltShiftShader`, `HueSaturationShader`, `KaleidoShader`, `LuminosityHighPassShader`, `LuminosityShader`, `MirrorShader`, `NormalMapShader`, `OutputShader`, `RGBShiftShader`, `SepiaShader`, `SobelOperatorShader`, `TechnicolorShader`, `TriangleBlurShader`, `UnpackDepthRGBAShader`, `VerticalBlurShader`, `VerticalTiltShiftShader`, `VignetteShader`).
+
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 
 - Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` for plain r187 `TTFLoader` JSON typeface output.
@@ -169,6 +314,10 @@ because `Math.pow` last bits differ between platforms.
 ### 2026-12-31 — Compatibility GLSL-to-TSL/WGSL transpiler add-ons
 
 - Add all 8 `three/addons/transpiler/*` compatibility modules directly on `main`: `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `TSLEncoder.js`, `Transpiler.js`, `TranspilerUtils.js`, and `WGSLEncoder.js` for source-level GLSL/ShaderToy to TSL and WGSL transpilation (preserving RFC 0012's closed runtime shader IR).
+
+### 2026-12-31 — r187 TSL temporal, lighting, and composition nodes
+
+- Record 21 unavailable routes in the r187 parity status and backlog.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 

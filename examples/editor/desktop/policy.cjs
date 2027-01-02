@@ -12,7 +12,7 @@ const guide =
 // the fixed bootstrap in script-host.html needs permission for inline code.
 const policy = [
   "default-src 'none'",
-  "script-src 'self' 'wasm-unsafe-eval' 'sha256-+ouARvHk2N67GUjMtyyLroSk1VShqAkLBug/mhFogTo='",
+  "script-src 'self' 'wasm-unsafe-eval' 'sha256-3Ca7r7gIWugXqzCIDDG8UwO+X2xVVaImeGxUnOmNDh0='",
   "worker-src 'self' blob:",
   "frame-src 'self'",
   "style-src 'self' 'unsafe-inline'",

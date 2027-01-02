@@ -260,3 +260,45 @@ it("propagates nested edits through auto-sized and fixed-size containers", () =>
   root.layout();
   expect(row.measuredWidth).toBe(200);
 });
+
+describe("Label unwrapped measurement matches the full layout (§56)", () => {
+  const astral = "\u{1F600}";
+  const wide = {
+    ...atlas,
+    glyphs: new Map([
+      ...atlas.glyphs,
+      [astral, { ...atlas.fallback, advance: 11 }],
+    ]),
+  };
+
+  it.each([
+    ["CRLF line breaks", "ab cd\r\nefg\n"],
+    ["a non-ASCII BMP character", "caf\u00e9 \u4e2d"],
+    ["a surrogate pair the atlas lacks", "x\u{1F680}y"],
+    ["a surrogate pair the atlas has", `x${astral}y`],
+    ["a lone high surrogate before ASCII", "a\uD800b"],
+    ["a trailing high surrogate", "ab\uD800"],
+  ])("agrees for %s", (_name, text) => {
+    for (const face of [atlas, wide]) {
+      const options = {
+        text,
+        atlas: face,
+        size: 12,
+        letterSpacing: 2,
+        wordSpacing: 3,
+      };
+      const measured = new Label(options);
+      measured.measure();
+      const layout = new Label(options).textLayout!;
+      expect(measured.measuredWidth).toBeCloseTo(layout.width, 10);
+      expect(measured.measuredHeight).toBeCloseTo(layout.height, 10);
+    }
+  });
+
+  it("keeps the cached layout when wrapWidth is set to its current value", () => {
+    const label = new Label({ text: "abc", atlas, wrapWidth: 100 });
+    const before = label.textLayout;
+    label.wrapWidth = 100;
+    expect(label.textLayout).toBe(before);
+  });
+});

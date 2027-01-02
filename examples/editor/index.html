@@ -55,7 +55,7 @@
             <div class="heading" id="root"></div>
             <div id="items"></div>
           </div>
-          <div id="properties"></div>
+          <fieldset id="properties"></fieldset>
         </section>
         <section
           id="project"
@@ -71,7 +71,13 @@
         ></section>
       </div>
     </aside>
-    <input id="file" type="file" accept=".json,application/json" hidden />
+    <input
+      id="file"
+      type="file"
+      accept=".json,application/json,.png,.jpg,.jpeg,.webp,.gif,.bmp,.tga"
+      multiple
+      hidden
+    />
     <dialog aria-labelledby="dialog-title">
       <form method="dialog">
         <h2 id="dialog-title"></h2>

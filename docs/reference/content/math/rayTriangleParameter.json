@@ -1,0 +1,101 @@
+{
+  "usage": "rayTriangleParameter(origin, direction, a, b, c, side = \"double\", barycentric?)",
+  "definition": "`rayTriangleParameter(origin, direction, a, b, c, side?, barycentric?)` returns the parameter `t` at which the ray `origin + t * direction` meets the triangle, or -1 when it misses.",
+  "details": [
+    "`t` counts lengths of `direction`, so it is a distance only for a unit direction. The direction does not need unit length.",
+    "`side` is `\"front\"`, `\"back\"` or `\"double\"`. The front side is the side from which the vertices `a`, `b`, `c` are counter-clockwise.",
+    "A hit writes the weights of `a`, `b` and `c` to the `x`, `y` and `z` of the optional vector `barycentric`. The weights add up to 1 within rounding error. A miss leaves the vector unchanged.",
+    "The edges are part of the triangle. Two triangles that share an edge use the same two vertices to evaluate it. This prevents a disagreement due to computing the edge from different vertices.",
+    "The result is -1 for a triangle behind the origin and for a zero direction. It is also -1 when the area of the triangle, as seen along the ray, is calculated as exactly 0. A ray in the plane of the triangle has this area, but rounding can turn such a ray into a hit.",
+    "The function does not change the ray or the vertices and does not write a hit point. Use `Ray.at` with the result, or use `Ray.intersectTriangle`.",
+    "The side option defaults to double-sided testing and can restrict hits to either face."
+  ],
+  "exampleImports": "import { rayTriangleParameter, Vector3, Ray } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find where a ray meets a triangle.",
+      "input": "const [a, b, c] = [new Vector3(-1, -1, -5), new Vector3(1, -1, -5), new Vector3(0, 1, -5)];\nconst t = rayTriangleParameter(new Vector3(0, 0, 0), new Vector3(0, 0, -1), a, b, c);\nconsole.log(t);\nassert.equal(t, 5);",
+      "output": "5",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Get the barycentric weights of the hit, in the order a, b, c.",
+      "input": "const [a, b, c] = [new Vector3(-1, -1, -5), new Vector3(1, -1, -5), new Vector3(0, 1, -5)];\nconst weights = new Vector3();\nrayTriangleParameter(new Vector3(0, 0, 0), new Vector3(0, 0, -1), a, b, c, 'double', weights);\nconsole.log(weights.toArray());\nassert.deepEqual(weights.toArray(), [0.25, 0.25, 0.5]);",
+      "output": "[ 0.25, 0.25, 0.5 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Select the side. The vertices are counter-clockwise when you look from +Z, so a ray along -Z arrives at the front.",
+      "input": "const [a, b, c] = [new Vector3(-1, -1, -5), new Vector3(1, -1, -5), new Vector3(0, 1, -5)];\nconst rows = ['front', 'back', 'double'].map((side) => {\n  const fromFront = rayTriangleParameter(new Vector3(0, 0, 0), new Vector3(0, 0, -1), a, b, c, side);\n  const fromBack = rayTriangleParameter(new Vector3(0, 0, -8), new Vector3(0, 0, 1), a, b, c, side);\n  return [side, fromFront, fromBack];\n});\nconsole.log(rows.map((row) => row.join(' ')).join('\\n'));\nassert.deepEqual(rows, [['front', 5, -1], ['back', -1, 3], ['double', 5, 3]]);",
+      "output": "front 5 -1\nback -1 3\ndouble 5 3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The result counts lengths of the direction vector.",
+      "input": "const [a, b, c] = [new Vector3(-1, -1, -5), new Vector3(1, -1, -5), new Vector3(0, 1, -5)];\nconst t = rayTriangleParameter(new Vector3(0, 0, 0), new Vector3(0, 0, -2), a, b, c);\nconsole.log(t);\nassert.equal(t, 2.5);",
+      "output": "2.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The weighted sum of the vertices is the point at the parameter `t`.",
+      "input": "const [a, b, c] = [new Vector3(-2, -1, -4), new Vector3(3, -1, -6), new Vector3(0, 2, -5)];\nconst ray = new Ray(new Vector3(0, 0, 0), new Vector3(0.1, 0.05, -1));\nconst w = new Vector3();\nconst t = rayTriangleParameter(ray.origin, ray.direction, a, b, c, 'double', w);\nconst sum = new Vector3().addScaled(a, w.x).addScaled(b, w.y).addScaled(c, w.z);\nconst same = sum.equalsApprox(ray.at(t, new Vector3()), 1e-12);\nconsole.log(same);\nassert.equal(same, true);\nassert.ok(t > 0);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A ray through the common edge of two triangles hits both of them.",
+      "input": "const p = [new Vector3(-1, -1, 0), new Vector3(1, -1, 0), new Vector3(1, 1, 0), new Vector3(-1, 1, 0)];\nconst [origin, direction] = [new Vector3(0, 0, 3), new Vector3(0, 0, -1)];\nconst hits = [\n  rayTriangleParameter(origin, direction, p[0], p[1], p[2]),\n  rayTriangleParameter(origin, direction, p[0], p[2], p[3]),\n];\nconsole.log(hits);\nassert.deepEqual(hits, [3, 3]);",
+      "output": "[ 3, 3 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A miss leaves the old values in `barycentric`. Test the return value first.",
+      "input": "const [a, b, c] = [new Vector3(-1, -1, -5), new Vector3(1, -1, -5), new Vector3(0, 1, -5)];\nconst weights = new Vector3(9, 9, 9);\nconst t = rayTriangleParameter(new Vector3(5, 0, 0), new Vector3(0, 0, -1), a, b, c, 'double', weights);\nconsole.log(t, weights.toArray());\nassert.equal(t, -1);\nassert.deepEqual(weights.toArray(), [9, 9, 9]);",
+      "output": "-1 [ 9, 9, 9 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Do not rely on the result for a ray in the plane of the triangle. The first ray goes through its triangle but misses. For the second one, rounding gives a hit.",
+      "input": "const [a, b, c] = [new Vector3(-1, -1, -5), new Vector3(1, -1, -5), new Vector3(0, 1, -5)];\nconst flat = rayTriangleParameter(new Vector3(-5, 0, -5), new Vector3(1, 0, 0), a, b, c);\nconst [d, e, f] = [new Vector3(-1, -1, -0.9), new Vector3(1, -1, 0.9), new Vector3(0, 1, 0)];\nconst sloped = rayTriangleParameter(new Vector3(-3, 0, -2.7), new Vector3(1, 0.05, 0.9), d, e, f);\nconsole.log(flat, sloped >= 0);\nassert.equal(flat, -1);\nassert.ok(sloped >= 0);",
+      "output": "-1 true",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Find a hit on a triangle in the xy plane.",
+      "input": "const a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst t = rayTriangleParameter(new Vector3(0.5, 0.5, 4), new Vector3(0, 0, -2), a, b, c);\nassert.equal(t, 2);\nconsole.log(t);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compare front and back face queries for the same winding and ray.",
+      "input": "const a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst origin = new Vector3(0.5, 0.5, 2);\nconst direction = new Vector3(0, 0, -1);\nconst values = [rayTriangleParameter(origin, direction, a, b, c, \"front\"), rayTriangleParameter(origin, direction, a, b, c, \"back\")];\nassert.deepEqual(values, [2, -1]);\nconsole.log(JSON.stringify(values));",
+      "output": "[2,-1]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Reconstruct the hit point from the returned barycentric weights.",
+      "input": "const a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst ray = new Ray(new Vector3(0.5, 0.5, 2), new Vector3(0, 0, -1));\nconst weights = new Vector3();\nconst t = rayTriangleParameter(ray.origin, ray.direction, a, b, c, \"double\", weights);\nassert.equal(t, 2);\nassert.deepEqual(weights.toArray(), [0.5, 0.25, 0.25]);\nconst point = a.clone().scale(weights.x).addScaledVector(b, weights.y).addScaledVector(c, weights.z);\nassert.deepEqual(point.toArray(), ray.at(t, new Vector3()).toArray());\nconsole.log(JSON.stringify(weights.toArray()));",
+      "output": "[0.5,0.25,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A hit behind the origin is rejected and leaves the weight vector unchanged.",
+      "input": "const a = new Vector3();\nconst b = new Vector3(2, 0, 0);\nconst c = new Vector3(0, 2, 0);\nconst weights = new Vector3(1, 2, 3);\nconst t = rayTriangleParameter(new Vector3(0.5, 0.5, 2), new Vector3(0, 0, 1), a, b, c, \"double\", weights);\nassert.equal(t, -1);\nassert.deepEqual(weights.toArray(), [1, 2, 3]);\nconsole.log(t);",
+      "output": "-1",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Ray", "Triangle", "rayBoxParameter", "boxIntersectsTriangle"]
+}

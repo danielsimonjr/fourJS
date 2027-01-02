@@ -68,7 +68,9 @@ type Fields = Record<string, unknown>;
 
 /** Optional Three material records for authored shaders and external assets. */
 export interface ThreeSceneWriteOptions {
-  material?: (source: Material) => Fields;
+  /** Override a material record. On standard or unlit meshes, fields() retains
+   * native scalar and color settings for use with caller-supplied texture IDs. */
+  material?: (source: Material, fields: () => Fields) => Fields;
   /** Clips attached to each exported node, in playback order. An entry replaces any imported attachment. */
   nodeAnimations?: ReadonlyMap<Node, readonly AnimationClip[]>;
   /** Chooses whose last level selection to serialize for multi-camera LODs. Defaults to the most recently updated view. */
@@ -210,7 +212,12 @@ function writerMaterialOrMissing(value: unknown): Material {
   return value as Material;
 }
 
-function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
+function materialRecord(
+  m: Material,
+  mode: string,
+  imported?: Fields,
+  externalMaps = false,
+): Fields {
   let record: Fields;
   if (imported) record = imported;
   else if (m instanceof SpriteMaterial) {
@@ -241,7 +248,7 @@ function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
       sizeAttenuation: m.sizeAttenuation,
     };
   } else if (m instanceof UnlitMaterial) {
-    if (m.map)
+    if (!externalMaps && m.map)
       throw new TypeError(
         "Supply a material record and texture definitions for mapped materials.",
       );
@@ -278,10 +285,11 @@ function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
     };
   } else if (m instanceof StandardMaterial && mode === "triangles") {
     if (
-      STANDARD_TEXTURE_SLOTS.some((slot) => m[slot]) ||
-      m.roughnessMap ||
-      (m instanceof ToonMaterial && m.gradientMap) ||
-      m.lightMap
+      !externalMaps &&
+      (STANDARD_TEXTURE_SLOTS.some((slot) => m[slot]) ||
+        m.roughnessMap ||
+        (m instanceof ToonMaterial && m.gradientMap) ||
+        m.lightMap)
     )
       throw new TypeError(
         "Supply a material record and texture definitions for mapped materials.",
@@ -319,6 +327,7 @@ function materialRecord(m: Material, mode: string, imported?: Fields): Fields {
     transparent: m.transparent,
     depthTest: m.depthTest,
     depthWrite: m.depthWrite,
+    ...(m.forceSinglePass && { forceSinglePass: true }),
     colorWrite: m.colorWrite,
     alphaToCoverage: m.alphaToCoverage,
     depthFunc: [
@@ -409,7 +418,7 @@ export function writeThreeObject(
       }
       materials.set(m, {
         ...(options.material
-          ? options.material(m)
+          ? options.material(m, () => materialRecord(m, mode, undefined, true))
           : materialRecord(m, mode, source?.material)),
         uuid: m.id,
       });

@@ -1,0 +1,128 @@
+{
+  "usage": "new ColorManagement(workingColorSpace = \"linear\")",
+  "definition": "`ColorManagement` is a self-contained registry of named RGB color spaces that converts colors in place between those spaces, and that keeps one linear working space.",
+  "details": [
+    "Each instance is a separate context: a call to `define`, or a change of `workingColorSpace` or `enabled`, affects only that instance.",
+    "The built-in spaces are `linear` and `srgb-linear` (sRGB primaries, linear), `srgb`, `extended-srgb` (sRGB with the extended tone-mapping mode), `display-p3-linear`, `display-p3` and `rec2020-linear`. All use the white point `[0.3127, 0.329]`.",
+    "`convert(color, from, to)` changes `color` in place and returns the same array. It decodes the source transfer, converts the primaries through XYZ when the two definitions do not share the same primaries and white-point arrays, and encodes the target transfer. It does not clamp, and it does not touch the alpha of a four-element color.",
+    "`convert` returns the color without change when `enabled` is false, when either name is empty, or when both names are equal. In these cases it does not check that the names are registered.",
+    "`colorSpaceToWorking(color, source)` and `workingToColorSpace(color, target)` call `convert` with the working space as the other end.",
+    "The working space must have a linear transfer. The constructor and the `workingColorSpace` setter throw `RangeError: A working RGB space must have a linear transfer.` for one that does not. `define` throws the same error when it would replace the current working space with an encoded definition.",
+    "`define(spaces)` adds or replaces named definitions. Each `RgbSpaceDefinition` gives the primaries, the white point, the transfer, and the row-major `toXYZ` and `fromXYZ` matrices, together with the luminance coefficients.",
+    "`getMatrix(from, to, out)` writes the matrix between the linear forms of two spaces. It ignores the transfer functions. Each call allocates a temporary `Matrix3`, also when `out` is given, so keep the result instead of calling it for each color.",
+    "`getSpace`, `getPrimaries`, `getTransfer`, `getToneMappingMode` and `getLuminanceCoefficients` read a definition. An unregistered name throws `RangeError: Unknown RGB color space: <name>`. `getTransfer(\"\")` is the exception and returns `\"linear\"`.",
+    "Lights and materials take linear sRGB values. If the working space has other primaries, convert to `\"linear\"` before you assign a color to them."
+  ],
+  "exampleImports": "import { ColorManagement, parseColorRGB, linearToSrgb, srgbToLinear } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Decode an authored sRGB color into the default linear working space.",
+      "input": "const management = new ColorManagement();\nconst color = management.colorSpaceToWorking(parseColorRGB('#808080'), 'srgb');\nconsole.log(management.workingColorSpace, color.map((c) => c.toFixed(4)).join(' '));\nassert.equal(management.workingColorSpace, 'linear');\nassert.equal(color.map((c) => c.toFixed(4)).join(' '), '0.2159 0.2159 0.2159');",
+      "output": "linear 0.2159 0.2159 0.2159",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Convert a saturated Display P3 red to linear sRGB. The color is outside the sRGB gamut, so some components are outside 0 to 1.",
+      "input": "const management = new ColorManagement();\nconst color = management.convert([1, 0, 0], 'display-p3', 'linear');\nconsole.log(color.map((c) => c.toFixed(4)).join(' '));\nassert.equal(color.map((c) => c.toFixed(4)).join(' '), '1.2249 -0.0421 -0.0196');\nassert.ok(color.some((c) => c > 1) && color.some((c) => c < 0));",
+      "output": "1.2249 -0.0421 -0.0196",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a wide-gamut working space, and convert to `\"linear\"` for renderer inputs.",
+      "input": "const management = new ColorManagement('display-p3-linear');\nconst working = management.colorSpaceToWorking([0, 1, 0], 'srgb');\nconsole.log(working.map((c) => c.toFixed(4)).join(' '));\nconst forLight = management.workingToColorSpace(working, 'linear');\nconsole.log(forLight.map((c) => Math.abs(c).toFixed(4)).join(' '));\nassert.equal(management.colorSpaceToWorking([0, 1, 0], 'srgb').map((c) => c.toFixed(4)).join(' '), '0.1775 0.9668 0.0724');\n[0, 1, 0].forEach((c, i) => assert.ok(Math.abs(forLight[i] - c) < 1e-4));",
+      "output": "0.1775 0.9668 0.0724\n0.0000 1.0000 0.0000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the definition of a space.",
+      "input": "const management = new ColorManagement();\nconsole.log(management.getPrimaries('display-p3'));\nconsole.log(management.getTransfer('display-p3'), management.getToneMappingMode('extended-srgb'));\nconsole.log(management.getLuminanceCoefficients());\nassert.deepEqual(management.getPrimaries('display-p3'), [0.68, 0.32, 0.265, 0.69, 0.15, 0.06]);\nassert.equal(management.getTransfer('display-p3'), 'srgb');\nassert.equal(management.getToneMappingMode('extended-srgb'), 'extended');\nassert.deepEqual(management.getLuminanceCoefficients(), [0.2126, 0.7152, 0.0722]);",
+      "output": "[ 0.68, 0.32, 0.265, 0.69, 0.15, 0.06 ]\nsrgb extended\n[ 0.2126, 0.7152, 0.0722 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Register a space under a new name, based on an existing definition.",
+      "input": "const management = new ColorManagement();\nmanagement.define({\n  'rec2020-srgb-transfer': { ...management.getSpace('rec2020-linear'), transfer: 'srgb' },\n});\nconst color = management.convert([0.5, 0.5, 0.5], 'rec2020-srgb-transfer', 'rec2020-linear');\nconsole.log(color.map((c) => c.toFixed(4)).join(' '));\nassert.equal(color.map((c) => c.toFixed(4)).join(' '), '0.2140 0.2140 0.2140');",
+      "output": "0.2140 0.2140 0.2140",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The conversion happens in place, and the alpha is kept.",
+      "input": "const management = new ColorManagement();\nconst color = [1, 0.5, 0, 0.25];\nconst result = management.convert(color, 'srgb', 'linear');\nconsole.log(result === color, color.map((c) => c.toFixed(4)).join(' '));\nassert.equal(result, color);\nassert.equal(color.map((c) => c.toFixed(4)).join(' '), '1.0000 0.2140 0.0000 0.2500');",
+      "output": "true 1.0000 0.2140 0.0000 0.2500",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`getMatrix` gives the linear part of the conversion as a column-major `Matrix3`. In this conversion between built-in spaces with the same white point, each row sums to 1 within rounding error.",
+      "input": "const management = new ColorManagement();\nconst e = management.getMatrix('display-p3', 'linear').elements;\nconsole.log([0, 1, 2].map((r) => (e[r] + e[r + 3] + e[r + 6]).toFixed(4)).join(' '));\n[0, 1, 2].forEach((r) => assert.ok(Math.abs(e[r] + e[r + 3] + e[r + 6] - 1) < 1e-4));",
+      "output": "1.0000 1.0000 1.0000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An encoded space cannot be the working space, and an unregistered name throws.",
+      "input": "const management = new ColorManagement();\nfor (const name of ['srgb', 'cmyk']) {\n  try {\n    management.workingColorSpace = name;\n  } catch (e) {\n    console.log(e.name + ': ' + e.message);\n  }\n}\nconsole.log(management.workingColorSpace);\nassert.throws(() => { management.workingColorSpace = 'srgb'; }, { name: 'RangeError', message: 'A working RGB space must have a linear transfer.' });\nassert.throws(() => { management.workingColorSpace = 'cmyk'; }, { name: 'RangeError', message: 'Unknown RGB color space: cmyk' });\nassert.equal(management.workingColorSpace, 'linear');",
+      "output": "RangeError: A working RGB space must have a linear transfer.\nRangeError: Unknown RGB color space: cmyk\nlinear",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A disabled context, an empty name or two equal names leave the color unchanged and hide a wrong name.",
+      "input": "const management = new ColorManagement();\nconsole.log(management.convert([0.5, 0.5, 0.5], 'no-such-space', 'no-such-space'));\nconsole.log(management.convert([0.5, 0.5, 0.5], '', 'linear'));\nmanagement.enabled = false;\nconsole.log(management.convert([0.5, 0.5, 0.5], 'no-such-space', 'linear'));\nfor (const [from, to] of [['no-such-space', 'no-such-space'], ['', 'linear'], ['no-such-space', 'linear']]) {\n  assert.deepEqual(management.convert([0.5, 0.5, 0.5], from, to), [0.5, 0.5, 0.5]);\n}",
+      "output": "[ 0.5, 0.5, 0.5 ]\n[ 0.5, 0.5, 0.5 ]\n[ 0.5, 0.5, 0.5 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The transfer curves of `convert` are not identical to `srgbToLinear` and `linearToSrgb`. The constants are rounded, and negative components use only the linear segment instead of odd symmetry.",
+      "input": "const management = new ColorManagement();\nconst [encoded] = management.convert([0.25, 0, 0], 'linear', 'srgb');\nconsole.log(encoded.toFixed(7), linearToSrgb(0.25).toFixed(7));\nconst [negative] = management.convert([-0.5, 0, 0], 'srgb', 'linear');\nconsole.log(negative.toFixed(7), srgbToLinear(-0.5).toFixed(7));\nassert.equal(encoded.toFixed(7), \"0.5371042\");\nassert.equal(linearToSrgb(0.25).toFixed(7), \"0.5370987\");\nassert.equal(negative.toFixed(7), \"-0.0386997\");\nassert.equal(srgbToLinear(-0.5).toFixed(7), \"-0.2140411\");",
+      "output": "0.5371042 0.5370987\n-0.0386997 -0.2140411",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Decode an authored sRGB color into the default working space.",
+      "input": "const management = new ColorManagement();\nconst color = [0.5, 0.5, 0.5, 0.25];\nconst result = management.colorSpaceToWorking(color, \"srgb\");\nassert.equal(result, color);\nresult.slice(0, 3).forEach((value) => assert.ok(Math.abs(value - 0.21404114) < 1e-8));\nassert.equal(result[3], 0.25);\nconsole.log(JSON.stringify(result.map((value) => Number(value.toFixed(6)))));",
+      "output": "[0.214041,0.214041,0.214041,0.25]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Select linear Display P3 and read the configured transfer.",
+      "input": "const management = new ColorManagement(\"display-p3-linear\");\nconst values = [management.workingColorSpace, management.getTransfer(\"display-p3\")];\nassert.deepEqual(values, [\"display-p3-linear\", \"srgb\"]);\nconsole.log(JSON.stringify(values));",
+      "output": "[\"display-p3-linear\",\"srgb\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trip between encoded sRGB and the linear working space.",
+      "input": "const management = new ColorManagement();\nconst color = [0.25, 0.5, 0.75];\nmanagement.colorSpaceToWorking(color, \"srgb\");\nmanagement.workingToColorSpace(color, \"srgb\");\n[0.25, 0.5, 0.75].forEach((value, index) => assert.ok(Math.abs(color[index] - value) < 1e-5));\nconsole.log(JSON.stringify(color.map((value) => Number(value.toFixed(4)))));",
+      "output": "[0.25,0.5,0.75]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An encoded space cannot serve as the working space.",
+      "input": "const management = new ColorManagement();\nassert.throws(() => { management.workingColorSpace = \"srgb\"; }, RangeError);\nconst working = management.workingColorSpace;\nassert.equal(working, \"linear\");\nconsole.log(working);",
+      "output": "linear",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ColorSpace",
+    "ColorRGB",
+    "ColorRGBA",
+    "srgbToLinear",
+    "linearToSrgb",
+    "parseColor",
+    "RgbSpaceDefinition",
+    "convertRgbColor",
+    "srgbToLinearRGBA"
+  ]
+}
