@@ -10,9 +10,9 @@
 - **Dormant files**: 16
   - **Orphaned (reachable from nothing)**: 12
   - **Test-only (only a test reaches them)**: 4
-- **Potentially unused exports**: 241
+- **Potentially unused exports**: 240
   - **Unreferenced anywhere**: 14
-  - **Referenced in their own module**: 227
+  - **Referenced in their own module**: 226
   - **Not classified**: 0
 
 ## Caveats
@@ -132,6 +132,7 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/animation/CCDIKSolver.ts`: `IK`, `IKLink`
 - `packages/fourjs/src/compat/addons/curves/nurbs-support.ts`: `Control`
 - `packages/fourjs/src/compat/addons/effects/AsciiEffect.ts`: `AsciiDomElement`, `CompatAsciiEffectOptions`
+- `packages/fourjs/src/compat/addons/effects/OutlineEffect.ts`: `OutlineEffectParameters`
 - `packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts`: `DRACOExporterOptions`
 - `packages/fourjs/src/compat/addons/exporters/GLTFExporter.ts`: `GLTFExporterOptions`, `GLTFExporterPlugin`, `GLTFWriter`
 - `packages/fourjs/src/compat/addons/exporters/PLYExporter.ts`: `PLYExporterOptions`, `PLYExporterOptionsBinary`, `PLYExporterOptionsString`
@@ -163,8 +164,6 @@ No other file imports these names, but their own module uses them.
 - `packages/fourjs/src/compat/addons/objects/ReflectorForSSRPass.ts`: `ReflectorForSSRPassOptions`
 - `packages/fourjs/src/compat/addons/objects/Refractor.ts`: `RefractorOptions`
 - `packages/fourjs/src/compat/addons/objects/Sky.ts`: `SkyUniforms`
-- `packages/fourjs/src/compat/addons/objects/Water.ts`: `WaterOptions`
-- `packages/fourjs/src/compat/addons/objects/Water2.ts`: `Water2Options`
 - `packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts`: `BokehPassParams`
 - `packages/fourjs/src/compat/addons/postprocessing/GTAOPass.ts`: `GTAODenoiseParameters`, `GTAOMaterialParameters`
 - `packages/fourjs/src/compat/addons/postprocessing/HalftonePass.ts`: `HalftonePassParams`

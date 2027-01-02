@@ -7,9 +7,9 @@
     "`unreferencedAnywhereNotes`'s dynamic-import check (`_dynamic_import_referrers`) only sees `import(...)` calls with a LITERAL string specifier. A dynamic import built from a variable or template literal (e.g. `import(`./cmds/${name}.js`)`, a command-dispatcher pattern) is invisible to it -- 'found none' in a note means no LITERAL match was found, NOT that nothing imports the file."
   ],
   "summary": {
-    "unusedExportCount": 241,
+    "unusedExportCount": 240,
     "unreferencedAnywhereCount": 14,
-    "referencedInModuleCount": 227,
+    "referencedInModuleCount": 226,
     "unclassifiedExportCount": 0,
     "noImporterFileCount": 12
   },
@@ -178,6 +178,9 @@
       "AsciiDomElement",
       "CompatAsciiEffectOptions"
     ],
+    "packages/fourjs/src/compat/addons/effects/OutlineEffect.ts": [
+      "OutlineEffectParameters"
+    ],
     "packages/fourjs/src/compat/addons/exporters/DRACOExporter.ts": [
       "DRACOExporterOptions"
     ],
@@ -274,8 +277,6 @@
       "RefractorOptions"
     ],
     "packages/fourjs/src/compat/addons/objects/Sky.ts": ["SkyUniforms"],
-    "packages/fourjs/src/compat/addons/objects/Water.ts": ["WaterOptions"],
-    "packages/fourjs/src/compat/addons/objects/Water2.ts": ["Water2Options"],
     "packages/fourjs/src/compat/addons/postprocessing/BokehPass.ts": [
       "BokehPassParams"
     ],

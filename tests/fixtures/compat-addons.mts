@@ -1609,3 +1609,76 @@ export function surfacesRenderersAndUtils(
     instFlow,
   };
 }
+
+import { SelectionBox } from "three/addons/interactive/SelectionBox.js";
+import { SelectionHelper } from "three/addons/interactive/SelectionHelper.js";
+import { InteractiveGroup } from "three/addons/interactive/InteractiveGroup.js";
+import { HTMLMesh } from "three/addons/interactive/HTMLMesh.js";
+import { StereoEffect } from "three/addons/effects/StereoEffect.js";
+import { AnaglyphEffect } from "three/addons/effects/AnaglyphEffect.js";
+import { ParallaxBarrierEffect } from "three/addons/effects/ParallaxBarrierEffect.js";
+import { OutlineEffect } from "three/addons/effects/OutlineEffect.js";
+import { SkyMesh } from "three/addons/objects/SkyMesh.js";
+import { WaterMesh } from "three/addons/objects/WaterMesh.js";
+import { WaterMesh as Water2Mesh } from "three/addons/objects/Water2Mesh.js";
+import {
+  LensflareElement as LensflareMeshElement,
+  LensflareMesh,
+} from "three/addons/objects/LensflareMesh.js";
+import { LightProbeHelper as LightProbeHelperGPU } from "three/addons/helpers/LightProbeHelperGPU.js";
+import { TextureHelper as TextureHelperGPU } from "three/addons/helpers/TextureHelperGPU.js";
+import { ShadowMapViewer as ShadowMapViewerGPU } from "three/addons/utils/ShadowMapViewerGPU.js";
+import { LDrawUtils } from "three/addons/utils/LDrawUtils.js";
+import { Gyroscope } from "three/addons/misc/Gyroscope.js";
+import { TubePainter } from "three/addons/misc/TubePainter.js";
+
+export function interactiveEffectsAndMisc(
+  scene: Scene,
+  camera: PerspectiveCamera,
+  renderer: WebGLRenderer,
+  tex: Texture,
+  probe: LightProbe,
+  light: DirectionalLight,
+  dom: HTMLElement,
+) {
+  const box = new SelectionBox(camera, scene);
+  const helper = new SelectionHelper(renderer, "selectBox");
+  const group = new InteractiveGroup();
+  const htmlMesh = new HTMLMesh(dom as never);
+  const stereo = new StereoEffect(renderer);
+  const anaglyph = new AnaglyphEffect(renderer, 64, 64);
+  const barrier = new ParallaxBarrierEffect(renderer, 64, 64);
+  const outline = new OutlineEffect(renderer);
+  const sky = new SkyMesh();
+  const plane = new PlaneGeometry(4, 4);
+  const w1 = new WaterMesh(plane);
+  const w2 = new Water2Mesh(plane);
+  const flare = new LensflareMesh();
+  flare.addElement(new LensflareMeshElement(tex, 64, 0));
+  const probeGpu = new LightProbeHelperGPU(probe);
+  const texGpu = new TextureHelperGPU(tex);
+  const smvGpu = new ShadowMapViewerGPU(light);
+  const merged = LDrawUtils.mergeObject(scene);
+  const gyro = new Gyroscope();
+  const painter = new TubePainter();
+  return {
+    box,
+    helper,
+    group,
+    htmlMesh,
+    stereo,
+    anaglyph,
+    barrier,
+    outline,
+    sky,
+    w1,
+    w2,
+    flare,
+    probeGpu,
+    texGpu,
+    smvGpu,
+    merged,
+    gyro,
+    painter,
+  };
+}
