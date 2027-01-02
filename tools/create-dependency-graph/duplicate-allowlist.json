@@ -1546,6 +1546,14 @@
         "packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts"
       ],
       "reason": "Three.js r187 ships both ProgressiveLightMap.js and ProgressiveLightMapGPU.js exporting a class named ProgressiveLightMap."
+    },
+    {
+      "names": ["Flow"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/modifiers/CurveModifier.ts",
+        "packages/fourjs/src/compat/addons/modifiers/CurveModifierGPU.ts"
+      ],
+      "reason": "The two r187 add-on routes expose separate Flow classes with different mesh, curve and geometry ownership contracts."
     }
   ]
 }
