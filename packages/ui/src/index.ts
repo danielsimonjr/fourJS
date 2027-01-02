@@ -163,6 +163,8 @@ export type {
   UIFocusEvent,
   UIWidgetOptions,
   WidgetAccessibility,
+  WidgetAccessibilityItem,
+  WidgetAccessibilityValue,
   WidgetActivateEvent,
   WidgetActivationSource,
   WidgetSkin,
@@ -350,3 +352,14 @@ export {
   type AnimationClipPlayerChangeReason,
   type AnimationClipPlayerOptions,
 } from "./animation-clip-player.js";
+export {
+  ColorPicker,
+  NumberInput,
+  TreeView,
+  type ColorPickerOptions,
+  type ColorPickerState,
+  type NumberInputOptions,
+  type TreeNodeItem,
+  type TreeViewOptions,
+  type TreeVisibleRow,
+} from "./inspector-widgets.js";

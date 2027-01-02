@@ -30,6 +30,13 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers. The formatter ignores braces inside block comments.
 - The shader services ignore declarations and braces inside comments, nest WGSL block comments, and accept only published GLSL `#version` numbers and profiles.
 
+### 2026-12-31 — Reusable scene-inspector widgets in `@fourjs/ui`
+
+- Add `NumberInput`, `ColorPicker`, and `TreeView` widgets to `@fourjs/ui` with numeric scrubbing/stepping, `@fourjs/math`-backed HSV/RGB/Hex conversion, polar wheel & SV square local-coordinate mapping, ancestor-preserving tree filtering, and WAI-ARIA keyboard navigation.
+- The accessibility mirror projects the value, bounds and axis that a widget reports. It projects the value of `NumberInput` and `ColorPicker` and one `treeitem` for each visible `TreeView` row. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
+- `ColorPicker` reports hue, saturation, value and opacity changes through `onColorChange`, and `colorState` returns all four. Its `uivaluechange` event reports only packed color changes.
+- Preserve aligned decimal bounds and finite values in `NumberInput`. Preserve saved expansion while navigating a filtered `TreeView`. Report each `ColorPicker` transition when a listener changes the color.
+
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
 - `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.

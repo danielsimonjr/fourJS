@@ -54,7 +54,7 @@ export function resolveRowHeight(owner: string, value: number): number {
 
 /**
  * `value` clamped into `[min, max]` and, when `step > 0`, snapped onto the grid
- * `min + n · step`.
+ * `min + n · step` (anchored at zero when the lower bound is unbounded).
  *
  * The order is clamp, snap, and then **step back down** if the snap rounded up
  * past the maximum — because the answer must be a legal value, and the two
@@ -79,6 +79,7 @@ export function resolveRowHeight(owner: string, value: number): number {
  * with `k >= 1` is ever stepped back. A step wider than the whole range
  * therefore collapses to `min`, which is the one legal value such a control
  * has.
+ * If the step calculation overflows, keep the clamped input.
  */
 export function resolveValue(
   value: number,
@@ -86,14 +87,26 @@ export function resolveValue(
   max: number,
   step: number,
 ): number {
-  let resolved = value;
-  if (resolved > max) resolved = max;
-  if (resolved < min) resolved = min;
-  if (step > 0) {
-    resolved = min + Math.round((resolved - min) / step) * step;
-    if (resolved > max) resolved -= step;
-  }
-  return resolved;
+  const clamped = Math.min(
+    Math.min(max, Number.MAX_VALUE),
+    Math.max(Math.max(min, -Number.MAX_VALUE), value),
+  );
+  if (step === 0) return clamped;
+
+  const anchor = Number.isFinite(min) ? min : 0;
+  const snapped = anchor + Math.round((clamped - anchor) / step) * step;
+  if (!Number.isFinite(snapped)) return clamped;
+
+  if (snapped <= max) return snapped;
+  const overshoot = snapped - max;
+  const roundingError =
+    Number.EPSILON * Math.max(Math.abs(max), Math.abs(snapped));
+  if (overshoot <= roundingError && overshoot < step / 2) return max;
+
+  const previousStep = snapped - step;
+  return previousStep >= -Number.MAX_VALUE && previousStep <= max
+    ? previousStep
+    : clamped;
 }
 
 /**

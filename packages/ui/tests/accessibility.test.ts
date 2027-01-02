@@ -19,6 +19,11 @@ import {
 import { Button } from "../src/button.js";
 import { Checkbox, Toggle } from "../src/checkable.js";
 import { Panel } from "../src/panel.js";
+import {
+  ColorPicker,
+  NumberInput,
+  TreeView,
+} from "../src/inspector-widgets.js";
 import { ProgressIndicator } from "../src/progress.js";
 import { RadioButton } from "../src/radio.js";
 import { Tabs } from "../src/selection.js";
@@ -221,6 +226,62 @@ describe("installAccessibilityMirror (§75)", () => {
     expect(projected(document, slider)?.getAttribute("aria-valuenow")).toBe(
       "-5",
     );
+  });
+
+  it("projects the value of a number input and a color picker", () => {
+    const document = new FakeDocument();
+    const input = new NumberInput({ value: 2, min: 0, step: 1, unit: "m" });
+    const picker = new ColorPicker({ hex: "#ff0000" });
+    const mirror = installAccessibilityMirror([input, picker], { document });
+    const field = mirror.elementFor(input) as FakeElement;
+    expect(field.attributes.get("aria-valuemin")).toBe("0");
+    expect(field.attributes.has("aria-valuemax")).toBe(false);
+    input.value = 3;
+    expect(field.attributes.get("aria-valuenow")).toBe("3");
+    expect(field.attributes.get("aria-valuetext")).toBe("3.00m");
+
+    const color = mirror.elementFor(picker) as FakeElement;
+    picker.setHsv(120, 1, 1, 0.5);
+    expect(color.attributes.get("aria-valuenow")).toBe("120");
+    expect(color.attributes.get("aria-valuetext")).toBe(
+      "#00ff00, hue 120 degrees, saturation 100%, value 100%, opacity 50%",
+    );
+    mirror.dispose();
+  });
+
+  it("projects the visible rows of a tree and tracks the selected row", () => {
+    const document = new FakeDocument();
+    const tree = new TreeView({
+      items: [
+        { id: "a", label: "A", children: [{ id: "a1", label: "A1" }] },
+        { id: "b", label: "B", disabled: true },
+      ],
+    });
+    const mirror = installAccessibilityMirror(tree, { document });
+    const element = mirror.elementFor(tree) as FakeElement;
+    const rows = () =>
+      element.children.map((row) => row.attributes.get("aria-label"));
+    expect(rows()).toEqual(["A", "B"]);
+    const [first, second] = element.children;
+    expect(first.attributes.get("role")).toBe("treeitem");
+    expect(first.attributes.get("aria-expanded")).toBe("false");
+    expect(second.attributes.get("aria-disabled")).toBe("true");
+    expect(second.attributes.has("aria-expanded")).toBe(false);
+
+    tree.expand("a");
+    tree.select("a1");
+    expect(rows()).toEqual(["A", "A1", "B"]);
+    expect(element.children[0]).toBe(first);
+    expect(first.attributes.get("aria-expanded")).toBe("true");
+    const child = element.children[1];
+    expect(child.attributes.get("aria-level")).toBe("2");
+    expect(child.attributes.get("aria-selected")).toBe("true");
+    expect(element.attributes.get("aria-activedescendant")).toBe(child.id);
+
+    tree.setItems([]);
+    expect(element.children).toHaveLength(0);
+    expect(element.attributes.has("aria-activedescendant")).toBe(false);
+    mirror.dispose();
   });
 
   it("projects a progress indicator and drops valuennow when indeterminate", () => {
