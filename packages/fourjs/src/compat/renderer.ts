@@ -272,13 +272,16 @@ export abstract class SceneRenderer<B extends WebglRenderer | WebgpuRenderer> {
     return this.#scissorTest;
   }
   #resize() {
+    this.resizeSurface(this.#width, this.#height, this.#pixelRatio);
+  }
+  /** Resize the native surface for the current logical dimensions and ratio. */
+  protected resizeSurface(width: number, height: number, ratio: number): void {
     // Compatibility sizes truncate fractional device pixels. Supply the
     // matching logical length to the native round-to-nearest backend while
     // retaining the actual pixel ratio for screen graph uniforms.
-    const ratio = this.#pixelRatio;
     this.native.resize(
-      Math.floor(this.#width * ratio) / ratio,
-      Math.floor(this.#height * ratio) / ratio,
+      Math.floor(width * ratio) / ratio,
+      Math.floor(height * ratio) / ratio,
       ratio,
     );
   }

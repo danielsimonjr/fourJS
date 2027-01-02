@@ -30,6 +30,17 @@ export interface OffscreenSceneHandle {
   dispose(): void;
 }
 
+class OffscreenRenderer extends WebGLRenderer {
+  protected override resizeSurface(
+    width: number,
+    height: number,
+    ratio: number,
+  ): void {
+    // The worker owns the final drawing buffer. Submit its dimensions in pixels.
+    this.native.resize(Math.floor(width * ratio), Math.floor(height * ratio));
+  }
+}
+
 /* oxlint-disable import/no-default-export -- r187 three/addons/offscreen/scene.js exports default */
 /**
  * Builds a lit, rotating demo scene for the `three/addons/offscreen/scene.js`
@@ -95,7 +106,7 @@ export default function initOffscreenScene(
   }
 
   const renderer = data.canvas
-    ? new WebGLRenderer({ canvas: data.canvas, antialias: true })
+    ? new OffscreenRenderer({ canvas: data.canvas, antialias: true })
     : null;
   if (renderer) {
     renderer.setPixelRatio(pixelRatio);

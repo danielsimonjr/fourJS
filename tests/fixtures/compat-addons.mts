@@ -187,7 +187,7 @@ import { RendererInspector } from "three/addons/inspector/RendererInspector.js";
 import { getItem, setItem } from "three/addons/inspector/Storage.js";
 import { Console } from "three/addons/inspector/tabs/Console.js";
 import { Memory } from "three/addons/inspector/tabs/Memory.js";
-import { Parameters } from "three/addons/inspector/tabs/Parameters.js";
+import { Parameters as InspectorParameters } from "three/addons/inspector/tabs/Parameters.js";
 import { Performance } from "three/addons/inspector/tabs/Performance.js";
 import { Settings } from "three/addons/inspector/tabs/Settings.js";
 import { Timeline } from "three/addons/inspector/tabs/Timeline.js";
@@ -2091,7 +2091,7 @@ export function createCompatInspectorSession() {
     tabs: [
       new Console(),
       new Memory(),
-      new Parameters(),
+      new InspectorParameters(),
       new Performance(),
       new Settings(),
       new Timeline(),
