@@ -2563,7 +2563,10 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
       (following === "," || following === "}" || following === "=")
     ) {
       const kind = braces.get(parent);
-      if (kind === "object") prefixes.set(i, tokens[i].text + ": ");
+      // The key __proto__ with a value sets the prototype, unless it is computed.
+      const key =
+        tokens[i].text === "__proto__" ? '["__proto__"]' : tokens[i].text;
+      if (kind === "object") prefixes.set(i, key + ": ");
       else if (kind === "unknown") unsure.add(i);
     }
     return true;

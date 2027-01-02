@@ -761,6 +761,16 @@ describe("JS/TS rename in module, type and class syntax", () => {
     expect(await rename(source, newName)).toBeNull();
   });
 
+  it("keeps the own key of a __proto__ shorthand", async () => {
+    const renamed = await rename(
+      "const |__proto__ = 1;\nconst o = { __proto__ };",
+      "z",
+    );
+    expect(renamed).toBe('const z = 1;\nconst o = { ["__proto__"]: z };');
+    const o: unknown = new Function(`${renamed}\nreturn o;`)();
+    expect(Object.hasOwn(o as object, "__proto__")).toBe(true);
+  });
+
   it("accepts names that are keywords in some places only", async () => {
     for (const name of ["type", "from", "of", "string"])
       expect(await rename("const |a = 1;", name)).toBe(`const ${name} = 1;`);
