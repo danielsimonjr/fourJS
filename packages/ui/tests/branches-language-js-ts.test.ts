@@ -757,6 +757,21 @@ describe("JS/TS rename in module, type and class syntax", () => {
       `const |a = ${"[".repeat(65)}${"]".repeat(65)};`,
       "z",
     ],
+    [
+      "the function body declares the new name",
+      "function f(|a) { const b = 1; return b; }",
+      "b",
+    ],
+    [
+      "a parameter has the new name",
+      "const f = (a, c) => { const |b = c; return b; };",
+      "a",
+    ],
+    [
+      "the catch block declares the new name",
+      "try {} catch (|a) { let b = 1; b; }",
+      "b",
+    ],
   ])("refuses the rename when %s", async (_name, source, newName) => {
     expect(await rename(source, newName)).toBeNull();
   });
@@ -865,6 +880,15 @@ describe("JS/TS rename in module, type and class syntax", () => {
       [
         "const i = 9;\nfor (let |i of a) try { f(i) } catch (e) { g(i) } finally { g(i) } h(i);",
         "const i = 9;\nfor (let z of a) try { f(z) } catch (e) { g(z) } finally { g(z) } h(i);",
+      ],
+      // A block of its own can declare the name again.
+      [
+        "function f(|a) { { const z = 1; z; } }\nfor (const a of b) { a; }",
+        "function f(z) { { const z = 1; z; } }\nfor (const a of b) { a; }",
+      ],
+      [
+        "for (const |a of b) { const z = 1; z; }",
+        "for (const z of b) { const z = 1; z; }",
       ],
       [
         "const i = 9;\nfor (let |i of a) b: switch (i) { case i: break b; } h(i);",

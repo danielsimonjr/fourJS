@@ -2369,6 +2369,8 @@ interface BindingScope {
   readonly types: Map<string, LocalBinding>;
   readonly end: number;
   readonly functionScope: boolean;
+  /** The block of a function or a catch clause. It cannot declare the names of this scope again. */
+  body?: BindingScope;
 }
 
 interface LocalBinding {
@@ -2526,12 +2528,15 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
   for (const { localName } of structure.scopeStarts.values())
     if (localName !== undefined) localNames.add(localName);
 
+  /** Scopes that start in front of their block. */
+  const headers = new Set<BindingScope>();
   let scope = createScope(tokens.length, undefined, true);
   for (let i = 0; i < tokens.length; i++) {
     while (scope.parent && scope.end <= i) scope = scope.parent;
     const start = structure.scopeStarts.get(i);
     if (start) {
       scope = createScope(start.end, scope, start.functionScope);
+      headers.add(scope);
       if (start.typeParameters)
         declareTypeParameters(start.typeParameters, scope);
       if (start.parameters) collectBindings(...start.parameters, scope);
@@ -2541,8 +2546,11 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     const current = word(i);
     const head = word(i - 1) === "await" ? i - 2 : i - 1;
     const loop = current === "(" && word(head) === "for" && !isMember(head);
-    if (current === "{") scope = createScope(blockEnd(i), scope);
-    else if (loop) scope = createScope(statementEnd(skipGroup(i) + 1), scope);
+    if (current === "{") {
+      const block = createScope(blockEnd(i), scope);
+      if (headers.has(scope) && block.end === scope.end) scope.body = block;
+      scope = block;
+    } else if (loop) scope = createScope(statementEnd(skipGroup(i) + 1), scope);
     scopes.push(scope);
 
     if (!isWord(i) || isMember(i)) continue;
@@ -2709,7 +2717,9 @@ function localRenameEdits(
   if (newName === oldName) return { edits: [] };
   const hasName = (scope: BindingScope) =>
     scope.names.has(newName) || scope.types.has(newName);
-  if (hasName(binding.scope)) return null;
+  const { parent, body } = binding.scope;
+  const joined = parent?.body === binding.scope ? parent : body;
+  if (hasName(binding.scope) || (joined && hasName(joined))) return null;
   if (
     PRIMITIVE_TYPES.has(newName) &&
     binding.scope.types.get(oldName) === binding
