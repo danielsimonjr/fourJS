@@ -1,0 +1,50 @@
+{
+  "usage": "TextureBlockLayout",
+  "definition": "`TextureBlockLayout` is a readonly tuple describing a native block-compressed GPU texture format's Vulkan format enum, byte size per block, block width (and optional non-square height), linear and sRGB WebGL enums, and required WebGL extension name(s).",
+  "otherImports": [
+    "import type { TextureBlockLayout } from '@danielsimonjr/fourjs/core';",
+    "import type { TextureBlockLayout } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Tuple elements in order: `[0] vk: number`, `[1] bytes: number`, `[2] blockWidth: number`, `[3] gl: number`, `[4] glSrgb: number`, `[5] extension: string`, `[6] srgbExtension?: string`, `[7] blockHeight?: number`.",
+    "A `glSrgb` value of `0` (`0x0`) identifies a linear-only format with no sRGB WebGL internalformat (for example `bc4-*`, `bc5-*`, `bc6h-*`, and `eac-*`).",
+    "When `srgbExtension` (index `6`) is omitted or `undefined`, the linear `extension` (index `5`) also provides the sRGB enum (when `glSrgb !== 0`); S3TC formats (`bc1`/`bc2`/`bc3`) specify `\"WEBGL_compressed_texture_s3tc_srgb\"`.",
+    "When `blockHeight` (index `7`) is omitted or `undefined`, the compressed block is square (`blockHeight === blockWidth`); rectangular ASTC formats such as `astc-5x4-unorm` and `astc-12x10-unorm` populate index `7`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { registerExtendedTextureFormats, textureBlockLayouts } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Destructure the `TextureBlockLayout` tuple for the built-in `bc7-rgba-unorm` format.",
+      "input": "const [vk, bytes, blockWidth, gl, glSrgb, ext, srgbExt, blockHeight] = textureBlockLayouts['bc7-rgba-unorm'];\nassert.equal(vk, 145);\nassert.equal(bytes, 16);\nassert.equal(blockWidth, 4);\nassert.equal(gl, 0x8e8c);\nassert.equal(glSrgb, 0x8e8d);\nassert.equal(ext, 'EXT_texture_compression_bptc');\nassert.equal(srgbExt, undefined);\nassert.equal(blockHeight, undefined);\nconsole.log(vk, bytes, blockWidth, gl.toString(16), glSrgb.toString(16), ext);",
+      "output": "145 16 4 8e8c 8e8d EXT_texture_compression_bptc",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Inspect optional tuple elements for S3TC (`srgbExtension`), rectangular ASTC (`blockHeight`), and linear-only RGTC (`glSrgb === 0`).",
+      "input": "registerExtendedTextureFormats();\nconst bc1 = textureBlockLayouts['bc1-rgba-unorm'];\nconst bc4 = textureBlockLayouts['bc4-r-unorm'];\nconst astc5x4 = textureBlockLayouts['astc-5x4-unorm'];\nassert.equal(bc1[1], 8);\nassert.equal(bc1[6], 'WEBGL_compressed_texture_s3tc_srgb');\nassert.equal(bc4[4], 0);\nassert.equal(astc5x4[2], 5);\nassert.equal(astc5x4[7], 4);\nconsole.log(bc1[6], bc4[4], astc5x4[2] + 'x' + astc5x4[7]);",
+      "output": "WEBGL_compressed_texture_s3tc_srgb 0 5x4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Compute block height via `layout[7] ?? layout[2]` and compressed byte size for a 20x16 texture.",
+      "input": "registerExtendedTextureFormats();\nfunction mipByteSize(layout, width, height) {\n  const bw = layout[2];\n  const bh = layout[7] ?? bw;\n  return Math.ceil(width / bw) * Math.ceil(height / bh) * layout[1];\n}\nconst s4x4 = mipByteSize(textureBlockLayouts['astc-4x4-unorm'], 20, 16);\nconst s5x4 = mipByteSize(textureBlockLayouts['astc-5x4-unorm'], 20, 16);\nassert.equal(s4x4, 320);\nassert.equal(s5x4, 256);\nconsole.log(s4x4, s5x4);",
+      "output": "320 256",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Assuming every layout tuple has length 8 or a non-zero `glSrgb` fails for square or linear-only formats; always fall back to `blockWidth` for height and test `glSrgb !== 0`.",
+      "input": "registerExtendedTextureFormats();\nconst eac = textureBlockLayouts['eac-r11unorm'];\nconst hasSrgb = eac[4] !== 0;\nconst height = eac[7] ?? eac[2];\nassert.equal(eac.length, 6);\nassert.equal(hasSrgb, false);\nassert.equal(height, 4);\nconsole.log(eac.length, hasSrgb, height);",
+      "output": "6 false 4",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "TextureBlockFormat",
+    "textureBlockLayouts",
+    "registerExtendedTextureFormats"
+  ]
+}

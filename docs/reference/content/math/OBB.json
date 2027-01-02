@@ -1,0 +1,42 @@
+{
+  "usage": "new OBB(center, halfSize, rotation)",
+  "definition": "Represents an oriented box using a center, half-extents and an orientation matrix.",
+  "details": [
+    "`fromBox3` sets the center and half-extents from axis-aligned bounds and resets the orientation.",
+    "`containsPoint` tests the point in the local box coordinates with inclusive limits.",
+    "`getBoundingBox` writes the tight axis-aligned envelope.",
+    "An empty source box gives negative half-extents and an empty oriented box."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Construct an oriented box from axis-aligned bounds.",
+      "input": "import { Box3, OBB, Vector3 } from '@danielsimonjr/fourjs/math';\nconst bounds = new Box3(new Vector3(0, 0, 0), new Vector3(2, 4, 6));\nconst box = new OBB().fromBox3(bounds);\nconst values = [box.center.toArray(), box.halfSize.toArray()];\nassert.deepEqual(values, [[1, 2, 3], [1, 2, 3]]);\nconsole.log(JSON.stringify(values));",
+      "output": "[[1,2,3],[1,2,3]]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "A quarter turn about z moves the longer box axis to y.",
+      "input": "import { Matrix3, OBB, Vector3 } from '@danielsimonjr/fourjs/math';\nconst rotation = new Matrix3(0, -1, 0, 1, 0, 0, 0, 0, 1);\nconst box = new OBB(new Vector3(), new Vector3(2, 1, 1), rotation);\nconst result = [box.containsPoint(new Vector3(0, 2, 0)), box.containsPoint(new Vector3(2, 0, 0))];\nassert.deepEqual(result, [true, false]);\nconsole.log(JSON.stringify(result));",
+      "output": "[true,false]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Recover the original bounds when the orientation is the identity.",
+      "input": "import { Box3, OBB, Vector3 } from '@danielsimonjr/fourjs/math';\nconst source = new Box3(new Vector3(-1, -2, -3), new Vector3(1, 2, 3));\nconst bounds = new OBB().fromBox3(source).getBoundingBox(new Box3());\nconst values = [bounds.min.toArray(), bounds.max.toArray()];\nassert.deepEqual(values, [[-1, -2, -3], [1, 2, 3]]);\nconsole.log(JSON.stringify(values));",
+      "output": "[[-1,-2,-3],[1,2,3]]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Empty bounds stay empty through conversion to an oriented box.",
+      "input": "import { Box3, OBB } from '@danielsimonjr/fourjs/math';\nconst box = new OBB().fromBox3(new Box3());\nassert.equal(box.isEmpty(), true);\nconst empty = box.getBoundingBox(new Box3()).isEmpty();\nassert.equal(empty, true);\nconsole.log(empty);",
+      "output": "true",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Box3", "Matrix3", "Vector3"]
+}

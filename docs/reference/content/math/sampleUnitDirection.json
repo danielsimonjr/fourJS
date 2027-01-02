@@ -1,0 +1,52 @@
+{
+  "usage": "sampleUnitDirection(source, out = new Vector3())",
+  "definition": "`sampleUnitDirection(source, out?)` samples a direction uniformly over the 3D unit sphere using two draws from `source.nextFloat01()`, writes it into `out`, and returns `out`.",
+  "otherImports": [
+    "import { sampleUnitDirection } from '@danielsimonjr/fourjs/math';",
+    "import { sampleUnitDirection } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Consumes exactly 2 draws: `angle = 2 * Math.PI * u1` (azimuth in `[0, 2*pi)` radians) and `y = 2 * u2 - 1` (uniform height in `[-1, 1)`), with `radius = Math.sqrt(1 - y * y)`.",
+    "Sets `out` to `(radius * Math.cos(angle), y, radius * Math.sin(angle))` via `out.set(...)` and returns `out`.",
+    "If `out` is omitted, a new `Vector3` is allocated. Pass a reusable `out` to avoid allocations.",
+    "Because area on the unit sphere is proportional to `dy * d(angle)`, uniform draws in `[0, 1)` yield an area-uniform distribution on `S^2` without rejection sampling."
+  ],
+  "exampleImports": "import { createMulberry32, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Sample a unit direction from a seeded Mulberry32 stream.",
+      "input": "const dir = sampleUnitDirection(createMulberry32(42));\nassert.ok(Math.abs(dir.length() - 1) < 1e-12);\nassert.deepEqual([dir.x, dir.y, dir.z].map((c) => c.toFixed(4)), ['-0.8006', '-0.1034', '-0.5902']);\nconsole.log(dir.length().toFixed(6), dir.x.toFixed(4), dir.y.toFixed(4), dir.z.toFixed(4));",
+      "output": "1.000000 -0.8006 -0.1034 -0.5902",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Check known parameter pairs: `(0, 0.5)` maps to `(+1, 0, 0)`, `(0.25, 0.5)` maps to `(0, 0, +1)`, and `(0, 0)` maps to `(0, -1, 0)`.",
+      "input": "const fromPair = (u1, u2) => {\n  const pair = [u1, u2];\n  let i = 0;\n  return sampleUnitDirection({ nextFloat01: () => pair[i++] }, new Vector3());\n};\nconst px = fromPair(0, 0.5);\nconst pz = fromPair(0.25, 0.5);\nconst ny = fromPair(0, 0);\nassert.ok(px.distanceTo(new Vector3(1, 0, 0)) < 1e-12);\nassert.ok(pz.distanceTo(new Vector3(0, 0, 1)) < 1e-12);\nassert.ok(ny.distanceTo(new Vector3(0, -1, 0)) < 1e-12);\nconsole.log(px.toArray().map((c) => Math.round(c) + 0), pz.toArray().map((c) => Math.round(c) + 0), ny.toArray().map((c) => Math.round(c) + 0));",
+      "output": "[1,0,0] [0,0,1] [0,-1,0]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "All samples from a valid `[0, 1)` stream have Euclidean length 1, and reusing `out` allocates zero objects.",
+      "input": "import { resetConstructionCount, constructionCount } from '@danielsimonjr/fourjs/math';\nconst rng = createMulberry32(77);\nconst out = new Vector3();\nresetConstructionCount();\nlet maxErr = 0;\nfor (let i = 0; i < 100; i++) {\n  sampleUnitDirection(rng, out);\n  maxErr = Math.max(maxErr, Math.abs(out.length() - 1));\n}\nconst allocs = constructionCount();\nassert.equal(allocs, 0);\nassert.ok(maxErr < 1e-12);\nconsole.log(allocs, maxErr < 1e-12);",
+      "output": "0 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "If the second draw falls outside `[0, 1]`, `1 - y * y` becomes negative and `x` and `z` become `NaN`.",
+      "input": "const seq = [0, 1.5];\nlet i = 0;\nconst d = sampleUnitDirection({ nextFloat01: () => seq[i++] });\nassert.equal(Number.isNaN(d.x), true);\nassert.equal(d.y, 2);\nassert.equal(Number.isNaN(d.z), true);\nconsole.log(Number.isNaN(d.x), d.y, Number.isNaN(d.z));",
+      "output": "true 2 true",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UniformRandomSource",
+    "createMulberry32",
+    "sampleVectorComponents",
+    "sampleRotation",
+    "Vector3"
+  ]
+}

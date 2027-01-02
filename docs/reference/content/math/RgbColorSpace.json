@@ -1,0 +1,50 @@
+{
+  "usage": "\"srgb\" | \"linear\" | \"display-p3\" | \"display-p3-linear\" | \"rec2020-linear\"",
+  "definition": "`RgbColorSpace` is the string union of D65 RGB encodings supported by `convertRgbColor` and `rgbLuminance`.",
+  "otherImports": [
+    "import type { RgbColorSpace } from '@danielsimonjr/fourjs/math';",
+    "import type { RgbColorSpace } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "The five values are `\"srgb\"` (sRGB primaries with sRGB transfer), `\"linear\"` (linear sRGB primaries), `\"display-p3\"` (Display P3 primaries with sRGB transfer), `\"display-p3-linear\"` (linear Display P3 primaries), and `\"rec2020-linear\"` (linear BT.2020 primaries).",
+    "The type exists only at compile time.",
+    "All five spaces share the CIE D65 white point, so white `[1, 1, 1]` maps to `[1, 1, 1]` (within matrix rounding) across every pair of spaces."
+  ],
+  "exampleImports": "import { convertRgbColor, rgbLuminance } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Compute relative luminance of diffuse white `[1, 1, 1]` across all five `RgbColorSpace` values.",
+      "input": "const spaces = ['srgb', 'linear', 'display-p3', 'display-p3-linear', 'rec2020-linear'];\nconst lums = spaces.map((s) => rgbLuminance([1, 1, 1], s));\nassert.ok(lums.every((y) => Math.abs(y - 1) < 1e-6));\nconsole.log(lums.map((y) => y.toFixed(6)));",
+      "output": "[\"1.000000\",\"1.000000\",\"1.000000\",\"1.000000\",\"1.000000\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert Display P3 primary red into linear sRGB and BT.2020 linear.",
+      "input": "const inSrgb = convertRgbColor([1, 0, 0], 'display-p3-linear', 'linear');\nconst in2020 = convertRgbColor([1, 0, 0], 'display-p3-linear', 'rec2020-linear');\nassert.ok(inSrgb[0] > 1 && inSrgb[1] < 0);\nassert.ok(Math.abs(in2020[0] - 0.7538) < 1e-3 && Math.abs(in2020[1] - 0.0457) < 1e-3);\nassert.ok([1.2249,-0.0421,-0.0196].every((v, i) => Math.abs(inSrgb[i] - v) < 1e-4));\nassert.ok(Math.abs(in2020[2] + 0.0012) < 1e-4);\nconsole.log(inSrgb.map((c) => c.toFixed(4)), in2020.map((c) => c.toFixed(4)));",
+      "output": "[\"1.2249\",\"-0.0421\",\"-0.0196\"] [\"0.7538\",\"0.0457\",\"-0.0012\"]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The encoded spaces `\"srgb\"` and `\"display-p3\"` apply the sRGB transfer function over their respective linear primaries.",
+      "input": "const a = convertRgbColor([0.5, 0.5, 0.5], 'display-p3', 'display-p3-linear');\nconst b = convertRgbColor([0.5, 0.5, 0.5], 'srgb', 'linear');\nassert.deepEqual(a, b);\nassert.ok(Math.abs(a[0] - 0.214041) < 1e-6);\nconsole.log(a[0].toFixed(6));",
+      "output": "0.214041",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`\"srgb-linear\"` and `\"extended-srgb\"` are registered in `ColorManagement`, not in `RgbColorSpace`; with `convertRgbColor` and `rgbLuminance`, use `\"linear\"` for `\"srgb-linear\"` data and `\"srgb\"` for `\"extended-srgb\"` data.",
+      "input": "const lum = rgbLuminance([0, 1, 0], 'linear');\nassert.ok(Math.abs(lum - 0.7151687) < 1e-7);\nassert.ok(Math.abs(rgbLuminance([0.5, 0.5, 0.5], 'srgb') - 0.214041) < 1e-6);\nconsole.log(lum.toFixed(6));",
+      "output": "0.715169",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "convertRgbColor",
+    "rgbLuminance",
+    "ColorManagement",
+    "ColorSpace"
+  ]
+}

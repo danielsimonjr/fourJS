@@ -1,0 +1,45 @@
+{
+  "usage": "resetConstructionCount()",
+  "definition": "`resetConstructionCount()` resets the module-level math construction counter to 0 and returns `undefined`.",
+  "otherImports": [
+    "import { resetConstructionCount } from '@danielsimonjr/fourjs/math';",
+    "import { resetConstructionCount } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "After calling `resetConstructionCount()`, `constructionCount()` returns 0 until another instrumented math object is constructed.",
+    "It affects only the instrumentation counter and does not alter any existing math objects or simulation state.",
+    "Because the counter is module-global, calling `resetConstructionCount()` resets it for all callers sharing the same `@fourjs/math` module instance."
+  ],
+  "exampleImports": "import { constructionCount, Vector3 } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Reset the counter to zero before measuring a block.",
+      "input": "new Vector3(1, 2, 3);\nconst ret = resetConstructionCount();\nconst count = constructionCount();\nassert.equal(ret, undefined);\nassert.equal(count, 0);\nconsole.log(ret, count);",
+      "output": "undefined 0",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Reset repeatedly between independent measurement phases.",
+      "input": "resetConstructionCount();\nnew Vector3();\nconst phase1 = constructionCount();\nresetConstructionCount();\nnew Vector3();\nnew Vector3();\nconst phase2 = constructionCount();\nassert.deepEqual([phase1, phase2], [1, 2]);\nconsole.log(phase1, phase2);",
+      "output": "1 2",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Calling `resetConstructionCount()` is idempotent when no constructions happen between calls.",
+      "input": "resetConstructionCount();\nconst first = constructionCount();\nresetConstructionCount();\nconst second = constructionCount();\nassert.equal(first, 0);\nassert.equal(second, 0);\nconsole.log(first, second);",
+      "output": "0 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A nested helper that calls `resetConstructionCount()` clears the outer caller's accumulated count.",
+      "input": "resetConstructionCount();\nnew Vector3(1, 0, 0);\nnew Vector3(0, 1, 0);\nconst beforeHelper = constructionCount();\nresetConstructionCount();\nconst afterHelper = constructionCount();\nassert.equal(beforeHelper, 2);\nassert.equal(afterHelper, 0);\nconsole.log(beforeHelper, afterHelper);",
+      "output": "2 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["constructionCount", "Vector3", "Quaternion"]
+}

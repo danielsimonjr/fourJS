@@ -1,0 +1,50 @@
+{
+  "usage": "{ revocable? }",
+  "definition": "`DefineCapabilityOptions` supplies the optional `revocable` flag for a capability token created by `defineCapability`.",
+  "otherImports": [
+    "import type { DefineCapabilityOptions } from '@danielsimonjr/fourjs/core';",
+    "import type { DefineCapabilityOptions } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Omit `revocable` or pass `false` to create a non-revocable token. Pass `true` to create a revocable token.",
+    "An installed plugin that acquired a non-revocable capability cannot be removed by `PluginHost.uninstall`.",
+    "The flag governs the lifecycle checks. A plugin's `uninstall` callback performs any cleanup of the underlying value."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PluginHost, defineCapability } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Omit the flag to use the default.",
+      "input": "const token = defineCapability('app:settings', {});\nassert.equal(token.revocable, false);\nconsole.log(token.revocable);",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Set the flag for a capability that supports cleanup.",
+      "input": "const options = { revocable: true };\nconst token = defineCapability('app:items', options);\nassert.equal(token.revocable, true);\nconsole.log(token.revocable);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Use a revocable collection during installation and removal.",
+      "input": "const items = new Set();\nconst token = defineCapability('app:items', { revocable: true });\nconst host = new PluginHost().provide(token, items).add({\n  name: 'grid', version: '1.0.0',\n  install(context) { context.require(token).add('grid'); },\n  uninstall(context) { context.require(token).delete('grid'); },\n});\nawait host.install();\nassert.deepEqual([...items], ['grid']);\nhost.uninstall('grid');\nassert.deepEqual([...items], []);\nconsole.log([...items]);",
+      "output": "[]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Marking a capability revocable does not perform cleanup for a plugin without an uninstall callback.",
+      "input": "const items = new Set();\nconst token = defineCapability('app:items', { revocable: true });\nconst host = new PluginHost().provide(token, items).add({\n  name: 'grid', version: '1.0.0',\n  install(context) { context.require(token).add('grid'); },\n});\nawait host.install();\nhost.uninstall('grid');\nassert.deepEqual(host.context.plugins, []);\nassert.deepEqual([...items], ['grid']);\nconsole.log([...items]);",
+      "output": "[\"grid\"]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "defineCapability",
+    "PluginCapability",
+    "PluginHost",
+    "FourPlugin"
+  ]
+}

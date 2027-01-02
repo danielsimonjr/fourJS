@@ -1,0 +1,50 @@
+{
+  "usage": "\"radian\" | \"degree\"",
+  "definition": "`AngleUnit` selects the unit for displayed angles and authored angle values. Engine angles use radians.",
+  "otherImports": [
+    "import type { AngleUnit } from '@danielsimonjr/fourjs/core';",
+    "import type { AngleUnit } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "The selector occupies `UnitSystem.angle`.",
+    "The engine uses radians. The `degree` selector applies at the display or authoring boundary.",
+    "`resolveUnitSystem` rejects selectors outside the union."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { resolveUnitSystem, unitSymbol, angleFromDisplay } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Read the symbol for the `degree` selector.",
+      "input": "const result = unitSymbol(resolveUnitSystem({ angle: 'degree' }), 'angle');\nassert.deepEqual(result, \"°\");\nconsole.log(result);",
+      "output": "°",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Preserve the value when the display unit is radians.",
+      "input": "const result = angleFromDisplay(0.5, resolveUnitSystem({ angle: 'radian' }));\nassert.deepEqual(result, 0.5);\nconsole.log(result);",
+      "output": "0.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Convert a half turn from degrees to engine radians.",
+      "input": "const result = angleFromDisplay(180, resolveUnitSystem({ angle: 'degree' }));\nassert.deepEqual(result, Math.PI);\nconsole.log(result);",
+      "output": "3.141592653589793",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Reject an unsupported selector.",
+      "input": "assert.throws(() => resolveUnitSystem({ angle: 'unsupported' }), { code: 'INVALID_APPLICATION_STATE' });\nconsole.log('Input rejected');",
+      "output": "Input rejected",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "UnitSystem",
+    "resolveUnitSystem",
+    "unitSymbol",
+    "angleFromDisplay"
+  ]
+}
