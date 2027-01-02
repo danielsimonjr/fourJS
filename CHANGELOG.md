@@ -8,6 +8,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### Added
+
+- Add compatibility routes for selection and interaction tools, stereo and outline effects, WebGPU helper and object aliases, LDraw mesh merging, Gyroscope, and TubePainter. StereoEffect renders both eyes in separate viewports.
+
 - Focus context menus when they open and release focus when they close.
 - Announce toast messages and refuse toast actions while the host is disabled.
 - Keep keyboard focus in the same asset grid column when it reaches the first row.

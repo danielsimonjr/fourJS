@@ -1684,6 +1684,78 @@
     "./compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js": {
       "types": "./dist/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.d.ts",
       "import": "./dist/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js"
+    },
+    "./compat/addons/interactive/SelectionBox.js": {
+      "types": "./dist/compat/addons/interactive/SelectionBox.d.ts",
+      "import": "./dist/compat/addons/interactive/SelectionBox.js"
+    },
+    "./compat/addons/interactive/SelectionHelper.js": {
+      "types": "./dist/compat/addons/interactive/SelectionHelper.d.ts",
+      "import": "./dist/compat/addons/interactive/SelectionHelper.js"
+    },
+    "./compat/addons/interactive/InteractiveGroup.js": {
+      "types": "./dist/compat/addons/interactive/InteractiveGroup.d.ts",
+      "import": "./dist/compat/addons/interactive/InteractiveGroup.js"
+    },
+    "./compat/addons/interactive/HTMLMesh.js": {
+      "types": "./dist/compat/addons/interactive/HTMLMesh.d.ts",
+      "import": "./dist/compat/addons/interactive/HTMLMesh.js"
+    },
+    "./compat/addons/effects/StereoEffect.js": {
+      "types": "./dist/compat/addons/effects/StereoEffect.d.ts",
+      "import": "./dist/compat/addons/effects/StereoEffect.js"
+    },
+    "./compat/addons/effects/AnaglyphEffect.js": {
+      "types": "./dist/compat/addons/effects/AnaglyphEffect.d.ts",
+      "import": "./dist/compat/addons/effects/AnaglyphEffect.js"
+    },
+    "./compat/addons/effects/ParallaxBarrierEffect.js": {
+      "types": "./dist/compat/addons/effects/ParallaxBarrierEffect.d.ts",
+      "import": "./dist/compat/addons/effects/ParallaxBarrierEffect.js"
+    },
+    "./compat/addons/effects/OutlineEffect.js": {
+      "types": "./dist/compat/addons/effects/OutlineEffect.d.ts",
+      "import": "./dist/compat/addons/effects/OutlineEffect.js"
+    },
+    "./compat/addons/objects/SkyMesh.js": {
+      "types": "./dist/compat/addons/objects/SkyMesh.d.ts",
+      "import": "./dist/compat/addons/objects/SkyMesh.js"
+    },
+    "./compat/addons/objects/WaterMesh.js": {
+      "types": "./dist/compat/addons/objects/WaterMesh.d.ts",
+      "import": "./dist/compat/addons/objects/WaterMesh.js"
+    },
+    "./compat/addons/objects/Water2Mesh.js": {
+      "types": "./dist/compat/addons/objects/Water2Mesh.d.ts",
+      "import": "./dist/compat/addons/objects/Water2Mesh.js"
+    },
+    "./compat/addons/objects/LensflareMesh.js": {
+      "types": "./dist/compat/addons/objects/LensflareMesh.d.ts",
+      "import": "./dist/compat/addons/objects/LensflareMesh.js"
+    },
+    "./compat/addons/helpers/LightProbeHelperGPU.js": {
+      "types": "./dist/compat/addons/helpers/LightProbeHelperGPU.d.ts",
+      "import": "./dist/compat/addons/helpers/LightProbeHelperGPU.js"
+    },
+    "./compat/addons/helpers/TextureHelperGPU.js": {
+      "types": "./dist/compat/addons/helpers/TextureHelperGPU.d.ts",
+      "import": "./dist/compat/addons/helpers/TextureHelperGPU.js"
+    },
+    "./compat/addons/utils/ShadowMapViewerGPU.js": {
+      "types": "./dist/compat/addons/utils/ShadowMapViewerGPU.d.ts",
+      "import": "./dist/compat/addons/utils/ShadowMapViewerGPU.js"
+    },
+    "./compat/addons/utils/LDrawUtils.js": {
+      "types": "./dist/compat/addons/utils/LDrawUtils.d.ts",
+      "import": "./dist/compat/addons/utils/LDrawUtils.js"
+    },
+    "./compat/addons/misc/Gyroscope.js": {
+      "types": "./dist/compat/addons/misc/Gyroscope.d.ts",
+      "import": "./dist/compat/addons/misc/Gyroscope.js"
+    },
+    "./compat/addons/misc/TubePainter.js": {
+      "types": "./dist/compat/addons/misc/TubePainter.d.ts",
+      "import": "./dist/compat/addons/misc/TubePainter.js"
     }
   },
   "files": [
