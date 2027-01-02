@@ -6,6 +6,7 @@ import { Mesh } from "../../../mesh.js";
 import { MeshStandardMaterial } from "../../../standard.js";
 import { usdGeometries } from "../../../../usd-geometry.js";
 import { usdTransform } from "../../../../usd-time.js";
+import { applyImportedMatrix } from "../apply-imported-matrix.js";
 
 /** USD specification record kinds compatible with Three.js r187 `USDComposer`. */
 export const SpecType = Object.freeze({
@@ -32,8 +33,7 @@ export class USDComposer {
   ): Object3D {
     const m =
       matrix instanceof Matrix4 ? matrix : new Matrix4().fromArray(matrix);
-    m.decompose(object.position, object.quaternion, object.scale);
-    object.updateMatrix();
+    applyImportedMatrix(object, m);
     return object;
   }
 

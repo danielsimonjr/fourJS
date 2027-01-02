@@ -6,13 +6,16 @@ import {
 import { MeshBasicMaterial } from "../../../basic.js";
 import { MeshPhysicalMaterial } from "../../../standard.js";
 import { nativeTslNode, uv, type TslNode } from "../../../tsl.js";
-import { Texture } from "../../../texture.js";
+import { LinearFilter, NearestFilter, Texture } from "../../../texture.js";
 import { materialXConstant, materialXExpression } from "./MaterialXConstant.js";
 import type { MaterialXImageInput } from "./MaterialXNodeLibrary.js";
-import { getComponentCountForType } from "./MaterialXUtils.js";
+import {
+  getComponentCountForType,
+  resolveTextureAddressMode,
+} from "./MaterialXUtils.js";
 import type { MaterialXArchiveResource } from "./MaterialXArchive.js";
 import { MaterialXLog, MaterialXLogCodes } from "./MaterialXLog.js";
-import type { MaterialXNodeDef } from "./MaterialXNodeDefs.js";
+import { resolveNodeDef, type MaterialXNodeDef } from "./MaterialXNodeDefs.js";
 import {
   applyDisplacement,
   getSurfaceMapper,
@@ -188,6 +191,8 @@ export class MaterialXDocument {
     scope = this.getScope(),
   ): void {
     this.#nodes.set(this.#scopedKey(name, scope), node);
+    this.#compiledCache.clear();
+    this.#materialCache.clear();
   }
 
   getMaterialXNode(
@@ -250,7 +255,12 @@ export class MaterialXDocument {
     }
     this.#activePorts.add(port);
     try {
-      return this.#compilePort(port);
+      const node = this.#compilePort(port);
+      if (!node || !port.channels) return node;
+      const channels = port.channels.replace(/[rgba]/g, (char) =>
+        "xyzw".charAt("rgba".indexOf(char)),
+      );
+      return nativeTslNode((builder) => node.build(builder).swizzle(channels));
     } finally {
       this.#activePorts.delete(port);
     }
@@ -265,7 +275,41 @@ export class MaterialXDocument {
     }
     if (port.nodename) {
       const target = this.getMaterialXNode(port.nodename);
-      if (target) return this.parseNode(target);
+      if (target) {
+        const node = this.parseNode(target);
+        if (!port.output || port.output === "out") return node;
+        const definition = resolveNodeDef(
+          target.attributes.nodedef ?? target.category,
+          target.type,
+          this.#nodeDefs,
+        );
+        if (
+          definition?.outputs.length === 1 &&
+          definition.outputs[0].name === port.output
+        ) {
+          return node;
+        }
+        const index =
+          definition?.outputs.findIndex(
+            (output) => output.name === port.output,
+          ) ?? -1;
+        if (/^separate[234]$/.test(target.category) && index >= 0) {
+          return nativeTslNode((builder) =>
+            node.build(builder).swizzle("xyzw".charAt(index)),
+          );
+        }
+        this.log.add(
+          "warning",
+          MaterialXLogCodes.UNKNOWN_NODE,
+          `Unknown MaterialX output "${port.output}" on node "${port.nodename}".`,
+          {
+            scope: this.getScope(),
+            nodename: port.nodename,
+            output: port.output,
+          },
+        );
+        return undefined;
+      }
       this.log.add(
         "warning",
         MaterialXLogCodes.UNKNOWN_NODE,
@@ -291,15 +335,14 @@ export class MaterialXDocument {
   }
 
   parseNode(node: MaterialXParsedNode): TslNode {
-    const cacheKey = node.name || `${node.category}:${node.type}`;
-    const cached = this.getCachedNode(cacheKey);
+    const cached = node.name ? this.getCachedNode(node.name) : undefined;
     if (cached) return cached;
     const compiled = compileNodeFromRegistry(this.compileRegistry, node, {
       log: this.log,
       resolveInput: (port) => this.#resolvePort(port),
       resolveImage: (input) => this.#loadImage(input),
     });
-    return this.setCachedNode(cacheKey, compiled);
+    return node.name ? this.setCachedNode(node.name, compiled) : compiled;
   }
 
   resolveImplementationShader(
@@ -426,11 +469,21 @@ export class MaterialXDocument {
 
   resolveTextureURI(uri: string): string {
     if (!uri) return uri;
-    const archived = this.#archiveResolver?.(uri);
-    if (archived) return archived.url;
+    const prefixed = this.#withTexturePrefix(uri);
+    return (
+      this.#archiveResolver?.(prefixed)?.url ??
+      this.#externalTextureURI(prefixed)
+    );
+  }
+
+  #withTexturePrefix(uri: string): string {
+    if (!uri) return uri;
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(uri)) return uri;
-    const prefix = this.#tree?.fileprefix ?? "";
-    const joined = prefix ? `${prefix}${uri}` : uri;
+    return (this.#tree?.fileprefix ?? "") + uri;
+  }
+
+  #externalTextureURI(joined: string): string {
+    if (!joined || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(joined)) return joined;
     if (!this.basePath) return joined;
     try {
       return new URL(joined, this.basePath).href;
@@ -441,6 +494,14 @@ export class MaterialXDocument {
 
   #loadImage(input: MaterialXImageInput): TslNode {
     const texture = new Texture();
+    texture.wrapS = resolveTextureAddressMode(input.uaddressmode);
+    texture.wrapT = resolveTextureAddressMode(input.vaddressmode);
+    const filter =
+      input.filtertype?.toLowerCase() === "closest"
+        ? NearestFilter
+        : LinearFilter;
+    texture.minFilter = filter;
+    texture.magFilter = filter;
     const colorspace = (
       input.colorspace ??
       this.#tree?.colorspace ??
@@ -467,8 +528,9 @@ export class MaterialXDocument {
         : sample;
     });
     this.#images.set(node, { texture, channel });
-    const resource = this.#archiveResolver?.(input.file);
-    const uri = resource?.url ?? this.resolveTextureURI(input.file);
+    const file = this.#withTexturePrefix(input.file);
+    const resource = this.#archiveResolver?.(file);
+    const uri = resource?.url ?? this.#externalTextureURI(file);
     const pending = this.#pendingResources;
     const job: Promise<void> = (async () => {
       const response = resource

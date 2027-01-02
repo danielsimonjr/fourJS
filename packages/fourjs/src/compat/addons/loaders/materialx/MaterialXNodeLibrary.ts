@@ -58,6 +58,9 @@ export interface MaterialXImageInput {
   colorspace?: string;
   texcoord?: TslNode;
   type?: string;
+  uaddressmode?: string;
+  vaddressmode?: string;
+  filtertype?: string;
 }
 
 /** Handler compiling a MaterialX node's resolved TSL inputs into an output node. */
@@ -262,7 +265,9 @@ export const MtlXLibrary: Readonly<Record<string, MaterialXLibraryHandler>> =
     },
     texcoord: (inputs) => uv(constantIndex(inputs.index)),
     image: (inputs, node, resolveImage) => {
-      const file = node?.inputs?.find((input) => input.name === "file");
+      const port = (name: string) =>
+        node?.inputs?.find((input) => input.name === name);
+      const file = port("file");
       if (!file?.value) throw new Error("MaterialX image requires a file.");
       if (!resolveImage)
         throw new Error("MaterialX image requires a resource resolver.");
@@ -271,6 +276,9 @@ export const MtlXLibrary: Readonly<Record<string, MaterialXLibraryHandler>> =
         type: node?.type,
         colorspace: file.colorspace ?? node?.attributes?.colorspace,
         texcoord: inputs.texcoord,
+        uaddressmode: port("uaddressmode")?.value,
+        vaddressmode: port("vaddressmode")?.value,
+        filtertype: port("filtertype")?.value,
       });
     },
     place2d: (inputs) => {
@@ -278,8 +286,21 @@ export const MtlXLibrary: Readonly<Record<string, MaterialXLibraryHandler>> =
       const pivot = inputs.pivot ?? vec2(0, 0);
       const scale = inputs.scale ?? vec2(1, 1);
       const offset = inputs.offset ?? vec2(0, 0);
-      const rotated = rotate2dNode(sub(coord, pivot), get(inputs, "rotate", 0));
-      return add(add(div(rotated, scale), pivot), offset);
+      const centered = sub(coord, pivot);
+      const angle = get(inputs, "rotate", 0);
+      const scaleFirst = sub(rotate2dNode(div(centered, scale), angle), offset);
+      const translateFirst = div(
+        rotate2dNode(sub(centered, offset), angle),
+        scale,
+      );
+      return add(
+        select(
+          equal(get(inputs, "operationorder"), 1),
+          translateFirst,
+          scaleFirst,
+        ),
+        pivot,
+      );
     },
     ramplr: (inputs) => {
       const coord = inputs.texcoord ?? uv();

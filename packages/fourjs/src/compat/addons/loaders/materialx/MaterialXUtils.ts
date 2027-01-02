@@ -5,7 +5,7 @@ import {
 } from "../../../texture.js";
 import {
   float,
-  greaterThan,
+  notEqual,
   vec3,
   type TslInput,
   type TslNode,
@@ -107,7 +107,7 @@ export function toBooleanNode(value: TslInput | TslNode): TslNode {
     return node;
   }
   if (isBooleanNode(value)) return value;
-  const cmp = greaterThan(value, float(0));
+  const cmp = notEqual(value, float(0));
   booleanNodes.add(cmp);
   return cmp;
 }

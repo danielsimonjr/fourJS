@@ -57,6 +57,14 @@ function binding(
   const v = material?.channels.get(key);
   return typeof v === "object" && "uri" in v ? v : undefined;
 }
+
+/** Returns the texture binding that supplies the primary surface color. */
+export function colladaColorBinding(material: ColladaMaterial | undefined) {
+  return binding(
+    material,
+    material?.shading === "constant" ? "emission" : "diffuse",
+  );
+}
 function color(
   material: ColladaMaterial | undefined,
   key: string,
@@ -98,7 +106,7 @@ export function colladaMaterialOptions(
   }
   const alpha = Math.max(0, Math.min(1, opacity * (diffuse[3] ?? 1))),
     shininess = m?.channels.get("shininess");
-  const map = binding(m, m?.shading === "constant" ? "emission" : "diffuse");
+  const map = colladaColorBinding(m);
   return {
     baseColor: [...linear(diffuse), alpha] as const,
     side: m?.doubleSided ? ("double" as const) : ("front" as const),
@@ -225,10 +233,7 @@ export function instantiateCollada(
       for (const draw of byId.get(instance.geometry) ?? []) {
         const symbol = draw.material ?? "",
           mat = asset.materials.get(instance.materials.get(symbol) ?? symbol);
-        const uv = binding(
-            mat,
-            mat?.shading === "constant" ? "emission" : "diffuse",
-          )?.texcoord,
+        const uv = colladaColorBinding(mat)?.texcoord,
           set = uv
             ? (instance.textureCoordinates.get(symbol)?.get(uv) ?? 0)
             : 0;

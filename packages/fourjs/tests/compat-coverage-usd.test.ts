@@ -57,4 +57,22 @@ describe("USDComposer", () => {
 }`);
     expect(group.children[0]?.children[0]?.position.x).toBeCloseTo(-4);
   });
+
+  it("preserves a reset stack below rotated nonuniform scale", () => {
+    const group = compose(`def Xform "parent" {
+  float xformOp:rotateZ = 45
+  float3 xformOp:scale = (2, 1, 1)
+  uniform token[] xformOpOrder = ["xformOp:rotateZ", "xformOp:scale"]
+  def Xform "child" {
+    double3 xformOp:translate = (1, 0, 0)
+    uniform token[] xformOpOrder = ["!resetXformStack!", "xformOp:translate"]
+  }
+}`);
+    group.updateMatrixWorld(true);
+    const matrix = group.children[0].children[0].matrixWorld;
+    const expected = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1];
+    expect(matrix.toArray()).toEqual(
+      expected.map((value) => expect.closeTo(value, 5)),
+    );
+  });
 });
