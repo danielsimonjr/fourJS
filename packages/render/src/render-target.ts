@@ -681,15 +681,11 @@ export class RenderTarget implements Disposable {
       );
     }
     validateSize(width, height);
-    this[updateStorage](width, height);
+    this[updateStorage](width, height, this.#depthTexture);
   }
 
   /** Updates storage and invalidates cached framebuffer attachments. */
-  [updateStorage](
-    width: number,
-    height: number,
-    depthTexture = this.#depthTexture,
-  ): void {
+  [updateStorage](width: number, height: number, depthTexture: boolean): void {
     const before = this.byteLength;
     this.#width = width;
     this.#height = height;

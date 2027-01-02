@@ -1165,21 +1165,23 @@ function applyEffectDestination(
       destination.multisample?.framebuffer ?? destination.framebuffer,
     );
   }
-  const clip = pass.scissor
+  let clip = pass.scissor
     ? intersectScissor({ x: 0, y: 0, width, height }, pass.scissor)
     : undefined;
   const dest = pass.rect;
-  if (!dest) {
-    setViewRectangle(gl, 0, 0, width, height, clip);
-  } else {
-    const x = Math.round(dest.x),
-      y = Math.round(dest.y),
-      w = Math.max(0, Math.round(dest.width)),
-      h = Math.max(0, Math.round(dest.height));
-    if (Math.max(Math.abs(x), Math.abs(y), w, h) <= 0x7fffffff)
-      setViewRectangle(gl, x, y, w, h, clip);
-    else setViewRectangle(gl, 0, 0, 0, 0);
+  let x = 0,
+    y = 0;
+  if (dest) {
+    x = Math.round(dest.x);
+    y = Math.round(dest.y);
+    width = Math.max(0, Math.round(dest.width));
+    height = Math.max(0, Math.round(dest.height));
+    if (!(Math.max(Math.abs(x), Math.abs(y), width, height) <= 0x7fffffff)) {
+      x = y = width = height = 0;
+      clip = undefined;
+    }
   }
+  setViewRectangle(gl, x, y, width, height, clip);
   // An effect replaces its destination. Disabling the depth test also
   // disables depth writes, so the existing depth mask can stay enabled.
   applyBlendState(gl, state, false, "normal");
