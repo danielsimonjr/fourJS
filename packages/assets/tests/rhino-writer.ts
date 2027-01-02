@@ -3,8 +3,15 @@ import { rhinoCrc32 } from "../src/rhino-archive.js";
 /** Builds small 3DM archives by hand, for records that no current tool writes. */
 export type Part = Uint8Array | readonly number[];
 
-export const bytes = (...parts: Part[]) =>
-  Uint8Array.from(parts.flatMap((p) => [...p]));
+export function bytes(...parts: Part[]) {
+  const result = new Uint8Array(parts.reduce((n, part) => n + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.length;
+  }
+  return result;
+}
 export const u32 = (...values: number[]) =>
   new Uint8Array(Uint32Array.from(values).buffer);
 export const f64 = (...values: number[]) =>
@@ -44,7 +51,12 @@ export function object(classId: string, ...data: (Part | { nested: Part })[]) {
     0x27ffa,
     bytes(
       chunk(0x2fffb, uuid(classId)),
-      chunk(0x2fffc, bytes(...all), false, rhinoCrc32(bytes(...own))),
+      chunk(
+        0x2fffc,
+        bytes(...all),
+        false,
+        own.length === all.length ? undefined : rhinoCrc32(bytes(...own)),
+      ),
       u32(0x80027fff, 0),
     ),
   );

@@ -321,19 +321,31 @@ for (const [name, initialSeed] of [
     const values = [0, 1, 2, 3, 0x7f, 0x80, 0xfe, 0xff];
     let refused = 0;
     const loader = createRhinoLoader({ maximumDecodedBytes: 1 << 24 });
-    const attempt = (file: Uint8Array<ArrayBuffer>) => {
-      try {
-        loader.parse(file.buffer);
-      } catch (error) {
-        if (!(error instanceof FourError)) throw error;
-        expect(error.code).toBe("UNTRUSTED_INPUT_REJECTED");
+    // Truncations and one-byte edits can recur, especially writes of the
+    // original value. Parse each distinct input once and count every draw.
+    const outcomes = new Map<string, string | null>();
+    const attempt = (key: string, file: Uint8Array<ArrayBuffer>) => {
+      let outcome = outcomes.get(key);
+      if (outcome === undefined) {
+        try {
+          loader.parse(file.buffer);
+          outcome = null;
+        } catch (error) {
+          if (!(error instanceof FourError)) throw error;
+          outcome = error.code;
+        }
+        outcomes.set(key, outcome);
+      }
+      if (outcome !== null) {
+        expect(outcome).toBe("UNTRUSTED_INPUT_REJECTED");
         refused++;
       }
     };
     const file = new Uint8Array(rhinoFixture(name));
     const visits = chunksOf(file.buffer).filter((v) => v.end > v.start);
     for (let n = 0; n < 400; n++) {
-      attempt(file.slice(0, random(file.length)));
+      const length = random(file.length);
+      attempt(`prefix/${length}`, file.slice(0, length));
       // Small chunks hold the counts and versions that steer the decoder.
       const { start, end, checked, nested } = visits[random(visits.length)];
       const damaged = file.slice();
@@ -349,7 +361,12 @@ for (const [name, initialSeed] of [
         }
         damaged.set(u32(crc), end);
       }
-      attempt(damaged);
+      const changed = damaged[at] === file[at] ? "" : `${at}/${damaged[at]}`;
+      const checksum = checked ? damaged.subarray(end, end + 4) : [];
+      const suffix = checksum.every((v, i) => v === file[end + i])
+        ? ""
+        : `/${end}/${checksum.join(",")}`;
+      attempt(changed + suffix, damaged);
     }
     expect(refused).toBeGreaterThan(400);
   });
