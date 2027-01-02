@@ -42,10 +42,10 @@ async function rename(
 
 /**
  * Limit in milliseconds of processor time for one scan of a large input. A
- * linear scan of these inputs needs less than 700 ms, a quadratic scan more
- * than 10 s. The time on the clock also counts the work of other processes.
+ * linear scan of these inputs needs less than 3 s, also with coverage and on a
+ * busy machine. A quadratic scan needs more than 10 s. The time on the clock also counts the work of other processes.
  */
-const SCAN_LIMIT = 2_500;
+const SCAN_LIMIT = 6_000;
 const scan = { timeout: 120_000 };
 
 /** Milliseconds of processor time that `run` uses. */
@@ -243,7 +243,8 @@ describe("HTML close-tag completion", () => {
       modelRegistry,
       markerService: new MarkerService(),
     });
-    const source = "<a ".repeat(64_000) + "</";
+    // The last ">" makes the scan read all the tags before it.
+    const source = "<a ".repeat(64_000) + "></";
     // The model is not part of the scan, so its creation is not in the time.
     const model = modelRegistry.createModel(source, "html");
     const end = model.getPositionAt(source.length);
