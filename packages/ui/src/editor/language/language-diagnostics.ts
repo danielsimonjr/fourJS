@@ -3,6 +3,7 @@ import type { ModelRegistry } from "../model/model-registry.js";
 import type { ITextModel } from "../model/text-model-types.js";
 import type { EditorDisposable } from "../model/uri-events.js";
 
+/** Publishes the markers of analyze for each model whose language matches, until it is disposed. */
 export function registerLanguageDiagnostics(
   modelRegistry: ModelRegistry,
   markerService: MarkerService,
