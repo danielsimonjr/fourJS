@@ -465,7 +465,11 @@ export {
   createRgbShiftEffect,
   createBleachBypassEffect,
 } from "./channel-effects.js";
-export { RenderTarget, isRenderTargetTexture } from "./render-target.js";
+export {
+  RenderTarget,
+  isRenderTargetTexture,
+  setRenderTargetDepthTextureEnabled,
+} from "./render-target.js";
 export {
   RENDER_TARGET_COLOR_BYTES,
   RENDER_TARGET_DEPTH_RENDERBUFFER_BYTES,

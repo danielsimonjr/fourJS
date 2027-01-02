@@ -38,7 +38,7 @@
  */
 
 import { FourError, isFourError, resetDevWarnings } from "@fourjs/core";
-import { queryBoundsVisibility } from "../src/index.js";
+import { queryBoundsVisibility, readWebglPixelsSync } from "../src/index.js";
 import { Box3, Matrix4, Quaternion, Rectangle2, Vector3 } from "@fourjs/math";
 import {
   MAX_LIGHT_SLOTS,
@@ -14046,17 +14046,17 @@ describe("WebglRenderer.readPixels (§61, §92; 2026-08-29)", () => {
     });
     const small = new RenderTarget({ width: 3, height: 2 });
     gl.reset();
-    expect(() => renderer.readPixelsSync(large)).toThrow(/64 MiB/);
+    expect(() => readWebglPixelsSync(renderer, large)).toThrow(/64 MiB/);
     expect(() =>
-      renderer.readPixelsSync(small, new Rectangle2(0, 0, 4, 1)),
+      readWebglPixelsSync(renderer, small, new Rectangle2(0, 0, 4, 1)),
     ).toThrow();
     expect(gl.callsOf("readPixels")).toHaveLength(0);
     expect(
       new Uint8Array(
-        renderer.readPixelsSync(small, new Rectangle2(1, 1, 1, 1)),
+        readWebglPixelsSync(renderer, small, new Rectangle2(1, 1, 1, 1)),
       )[0],
     ).toBe(patternByte(1, 1, 0));
-    expect(renderer.readPixelsSync(small).byteLength).toBe(24);
+    expect(readWebglPixelsSync(renderer, small).byteLength).toBe(24);
     large.dispose();
     small.dispose();
     renderer.dispose();

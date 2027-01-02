@@ -3,9 +3,10 @@ import {
   Texture as NativeTexture,
   encodeFloat16,
   float16Words,
+  setRenderTargetDepthTextureEnabled,
   unpackCubeAtlas,
 } from "@fourjs/render";
-import { WebglRenderer } from "@fourjs/render-webgl";
+import { WebglRenderer, readWebglPixelsSync } from "@fourjs/render-webgl";
 import type { WebgpuRenderer } from "@fourjs/render-webgpu";
 import { HalfFloatType } from "./constants.js";
 import { checkRaster } from "./image-utils.js";
@@ -109,7 +110,7 @@ export class RenderTarget<T extends Texture = never> {
       texture.validate();
       depthSize(width, height, cube);
     }
-    this.native.setDepthTextureEnabled(!!texture);
+    setRenderTargetDepthTextureEnabled(this.native, !!texture);
     if (this.#depthTexture) depthOwners.delete(this.#depthTexture);
     if (texture) {
       texture[resizeDepth](width, height);
@@ -458,7 +459,7 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
     const surface = atlas
       ? (this.#atlas ??= new RenderTarget(width, height, this.#options))
       : this;
-    if (atlas) surface.native.setDepthTextureEnabled(!!depth);
+    if (atlas) setRenderTargetDepthTextureEnabled(surface.native, !!depth);
     surface.native.resize(width, height);
     const revision = this.native.version,
       depthVersion = depth?.version;
@@ -494,8 +495,8 @@ export class WebGLCubeRenderTarget extends WebGLRenderTarget<CaptureTexture> {
       const sample = depth?.[resolveDepth](backend, surface.native);
       if (backend instanceof WebglRenderer)
         return publish(
-          backend.readPixelsSync(surface.native),
-          sample ? backend.readPixelsSync(sample) : undefined,
+          readWebglPixelsSync(backend, surface.native),
+          sample ? readWebglPixelsSync(backend, sample) : undefined,
         );
       const read = sample
         ? Promise.all([

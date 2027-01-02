@@ -1113,6 +1113,8 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
   } satisfies RendererCapabilities);
 }
 
+const readTargetPixels = /* @__PURE__ */ Symbol();
+
 // WebGL converts coordinates to signed 32-bit integers. A disjoint clip
 // may still have a very large origin after intersection. Keep it empty
 // before crossing the device boundary, regardless of integer wrapping.
@@ -3710,25 +3712,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // rejection, never a synchronous throw — a throw inside the executor is
     // a rejection by construction, so the shape holds on both paths.
     return new Promise((resolve) => {
-      resolve(this.#readPixelsSync(target, region));
+      resolve(this[readTargetPixels](target, region));
     });
   }
 
-  /** Blocking readback for synchronous capture workflows. Keep the result
-   * within 64 MiB, including the float32 expansion of a half-float target. */
-  readPixelsSync(target: RenderTarget, region?: Rectangle2): ArrayBuffer {
-    if (region) validateReadbackRegion(region, target.width, target.height);
-    const { width, height } = region ?? target;
-    if (
-      width * height * (target.format === "rgba16float" ? 16 : 4) >
-      64 * 1024 * 1024
-    )
-      throw new RangeError("Synchronous readback exceeds 64 MiB.");
-    return this.#readPixelsSync(target, region);
-  }
-
   /** The synchronous body of {@link WebglRenderer.readPixels}. */
-  #readPixelsSync(target: RenderTarget, region?: Rectangle2): ArrayBuffer {
+  [readTargetPixels](target: RenderTarget, region?: Rectangle2): ArrayBuffer {
     const gl = this.#requireContext("readPixels", true);
     const record = this.#renderTargets!.acquire(target);
     if (!record) {
@@ -4809,4 +4798,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       );
     }
   }
+}
+
+/** Read a target synchronously. The result can use up to 64 MiB. */
+export function readWebglPixelsSync(
+  renderer: WebglRenderer,
+  target: RenderTarget,
+  region?: Rectangle2,
+): ArrayBuffer {
+  if (region) validateReadbackRegion(region, target.width, target.height);
+  const { width, height } = region ?? target;
+  if (
+    width * height * (target.format === "rgba16float" ? 16 : 4) >
+    64 * 1024 * 1024
+  )
+    throw new RangeError("Synchronous readback exceeds 64 MiB.");
+  return renderer[readTargetPixels](target, region);
 }

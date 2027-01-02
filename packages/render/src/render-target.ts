@@ -396,6 +396,8 @@ export function validateColorSpace(
  * that matters, and keeping the class private leaves the shape free to change
  * when multiple render targets arrive.
  */
+const updateStorage = /* @__PURE__ */ Symbol();
+
 class RenderTargetColorTexture implements RenderTargetTexture {
   readonly isRenderTargetTexture = true as const;
 
@@ -455,7 +457,7 @@ class RenderTargetColorTexture implements RenderTargetTexture {
  * (`BufferGeometry`, `Texture`), and a render target offers it for the same
  * reason: a backend keyed on the pair compares one number per frame instead of
  * holding a subscription per target. {@link RenderTarget.resize},
- * {@link RenderTarget.setDepthTextureEnabled} and {@link RenderTarget.dispose} bump the
+ * {@link setRenderTargetDepthTextureEnabled} and {@link RenderTarget.dispose} bump the
  * version — so the backend's framebuffer is re-allocated at the new size on the
  * next frame that draws into it, with nothing for the application to call.
  *
@@ -580,25 +582,6 @@ export class RenderTarget implements Disposable {
   }
 
   /**
-   * Switch a depth buffer between attachment-only and sampleable storage.
-   * As with resize, a change discards framebuffer contents on the next bind.
-   * The target and its color sampler retain their identities.
-   */
-  setDepthTextureEnabled(enabled: boolean): void {
-    if (this.#disposed)
-      throw new Error("Cannot reconfigure a disposed render target.");
-    if (typeof enabled !== "boolean")
-      throw new TypeError("Expected a depth texture flag.");
-    if (enabled === this.#depthTexture) return;
-    validateDepthAttachment(this.#depth, enabled, this.#stencil);
-    if (enabled && this.samples > 1)
-      throw new RangeError(
-        "Multisample targets require attachment-only depth.",
-      );
-    this.#updateStorage(this.#width, this.#height, enabled);
-  }
-
-  /**
    * Whether the target carries a stencil buffer (§67) — see
    * {@link RenderTargetOptions.stencil}. Fixed at construction like {@link RenderTarget.depth}.
    */
@@ -698,10 +681,11 @@ export class RenderTarget implements Disposable {
       );
     }
     validateSize(width, height);
-    this.#updateStorage(width, height, this.#depthTexture);
+    this[updateStorage](width, height, this.#depthTexture);
   }
 
-  #updateStorage(width: number, height: number, depthTexture: boolean): void {
+  /** Updates storage and invalidates cached framebuffer attachments. */
+  [updateStorage](width: number, height: number, depthTexture: boolean): void {
     const before = this.byteLength;
     this.#width = width;
     this.#height = height;
@@ -739,4 +723,24 @@ export class RenderTarget implements Disposable {
     releaseRenderDisposable(this);
     this.#version += 1;
   }
+}
+
+/**
+ * Switch a depth buffer between attachment-only and sampleable storage.
+ * A change discards framebuffer contents on the next bind. The target and
+ * its color sampler retain their identities.
+ */
+export function setRenderTargetDepthTextureEnabled(
+  target: RenderTarget,
+  enabled: boolean,
+): void {
+  if (target.disposed)
+    throw new Error("Cannot reconfigure a disposed render target.");
+  if (typeof enabled !== "boolean")
+    throw new TypeError("Expected a depth texture flag.");
+  if (enabled === target.depthTexture) return;
+  validateDepthAttachment(target.depth, enabled, target.stencil);
+  if (enabled && target.samples > 1)
+    throw new RangeError("Multisample targets require attachment-only depth.");
+  target[updateStorage](target.width, target.height, enabled);
 }

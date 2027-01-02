@@ -27,6 +27,7 @@ import {
   GlBatching,
   copyWebglTextureSlice,
   readWebglTextureSlice,
+  readWebglPixelsSync,
   bindWebglBufferAttribute,
   type WebglBufferAttributeContext,
   registerEffectPipeline,
@@ -859,7 +860,8 @@ export class WebGLRenderer extends SceneRenderer<WebglRenderer> {
     }
     readColor(
       target,
-      this.native.readPixelsSync(
+      readWebglPixelsSync(
+        this.native,
         target.native,
         new Rectangle2(x, y, width, height),
       ),
