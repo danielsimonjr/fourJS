@@ -8,6 +8,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — Processing performance
+
+- Reduce repeated work when loading models, filling paths and filtering environment maps.
+
+### 2027-01-01 — Complete math reference pages
+
+- Restore the full text of 39 math pages in the API reference, such as `Matrix4`, `Quaternion` and `Vector3`. They hold 529 verified examples.
+- Correct statements on those pages that did not match the source.
+
 ### 2027-01-01 — API reference
 
 - The website has a new API reference at `/reference/`, in the style of the MathTS reference. It has a page for each of the 4,709 exports of the packages, with the import line, the complete types and the public members. `repo-tools api` builds it from the source on each deploy. The TypeDoc pages stay at `/api/`.
@@ -16,6 +25,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2027-01-01 — Browser probe startup
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
+
+### 2027-01-01 — Environment map filtering
+
+- Speed up PMREM generation by reusing sample angles and weights across cube faces.
 
 ### 2027-01-01 — Rhino test coverage
 
@@ -54,6 +67,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Add reusable tree-shakeable `DockTabs` (pinnable, closable, dirty-tracked, keyboard-reorderable tab bar), `ContextMenu` (hierarchical popup menu with viewport clamping, checkboxes, radio groups, and nested submenus), and `PropertyGrid` (grouped, searchable, type-validated inspector with modified tracking and reset) widgets to `@fourjs/ui`.
 - `PropertyGrid` rejects invalid initial values and duplicate keys, returns row snapshots, and keeps its selection on a visible row. `DockTabs` returns tab snapshots and renames through `setLabel`. All three widgets ignore keys that bubble from a child control, and Space activates rows and menu items. `ContextMenu` reports `keyboard` as the source of a key activation.
 - Workbench widgets ignore keyboard actions while disabled and consume navigation keys they handle. Closed context menus stay hidden. Dock tabs notify listeners when the first tab is added, and numeric property rows require bounds that allow a finite value.
+
+### 2026-12-31 — r187 TSL post-processing display nodes
+
+- Record 16 unavailable routes in the r187 parity status and backlog.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
@@ -137,6 +154,7 @@ because `Math.pow` last bits differ between platforms.
 
 - Add pure TypeScript built-in JavaScript and TypeScript language service (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) to `@fourjs/ui/editor` with live syntax/duplicate/`const`-initializer diagnostics, hierarchical outline symbols, folding ranges, deterministic formatting, keyword/built-in/member/local completions, hover docs, signature help, go-to-definition, comment/string-safe highlights, and safe local symbol rename.
 - Preserve literal whitespace when formatting and fix JS/TS diagnostics, navigation, rename, completion ranges, and signature help.
+- Renames follow parameters of functions and methods with a return type. YAML compares double-quoted keys after it decodes their escapes. SQL keeps the strings inside array constructors and subscripts. Diagnostics clear when a model changes its language, and a cancelled node drag no longer blocks the next keyboard activation.
 
 ### 2026-12-31 — Document ConvolutionShader.buildKernel
 
@@ -180,6 +198,10 @@ because `Math.pow` last bits differ between platforms.
 
 - Add reusable, tree-shakeable `ColorRampEditor` (multi-stop RGBA gradient editor with linear/smooth/step sampling), `CurveSplineEditor` (piecewise cubic Hermite/linear/step curve editor with uniform `Float32Array` sampling), and `ResizableSplitView` (keyboard-accessible resizable two-pane splitter with collapse support) widgets to `@fourjs/ui`.
 - Route scene keyboard events to the curve editors and split view. Keep editor IDs unique and return independent entries. Apply step values at their keys and keep splitters within the container.
+
+### 2026-12-31 — r187 TSL temporal, lighting, and composition nodes
+
+- Record 21 unavailable routes in the r187 parity status and backlog.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 

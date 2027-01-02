@@ -461,6 +461,8 @@ function graphViewport(
             node.collapsed ? 26 : Math.max(node.height, 26 + rows * 23),
           );
         drag = undefined;
+        // No click follows a cancel; the next one (keyboard) must count.
+        moved = false;
       },
       { signal },
     );

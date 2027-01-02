@@ -863,6 +863,7 @@ export function registerShellLanguageFeatures(
         analyzeShellText(model.getValue()).diagnostics,
       ),
     (model) => markerService.setModelMarkers(model, owner, []),
+    languageIds,
   );
   return {
     attachModel: diagnostics.attachModel,

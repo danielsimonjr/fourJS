@@ -1,42 +1,95 @@
 {
-  "usage": "rayBoxParameter(origin, direction, min, max, surface)",
-  "definition": "Returns the first forward ray parameter for an axis-aligned box, or minus one for a miss.",
+  "usage": "rayBoxParameter(origin, direction, min, max, surface = false)",
+  "definition": "`rayBoxParameter(origin, direction, min, max, surface?)` returns the parameter `t` at which the ray `origin + t * direction` first meets an axis-aligned box, or -1 when it misses.",
   "details": [
-    "The default query returns zero when the origin is inside the box.",
-    "Surface mode chooses the outgoing face when the ray starts inside.",
-    "A direction of zero along an axis requires the origin to lie within that axis’s bounds.",
-    "The parameter uses the direction components as supplied."
+    "`min` and `max` are the corners of the box, in the same coordinate space as the ray. The faces are part of the box.",
+    "`t` counts lengths of `direction`, so it is a distance only for a unit direction. The direction does not need unit length.",
+    "For an origin strictly inside the box, the default result is 0. With `surface` set to true, the result is the exit parameter if the ray reaches the surface. An origin on the entry face gives 0 in surface mode.",
+    "Only the forward half-line counts. A box behind the origin gives -1.",
+    "A box with `min` larger than `max` on an axis, or with a `NaN` corner, gives -1.",
+    "With a zero direction, an origin inside the box gives 0, or -1 when `surface` is true.",
+    "The function does not change its arguments and does not write a hit point. Use `Ray.at` with the result, or use `Ray.intersectBox`.",
+    "A direction of zero along an axis requires the origin to lie within that axis’s bounds."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { rayBoxParameter, Vector3, Box3, Ray } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Find where a ray enters a box.",
+      "input": "const [min, max] = [new Vector3(-1, -1, -1), new Vector3(1, 1, 1)];\nconst t = rayBoxParameter(new Vector3(-5, 0, 0), new Vector3(1, 0, 0), min, max);\nconsole.log(t);\nassert.equal(t, 4);",
+      "output": "4",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "A miss gives -1. This includes a box behind the origin.",
+      "input": "const [min, max] = [new Vector3(-1, -1, -1), new Vector3(1, 1, 1)];\nconst beside = rayBoxParameter(new Vector3(-5, 3, 0), new Vector3(1, 0, 0), min, max);\nconst behind = rayBoxParameter(new Vector3(5, 0, 0), new Vector3(1, 0, 0), min, max);\nconsole.log(beside, behind);\nassert.equal(beside, -1);\nassert.equal(behind, -1);",
+      "output": "-1 -1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "From inside the box, `surface` selects between the origin and the exit point.",
+      "input": "const [min, max] = [new Vector3(-1, -1, -1), new Vector3(1, 1, 1)];\nconst [origin, direction] = [new Vector3(0, 0, 0), new Vector3(1, 0, 0)];\nconst solid = rayBoxParameter(origin, direction, min, max);\nconst surface = rayBoxParameter(origin, direction, min, max, true);\nconsole.log(solid, surface);\nassert.equal(solid, 0);\nassert.equal(surface, 1);",
+      "output": "0 1",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The result counts lengths of the direction vector.",
+      "input": "const [min, max] = [new Vector3(-1, -1, -1), new Vector3(1, 1, 1)];\nconst origin = new Vector3(-5, 0, 0);\nconst results = [1, 2, 4].map((s) => rayBoxParameter(origin, new Vector3(s, 0, 0), min, max));\nconsole.log(results);\nassert.deepEqual(results, [4, 2, 1]);",
+      "output": "[ 4, 2, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`Ray.intersectBox` gives the point at the same parameter with `surface` set to true.",
+      "input": "const box = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));\nconst ray = new Ray(new Vector3(-3, -2, 0), new Vector3(1, 1, 0));\nconst t = rayBoxParameter(ray.origin, ray.direction, box.min, box.max, true);\nconst same = ray.at(t, new Vector3()).equals(ray.intersectBox(box, new Vector3()));\nconsole.log(t, same);\nassert.equal(t, 2);\nassert.equal(same, true);",
+      "output": "2 true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An origin inside the box gives 0, which is a hit. Compare the result with 0; do not use it as a boolean.",
+      "input": "const [min, max] = [new Vector3(-1, -1, -1), new Vector3(1, 1, 1)];\nconst t = rayBoxParameter(new Vector3(0, 0, 0), new Vector3(0, 1, 0), min, max);\nconst wrong = Boolean(t);\nconst right = t >= 0;\nconsole.log(wrong, right);\nassert.equal(wrong, false);\nassert.equal(right, true);",
+      "output": "false true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The two corners must be in order. If you exchange them, the box is empty and every ray misses.",
+      "input": "const [min, max] = [new Vector3(-1, -1, -1), new Vector3(1, 1, 1)];\nconst t = rayBoxParameter(new Vector3(-5, 0, 0), new Vector3(1, 0, 0), max, min);\nconsole.log(t);\nassert.equal(t, -1);",
+      "output": "-1",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Find the parameter for a ray entering the box from outside.",
-      "input": "import { Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst result = rayBoxParameter(new Vector3(-3, 0.5, 0.5), new Vector3(2, 0, 0), min, max);\nassert.equal(result, 1.5);\nconsole.log(result);",
+      "input": "const min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst result = rayBoxParameter(new Vector3(-3, 0.5, 0.5), new Vector3(2, 0, 0), min, max);\nassert.equal(result, 1.5);\nconsole.log(result);",
       "output": "1.5",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Compare the volume and surface queries for an inside origin.",
-      "input": "import { Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst origin = new Vector3(0.5, 0.5, 0.5);\nconst direction = new Vector3(1, 0, 0);\nconst values = [rayBoxParameter(origin, direction, min, max), rayBoxParameter(origin, direction, min, max, true)];\nassert.deepEqual(values, [0, 0.5]);\nconsole.log(JSON.stringify(values));",
+      "input": "const min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst origin = new Vector3(0.5, 0.5, 0.5);\nconst direction = new Vector3(1, 0, 0);\nconst values = [rayBoxParameter(origin, direction, min, max), rayBoxParameter(origin, direction, min, max, true)];\nassert.deepEqual(values, [0, 0.5]);\nconsole.log(JSON.stringify(values));",
       "output": "[0,0.5]",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "The surface parameter locates the same point as the Ray box query.",
-      "input": "import { Box3, Ray, Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst ray = new Ray(new Vector3(0.5, 0.5, 0.5), new Vector3(1, 0, 0));\nconst t = rayBoxParameter(ray.origin, ray.direction, min, max, true);\nconst point = ray.at(t, new Vector3()).toArray();\nassert.deepEqual(point, [1, 0.5, 0.5]);\nassert.deepEqual(point, ray.intersectBox(new Box3(min, max), new Vector3()).toArray());\nconsole.log(JSON.stringify(point));",
+      "input": "const min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst ray = new Ray(new Vector3(0.5, 0.5, 0.5), new Vector3(1, 0, 0));\nconst t = rayBoxParameter(ray.origin, ray.direction, min, max, true);\nconst point = ray.at(t, new Vector3()).toArray();\nassert.deepEqual(point, [1, 0.5, 0.5]);\nassert.deepEqual(point, ray.intersectBox(new Box3(min, max), new Vector3()).toArray());\nconsole.log(JSON.stringify(point));",
       "output": "[1,0.5,0.5]",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "A parallel ray outside a slab misses the box.",
-      "input": "import { Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst result = rayBoxParameter(new Vector3(-1, 2, 0.5), new Vector3(1, 0, 0), min, max);\nassert.equal(result, -1);\nconsole.log(result);",
+      "input": "const min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst result = rayBoxParameter(new Vector3(-1, 2, 0.5), new Vector3(1, 0, 0), min, max);\nassert.equal(result, -1);\nconsole.log(result);",
       "output": "-1",
       "executed": true
     }
   ],
-  "seeAlso": ["Ray", "Box3", "rayTriangleParameter"]
+  "seeAlso": ["Ray", "Box3", "OBB", "rayTriangleParameter"]
 }

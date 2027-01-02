@@ -32,12 +32,20 @@ describe("OpenType MSDF fixture CPU oracle", () => {
     const segments = contourSegments(contours);
     const oracle = createOutlineOracle(segments, cell.width, cell.height);
     for (let y = 0; y < cell.height; y++) {
+      const py = y + 0.5;
+      const gap = (s) =>
+        Math.max(0, Math.min(s.ay, s.by) - py, py - Math.max(s.ay, s.by));
+      const row = [...segments].sort((a, b) => gap(a) - gap(b));
+      let distance = Infinity;
       for (let x = 0; x < cell.width; x++) {
         const px = x + 0.5;
-        const py = y + 0.5;
-        expect(oracle.signedDistance(px, py)).toBe(
-          trueDistance(px, py, segments),
-        );
+        // Moving one pixel can increase the nearest distance by at most one.
+        // Round up, retaining every segment crossing this row for winding.
+        const limit = Math.ceil(Math.abs(distance)) + 1;
+        let count = 0;
+        while (count < row.length && gap(row[count]) <= limit) count++;
+        distance = trueDistance(px, py, row.slice(0, count));
+        expect(oracle.signedDistance(px, py)).toBe(distance);
       }
     }
   }, 20_000);

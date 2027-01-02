@@ -280,6 +280,7 @@ function unescapeXml(
   input: string,
   reject: (message: string) => never,
 ): string {
+  if (!input.includes("&")) return input;
   // An entity name holds no "&", so a run of "&" with no ";" is scanned once
   // rather than once from every "&".
   return input.replace(/&([^;&]+);/g, (_, entity: string) => {
@@ -373,9 +374,8 @@ export function visitModelXml(
         string,
         string
       >;
-    const parent = stack.at(-1)?.tag;
     let namespaces: Readonly<Record<string, string>> =
-        parent?.namespaces ?? (Object.create(null) as Record<string, string>),
+        current?.namespaces ?? (Object.create(null) as Record<string, string>),
       pos = 0;
     while (pos < fields.length) {
       attribute.lastIndex = pos;
@@ -401,7 +401,7 @@ export function visitModelXml(
       ns,
       attrs,
       namespaces,
-      parent: parent?.name ?? "",
+      parent: current?.name ?? "",
     };
     open(tag);
     if (self) close?.(tag);

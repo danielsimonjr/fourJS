@@ -1532,10 +1532,38 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
       if (text(keyword) === "*") keyword--;
       const isFunction = text(keyword) === "function";
       let body = close + 1;
-      if (text(body) === ":" && isFunction) {
-        while (body < tokens.length && text(body) !== "{" && text(body) !== ";")
+      // A method follows a member separator or a line break; a call before
+      // the colon of a ternary or a case label does not.
+      const before = text(nameIndex - 1) ?? "";
+      const prior = tokens[nameIndex - 1];
+      const startsLine =
+        prior?.line !== tokens[nameIndex]?.line &&
+        (prior?.kind !== "punctuation" || [")", "]", ">"].includes(before));
+      const isPrivate =
+        before === "#" &&
+        text(nameIndex - 2) !== "." &&
+        text(nameIndex - 2) !== "?.";
+      const isMethod =
+        isName(nameIndex) &&
+        before !== "?" &&
+        before !== "case" &&
+        (METHOD_PREFIXES.has(before) || isPrivate || startsLine);
+      if (text(body) === ":" && (isFunction || isMethod)) {
+        while (
+          body < tokens.length &&
+          !RETURN_TYPE_END.has(tokens[body].text)
+        ) {
+          const current = text(body);
+          if (current === "{") {
+            // A brace after a type operator is an object type, not the body.
+            if (!TYPE_BRACE_PREFIXES.has(text(body - 1) ?? "")) break;
+            body = skipGroup(body);
+          } else if (current === "(" || current === "[") {
+            body = skipGroup(body);
+          }
           body++;
-        markType(close + 2, body);
+        }
+        if (isFunction || text(body) === "{") markType(close + 2, body);
       }
       if (
         isFunction ||
@@ -1706,6 +1734,20 @@ const PARAMETER_MODIFIERS = new Set([
   "readonly",
   "override",
 ]);
+const RETURN_TYPE_END = new Set([";", ")", "]", "}"]);
+const METHOD_PREFIXES = new Set([
+  "{",
+  "}",
+  ";",
+  ",",
+  "*",
+  "async",
+  "get",
+  "set",
+  "static",
+  ...PARAMETER_MODIFIERS,
+]);
+const TYPE_BRACE_PREFIXES = new Set([":", "|", "&", "<", ",", "?", "=>", "is"]);
 const EXPRESSION_END = new Set([",", ";", ")", "]", "}", "in", "of"]);
 const OBJECT_LITERAL_PREFIXES = new Set(["=", "(", "[", ",", ":", "return"]);
 const FUNCTION_EXPRESSION_PREFIX = new Set([

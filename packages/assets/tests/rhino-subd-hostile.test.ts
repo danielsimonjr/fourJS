@@ -1,5 +1,5 @@
 import { FourError } from "@fourjs/core";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { rhinoCrc32, RhinoArchiveReader } from "../src/rhino-archive.js";
 import { decodeRhinoSubD } from "../src/rhino-subd.js";
 import { SubDSectorWalk } from "../src/rhino-subd-level.js";
@@ -180,16 +180,24 @@ it.each([
 ])(
   "refuses a fan whose walks turn back at a doubled edge without walking it from every spoke (%o)",
   (shape) => {
-    const step = vi.spyOn(SubDSectorWalk.prototype, "step");
+    // Count calls without retaining each walk, its arguments and its result.
+    const prototype = SubDSectorWalk.prototype;
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- invoked with the original receiver below
+    const step = prototype.step;
+    let calls = 0;
+    prototype.step = function (side) {
+      calls++;
+      return step.call(this, side);
+    };
     const triangles = 12000;
     try {
       expect(() =>
         decode(fan(triangles, { doubled: true, ...shape }), 1),
       ).toThrow(FourError);
       // The old code took about 1.5 steps per pair of spokes.
-      expect(step.mock.calls.length).toBeLessThan(400 * triangles);
+      expect(calls).toBeLessThan(400 * triangles);
     } finally {
-      step.mockRestore();
+      prototype.step = step;
     }
   },
   SOON,

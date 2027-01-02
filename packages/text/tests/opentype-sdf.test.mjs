@@ -118,32 +118,43 @@ function oracleContours(outline, pixelsPerEm, baseline) {
   return contours;
 }
 
-function oracleDistance(px, py, contours) {
-  let boundary = Infinity;
-  let winding = 0;
+// Segments farther than the encoded range above or below a row cannot
+// change its clamped distances or cross its winding ray.
+function segmentsForRow(py, contours) {
+  const segments = [];
   for (const contour of contours) {
     for (let index = 0; index < contour.length; index++) {
       const a = contour[index];
       const b = contour[(index + 1) % contour.length];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const span = dx * dx + dy * dy;
-      const along =
-        span === 0
-          ? 0
-          : Math.max(
-              0,
-              Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / span),
-            );
-      boundary = Math.min(
-        boundary,
-        Math.hypot(px - (a.x + along * dx), py - (a.y + along * dy)),
-      );
-      if (a.y <= py ? b.y <= py : b.y > py) continue;
-      const cross = dx * (py - a.y) - dy * (px - a.x);
-      if (py < b.y && cross > 0) winding += 1;
-      else if (py >= b.y && cross < 0) winding -= 1;
+      if (
+        Math.min(a.y, b.y) <= py + MSDF_RANGE &&
+        Math.max(a.y, b.y) >= py - MSDF_RANGE
+      )
+        segments.push({ a, b });
     }
+  }
+  return segments;
+}
+
+function oracleDistance(px, py, segments) {
+  let boundary = MSDF_RANGE;
+  let winding = 0;
+  for (const { a, b } of segments) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const span = dx * dx + dy * dy;
+    const along =
+      span === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / span));
+    boundary = Math.min(
+      boundary,
+      Math.hypot(px - (a.x + along * dx), py - (a.y + along * dy)),
+    );
+    if (a.y <= py ? b.y <= py : b.y > py) continue;
+    const cross = dx * (py - a.y) - dy * (px - a.x);
+    if (py < b.y && cross > 0) winding += 1;
+    else if (py >= b.y && cross < 0) winding -= 1;
   }
   return winding !== 0 ? boundary : -boundary;
 }
@@ -212,17 +223,13 @@ describe("the OpenType font-to-distance-field generator", () => {
       let saturatedInside = 0;
       let saturatedOutside = 0;
       for (let y = 0; y < cell.height; y++) {
+        const segments = segmentsForRow(y + 0.5, contours);
         for (let x = 0; x < cell.width; x++) {
           const texel = ((cell.y + y) * atlas.width + cell.x + x) * 4;
           const channels = [0, 1, 2].map((c) => atlas.data[texel + c] / 255);
           const decoded = medianDistance(channels, MSDF_RANGE);
-          const exact = oracleDistance(x + 0.5, y + 0.5, contours);
-          worst = Math.max(
-            worst,
-            Math.abs(
-              decoded - Math.max(-MSDF_RANGE, Math.min(MSDF_RANGE, exact)),
-            ),
-          );
+          const exact = oracleDistance(x + 0.5, y + 0.5, segments);
+          worst = Math.max(worst, Math.abs(decoded - exact));
           spread = Math.max(
             spread,
             Math.abs(meanDistance(channels, MSDF_RANGE) - decoded),

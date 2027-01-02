@@ -934,6 +934,7 @@ export function registerIniLanguageFeatures(
     (model) =>
       markerService.setModelMarkers(model, owner, analyze(model).diagnostics),
     (model) => markerService.setModelMarkers(model, owner, []),
+    languageIds,
   );
   return {
     attachModel: diagnostics.attachModel,
