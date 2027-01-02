@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-/** Wait for a prebuilt probe. Retry once if a network change aborts a local script. */
+/** Retry interrupted local scripts once each, with at most two probe reloads. */
 export function navigatePrebuiltProbe(
   page: Page,
   path: string,

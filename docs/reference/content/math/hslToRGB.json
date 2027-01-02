@@ -1,41 +1,106 @@
 {
   "usage": "hslToRGB(hsl, out)",
-  "definition": "Converts an HSL tuple to RGB in the same color space and returns the supplied output tuple.",
+  "definition": "`hslToRGB([h, s, l], out)` converts a hue in turns, a saturation and a lightness to red, green and blue components, writes them to `out`, and returns `out`.",
   "details": [
-    "Hue is expressed in turns and wraps by its fractional part.",
-    "Saturation and lightness clamp to the inclusive unit interval.",
-    "The function writes the result to `out` and returns it."
+    "The hue is in turns: 0 is red, 1/3 is green and 2/3 is blue. The function wraps the hue to one turn, so negative values and values above 1 are valid.",
+    "The saturation and the lightness are clamped to 0 to 1. The resulting components are therefore in 0 to 1, apart from rounding error.",
+    "No color-space conversion takes place. The RGB result is in the same space, encoded or linear, in which the HSL value was chosen.",
+    "`out` is required. The function allocates no result array and returns the same `out`. It reads `hsl` before the first write, so `hsl` and `out` can be the same array.",
+    "The function does not throw for non-finite input. An infinite hue, or a `NaN` in any component, gives `NaN` results. An infinite saturation or lightness is clamped like any other out-of-range value."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { hslToRGB, rgbToHSL, parseColor } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Convert the three primary hues.",
+      "input": "for (const hue of [0, 1 / 3, 2 / 3]) {\n  console.log(hslToRGB([hue, 1, 0.5], [0, 0, 0]));\n}\n[[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach((rgb, i) => assert.deepEqual(hslToRGB([i / 3, 1, 0.5], [0, 0, 0]), rgb));",
+      "output": "[ 1, 0, 0 ]\n[ 0, 1, 0 ]\n[ 0, 0, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Lightness moves a color between black and white.",
+      "input": "for (const lightness of [0, 0.25, 0.5, 0.75, 1]) {\n  console.log(lightness, hslToRGB([0, 1, lightness], [0, 0, 0]));\n}\nconst ramp = [[0, 0, 0], [0.5, 0, 0], [1, 0, 0], [1, 0.5, 0.5], [1, 1, 1]];\n[0, 0.25, 0.5, 0.75, 1].forEach((lightness, i) => assert.deepEqual(hslToRGB([0, 1, lightness], [0, 0, 0]), ramp[i]));",
+      "output": "0 [ 0, 0, 0 ]\n0.25 [ 0.5, 0, 0 ]\n0.5 [ 1, 0, 0 ]\n0.75 [ 1, 0.5, 0.5 ]\n1 [ 1, 1, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The hue wraps: these three values describe the same color.",
+      "input": "for (const hue of [0.5, 1.5, -0.5]) {\n  console.log(hue, hslToRGB([hue, 1, 0.5], [0, 0, 0]));\n}\nfor (const hue of [0.5, 1.5, -0.5]) assert.deepEqual(hslToRGB([hue, 1, 0.5], [0, 0, 0]), [0, 1, 1]);",
+      "output": "0.5 [ 0, 1, 1 ]\n1.5 [ 0, 1, 1 ]\n-0.5 [ 0, 1, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert in place.",
+      "input": "const color = [0.5, 1, 0.25];\nconsole.log(hslToRGB(color, color) === color, color);\nassert.deepEqual(color, [0, 0.5, 0.5]);",
+      "output": "true [ 0, 0.5, 0.5 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`rgbToHSL` is the inverse for a color that has a hue.",
+      "input": "const hsl = [0.6, 0.5, 0.4];\nconst back = rgbToHSL(hslToRGB(hsl, [0, 0, 0]), [0, 0, 0]);\nconsole.log(back.map((c) => c.toFixed(6)).join(' '));\n[0.6, 0.5, 0.4].forEach((c, i) => assert.ok(Math.abs(back[i] - c) < 1e-6));",
+      "output": "0.600000 0.500000 0.400000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`parseColor` uses degrees and percentages for the same model.",
+      "input": "const parsed = parseColor('hsl(90 100% 25%)').slice(0, 3);\nconst direct = hslToRGB([90 / 360, 1, 0.25], [0, 0, 0]);\nconsole.log(parsed, direct);\nassert.deepEqual(parsed, [0.25, 0.5, 0]);\nassert.deepEqual(direct, [0.25, 0.5, 0]);",
+      "output": "[ 0.25, 0.5, 0 ] [ 0.25, 0.5, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The hue is not in degrees. A whole number wraps to 0, which is red.",
+      "input": "console.log(hslToRGB([120, 1, 0.5], [0, 0, 0]));\nconsole.log(hslToRGB([120 / 360, 1, 0.5], [0, 0, 0]));\nassert.deepEqual(hslToRGB([120, 1, 0.5], [0, 0, 0]), [1, 0, 0]);\nassert.deepEqual(hslToRGB([120 / 360, 1, 0.5], [0, 0, 0]), [0, 1, 0]);",
+      "output": "[ 1, 0, 0 ]\n[ 0, 1, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An infinite hue has no position on the circle and gives `NaN`, but an infinite saturation is clamped to 1.",
+      "input": "console.log(hslToRGB([Infinity, 1, 0.5], [0, 0, 0]).join(' '));\nconsole.log(hslToRGB([0, Infinity, 0.5], [0, 0, 0]).join(' '));\nassert.deepEqual(hslToRGB([Infinity, 1, 0.5], [0, 0, 0]), [NaN, NaN, NaN]);\nassert.deepEqual(hslToRGB([0, Infinity, 0.5], [0, 0, 0]), [1, 0, 0]);",
+      "output": "NaN NaN NaN\n1 0 0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Out-of-range saturation is clamped here, but `parseColor` does not clamp it.",
+      "input": "console.log(hslToRGB([0, 2, 0.5], [0, 0, 0]));\nconsole.log(parseColor('hsl(0 200% 50%)').slice(0, 3));\nassert.deepEqual(hslToRGB([0, 2, 0.5], [0, 0, 0]), [1, 0, 0]);\nassert.deepEqual(parseColor('hsl(0 200% 50%)').slice(0, 3), [1.5, -0.5, -0.5]);",
+      "output": "[ 1, 0, 0 ]\n[ 1.5, -0.5, -0.5 ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Convert saturated red to RGB.",
-      "input": "import { hslToRGB } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0];\nassert.equal(hslToRGB([0, 1, 0.5], out), out);\nassert.deepEqual(out, [1, 0, 0]);\nconsole.log(JSON.stringify(out));",
+      "input": "const out = [0, 0, 0];\nassert.equal(hslToRGB([0, 1, 0.5], out), out);\nassert.deepEqual(out, [1, 0, 0]);\nconsole.log(JSON.stringify(out));",
       "output": "[1,0,0]",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Hue wraps by a full turn.",
-      "input": "import { hslToRGB } from '@danielsimonjr/fourjs/math';\nconst base = hslToRGB([0.5, 1, 0.5], [0, 0, 0]);\nconst wrapped = hslToRGB([1.5, 1, 0.5], [0, 0, 0]);\nassert.deepEqual(base, [0, 1, 1]);\nassert.deepEqual(wrapped, base);\nconsole.log(JSON.stringify(wrapped));",
+      "input": "const base = hslToRGB([0.5, 1, 0.5], [0, 0, 0]);\nconst wrapped = hslToRGB([1.5, 1, 0.5], [0, 0, 0]);\nassert.deepEqual(base, [0, 1, 1]);\nassert.deepEqual(wrapped, base);\nconsole.log(JSON.stringify(wrapped));",
       "output": "[0,1,1]",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "Convert a chromatic HSL value to RGB and back.",
-      "input": "import { hslToRGB, rgbToHSL } from '@danielsimonjr/fourjs/math';\nconst rgb = hslToRGB([0.5, 1, 0.5], [0, 0, 0]);\nconst hsl = rgbToHSL(rgb, [0, 0, 0]);\nassert.deepEqual(hsl, [0.5, 1, 0.5]);\nconsole.log(JSON.stringify(hsl));",
+      "input": "const rgb = hslToRGB([0.5, 1, 0.5], [0, 0, 0]);\nconst hsl = rgbToHSL(rgb, [0, 0, 0]);\nassert.deepEqual(hsl, [0.5, 1, 0.5]);\nconsole.log(JSON.stringify(hsl));",
       "output": "[0.5,1,0.5]",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "Negative saturation clamps to zero and yields a gray.",
-      "input": "import { hslToRGB } from '@danielsimonjr/fourjs/math';\nconst gray = hslToRGB([0.5, -1, 0.25], [0, 0, 0]);\nassert.deepEqual(gray, [0.25, 0.25, 0.25]);\nconsole.log(JSON.stringify(gray));",
+      "input": "const gray = hslToRGB([0.5, -1, 0.25], [0, 0, 0]);\nassert.deepEqual(gray, [0.25, 0.25, 0.25]);\nconsole.log(JSON.stringify(gray));",
       "output": "[0.25,0.25,0.25]",
       "executed": true
     }
   ],
-  "seeAlso": ["rgbToHSL", "hsvToRGB", "parseColor"]
+  "seeAlso": ["rgbToHSL", "ColorHSL", "ColorRGB", "parseColor", "hsvToRGB"]
 }

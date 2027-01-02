@@ -8,6 +8,15 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — Processing performance
+
+- Reduce repeated work when loading models, filling paths and filtering environment maps.
+
+### 2027-01-01 — Complete math reference pages
+
+- Restore the full text of 39 math pages in the API reference, such as `Matrix4`, `Quaternion` and `Vector3`. They hold 529 verified examples.
+- Correct statements on those pages that did not match the source.
+
 ### 2027-01-01 — API reference
 
 - The website has a new API reference at `/reference/`, in the style of the MathTS reference. It has a page for each of the 4,709 exports of the packages, with the import line, the complete types and the public members. `repo-tools api` builds it from the source on each deploy. The TypeDoc pages stay at `/api/`.
@@ -16,6 +25,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2027-01-01 — Browser probe startup
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
+
+### 2027-01-01 — Environment map filtering
+
+- Speed up PMREM generation by reusing sample angles and weights across cube faces.
 
 ### 2027-01-01 — Rhino test coverage
 
@@ -29,6 +42,10 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 - Add pure TypeScript WGSL & GLSL language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`, providing live syntax diagnostics (unclosed comments, mismatched/unclosed delimiters, unknown WGSL `@attributes`, invalid GLSL `#version`, nesting depth cap), outline symbols, folding ranges, indentation-aware formatting, built-in/local hover docs, and completions without external workers. The formatter ignores braces inside block comments.
 - The shader services ignore declarations and braces inside comments, nest WGSL block comments, and accept only published GLSL `#version` numbers and profiles.
+
+### 2026-12-31 — r187 TSL post-processing display nodes
+
+- Record 16 unavailable routes in the r187 parity status and backlog.
 
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
@@ -138,6 +155,10 @@ because `Math.pow` last bits differ between platforms.
 ### 2026-12-31 — Compatibility GLSL-to-TSL/WGSL transpiler add-ons
 
 - Add all 8 `three/addons/transpiler/*` compatibility modules directly on `main`: `AST.js`, `GLSLDecoder.js`, `Linker.js`, `ShaderToyDecoder.js`, `TSLEncoder.js`, `Transpiler.js`, `TranspilerUtils.js`, and `WGSLEncoder.js` for source-level GLSL/ShaderToy to TSL and WGSL transpilation (preserving RFC 0012's closed runtime shader IR).
+
+### 2026-12-31 — r187 TSL temporal, lighting, and composition nodes
+
+- Record 21 unavailable routes in the r187 parity status and backlog.
 
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
