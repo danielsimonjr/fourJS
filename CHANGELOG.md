@@ -170,6 +170,12 @@ because `Math.pow` last bits differ between platforms.
 - Return snapshots of menu, status, and breadcrumb entries. Ignore repeated menu activation keys, keep keyboard focus on visible breadcrumb entries, and update the accessibility status region when visible text changes.
 - Show menu commands, disclosure state, and visible breadcrumb entries in the accessibility mirror.
 
+### 2026-12-31 — `@fourjs/ui` studio workbench widgets (`Toolbar`, `ToastHost`, `AssetGrid`)
+
+- Add three tree-shakeable retained-mode studio workbench widgets to `@fourjs/ui` (`Toolbar`, `ToastHost`, `AssetGrid`) with WAI-ARIA roles, roving/2D keyboard traversal, deterministic second-based toast timers (§7a, §33), and virtualized asset grid windowing (0 bytes added to `ui-demo`).
+- Restore toolbar focus when tools become available. Preserve focused assets across filters and discard selection for assets removed from the catalog.
+- Refresh studio widget skins when state changes. Keep one pressed tool per group and scroll to the focused asset. Keep toast IDs unique and remove expired toasts before calling dismissal handlers.
+
 ### 2026-12-31 — Compatibility CSM, light probes, flake textures, and geometry utilities
 
 - Add 9 native-backed `three/addons/*` compatibility modules directly on `main`: `textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/CSMFrustum.js`, `csm/CSM.js`, `csm/CSMHelper.js`, `misc/ConvexObjectBreaker.js`, `utils/GeometryCompressionUtils.js`, `utils/MeshletGeometryUtils.js`, and `utils/UVsDebug.js`.
