@@ -194,9 +194,12 @@ export async function createNativePhysicsController(
       throw new Error(
         `${label}: a mesh below a transformed parent is not supported. Move the mesh to the scene.`,
       );
+    const existingBody = node.getComponent(RigidBody);
+    const existingCollider = node.getComponent(Collider);
+    const owned = installed.get(node);
     if (
-      !bodies.has(node) &&
-      (node.getComponent(RigidBody) || node.getComponent(Collider))
+      (existingBody && existingBody !== owned?.[0]) ||
+      (existingCollider && existingCollider !== owned?.[1])
     )
       throw new Error(
         `${label}: the mesh already has physics components that this world does not own.`,
@@ -210,9 +213,7 @@ export async function createNativePhysicsController(
         previousAuthority.delete(node);
       }
     }
-    const existingBody = node.getComponent(RigidBody);
     if (existingBody) node.removeComponent(existingBody);
-    const existingCollider = node.getComponent(Collider);
     if (existingCollider) node.removeComponent(existingCollider);
 
     const isDynamic = Number.isFinite(mass) && mass > 0;

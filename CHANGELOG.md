@@ -24,6 +24,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### 2026-12-31 — Physics, GPU curve modifier, and offscreen add-ons
 
+- `addMesh()` preserves a replacement body or collider that the application added to a registered mesh.
 - Add 6 native-backed `three/addons/*` routes: `physics/{AmmoPhysics,JoltPhysics}`, `modifiers/CurveModifierGPU`, and `offscreen/{jank,offscreen,scene}` backed by `@fourjs/physics`, `@fourjs/physics-rapier`, and `CurveFlow`.
 - `dispose()` of `AmmoPhysics` and `JoltPhysics` removes the body and the collider that it added to each mesh. A component that the application put there stays. `CurveModifierGPU` moves every morph target along the curve, not only the first.
 - `offscreen/scene.js` draws to the transferred canvas with the WebGL2 renderer. Colliders fitted to geometry bounds keep the centre of the bounds. Physics setters throw for an instance index other than 0. `addMesh()` throws for a mesh below a transformed parent and for a mesh of another physics world.

@@ -254,6 +254,38 @@ describe("native physics bridge colliders", () => {
     second.dispose();
   });
 
+  it.each([
+    ["body", RigidBody, () => new RigidBody({ type: "static" })],
+    [
+      "collider",
+      Collider,
+      () => new Collider({ shape: { type: "sphere", radius: 2 } }),
+    ],
+  ])(
+    "preserves a replacement %s when mesh registration fails",
+    async (_, Component, makeReplacement) => {
+      const physics = await AmmoPhysics();
+      try {
+        const mesh = new Mesh(
+          new BoxGeometry(1, 1, 1),
+          new MeshBasicMaterial(),
+        );
+        physics.addMesh(mesh, 1);
+        const node = mesh.native;
+        const replacement = makeReplacement();
+        node.removeComponent(node.getComponent(Component));
+        node.addComponent(replacement);
+
+        expect(() => physics.addMesh(mesh, 2)).toThrow(/does not own/);
+        expect(node.getComponent(Component)).toBe(replacement);
+        expect(physics.bodies.has(node)).toBe(true);
+        expect(node.transformAuthority).toBe("physics");
+      } finally {
+        physics.dispose();
+      }
+    },
+  );
+
   it("refuses an instance index that has no body", async () => {
     const physics = await JoltPhysics();
     try {
