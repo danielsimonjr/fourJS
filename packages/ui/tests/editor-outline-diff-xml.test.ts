@@ -555,12 +555,13 @@ describe("EditorOutlineModel", () => {
     const outline = new EditorOutlineModel();
     const [root] = analyzeXmlText("<root/>").symbols;
     const [child] = analyzeXmlText("<child/>").symbols;
-    outline.setSymbols([
-      { ...root, children: Array.from({ length: 800_000 }, () => child) },
-    ]);
+    const children = Array.from({ length: 200_000 }, () => child);
+    // The list must be too long for the arguments of one call, or the test proves nothing.
+    expect(() => [].push(...(children as never[]))).toThrow(RangeError);
+    outline.setSymbols([{ ...root, children }]);
     outline.setFilter("child");
     const visible = outline.getVisibleNodes();
-    expect(visible).toHaveLength(800_001);
+    expect(visible).toHaveLength(200_001);
     expect(visible[0].symbol.name).toBe("root");
     expect(visible.at(-1)?.depth).toBe(1);
   }, 15_000);
