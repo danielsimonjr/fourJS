@@ -9,6 +9,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ## [Unreleased]
 
 - Mounted editor controls ignore input while their widgets are disabled.
+- Preserve regular expression literals when checking package names in release builds.
 
 ### 2027-01-01 — Processing performance
 
