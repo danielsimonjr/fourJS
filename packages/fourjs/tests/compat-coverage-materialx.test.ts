@@ -35,7 +35,12 @@ import {
   vec3,
   type TslNode,
 } from "../src/compat/tsl.js";
-import type { Texture } from "../src/compat/texture.js";
+import {
+  ClampToEdgeWrapping,
+  MirroredRepeatWrapping,
+  NearestFilter,
+  type Texture,
+} from "../src/compat/texture.js";
 import {
   materialXConstant,
   materialXExpression,
@@ -49,13 +54,131 @@ import { createStrictInterfaceValidator } from "../src/compat/addons/loaders/mat
 import { MaterialXLog } from "../src/compat/addons/loaders/materialx/MaterialXLog.js";
 import { MtlXLibrary } from "../src/compat/addons/loaders/materialx/MaterialXNodeLibrary.js";
 import { resolveNodeDef } from "../src/compat/addons/loaders/materialx/MaterialXNodeDefs.js";
-import { toVec3Channels } from "../src/compat/addons/loaders/materialx/MaterialXUtils.js";
+import {
+  toBooleanNode,
+  toVec3Channels,
+} from "../src/compat/addons/loaders/materialx/MaterialXUtils.js";
 import { parseMaterialXNodeTree } from "../src/compat/addons/loaders/materialx/parse/MaterialXParser.js";
 
 const fold = (node: TslNode | undefined) => {
   if (!node) throw new Error("expected a node");
   return materialXConstant(node);
 };
+
+describe("MaterialX node references", () => {
+  it("evaluates both orders of a nonuniform texture placement", () => {
+    const inputs = {
+      texcoord: vec2(5, 9),
+      pivot: vec2(1, 1),
+      scale: vec2(2, 4),
+      offset: vec2(1, 2),
+    };
+    expect(
+      fold(MtlXLibrary.place2d({ ...inputs, operationorder: float(0) })),
+    ).toEqual([2, 1]);
+    expect(
+      fold(MtlXLibrary.place2d({ ...inputs, operationorder: float(1) })),
+    ).toEqual([2.5, 2.5]);
+  });
+
+  it("selects a complete overload when two signatures share an output type", () => {
+    const validator = createStrictInterfaceValidator();
+    expect(
+      validator.validateNode({
+        category: "dotproduct",
+        type: "float",
+        inputs: [
+          { name: "in1", type: "vector3" },
+          { name: "in2", type: "vector3" },
+        ],
+      }),
+    ).toBe(true);
+  });
+
+  it("rejects inputs from different overloads when the output type is omitted", () => {
+    const validator = createStrictInterfaceValidator();
+    expect(
+      validator.validateNode({
+        category: "dotproduct",
+        inputs: [
+          { name: "in1", type: "vector2" },
+          { name: "in2", type: "vector3" },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it("treats a negative scalar and a negative expression as true", () => {
+    expect(fold(toBooleanNode(-1))).toEqual([1]);
+    expect(fold(toBooleanNode(float(-1)))).toEqual([1]);
+  });
+
+  it("compiles anonymous constants independently", () => {
+    const doc = new MaterialXDocument();
+    const tree = doc.parse(`<materialx>
+      <constant type="float"><input name="value" type="float" value="1" /></constant>
+      <constant type="float"><input name="value" type="float" value="2" /></constant>
+    </materialx>`);
+    expect(tree.nodes.map((node) => fold(doc.parseNode(node)))).toEqual([
+      [1],
+      [2],
+    ]);
+  });
+
+  it("recompiles dependent output after replacing a named node", () => {
+    const doc = new MaterialXDocument();
+    doc.parse(`<materialx>
+      <constant name="value" type="float"><input name="value" type="float" value="1" /></constant>
+      <nodegraph name="graph">
+        <add name="sum" type="float">
+          <input name="in1" type="float" nodename="value" />
+          <input name="in2" type="float" value="2" />
+        </add>
+        <output name="out" type="float" nodename="sum" />
+      </nodegraph>
+    </materialx>`);
+    expect(fold(doc.getGraphOutput("graph"))).toEqual([3]);
+    const replacement = doc.getMaterialXNode("value")!;
+    doc.addMaterialXNode("value", {
+      ...replacement,
+      inputs: [{ ...replacement.inputs[0], value: "4" }],
+    });
+    expect(fold(doc.getGraphOutput("graph"))).toEqual([6]);
+  });
+
+  it("selects a named split output and applies authored channel order", () => {
+    const doc = new MaterialXDocument();
+    doc.parse(`<materialx><nodegraph name="graph">
+      <constant name="color" type="color3">
+        <input name="value" type="color3" value="1, 2, 3" />
+      </constant>
+      <separate3 name="split" type="multioutput">
+        <input name="in" type="color3" nodename="color" />
+      </separate3>
+      <output name="green" type="float" nodename="split" output="outg" />
+      <output name="reverse" type="color3" nodename="color" channels="bgr" />
+    </nodegraph></materialx>`);
+    expect(fold(doc.getGraphOutput("graph", "green"))).toEqual([2]);
+    expect(fold(doc.getGraphOutput("graph", "reverse"))).toEqual([3, 2, 1]);
+  });
+
+  it("resolves archive resources using the document file prefix", () => {
+    const archiveResolver = vi.fn((uri: string) =>
+      uri === "textures/albedo.png"
+        ? {
+            url: "packed/albedo.png",
+            readBytes: () => Promise.resolve(new Uint8Array()),
+          }
+        : undefined,
+    );
+    const doc = new MaterialXDocument({ archiveResolver });
+    doc.parse('<materialx fileprefix="textures/" />');
+    expect(doc.resolveTextureURI("albedo.png")).toBe("packed/albedo.png");
+    expect(archiveResolver).toHaveBeenCalledExactlyOnceWith(
+      "textures/albedo.png",
+    );
+  });
+});
 
 describe("MaterialX constant folding", () => {
   const two = () => float(2);
@@ -479,6 +602,33 @@ describe("MaterialX document", () => {
     await doc.waitForResources();
     expect(map?.image).toBe(bitmap);
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("applies independent addressing and closest filtering to the bound image", async () => {
+    decoded();
+    served();
+    const doc = new MaterialXDocument();
+    doc.parse(
+      surface(
+        imageNode(
+          "img",
+          "color3",
+          `
+          <input name="uaddressmode" type="string" value="mirror" />
+          <input name="vaddressmode" type="string" value="clamp" />
+          <input name="filtertype" type="string" value="closest" />`,
+        ),
+        '<input name="base_color" type="color3" nodename="img"/>',
+      ),
+    );
+    const map = doc.compileImplementation("s").map;
+    await doc.waitForResources();
+    expect(map).toMatchObject({
+      wrapS: MirroredRepeatWrapping,
+      wrapT: ClampToEdgeWrapping,
+      minFilter: NearestFilter,
+      magFilter: NearestFilter,
+    });
   });
 
   it.each<[string, number, string]>([

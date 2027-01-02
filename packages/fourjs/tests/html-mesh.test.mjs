@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { HTMLMesh } from "../src/html-mesh.js";
+import { HTMLMesh as CompatHTMLMesh } from "../src/compat/addons/interactive/HTMLMesh.js";
 function fixture() {
   const listeners = new Map(),
     calls = [],
@@ -93,6 +94,17 @@ function fixture() {
     mutate: () => repaint?.(),
   };
 }
+it("updates and disposes the native DOM texture through the compatibility mesh", () => {
+  const f = fixture();
+  const mesh = new CompatHTMLMesh(f.root);
+  const map = mesh.native.material.map;
+  const version = map.version;
+  mesh.update();
+  expect(map.version).toBe(version + 1);
+  mesh.dispose();
+  expect(f.listeners.size).toBe(0);
+});
+
 it("paints boxes, clipped text, images, canvas and form states, then releases coalesced repaint listeners", () => {
   vi.useFakeTimers();
   const f = fixture();

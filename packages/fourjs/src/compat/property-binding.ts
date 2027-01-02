@@ -96,6 +96,14 @@ function channel(path: string): Channel {
       (index === undefined || safeSelector(index))
     )
       return spec("number", index === undefined ? 0 : 1, numberAdapter);
+    if (
+      !object &&
+      key === "matrix" &&
+      index !== undefined &&
+      /^(?:[0-9]|1[0-5])$/.test(index)
+    ) {
+      return spec("number", 1, numberAdapter);
+    }
     if (object === "material" && index === undefined) {
       if (key === "color" || key === "emissive")
         return spec("color", 3, colorAdapter);
@@ -204,6 +212,29 @@ function resolve(root: Object3D, info: Channel) {
       },
     );
     return { node, binding: lanes[0], lanes };
+  }
+  if (info.parsed.propertyName === "matrix") {
+    if (node.matrixAutoUpdate) {
+      throw new TypeError(
+        "Matrix tracks require a manually updated local matrix.",
+      );
+    }
+    const binding = createBinding(
+      node.matrix.elements,
+      info.parsed.propertyIndex!,
+      numberAdapter,
+    );
+    return {
+      node,
+      binding: {
+        ...binding,
+        set(value: unknown) {
+          binding.set(value);
+          node.native.transform.markDirty();
+          node.matrixWorldNeedsUpdate = true;
+        },
+      } satisfies NativeBinding,
+    };
   }
   if (
     info.parsed.objectName === "material" &&

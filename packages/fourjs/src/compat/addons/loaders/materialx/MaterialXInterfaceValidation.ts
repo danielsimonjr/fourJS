@@ -96,12 +96,12 @@ export function createStrictInterfaceValidator(
     node: MaterialXValidatableNode,
     nodeDef?: MaterialXNodeDef,
   ): boolean => {
-    const resolved =
-      nodeDef ?? resolveNodeDef(node.nodedef ?? node.category, node.type);
+    const explicit =
+      nodeDef ?? (node.nodedef ? resolveNodeDef(node.nodedef) : undefined);
     const entry = Object.hasOwn(registry, node.category)
       ? registry[node.category]
       : undefined;
-    if (!resolved && !entry) {
+    if (!explicit && !entry && !node.nodedef) {
       log?.add(
         "warning",
         MaterialXLogCodes.UNSUPPORTED_CATEGORY,
@@ -110,32 +110,46 @@ export function createStrictInterfaceValidator(
       );
       return false;
     }
+    const inputs = node.inputs ?? [];
+    const names = getNodeDefNames(node.category);
     if (
-      (node.nodedef && !resolved) ||
-      (resolved &&
-        (resolved.category !== node.category ||
-          (node.type && resolved.type !== node.type)))
+      explicit ||
+      node.nodedef ||
+      (entry === MaterialXNodeInterfaceRegistry[node.category] && names.length)
     ) {
+      const candidates = explicit
+        ? [explicit]
+        : node.nodedef
+          ? []
+          : names.map((name) => resolveNodeDef(name));
+      if (
+        candidates.some(
+          (candidate) =>
+            candidate?.category === node.category &&
+            (!node.type || candidate.type === node.type) &&
+            inputs.every((input) =>
+              candidate.inputs.some(
+                (port) =>
+                  port.name === input.name &&
+                  (!input.type || port.type === input.type),
+              ),
+            ),
+        )
+      )
+        return true;
       log?.add(
         "warning",
         MaterialXLogCodes.INTERFACE_MISMATCH,
         "No matching overload for MaterialX node " +
           (node.name ?? node.category) +
           ".",
+        { name: node.name, category: node.category },
       );
       return false;
     }
     let ok = true;
-    for (const input of node.inputs ?? []) {
-      const matches =
-        resolved && (node.type || node.nodedef || nodeDef)
-          ? resolved.inputs.some(
-              (port) =>
-                port.name === input.name &&
-                (!input.type || port.type === input.type),
-            )
-          : matchingPort(node.category, input.name, input.type);
-      if (!matches) {
+    for (const input of inputs) {
+      if (!matchingPort(node.category, input.name, input.type)) {
         ok = false;
         log?.add(
           "warning",

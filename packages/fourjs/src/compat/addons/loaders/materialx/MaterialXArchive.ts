@@ -53,8 +53,11 @@ export async function readMtlxArchive(
   data: ArrayBuffer | ArrayBufferView,
   options: ReadMtlxArchiveOptions = {},
 ): Promise<MaterialXArchiveData> {
-  const decoder = new TextDecoder();
-  const decode = options.decode ?? ((buf: ArrayBuffer) => decoder.decode(buf));
+  let decode = options.decode;
+  if (!decode) {
+    const decoder = new TextDecoder();
+    decode = (bytes) => decoder.decode(bytes);
+  }
   const budget = new ModelBudget(
     options.maximumDecodedBytes ?? DEFAULT_MAXIMUM_DECODED_BYTES,
     "MaterialX",

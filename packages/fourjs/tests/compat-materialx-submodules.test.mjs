@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { writeModelArchive } from "@fourjs/assets";
 import { ShaderGraphBuilder } from "@fourjs/materials";
 import {
   ClampToEdgeWrapping,
@@ -119,6 +120,21 @@ const sampleMtlx = `<?xml version="1.0"?>
 </materialx>`;
 
 describe("three/addons/loaders/materialx/* compatibility modules", () => {
+  it("reads an archive with an explicit decoder when the global is unavailable", async () => {
+    const decode = (bytes) => Buffer.from(bytes).toString("utf8");
+    const zip = writeModelArchive([
+      { name: "swatch.mtlx", data: new TextEncoder().encode("<materialx />") },
+    ]);
+    vi.stubGlobal("TextDecoder", undefined);
+    try {
+      const archive = await readMtlxArchive(zip, { decode });
+      expect(archive.documentPath).toBe("swatch.mtlx");
+      expect(archive.text).toBe("<materialx />");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("reads real .mtlx.zip archives via native @fourjs/assets", async () => {
     expect(isZipBuffer(swatchZip)).toBe(true);
     expect(

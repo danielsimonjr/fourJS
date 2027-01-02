@@ -77,8 +77,16 @@ export interface DocumentLike {
   createElement(tagName: string): ElementLike;
   body: { appendChild(node: ElementLike): unknown } | null;
   getElementById(id: string): ElementLike | null;
-  matchMedia?(query: string): { matches: boolean };
-  defaultView?: { matchMedia?(query: string): { matches: boolean } } | null;
+  matchMedia?(query: string): MediaQueryLike;
+  defaultView?: { matchMedia?(query: string): MediaQueryLike } | null;
+}
+
+type MediaChangeListener = (event: { readonly matches: boolean }) => void;
+
+interface MediaQueryLike {
+  readonly matches: boolean;
+  addEventListener?(type: "change", listener: MediaChangeListener): void;
+  removeEventListener?(type: "change", listener: MediaChangeListener): void;
 }
 
 /**
@@ -199,22 +207,61 @@ const VISUALLY_HIDDEN: Readonly<Omit<ElementStyleLike, "fontSize">> =
   });
 
 const CONTRAST_QUERY = "(prefers-contrast: more)";
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const ELEMENT_ID_PREFIX = "four-a11y-";
 
 /** Installed mirrors that asked for reduced motion — see {@link prefersReducedMotion}. */
 let reducedMotionInstalls = 0;
 
+/** Subscribers notified whenever {@link prefersReducedMotion} changes state. */
+const reducedMotionListeners = new Set<(reduced: boolean) => void>();
+
+function notifyReducedMotion(reduced: boolean): void {
+  for (const listener of reducedMotionListeners) {
+    try {
+      listener(reduced);
+    } catch {
+      // Keep preference updates independent of subscriber failures.
+    }
+  }
+}
+
 /**
  * Whether any installed mirror asked for reduced motion.
  *
  * The hook menu / tooltip (and any later animated control) will call. It is
- * `true` while at least one live mirror was constructed with
- * `reducedMotion: true`. Application.reducedMotion is not visible in this
- * package; the installer accepts the already-resolved boolean.
+ * `true` while at least one live mirror requests reduced motion explicitly
+ * or matches `(prefers-reduced-motion: reduce)`.
  */
 export function prefersReducedMotion(): boolean {
   return reducedMotionInstalls > 0;
+}
+
+/**
+ * Subscribes to transitions of {@link prefersReducedMotion}.
+ * Returns an unsubscriber; does not invoke `listener` immediately.
+ */
+export function onReducedMotionChange(
+  listener: (reduced: boolean) => void,
+): Unsubscribe {
+  reducedMotionListeners.add(listener);
+  return () => {
+    reducedMotionListeners.delete(listener);
+  };
+}
+
+/**
+ * Returns `0` when {@link prefersReducedMotion} is active (or `seconds` is
+ * non-positive / non-finite), otherwise returns `seconds` unchanged.
+ * Intended for custom skins and controls implementing §75 reduced-motion
+ * transitions without duplicating preference checks.
+ */
+export function effectiveTransitionDuration(seconds: number): number {
+  if (!Number.isFinite(seconds) || seconds <= 0 || prefersReducedMotion()) {
+    return 0;
+  }
+  return seconds;
 }
 
 /**
@@ -242,7 +289,6 @@ export function accessibilityElementId(widget: UIWidget): string {
 
 class DomAccessibilityMirror implements AccessibilityMirror {
   readonly root: ElementLike;
-  readonly reducedMotion: boolean;
   readonly highContrast: boolean;
   readonly fontScale: number;
 
@@ -253,7 +299,8 @@ class DomAccessibilityMirror implements AccessibilityMirror {
   #nextItemId = 0;
   readonly #unsubscribe: Unsubscribe;
   #disposed = false;
-  #ownsReducedMotion = false;
+  #reducedMotion = false;
+  readonly #unsubscribeMedia?: Unsubscribe;
 
   constructor(
     root: AccessibilityMirrorRoot,
@@ -262,11 +309,14 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     this.#document = resolveDocument(options.document);
     this.#roots = Array.isArray(root) ? root : [root];
     this.fontScale = options.fontScale ?? 1;
-    this.reducedMotion = options.reducedMotion === true;
-    this.highContrast = resolveHighContrast(
-      this.#document,
-      options.highContrast,
-    );
+    this.highContrast =
+      options.highContrast ??
+      resolveMediaQuery(this.#document, CONTRAST_QUERY)?.matches ??
+      false;
+    const reducedMotionQuery =
+      options.reducedMotion === undefined
+        ? resolveMediaQuery(this.#document, REDUCED_MOTION_QUERY)
+        : undefined;
 
     const container = this.#document.createElement("div");
     container.id = "four-a11y-mirror";
@@ -276,11 +326,6 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     if (this.highContrast) {
       container.setAttribute("data-high-contrast", "true");
     }
-    if (this.reducedMotion) {
-      container.setAttribute("data-reduced-motion", "true");
-      reducedMotionInstalls += 1;
-      this.#ownsReducedMotion = true;
-    }
     this.#document.body?.appendChild(container);
     this.root = container;
 
@@ -288,6 +333,25 @@ class DomAccessibilityMirror implements AccessibilityMirror {
       if (!this.#disposed) this.sync(widget);
     });
     this.syncAll();
+    if (
+      reducedMotionQuery?.addEventListener &&
+      reducedMotionQuery.removeEventListener
+    ) {
+      const onChange: MediaChangeListener = ({ matches }) => {
+        if (!this.#disposed) this.#updateReducedMotion(matches);
+      };
+      reducedMotionQuery.addEventListener("change", onChange);
+      this.#unsubscribeMedia = () => {
+        reducedMotionQuery.removeEventListener?.("change", onChange);
+      };
+    }
+    this.#updateReducedMotion(
+      options.reducedMotion ?? reducedMotionQuery?.matches ?? false,
+    );
+  }
+
+  get reducedMotion(): boolean {
+    return this.#reducedMotion;
   }
 
   elementFor(widget: UIWidget): ElementLike | undefined {
@@ -456,13 +520,21 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#unsubscribe();
+    this.#unsubscribeMedia?.();
     this.#elements.clear();
     this.#items.clear();
     detach(this.root);
-    if (this.#ownsReducedMotion && reducedMotionInstalls > 0) {
-      reducedMotionInstalls -= 1;
-      this.#ownsReducedMotion = false;
-    }
+    this.#updateReducedMotion(false);
+  }
+
+  #updateReducedMotion(reduced: boolean): void {
+    if (reduced === this.#reducedMotion) return;
+    this.#reducedMotion = reduced;
+    writeAttribute(this.root, "data-reduced-motion", reduced || undefined);
+    const previous = prefersReducedMotion();
+    reducedMotionInstalls += reduced ? 1 : -1;
+    const current = prefersReducedMotion();
+    if (current !== previous) notifyReducedMotion(current);
   }
 
   /** Projects the rows that `widget` draws itself as children of `parent`. */
@@ -522,24 +594,13 @@ function resolveDocument(explicit: DocumentLike | undefined): DocumentLike {
   );
 }
 
-function resolveHighContrast(
+function resolveMediaQuery(
   document: DocumentLike,
-  explicit: boolean | undefined,
-): boolean {
-  if (explicit === true) return true;
-  if (explicit === false) return false;
-  const view = document.defaultView;
-  if (
-    view !== null &&
-    view !== undefined &&
-    typeof view.matchMedia === "function"
-  ) {
-    return view.matchMedia(CONTRAST_QUERY).matches;
-  }
-  if (typeof document.matchMedia === "function") {
-    return document.matchMedia(CONTRAST_QUERY).matches;
-  }
-  return false;
+  query: string,
+): MediaQueryLike | undefined {
+  return (
+    document.defaultView?.matchMedia?.(query) ?? document.matchMedia?.(query)
+  );
 }
 
 function ensureStyle(element: ElementLike): ElementStyleLike {
