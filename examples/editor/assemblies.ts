@@ -1,3 +1,4 @@
+import { meshUV, transformed, uvMatrix } from "./texture-uv.js";
 import { createVertexDirectionGuide, SkeletonGuide } from "fourJS";
 import {
   planeGeometry,
@@ -12,36 +13,35 @@ import {
   UnlitMaterial,
   type ShaderGraph,
 } from "fourJS/materials";
-import { Quaternion, Vector3, linearToSrgbRGBA, parseColor } from "fourJS/math";
+import { Vector3, linearToSrgbRGBA, parseColor } from "fourJS/math";
 import { Mesh, type Texture } from "fourJS/render";
 import {
   Group,
   getNodeWorldPosition,
-  getNodeWorldQuaternion,
   getNodeWorldScale,
   resolveWorldTransform,
   setNodeWorldMatrix,
   type Node,
-  type Camera,
 } from "fourJS/scene";
 import {
   buildSceneNode,
   createGuide,
   updateNode,
   type lighting,
-} from "./scene-nodes.ts";
+} from "./scene-nodes.js";
 import { readNodeGraph, initialGraph } from "./node-graphs.js";
 import { morphPlayback } from "./morph-targets.js";
-import { pointDisplay } from "./point-display.ts";
+import { EditorSprite } from "./sprite-display.js";
+import { pointDisplay } from "./point-display.js";
 import { lineDisplay } from "./line-display.js";
-import { studioLighting } from "./studio.ts";
+import { studioLighting } from "./studio.js";
 import {
   authoredFinish,
   renderState,
   surfaceUniforms,
   type Maps,
-} from "./surface-state.ts";
-import type { Item, ViewSettings } from "./types.ts";
+} from "./surface-state.js";
+import type { Item, ViewSettings } from "./types.js";
 
 type StudioMesh = Mesh<StandardMaterial | NodeMaterial | UnlitMaterial>;
 type LightState = ReturnType<typeof lighting>;
@@ -170,7 +170,8 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
     material.alphaCutoff = options.alphaTest || null;
     material.transparent =
       options.transparent ??
-      (material.opacity < 1 ||
+      (item.keyframes?.[0]?.appearance?.opacity !== undefined ||
+        material.opacity < 1 ||
         !!material.map ||
         !!maps.alpha ||
         (options.blending ?? "normal") !== "normal" ||
@@ -188,15 +189,20 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
       lines.opacity = material.opacity;
       renderState(lines, material, options);
     } else {
-      const slots = (Object.keys(maps) as (keyof Maps)[]).filter(
-        (k) =>
-          k !== "world" &&
-          paint &&
-          (!!source.uvs ||
-            k === "matcap" ||
-            k === "environment" ||
-            k === "gradient"),
-      );
+      const uvChannels: Record<string, 0 | 1> = {};
+      const uvUniforms: Record<string, number[]> = {};
+      const slots = (Object.keys(maps) as (keyof Maps)[]).filter((k) => {
+        if (k === "world" || !paint) return false;
+        const slot = k === "albedo" ? "texture" : k;
+        if (!meshUV(slot)) return true;
+        const binding = options.sampling?.[slot];
+        if (!(binding?.channel ? source.uvs1 : source.uvs)) return false;
+        if (binding && (binding.channel || transformed(binding))) {
+          uvChannels[k] = binding.channel ?? 0;
+          uvUniforms["uvMatrix_" + k] = Array.from(uvMatrix(binding).elements);
+        }
+        return true;
+      });
       // Preserve each authored map when all hardware texture slots are occupied.
       if (maps.world && slots.length < MAX_SHADER_GRAPH_TEXTURES)
         slots.push("world");
@@ -205,8 +211,7 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
           ? "normal"
           : settings.shading === "solid"
             ? "solid"
-            : (item.material ??
-              (item.kind === "Sprite" ? "basic" : "standard"));
+            : (item.material ?? "standard");
       const next =
         mode === "node"
           ? readNodeGraph(options.graph ?? initialGraph)
@@ -214,6 +219,7 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
               mode,
               flat: !!item.flatShading,
               slots,
+              uvChannels,
               alphaTest: options.alphaTest ?? 0,
               colors: material.vertexColors,
               fog: settings.fog,
@@ -237,6 +243,7 @@ function surface(mesh: StudioMesh, material: StandardMaterial) {
         180;
       const uniforms: Record<string, number | readonly number[]> = {
         ...surfaceUniforms(options),
+        ...uvUniforms,
         tint,
         metal: material.metalness,
         rough: material.roughness,
@@ -314,10 +321,14 @@ export function createAssembly(item: Item, shadowMap: Texture) {
   const guide = createGuide(root, item);
   if (guide) effects.add(guide.group);
   const surfaces: ReturnType<typeof surface>[] = [];
+  const sprite =
+    root instanceof EditorSprite
+      ? root
+      : root.children.find((child) => child instanceof EditorSprite);
   const contacts: ReturnType<typeof contactShadow>[] = [];
   const body = item.kind === "Body";
-  let vertices = 0,
-    triangles = 0;
+  let vertices = sprite ? 4 : 0,
+    triangles = sprite ? 2 : 0;
   root.traverse((node) => {
     if (isStudioMesh(node) && node.material instanceof StandardMaterial) {
       const part = surface(node, node.material);
@@ -334,18 +345,12 @@ export function createAssembly(item: Item, shadowMap: Texture) {
       contacts.push(shadow);
     }
   });
+  const hits = surfaces.map((part) => part.hit);
+  if (sprite) hits.push(createMeshPickable(sprite));
   const normals: ReturnType<typeof normalOverlay>[] = [];
   let skeleton: SkeletonGuide | undefined;
-  const billboard = new Quaternion();
-  const orientation = new Quaternion();
-  function faceCamera(camera: Camera) {
-    if (item.kind !== "Sprite") return;
-    getNodeWorldQuaternion(root, orientation).invert();
-    getNodeWorldQuaternion(camera, billboard);
-    orientation.multiply(billboard);
-    for (const { mesh } of surfaces) mesh.rotation.copy(orientation);
-  }
   function dispose() {
+    sprite?.dispose();
     skeleton?.dispose();
     for (const overlay of normals) overlay.dispose();
     guide?.dispose();
@@ -354,9 +359,10 @@ export function createAssembly(item: Item, shadowMap: Texture) {
   }
   function pose(next: Item, settings: ViewSettings) {
     updateNode(root, next, settings);
+    sprite?.sync(next);
     if (next.mesh?.morphs) for (const part of surfaces) part.blend(next);
   }
-  function draw(camera: Camera, showNormals = false, showSkeleton = false) {
+  function draw(showNormals = false, showSkeleton = false) {
     const rig = surfaces[0]?.mesh.skeleton;
     if (skeleton && skeleton.rig !== rig) {
       effects.remove(skeleton);
@@ -379,7 +385,6 @@ export function createAssembly(item: Item, shadowMap: Texture) {
     }
     if (skeleton) skeleton.visible = showSkeleton;
 
-    faceCamera(camera);
     if (showNormals && !normals.length)
       for (const part of surfaces)
         if (part.source.normals) normals.push(normalOverlay(part, effects));
@@ -392,6 +397,7 @@ export function createAssembly(item: Item, shadowMap: Texture) {
     lights: LightState,
     maps: Maps,
   ) {
+    sprite?.setMap(maps.albedo);
     for (const part of surfaces) part.update(next, settings, lights, maps);
     for (const contact of contacts)
       contact.plane.visible =
@@ -408,6 +414,7 @@ export function createAssembly(item: Item, shadowMap: Texture) {
     triangles,
     visible: true,
     surfaces,
+    hits,
     pose,
     update,
     draw,

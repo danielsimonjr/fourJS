@@ -1,4 +1,7 @@
 const paths = {
+  clips: "M3 4h18v16H3ZM3 12h18M10 4v8m5 0v8",
+  split: "M12 2v4m0 4v4m0 4v4M8 6H3v12h5M16 6h5v12h-5",
+  up: "m6 15 6-6 6 6",
   tracks: "M3 6h18M3 12h18M3 18h18M7 4v4m9 2v4m-6 2v4",
   play: "M6 3 21 12 6 21Z",
   pause: "M7 4v16M17 4v16",

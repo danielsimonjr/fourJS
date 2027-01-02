@@ -12,6 +12,15 @@ describe("SQL square brackets", () => {
     [`select "t"[i('] from ')];`, `SELECT "t"[i('] from ')];`],
     ["select m[a][b('] from ')];", "SELECT m[a][b('] from ')];"],
     ["select (f())[i('] from ')];", "SELECT (f())[i('] from ')];"],
+    [
+      "select ARRAY[[lower('] select ')]];",
+      "SELECT ARRAY[[lower('] select ')]];",
+    ],
+    [
+      "select ARRAY[[a], [lower('] select ')]];",
+      "SELECT ARRAY[[a], [lower('] select ')]];",
+    ],
+    ["select t[x[1] + i('] from ')];", "SELECT t[x[1] + i('] from ')];"],
   ])("keeps strings inside an array in %s", (source, formatted) => {
     expect(formatSqlText(source)).toBe(formatted);
     expect(analyzeSqlText(source).diagnostics).toEqual([]);
@@ -21,6 +30,11 @@ describe("SQL square brackets", () => {
     ["select [select] from dbo.[from];", "SELECT [select] FROM dbo.[from];"],
     ["select[order] from [table];", "SELECT[order] FROM [table];"],
     ["[select]", "[select]"],
+    [
+      "select ARRAY[[a], [b]], [from] from [t];",
+      "SELECT ARRAY[[a], [b]], [from] FROM [t];",
+    ],
+    ["select ARRAY[1; select [from];", "SELECT ARRAY[1; SELECT [from];"],
   ])("keeps bracket identifiers in %s", (source, formatted) => {
     expect(formatSqlText(source)).toBe(formatted);
   });

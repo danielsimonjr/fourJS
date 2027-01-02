@@ -72,7 +72,8 @@ export function strippedOfComments(text) {
  * are therefore left intact. A regular-expression literal counts as a string
  * body, so a quote or a brace in its pattern does not change the scan. The
  * token before a `/` tells a pattern from a division. Known limit: a pattern
- * directly after `)` or `}` reads as a division.
+ * directly after `)` or `}` reads as a division, which affects the rest of
+ * that line only, because an unescaped line break ends a quoted string.
  *
  * @param {string} text Source or emitted code.
  * @returns {string} Same length as `text`; comment and string bodies blanked.
@@ -202,10 +203,16 @@ function scanBlanking(text, blankStrings) {
     if (!inTemplateBody && (c === "'" || c === '"')) {
       index += 1; // Keep the opening quote in place.
       while (index < text.length && text[index] !== c) {
-        if (text[index] === "\\") blankBody(index++);
+        // A quote in a regex can look like a string opener. Ordinary strings
+        // can cross a line break only with an escaped line continuation.
+        if (text[index] === "\n" || text[index] === "\r") break;
+        if (text[index] === "\\") {
+          blankBody(index++);
+          if (text[index] === "\r" && text[index + 1] === "\n") index++;
+        }
         if (index < text.length) blankBody(index++);
       }
-      index += 1; // Keep the closing quote in place.
+      index += 1; // Leave the closing quote or line break intact.
       continue;
     }
     if (inTemplateBody) {

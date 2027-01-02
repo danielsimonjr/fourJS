@@ -359,11 +359,13 @@ aside {
 #timeline {
   position: relative;
 }
+#timeline [aria-controls="clip-editor"][aria-expanded="true"],
 #timeline [aria-controls="tracks"][aria-expanded="true"],
 #timeline .track-heading button[aria-pressed="true"] {
   color: var(--accent);
   background: #eee8ff;
 }
+#clip-editor,
 #tracks {
   position: absolute;
   bottom: 100%;
@@ -434,4 +436,227 @@ aside {
   #timeline .total {
     display: none;
   }
+}
+
+/* Every lane uses absolute project time, even when the scrubber is zoomed to a clip. */
+#clip-editor {
+  padding: 0 12px 8px;
+  overscroll-behavior: contain;
+}
+.clip-commands {
+  position: sticky;
+  top: 0;
+  background: #fff;
+  z-index: 2;
+  display: flex;
+  gap: 5px;
+  padding: 5px 0;
+  flex-wrap: wrap;
+}
+#timeline .clip-commands button {
+  border: 1px solid var(--stroke);
+  color: #454159;
+}
+#timeline .clip-commands button:nth-child(2) {
+  width: auto;
+  font-size: 12px;
+  padding-inline: 8px;
+  color: var(--accent);
+}
+.clip-row {
+  display: grid;
+  grid-template-columns: min(30%, 150px) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding-block: 5px;
+  border-top: 1px solid #edeef4;
+}
+.clip-row > div:first-child {
+  min-width: 0;
+}
+#timeline .clip-name,
+.clip-row small {
+  display: block;
+  text-align: left;
+  width: 100%;
+  height: auto;
+  padding: 2px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #474355;
+}
+.clip-row small {
+  font-size: 11px;
+  color: #666273;
+}
+#timeline .current .clip-name {
+  color: var(--accent);
+  font-weight: 650;
+}
+.clip-lane {
+  position: relative;
+  margin-inline: 15px;
+  height: 26px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+      to right,
+      #e2e3ed 0 1px,
+      transparent 1px 10%
+    )
+    var(--light);
+  user-select: none;
+}
+.clip-lane .ticks {
+  inset: auto 0 0;
+  height: 4px;
+}
+.clip-lane .ticks span {
+  top: 0;
+}
+.clip-lane::after {
+  content: "";
+  position: absolute;
+  left: var(--project-time);
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  transform: translateX(-1px);
+  background: var(--accent);
+  pointer-events: none;
+}
+#timeline .clip-draw,
+#timeline .clip-band {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #403b4e;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+#timeline .clip-draw {
+  background: linear-gradient(
+    to right,
+    transparent var(--from),
+    #d9d0f6 var(--from) var(--to),
+    transparent var(--to)
+  );
+}
+#timeline .clip-band {
+  left: var(--from);
+  width: calc(var(--to) - var(--from));
+  background: #d9d8e2;
+}
+#timeline .current .clip-band {
+  background: #cec0ff;
+}
+.clip-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  background: #888398;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.clip-mark.start {
+  left: var(--from);
+  transform: translateX(-100%);
+  border-radius: 5px 0 0 5px;
+}
+.clip-mark.end {
+  left: var(--to);
+  border-radius: 0 5px 5px 0;
+}
+.current .clip-mark {
+  background: var(--accent);
+}
+.clip-mark::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  background: white;
+}
+.clip-mark:hover,
+.clip-mark:focus-visible,
+.clip-mark:active {
+  outline: 2px solid #291965;
+  outline-offset: 1px;
+}
+
+#properties {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.layer-bar {
+  border-bottom: 1px solid var(--stroke);
+  padding: 7px 12px;
+}
+.layer-bar button {
+  color: var(--accent);
+  font-size: 13px;
+  padding: 6px;
+}
+.clip-layer {
+  border: 1px solid var(--stroke);
+  border-radius: 5px;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 4px 8px;
+}
+.clip-layer .inline {
+  flex-wrap: wrap;
+}
+.clip-layer legend {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.layer-notice {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.layer-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px;
+}
+.target-dialog input[type="search"] {
+  width: 100%;
+}
+.target-list {
+  overflow: auto;
+  max-height: min(42dvh, 340px);
+  margin-block: 10px;
+  border-block: 1px solid var(--stroke);
+}
+.target-list label:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.target-list label:hover {
+  background: #f1f1f6;
+}
+.target-dialog .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.target-dialog output {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
 }

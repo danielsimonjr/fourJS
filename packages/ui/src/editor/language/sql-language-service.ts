@@ -210,7 +210,7 @@ function blockCommentEnd(text: string, from: number): number {
   return -1;
 }
 
-/** Whether the bracket at `at` starts an array or a subscript, not an identifier. */
+/** Whether the outermost bracket at `at` starts an array or a subscript, not an identifier. */
 function opensArray(text: string, at: number): boolean {
   let end = at;
   while (end > 0 && /\s/.test(text[end - 1])) end--;
@@ -229,17 +229,35 @@ function opensArray(text: string, at: number): boolean {
  */
 function scanSql(text: string): SqlSpan[] {
   const opener =
-    /--|\/\*|(?<![\w$])[Ee]'|['"`]|\[(?=[A-Za-z_][^\]\r\n]*\])|(?<![\w$])\$(?:[A-Za-z_]\w*)?\$/g;
+    /--|\/\*|(?<![\w$])[Ee]'|['"`]|[[\];]|(?<![\w$])\$(?:[A-Za-z_]\w*)?\$/g;
   const spans: SqlSpan[] = [];
   const lineEnd = (from: number) => {
     const length = text.slice(from).search(/\r?\n/);
     return length === -1 ? text.length : from + length;
   };
+  const identifier = /\[[A-Za-z_][^\]\r\n]*\]/y;
+  // Open array and subscript brackets. Each bracket inside them is an array.
+  let arrays = 0;
   let pos = 0;
   for (let m = opener.exec(text); m; m = opener.exec(text)) {
     const open = m[0];
     const start = m.index;
-    if (open === "[" && opensArray(text, start)) continue;
+    if (open === ";") {
+      arrays = 0;
+      continue;
+    }
+    if (open === "]") {
+      arrays = Math.max(0, arrays - 1);
+      continue;
+    }
+    if (open === "[") {
+      if (arrays > 0 || opensArray(text, start)) {
+        arrays++;
+        continue;
+      }
+      identifier.lastIndex = start;
+      if (!identifier.test(text)) continue;
+    }
     let kind: SqlSpan["kind"] = "string";
     let end: number;
     const dollarQuote = open.startsWith("$");

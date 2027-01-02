@@ -91,6 +91,10 @@ async function mix() {
   buffer.getChannelData(0).fill(0.25);
   const analyser = new AudioAnalyser(sound, 256);
   const positional = new PositionalAudio(listener);
+  const defaultPanningModel = positional.panner.panningModel;
+  // Only the non-positional sound plays. The silent source tracks position
+  // without making the offline mix wait for the HRTF filters.
+  positional.panner.panningModel = "equalpower";
   positional.position.set(1, 0, -2);
   const scene = new Scene().add(listener, sound, positional);
   try {
@@ -98,6 +102,7 @@ async function mix() {
     sound.setBuffer(buffer).play();
     const result = await context.startRendering();
     return {
+      defaultPanningModel,
       samples: [result.getChannelData(0)[256], result.getChannelData(1)[256]],
       bins: analyser.getFrequencyData().length,
       x: positional.panner.positionX.value,
@@ -113,13 +118,7 @@ async function mix() {
 
 declare global {
   interface Window {
-    compatibilityMedia: () => Promise<{
-      maps: number[][];
-      audio: Awaited<ReturnType<typeof mix>>;
-    }>;
+    compatibilityMedia: { sampleMaps: typeof sampleMaps; mix: typeof mix };
   }
 }
-window.compatibilityMedia = async () => ({
-  maps: await sampleMaps(),
-  audio: await mix(),
-});
+window.compatibilityMedia = { sampleMaps, mix };

@@ -132,6 +132,43 @@ describe("Editor mesh tools", () => {
     const atlas = modifyGeometry(smooth, "Unwrap UVs");
     expect(atlas.mesh!.uvs!.every((v) => v >= 0 && v <= 1)).toBe(true);
   });
+  it("unwraps a distinct UV1 atlas and retains both sets in topology edits and projects", () => {
+    const original = modifyGeometry(object("Box"), "Convert to mesh");
+    const atlas = modifyGeometry(original, "Unwrap UV1");
+    expect(original.mesh!.uvs1).toBeUndefined();
+    expect(atlas.mesh!.uvs1).toHaveLength(atlas.mesh!.uvs!.length);
+    expect(atlas.mesh!.uvs1).not.toEqual(atlas.mesh!.uvs);
+    expect(atlas.mesh!.uvs1!.every((v) => v >= 0 && v <= 1)).toBe(true);
+    const expanded = modifyGeometry(atlas, "Unroll vertices");
+    expect(expanded.mesh!.uvs1).toHaveLength(36 * 2);
+    const merged = modifyGeometry(expanded, "Merge vertices");
+    const mesh = modifyGeometry(merged, "Center geometry");
+    expect(mesh.mesh!.uvs1).toEqual(merged.mesh!.uvs1);
+    mesh.texture = "data:image/png;base64,AAAA";
+    mesh.surface = {
+      sampling: {
+        texture: {
+          channel: 1,
+          repeatU: -1,
+          offsetU: 1,
+          minFilter: "nearest-mipmap-nearest",
+          wrapS: "mirrored-repeat",
+        },
+      },
+    };
+    const read = () => load(save({ name: "Atlas", items: [mesh] }));
+    expect(read().items[0]).toMatchObject({
+      mesh: mesh.mesh,
+      surface: mesh.surface,
+    });
+    mesh.mesh!.uvs1!.pop();
+    expect(read).toThrow();
+    delete mesh.mesh!.uvs1;
+    expect(read).toThrow(/UV1/);
+    mesh.surface.sampling!.texture!.channel = 0;
+    expect(read().items[0].mesh).toEqual(mesh.mesh);
+  });
+
   it("remaps skin weights when a mesh gains vertices", () => {
     const mesh = modifyGeometry(object("Plane"), "Convert to mesh");
     const bone = { ...object("Group"), id: "root", bone: true };

@@ -5,24 +5,39 @@ import {
 } from "fourJS/animation";
 import { Vector3 } from "fourJS/math";
 import { action, byId, ui } from "./controls.js";
+import { clipEditor } from "./clip-editor.js";
 import { playbackRange } from "./clip-playback.js";
-import { outgoing, pose } from "./motion.js";
+import { exportCurves } from "./curve-interchange.js";
+import { held, keyTangents, outgoing, pose } from "./motion.js";
 import {
   initialSettings,
   type Session,
-  type Vec,
+  type Item,
   type KeyModes,
 } from "./types.js";
 
-// This guide draws straight segments in parent space. A unit interval per
-// segment puts samples on exact corners even for keys a millisecond apart.
-function positionPath(points: Vec[]) {
-  if (points.every((p) => p.every((v, i) => v === points[0][i]))) return;
+// Give each segment the same guide duration so all corners land on samples.
+// Only real keys and the two cuts receive markers, even on a dense curve.
+function positionPath(item: Item, times: number[]) {
+  const points = times.map((time) => {
+    const { position, rotation, scale } = pose(item, time);
+    return { time, position, rotation, scale, ...keyTangents(item, time) };
+  });
+  const curves = exportCurves(points, "position", 16);
+  if (
+    points.every((p) =>
+      p.position.every((v, i) => v === points[0].position[i]),
+    ) &&
+    !curves?.outTangents.some((v) => v.lengthSq()) &&
+    !curves?.inTangents.some((v) => v.lengthSq())
+  )
+    return;
   const track = new AnimationTrack({
     path: "position",
-    times: points.map((_, i) => i),
+    times: points.map((_, i) => i * (curves ? 16 : 1)),
     adapter: vector3Adapter,
-    values: points.map((p) => new Vector3(...p)),
+    values: points.map(({ position }) => new Vector3(...position)),
+    ...curves,
   });
   return new AnimationClip({ name: "Position", tracks: [track] });
 }
@@ -32,7 +47,7 @@ function plot(
   xs: number[],
   values: number[][],
   keys: number[],
-  holds: boolean[],
+  holds: (frame: number, axis: number) => boolean,
 ) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -52,7 +67,7 @@ function plot(
     if (axis >= values[0].length) break;
     const coords = values.map((v, i) => {
       const y = (span ? 27 - ((v[axis] - low) / span) * 22 : 16).toFixed(2);
-      return i && holds[i - 1]
+      return i && holds(i - 1, axis)
         ? "H" + xs[i] + "V" + y
         : (i ? "L" : "M") + xs[i] + " " + y;
     });
@@ -69,6 +84,8 @@ export function animationTracks(
   seek: (time: number) => void,
   playhead: () => number,
   sync: () => void,
+  pause: () => void,
+  showProject: () => void,
 ) {
   const bar = byId("timeline");
   const panel = ui("div");
@@ -78,6 +95,7 @@ export function animationTracks(
     "Animation tracks",
     () => {
       panel.hidden = !panel.hidden;
+      if (!panel.hidden) clips.close();
       refresh();
       sync();
     },
@@ -85,10 +103,24 @@ export function animationTracks(
   );
   toggle.setAttribute("aria-controls", panel.id);
   bar.append(toggle, panel);
+  const clips = clipEditor(
+    session,
+    bar,
+    seek,
+    pause,
+    playhead,
+    showProject,
+    () => {
+      panel.hidden = true;
+      refresh();
+      sync();
+    },
+  );
   let pinned = false;
   let hovered = false;
   let clip: AnimationClip | undefined;
   function refresh() {
+    clips.refresh();
     toggle.ariaExpanded = String(!panel.hidden);
     panel.replaceChildren();
     clip = undefined;
@@ -107,18 +139,21 @@ export function animationTracks(
       ...keys.filter((k) => k.time > start && k.time < end).map((k) => k.time),
       end,
     ];
-    // Subdivide spherical intervals for the Euler plot. Only actual keys
+    // Subdivide spherical and cubic intervals for the plot. Only actual keys
     // receive diamonds and participate in keyboard navigation.
     const display: number[] = [];
     for (const [i, t] of points.entries()) {
       display.push(t);
       const next = points[i + 1];
-      if (
-        next === undefined ||
-        outgoing(item, t).interpolation?.rotation !== "spherical"
-      )
+      if (next === undefined) continue;
+      const handles = keyTangents(item, t).tangents;
+      const curved = handles?.position?.out || handles?.scale?.out;
+      if (!curved && outgoing(item, t).interpolation?.rotation !== "spherical")
         continue;
-      const steps = Math.ceil((128 * (next - t)) / (end - start));
+      const steps = Math.max(
+        curved ? 4 : 1,
+        Math.ceil((128 * (next - t)) / (end - start)),
+      );
       for (let j = 1; j < steps; j++)
         display.push(t + ((next - t) * j) / steps);
     }
@@ -128,14 +163,14 @@ export function animationTracks(
     if (
       !modes.some(
         (mode, i) =>
-          mode?.position === "step" &&
           i < samples.length - 1 &&
           samples[i].position.some(
-            (v, axis) => v !== samples[i + 1].position[axis],
+            (v, axis) =>
+              held(mode?.position, axis) && v !== samples[i + 1].position[axis],
           ),
       )
     )
-      clip = positionPath(points.map((time) => pose(item, time).position));
+      clip = positionPath(item, points);
     const heading = ui("div", "track-heading");
     const title = ui(
       "strong",
@@ -151,31 +186,36 @@ export function animationTracks(
     });
     path.ariaPressed = String(pinned);
     path.disabled = !clip;
-    heading.append(title, path);
+    if (range.layers?.length && !range.layersMuted) {
+      path.disabled = true;
+      clip = undefined;
+      heading.append(title, ui("span", "", "Base keys"));
+    } else heading.append(title, path);
     panel.append(heading);
     const x = (time: number) => 1000 * ((time - start) / (end - start));
     const xs = display.map(x);
     function channel(
-      key: keyof KeyModes,
+      key: keyof KeyModes | "visible",
       label: string,
       values: number[][],
       times: number[],
-      userLabel = false,
+      weightIndex?: number,
     ) {
       const row = ui("div", "track-row");
       const name = ui("span", "", label);
-      name.translate = !userLabel;
+      name.translate = weightIndex === undefined;
       name.title = label;
       const graph = ui("button", "track-plot");
       graph.type = "button";
       graph.ariaLabel = label;
-      graph.translate = !userLabel;
+      graph.translate = weightIndex === undefined;
       graph.append(
         plot(
           xs,
           values,
           times.map(x),
-          modes.map((mode) => mode?.[key] === "step"),
+          (frame, axis) =>
+            key === "visible" || held(modes[frame]?.[key], weightIndex ?? axis),
         ),
       );
       const stops = [...new Set([start, ...times, end])];
@@ -238,6 +278,28 @@ export function animationTracks(
       samples.map((p) => p.scale),
       times,
     );
+    const first = item.keyframes[0].appearance;
+    if (first?.visible !== undefined)
+      channel(
+        "visible",
+        "Visible",
+        samples.map((p) => [Number(p.visible)]),
+        times,
+      );
+    if (first?.color)
+      channel(
+        "color",
+        "Color",
+        samples.map((p) => p.sampledAppearance!.rgb!),
+        times,
+      );
+    if (first?.opacity !== undefined)
+      channel(
+        "opacity",
+        "Opacity",
+        samples.map((p) => [p.opacity!]),
+        times,
+      );
     if (item.keyframes.some((k) => k.weights)) {
       const weights = keys.filter((key) => key.weights).map((key) => key.time);
       item.mesh?.morphs?.forEach((m, i) =>
@@ -246,7 +308,7 @@ export function animationTracks(
           m.name,
           samples.map((p) => [p.sampledWeights?.[i] ?? m.weight]),
           weights,
-          true,
+          i,
         ),
       );
     }
