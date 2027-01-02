@@ -1,5 +1,21 @@
 # @fourjs/materials
 
+## 0.3.0
+
+### Minor Changes
+
+- ed2da1b: Shade lines, dashes, points, sprites and shadow catchers with typed material nodes on WebGL and WebGPU. Support projected point centers, size attributes and camera-facing sprites with custom clip coordinates.
+- ed2da1b: Bind typed mesh node materials to fourJS lighting, normal and matcap graphs on WebGL and WebGPU. Add typed MaterialX operations, scene lighting, fog, depth and texture filters. Support an optional positional light budget and authored vertex positions in native graph builders.
+- ed2da1b: Compose reusable typed shader expressions through `Fn` and `overloadingFn` on WebGL2 and WebGPU. Share the native function layout validator and keep a graph builder reusable after a rejected recursive call.
+- ed2da1b: Expose classic, toon, matcap, radial and shadow receiver materials and prefiltered scene environments through optional compatibility imports. Add opt-in hemisphere and vertex displacement support to native lighting graphs and recognize scene-lit toon surfaces in outline passes.
+
+### Patch Changes
+
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 0.2.3
 
 ### Patch Changes

@@ -1,5 +1,29 @@
 # @fourjs/assets
 
+## 0.6.0
+
+### Minor Changes
+
+- ed2da1b: Add compatibility `DRACOLoader`, `KTX2Loader`, `PVRLoader` and `SVGLoader` add-ons backed by native `@fourjs/assets` and `@fourjs/geometry` decoders, export synchronous `parsePvr`, and wire `GLTFLoader.setDRACOLoader()` and `GLTFLoader.setKTX2Loader()`.
+- ed2da1b: Read IES polar intensity profiles and CUBE, 3DL and image color tables. Parse decoded LM-63 data directly and upload floating-point volumes in half precision.
+- 3dc56c7: Expose synchronous `parseLwoBuffer` and `parseUsdBuffer` in `@fourjs/assets` and add all 8 `three/addons/loaders/{lwo,usd,collada}/*` compatibility parser/composer sub-modules.
+- 3dc56c7: Expose `readMaterialXArchive`, `ModelBudget`, and `visitModelXml` from `@fourjs/assets` and add all 12 `three/addons/loaders/materialx/*` compatibility sub-modules.
+- ed2da1b: Load MagicaVoxel models and MD2 animations from files or memory. Build editable voxel surfaces and occupancy textures from shared chunks and play named MD2 morph clips with the fourJS mixer.
+- 43d043a: Adapt application-provided Google Draco bindings for compressed glTF primitive streams and expose the existing codec memory limiter.
+- ed2da1b: Retain the authored glTF strip or loop topology for native consumers and support editable point and line primitives through the optional glTF loader and exporter.
+- af8afc3: Add bounded ZIP reading and deterministic ZIP writing for local model files and their companion resources. The native USDZ exporter shares the aligned archive writer.
+- 924cc19: Add the opt-in `preserveUvSets` glTF loader setting. Editors can retain both authored texture coordinate sets when a material samples only the second set.
+- ed2da1b: Read PDB molecules and VTK geometry directly from memory, including compressed XML grids. Add compatible PDB, VTK, BVH and MDD loaders with managed file loading, skeleton animation and editable point-cache frames.
+- ed2da1b: Read Wavefront OBJ and MTL from memory with the native loading limits. Import triangle meshes, polyline segments, points and named materials through the compatibility loaders.
+
+### Patch Changes
+
+- 53e2a9c: Reduce repeated work when loading models, filling paths and filtering environment maps.
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 0.5.2
 
 ### Patch Changes

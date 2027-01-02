@@ -1,5 +1,230 @@
 # four
 
+## 1.3.0
+
+### Minor Changes
+
+- 3929d7f: Expose native contour grouping for sampled paths. Add typed curves, paths, shape helpers, buffer attributes and animation interpolants to the opt-in compatibility entry points.
+- ed2da1b: Draw compatible shapes in one batch with per-instance transforms, visibility, picking and color. Support opt-in reuse of deleted numeric IDs in native batches and retain the existing increasing IDs by default.
+- ed2da1b: Generate editable animation clips, solve constrained joint chains against world-space targets and display their live poses with the optional AnimationClipCreator, CCDIKSolver and CCDIKHelper adapters.
+- ed2da1b: Add compatibility `DRACOLoader`, `KTX2Loader`, `PVRLoader` and `SVGLoader` add-ons backed by native `@fourjs/assets` and `@fourjs/geometry` decoders, export synchronous `parsePvr`, and wire `GLTFLoader.setDRACOLoader()` and `GLTFLoader.setKTX2Loader()`.
+- ed2da1b: Add Gaussian and multiscale bloom, animated film grain and dot screen passes for the WebGL and WebGPU composers. The four exact add-on imports use native typed effects.
+- ed2da1b: Use caller-owned WebGL buffers as named custom vertex inputs on compatibility meshes. Validate the buffer allocation and release the borrowed binding after each draw.
+- ed2da1b: Capture and sample cube faces through compatibility cameras and targets. Share native face unpacking and expose bounded synchronous WebGL readback.
+- ed2da1b: Set the canvas drawing-buffer size, viewport and scissor independently on WebGL2 and WebGPU. Native `Viewport.scissor` clips clears and per-object draws while preserving camera projection and shader viewport dimensions.
+
+  Use `EffectRenderPass.scissor` to limit output conversion to one pane and preserve earlier panes when changing exposure. WebGPU now honors destination rectangles for built-in effects as well as shader graphs.
+
+- ed2da1b: Read PCD point clouds and linear G-code paths through the compatibility add-ons. Preserve OBJ and PLY vertex alpha and release unclaimed loader results.
+- ed2da1b: Add working RGB arithmetic, HSL editing and interpolation, matrix transforms and vertex color interchange to the compatibility `Color` class. The native `CSS_COLOR_NAMES` export and `Color.NAMES` share one immutable CSS lookup.
+- ed2da1b: Run compatibility EffectComposer chains with RenderPass, FXAAPass and OutputPass on WebGL2 or WebGPU. Reuse native material views in FullScreenQuad, customize typed passes and set a display tone mapper and exposure on the renderer.
+- 3dc56c7: Add the Three.js r187 `three/addons/gpgpu/CountingSort.js` compatibility route with the CPU sort contract.
+- 5a10ccc: Add 9 native-backed Three.js r187 compatibility add-ons (`FlakesTexture`, `LightProbeGenerator`, `CSMFrustum`, `CSM`, `CSMHelper`, `ConvexObjectBreaker`, `GeometryCompressionUtils`, `MeshletGeometryUtils`, `UVsDebug`).
+- bccf2dc: Add 12 RFC 0012-compliant `three/addons/*` compatibility modules directly on `main`: `csm/CSMShader.js`, `shaders/ToonShader.js`, `shaders/SubsurfaceScatteringShader.js`, `shaders/VolumeShader.js`, `shaders/WaterRefractionShader.js`, `shaders/BokehShader2.js`, `shaders/DepthLimitedBlurShader.js` (with `BlurShaderUtils`), `shaders/GTAOShader.js` (with `generateMagicSquareNoise`), `shaders/PoissonDenoiseShader.js` (with `generatePdSamplePointInitializer`), `shaders/SMAAShader.js`, `shaders/SSAOShader.js`, and `shaders/SSRShader.js`.
+- ed2da1b: Sample application-owned WebGL and WebGPU textures in compatibility materials. Copy a rectangle from the active framebuffer into a reusable texture on the GPU.
+- ed2da1b: Add compatibility environment scenes (`RoomEnvironment`, `DebugEnvironment`, `ColorEnvironment`), browser capability checks (`WebGL`, `WebGPU`) and `PMREMGenerator.fromScene` / `fromSceneAsync` scene capture.
+- ed2da1b: Add AfterimagePass, ClearPass, SavePass and TexturePass to the WebGL and WebGPU composer. Retain motion trails, capture a frame to a separate target and overlay 2D textures with native typed screen effects.
+- ed2da1b: Transform compatibility geometry in place, measure bounds across morph poses, generate tangent frames and clone projected decal vertices.
+- ed2da1b: Expose fourteen geometry utilities for merging, interleaving, welding, normals, remapping, and posed attributes. Offer compatibility quantization as an opt-in for native welding.
+- ed2da1b: Query convex hulls and triangle octrees through the math add-ons. Build static world-space snapshots with connected hull faces, ray tests and sphere and capsule contacts.
+- ed2da1b: Inspect vertex normals, tangents and octree bounds with three exact helper imports. Update the drawings after changing geometry, transforms or the spatial hierarchy.
+- 3dc56c7: Add 19 native-backed Three.js r187 `three/addons/inspector/*` core, `ui/*`, and `tabs/*` compatibility routes (`Extension`, `Inspector`, `RendererInspector`, `Storage`, `tabs/{Console,Memory,Parameters,Performance,Settings,Timeline,Viewer}`, `ui/{Graph,Item,List,Profiler,Style,Tab,Values,utils}`).
+- 3dc56c7: Add all 22 `three/addons/inspector/extensions/*` compatibility add-on modules (`color-grading/*` and `tsl-graph/*`) backed by native fourJS inspector grading, curve, LUT, and shader graph utilities.
+- 9ec662e: Add compatibility routes for interactive tools, stereo and outline effects, WebGPU aliases, LDrawUtils, Gyroscope, and TubePainter.
+- ed2da1b: Draw into volume and array texture slices, access individual mip levels and sample textures from typed material graphs on WebGL and WebGPU. Expose the native texture chain size calculation for bounded allocations.
+- ed2da1b: Read IES polar intensity profiles and CUBE, 3DL and image color tables. Parse decoded LM-63 data directly and upload floating-point volumes in half precision.
+- 3dc56c7: Add 12 native-backed Three.js r187 compatibility add-on routes for lighting (`LightProbeGrid`, `LightProbeGridWebGL`, `LightProbeGridUtils`, `LightProbeGridHelper`, `LightProbeGridHelperWebGL`, `SunLight`, `SunLightShadow`, `RectAreaLightUniformsLib`, `RectAreaLightTexturesLib`), Rapier physics (`RapierPhysics`, `RapierHelper`), and DOM interaction (`InteractionManager`).
+
+  `RectAreaLightUniformsLib.init()` and `RectAreaLightTexturesLib.init()` succeed but create nothing, because fourJS area lights need no LTC table. Each `RectAreaLightTexturesLib.LTC_*` texture throws an error when it is read.
+
+  `RapierPhysics` uses the exact triangles of a plain `BufferGeometry`. It also supports box, sphere, icosahedron, cylinder, capsule and cone geometries. For any other geometry type it logs an error and adds no body.
+
+- ed2da1b: Draw thick lines and wireframes with the wide-line add-ons on WebGL 2 and WebGPU. Animate width and dash settings with Line2NodeMaterial.
+- 3dc56c7: Expose synchronous `parseLwoBuffer` and `parseUsdBuffer` in `@fourjs/assets` and add all 8 `three/addons/loaders/{lwo,usd,collada}/*` compatibility parser/composer sub-modules.
+- 3dc56c7: Expose `readMaterialXArchive`, `ModelBudget`, and `visitModelXml` from `@fourjs/assets` and add all 12 `three/addons/loaders/materialx/*` compatibility sub-modules.
+- ed2da1b: Support the six compatibility add-ons for capsules, oriented boxes, surface sampling, HSV conversion, extended RGB spaces and scalar color tables. Expose independent snapshots of palette stops.
+- 3dc56c7: Add all 10 remaining `three/addons/misc/*` compatibility routes (`RollerCoaster`, `Sculptor`, `SculptorMesh`, `SculptorTools`, `SculptorUtils`, `MD2Character`, `MD2CharacterComplex`, `ProgressiveLightMap`, `ProgressiveLightMapGPU`, `GPUComputationRenderer`) backed by native fourJS modules.
+
+  `GPUComputationRenderer` textures, the `ProgressiveLightMap` atlas and `Sculptor` edits reach the rendered mesh. MD2 character meshes take part in `traverse()` and raycasts. `Md2Character.syncWeapon()` and `Md2CharacterComplex.updateBehaviors()` and `updateAnimations()` are new.
+
+- 3dc56c7: Add 6 native-backed compatibility add-on routes: `physics/*` (`AmmoPhysics`, `JoltPhysics`), `modifiers/*` (`CurveModifierGPU`), and `offscreen/*` (`jank`, `offscreen`, `scene`).
+- ed2da1b: Use ArcballControls, TrackballControls and DragControls through the add-on import paths. Connect perspective and orthographic cameras, picked targets, pointer and wheel input, keyboard modes and group dragging.
+- 3dc56c7: Add the remaining 8 RFC 0012-compliant `three/addons/shaders/*` compatibility descriptors (`AfterimageShader`, `BokehShader`, `DigitalGlitch`, `DotScreenShader`, `FilmShader`, `HalftoneShader`, `SAOShader`, `VelocityShader`).
+- ed2da1b: Add 16 native-backed `three/addons/postprocessing/*` compatibility passes (`SMAAPass`, `GlitchPass`, `LUTPass`, `HalftonePass`, `BokehPass`, `OutlinePass`, `RenderPixelatedPass`, `SSAARenderPass`, `TAARenderPass`, `SSAOPass`, `GTAOPass`, `SAOPass`, `SSRPass`, `RenderTransitionPass`, `CubeTexturePass`, and `MaskPass`/`ClearMaskPass` with `EffectComposer` coverage-mask scoping).
+- ed2da1b: Shade lines, dashes, points, sprites and shadow catchers with typed material nodes on WebGL and WebGPU. Support projected point centers, size attributes and camera-facing sprites with custom clip coordinates.
+- 3dc56c7: Add all 16 `three/addons/generators/*` compatibility add-on routes (`CityGenerator`, `ForestGenerator`, `TerrainGenerator`, `TreeGenerator`, and `generators/city/*`) backed by native `@fourjs/geometry` and `fourJS` procedural builders.
+
+  `ForestGenerator` places 5,000 trees by default, not 500,000, because each tree is a separate scene node. `setCameraPosition()` hides distant trees with the r187 `from` and `to` distances.
+
+- ed2da1b: Add `DRACOExporter` (completing `three/addons/exporters/*` 8/8) and 11 native-backed `three/addons/loaders/*` modules (`3DMLoader`, `LDrawLoader`, `LWOLoader`, `MaterialXLoader`, `NRRDLoader`, `UltraHDRLoader`, `JXLLoader`, `SPLATLoader`, `KSPLATLoader`, `SPZLoader`, `GaussianSplatPLYLoader`).
+- ed2da1b: Attach and sample depth textures from 2D and cube render targets on WebGL or WebGPU. Toggle native depth sampling while preserving the color texture identity.
+- ed2da1b: Add 11 Three.js r187 compatibility add-ons backed by native fourJS decoders and exporters: `FBXLoader`, `ColladaLoader`, `KMZLoader`, `USDLoader`, `USDZLoader`, `3MFLoader`, `AMFLoader`, `TDSLoader`, `VRMLLoader`, `USDZExporter`, and `CurveExtras` (all 14 parametric curves).
+- ed2da1b: Export `marchingCubesCases` from `@fourjs/geometry` and add 14 native-backed `three/addons/*` routes: `objects/Sky`, `objects/GroundedSkybox`, `objects/ShadowMesh`, `objects/Lensflare`, `objects/MarchingCubes`, `helpers/PositionalAudioHelper`, `helpers/AnimationPathHelper`, `helpers/ViewHelper`, `utils/ColorUtils`, `utils/GeometryUtils`, `utils/CameraUtils`, `utils/SortUtils`, `utils/WorkerPool`, and `utils/unwrapUVs`.
+- fae44ba: Add RFC 0012-compliant typed `three/addons/postprocessing/ShaderPass.js` and 33 native-backed `three/addons/shaders/*` screen-space shader descriptors backed directly by `@fourjs/render`'s closed screen-effect IR.
+- ed2da1b: Bind typed mesh node materials to fourJS lighting, normal and matcap graphs on WebGL and WebGPU. Add typed MaterialX operations, scene lighting, fog, depth and texture filters. Support an optional positional light budget and authored vertex positions in native graph builders.
+- ed2da1b: Build parametric surfaces, lofts, rounded boxes, wire boxes, teapots, convex geometry, projected decals and extruded typeface text with the geometry add-ons. Save their generated buffers as editable scene data.
+- ed2da1b: Evaluate weighted NURBS curves, surfaces and volumes using compatibility add-ons. Sample basis derivatives in original knot units with optional one-sided span selection in fourJS motion.
+- ed2da1b: Add 13 native-backed `three/addons/*` compatibility modules: `Reflector`, `Refractor`, `Water`, `Water2`, `ReflectorForSSRPass`, `CSS2DRenderer`, `CSS3DRenderer`, `AsciiEffect`, `TextureHelper`, `LightProbeHelper`, `ShadowMapViewer`, `SceneOptimizer`, and `CurveModifier` (`Flow`, `InstancedFlow`).
+- ed2da1b: Read HDR, OpenEXR, TIFF and Targa textures through the compatibility loaders. Preserve linear floating-point values and export texture or render-target pixels as OpenEXR or uncompressed KTX2.
+- 00af60b: Add all 8 `three/addons/transpiler/*` compatibility modules (`AST`, `GLSLDecoder`, `Linker`, `ShaderToyDecoder`, `TSLEncoder`, `Transpiler`, `TranspilerUtils`, `WGSLEncoder`).
+- ed2da1b: Use `If`, `Switch` and `Stack` inside typed `Fn` shader expressions. Both renderers support nested local updates, grouped case labels and exact signed or unsigned integer matching.
+- b20543c: Add compatibility routes for ambient light data, bleach bypass, sepia, and circular TSL masks.
+- 3dc56c7: Add the `computeHaltonOffsets` helper on the `three/addons/tsl/utils/TAAUtils.js` route.
+- ed2da1b: Compose reusable typed shader expressions through `Fn` and `overloadingFn` on WebGL2 and WebGPU. Share the native function layout validator and keep a graph builder reusable after a rejected recursive call.
+- ed2da1b: Add compatibility `SkeletonUtils`, `SceneUtils`, `SimplifyModifier`, `TessellateModifier`, `EdgeSplitModifier` and `RectAreaLightHelper` add-ons backed by native `@fourjs/geometry` and compatibility scene/animation primitives.
+- 3dc56c7: Add 10 native-backed Three.js r187 compatibility add-on routes for volumetric slicing (`Volume`, `VolumeSlice`), morph animation (`MorphAnimMesh`, `MorphBlendMesh`), creased tile normals (`TileCreasedNormalsPlugin`), procedural wood and LDraw materials (`WoodNodeMaterial`, `LDrawConditionalLineMaterial`, `LDrawConditionalLineNodeMaterial`), and texture decompression (`WebGLTextureUtils`, `WebGPUTextureUtils`).
+
+  `WoodNodeMaterial` draws its grain, uses the r187 clearcoat of each finish and changes its grain with `setGrain()`. `MorphAnimMesh` and `MorphBlendMesh` write the weights that the renderer reads, and `MorphAnimMesh.playAnimation()` throws an error for an unknown name.
+
+- ed2da1b: Load MagicaVoxel models and MD2 animations from files or memory. Build editable voxel surfaces and occupancy textures from shared chunks and play named MD2 morph clips with the fourJS mixer.
+- ed2da1b: Add WebGPU core exports (`TSL`, `PostProcessing`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, storage attributes/textures, `NodeMaterialObserver`, `NodeUtils`) and 68 TSL exports (`Color4`, bounded `Loop`/`Break`/`Continue`, `Discard`, live `material*` accessors, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_*`, shadow filters, `sample`, `defined`, uniform groups, and builtin lighting contexts).
+- ed2da1b: Expand `three/webgpu` (+18 exports, 485/637) and `three/tsl` (+82 exports, 574/819) with native-backed `PassNode`/`ToonOutlinePassNode`/`pass`/`depthPass`/`passTexture`/`toonOutlinePass`, `ReflectorNode`/`reflector`, `RTTNode`/`rtt`/`convertToTexture`, `RenderOutputNode`, `RenderPipeline`, `RendererUtils`, `InspectorBase`, GPU `storage`/`storageElement`/`attributeArray`/`instancedArray`/`storageTexture*`/`bufferAttribute*`, live `background*`/`velocity`/`positionPrevious`, `clipping*`, `subBuild`, 21 remaining physical `material*` accessors, `NodeError`/`StackTrace`/`ChainMap`, r187 node enums/constants, and `Three_TSL`.
+- 3dc56c7: Add the remaining 9 `three/addons/webxr/*` routes (completing `webxr/*` 13/13) and `three/addons/loaders/GLTFGaussianSplatLoaderExtension.js` backed by native `@fourjs/render` `GaussianSplatMesh`.
+
+  `GLTFGaussianSplatLoaderExtension` reads the `KHR_gaussian_splatting:*` attributes, returns a `GaussianSplat` and rejects incomplete primitives. It does not decode SPZ-compressed splats.
+
+- ecdc9b9: Export `parseOpenTypeTypefaceData` from `@fourjs/text/opentype` and add 9 native-backed Three.js r187 compatibility add-ons (`TTFLoader`, `GaussianSplat`, `GaussianSplatUtils`, `Projector`, `SVGRenderer`, `VRButton`, `ARButton`, `XRButton`, `Text2D`).
+- ed2da1b: Load DDS and KTX 1 block textures through compatibility imports. Sample compressed 2D mip chains, cube faces and sparse texture arrays on supported devices.
+- 3929d7f: Add native fourJS controls and glTF import and export to the optional compatibility entry points. Share loading progress, resource resolution and cancellation through a loading manager.
+- 924cc19: Add animated MD2 morph-target/clip and companion-skin import plus Wavefront OBJ + MTL (.zip) archive export to `examples/editor`.
+- 924cc19: Allow custom Object JSON material writers to request native material fields while supplying their own texture references. Preserve single-pass rendering on export.
+- 924cc19: Support clearcoat, sheen, thin-film iridescence, and dielectric transmission with Beer-Lambert volume attenuation in the fourJS scene editor CPU path tracer.
+- 924cc19: Render camera-facing sprites, line segments, and point clouds in the `examples/editor` CPU path tracer, and automatically convert 6-face Object JSON `CubeTexture` scene backgrounds and environments into equirectangular panoramas.
+- 924cc19: Support scripted light intensity/color and camera FOV/zoom preview in `examples/editor` isolated playback and approved renders, and wire live fourJS script completions and hover docs into the `@fourjs/ui/editor` script dialog.
+- 396846b: Add `dispose()` to glTF instances. Release generated meshes and materials at the end of each import, retaining shared geometry and textures until the last instance is disposed.
+- ed2da1b: Retain the authored glTF strip or loop topology for native consumers and support editable point and line primitives through the optional glTF loader and exporter.
+- ed2da1b: Add group animation, property bindings, normal and depth materials, light shadow controls, multi-camera frustum tests and an independent console callback to the optional compatibility imports.
+- ed2da1b: Use a drawable canvas child as a live HTML texture through compatibility imports. Convert pixel and compressed-format identifiers for WebGL using the current device extensions.
+- ed2da1b: Expose instanced buffer geometry and geometry-driven attribute rates for custom vertex inputs. Honor draw counts and repeated instance attributes on WebGL2 and WebGPU.
+- ed2da1b: Support byte volumes and texture arrays in compatibility imports with native layered uploads, independent update tracking and serialized depth.
+- ed2da1b: Add editable materials, sprite and rig helpers, typed uniform snapshots and three camera control imports. Clear held movement when a view loses focus and clean up pointer capture on disposal.
+- ed2da1b: Allow standard and physical materials to override scene lighting with their own environment map, intensity and rotation. Release GPU cube uploads when the source texture is disposed.
+- ed2da1b: Add optional OBJ, PLY and STL exporter entry points backed by native fourJS geometry writers.
+- ed2da1b: Support stereo rigs, camera arrays and distance-based levels of detail through the optional scene adapters. Preserve tangent and secondary UV streams across geometry edits and JSON exchange.
+- ed2da1b: Play packed and named morph weights and skeletal joint tracks through the compatibility animation mixer. Preserve animated triangle morphs through glTF and GLB interchange and support bounded CPU playback of longer position caches.
+- ed2da1b: Draw and pick line strips, loops, segments and point sprites. Load cube textures and use panoramas or cube maps for background and scene lighting in compatible scenes.
+- ed2da1b: Edit interleaved fields and pack them for rendering and scene exchange. Pose and pick skinned triangle meshes and preserve their bind matrices and bone hierarchies through Object JSON and attached glTF imports and exports.
+- ed2da1b: Add scene guides and rigid mesh instances to the optional compatibility entry points. Animate colors, visibility and names with the native mixer. Convert authored colors, fit textures and measure packed texture levels.
+- 3929d7f: Add optional compatibility helpers for browser images, dynamic textures, Web Audio playback and frame timing. Keep cached file representations separate and leave credentialed requests uncached.
+- d0181ae: Support named scene revisions, immutable project settings, batch changes with explicit selection, direct history navigation and atomic restoration through the editor entry points.
+- ed2da1b: Read PDB molecules and VTK geometry directly from memory, including compressed XML grids. Add compatible PDB, VTK, BVH and MDD loaders with managed file loading, skeleton animation and editable point-cache frames.
+- ed2da1b: Add animated uniforms, coordinate transforms, procedural mapping, color and integer operations to the opt-in shader API. Use the existing fourJS graph and draw callbacks on both rendering backends.
+- ed2da1b: Expose classic, toon, matcap, radial and shadow receiver materials and prefiltered scene environments through optional compatibility imports. Add opt-in hemisphere and vertex displacement support to native lighting graphs and recognize scene-lit toon surfaces in outline passes.
+- ed2da1b: Add typed light responses, roughness, spherical harmonic irradiance and GGX lookup helpers to the TSL compatibility module. Bind and release each node material's lookup texture with its active graph.
+- eb4f4d5: Add reusable, tree-shakeable `DockTabs`, `ContextMenu`, and `PropertyGrid` workbench widgets to `@fourjs/ui`.
+- bccf2dc: Add cross-file `EditorBookmarkManager` and built-in pure TypeScript Shell (`sh`/`bash`/`zsh`) and SQL language services (`SHELL_MONARCH_LANGUAGE`, `registerShellLanguage`, `analyzeShellText`, `registerShellLanguageFeatures`, `SQL_MONARCH_LANGUAGE`, `registerSqlLanguage`, `analyzeSqlText`, `formatSqlText`, `registerSqlLanguageFeatures`) to `@fourjs/ui/editor`.
+- 924cc19: Add a built-in pure-TypeScript HTML5 language service (`analyzeHtmlText`, `formatHtmlText`, `registerHtmlLanguageFeatures`) to `@fourjs/ui/editor` with live syntax and duplicate-attribute diagnostics, outline symbols, folding ranges, matching-tag highlights, synchronized open/close tag rename, formatting, hover docs, and tag/attribute/value completions.
+- 924cc19: Add a built-in pure-TypeScript JSON language service (`analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`) to `@fourjs/ui/editor` providing live syntax/schema diagnostics, duplicate-key warnings, outline symbols, formatting, hover docs, and schema-aware completions with zero external dependencies.
+- bccf2dc: Add deterministic editor macro recorder/replay registry (`EditorMacroRecorder`, `EditorMacroRegistry`), user snippet library (`SnippetLibrary`, `expandUserSnippet`), and pure TypeScript INI/`.env`/`.properties` language service (`INI_MONARCH_LANGUAGE`, `registerIniLanguage`, `analyzeIniText`, `formatIniText`, `registerIniLanguageFeatures`) to `@fourjs/ui/editor`.
+- c706f19: Add pure TypeScript built-in Markdown and Python language services (`analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`, `analyzePythonText`, `registerPythonLanguageFeatures`) to `@fourjs/ui/editor`.
+- 73d687b: Add pure TypeScript built-in WGSL & GLSL shader language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`.
+- eb4f4d5: Add reusable `NumberInput`, `ColorPicker`, and `TreeView` scene-inspector widgets to `@fourjs/ui`.
+
+  Fix sliders so End reaches a maximum that aligns with the decimal step, such as 1.5 with a minimum and step of 0.05.
+
+- bccf2dc: Add tree-shakeable studio widgets `LightRigWidget` (with `kelvinToLinearRgb` and `LIGHT_RIG_PRESETS`), `EnvironmentMapWidget`, and `AnimationClipPlayerWidget` to `@fourjs/ui`.
+- bccf2dc: Add tree-shakeable studio widgets `TexturePreviewWidget`, `MaterialSwatchWidget`, and `CameraRigWidget` (plus `focalLengthToVerticalFovDeg`, `verticalFovDegToFocalLength`, and `MATERIAL_SWATCH_PRESETS`) to `@fourjs/ui`.
+- eb4f4d5: Add tree-shakeable `Toolbar`, `ToastHost`, and `AssetGrid` studio workbench widgets to `@fourjs/ui`.
+- ed2da1b: Read Wavefront OBJ and MTL from memory with the native loading limits. Import triangle meshes, polyline segments, points and named materials through the compatibility loaders.
+- ed2da1b: Connect controllers, grips and hand joints to native groups. Present stereo views through the WebGL renderer’s XR manager and restore the desktop animation loop on exit.
+
+### Patch Changes
+
+- ed2da1b: Follow live texture matrices and UV channel switches for automatic 2D lookups in typed node materials. Keep explicit coordinates and integer texel reads unchanged.
+- 924cc19: Wire `@fourjs/ui/editor` built-in JavaScript language service (live syntax diagnostics, symbols, folding, highlights) into `examples/editor` script editing, add exact Cineon/AgX/Neutral tone-mapping curves matching `@fourjs/render`, and apply Beer-Lambert distance fog across secondary reflection/refraction bounces in the CPU path tracer.
+- ed2da1b: Support optional whole-surface clears on WebGL and WebGPU viewports. Clear the gaps around inset compatibility cameras when autoClear is enabled and pass the renderer pixel ratio to screen shaders while preserving drawing-buffer dimensions.
+- fe0943a: Correct inspector layout, previews and render timing. Preserve scene add-on state and resources.
+- 3c7ec8c: Preserve authored USD and COLLADA scene transforms and honor MaterialX connections and sampler settings.
+- 53e2a9c: Reduce repeated work when loading models, filling paths and filtering environment maps.
+- 9e14be9: Generate the architecture reports instead of storing them in Git. The written guides keep the word generated in place of each changing verification count.
+- Updated dependencies [3929d7f]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [d29bcde]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [3dc56c7]
+- Updated dependencies [3dc56c7]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ecdc9b9]
+- Updated dependencies [43d043a]
+- Updated dependencies [396846b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [dce1186]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [af8afc3]
+- Updated dependencies [53e2a9c]
+- Updated dependencies [bfbf982]
+- Updated dependencies [924cc19]
+- Updated dependencies [d0181ae]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [eb4f4d5]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [924cc19]
+- Updated dependencies [924cc19]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [924cc19]
+- Updated dependencies [634396b]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [c706f19]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [924cc19]
+- Updated dependencies [73d687b]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [eb4f4d5]
+- Updated dependencies [eb4f4d5]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [eb4f4d5]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [3c7ec8c]
+- Updated dependencies [eb4f4d5]
+- Updated dependencies [eb4f4d5]
+- Updated dependencies [eb4f4d5]
+- Updated dependencies [bccf2dc]
+- Updated dependencies [ed2da1b]
+  - @fourjs/geometry@0.6.0
+  - @fourjs/render@0.5.0
+  - @fourjs/ui@0.6.0
+  - @fourjs/assets@0.6.0
+  - @fourjs/render-webgl@0.5.0
+  - @fourjs/scene@0.4.0
+  - @fourjs/render-webgpu@0.5.0
+  - @fourjs/math@0.4.0
+  - @fourjs/materials@0.3.0
+  - @fourjs/motion@0.3.0
+  - @fourjs/text@1.1.0
+  - @fourjs/input@0.3.5
+  - @fourjs/physics-soft@0.3.3
+  - @fourjs/render-canvas@0.5.0
+  - @fourjs/render-svg@0.5.0
+  - @fourjs/animation@0.3.3
+  - @fourjs/diagnostics@0.3.2
+  - @fourjs/particles@0.4.2
+  - @fourjs/physics@0.3.3
+  - @fourjs/serialization@0.3.3
+  - @fourjs/core@0.2.2
+  - @fourjs/physics-box2d@0.3.3
+  - @fourjs/physics-physjs@0.1.5
+  - @fourjs/physics-rapier@0.3.3
+
 ## 1.2.0
 
 ### Minor Changes

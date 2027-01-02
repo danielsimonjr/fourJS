@@ -1,5 +1,12 @@
 # @fourjs/math
 
+## 0.4.0
+
+### Minor Changes
+
+- ed2da1b: Add working RGB arithmetic, HSL editing and interpolation, matrix transforms and vertex color interchange to the compatibility `Color` class. The native `CSS_COLOR_NAMES` export and `Color.NAMES` share one immutable CSS lookup.
+- ed2da1b: Support the six compatibility add-ons for capsules, oriented boxes, surface sampling, HSV conversion, extended RGB spaces and scalar color tables. Expose independent snapshots of palette stops.
+
 ## 0.3.1
 
 ### Patch Changes

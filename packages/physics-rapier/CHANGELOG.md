@@ -1,5 +1,15 @@
 # @fourjs/physics-rapier
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+  - @fourjs/math@0.4.0
+  - @fourjs/physics@0.3.3
+  - @fourjs/core@0.2.2
+
 ## 0.3.1
 
 ### Patch Changes

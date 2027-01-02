@@ -1,5 +1,21 @@
 # @fourjs/geometry
 
+## 0.6.0
+
+### Minor Changes
+
+- 3929d7f: Expose native contour grouping for sampled paths. Add typed curves, paths, shape helpers, buffer attributes and animation interpolants to the opt-in compatibility entry points.
+- ed2da1b: Expose fourteen geometry utilities for merging, interleaving, welding, normals, remapping, and posed attributes. Offer compatibility quantization as an opt-in for native welding.
+- ed2da1b: Export `marchingCubesCases` from `@fourjs/geometry` and add 14 native-backed `three/addons/*` routes: `objects/Sky`, `objects/GroundedSkybox`, `objects/ShadowMesh`, `objects/Lensflare`, `objects/MarchingCubes`, `helpers/PositionalAudioHelper`, `helpers/AnimationPathHelper`, `helpers/ViewHelper`, `utils/ColorUtils`, `utils/GeometryUtils`, `utils/CameraUtils`, `utils/SortUtils`, `utils/WorkerPool`, and `utils/unwrapUVs`.
+
+### Patch Changes
+
+- 53e2a9c: Reduce repeated work when loading models, filling paths and filtering environment maps.
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+  - @fourjs/math@0.4.0
+  - @fourjs/core@0.2.2
+
 ## 0.5.2
 
 ### Patch Changes

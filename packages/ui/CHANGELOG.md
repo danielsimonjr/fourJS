@@ -1,5 +1,56 @@
 # @fourjs/ui
 
+## 0.6.0
+
+### Minor Changes
+
+- d0181ae: Support named scene revisions, immutable project settings, batch changes with explicit selection, direct history navigation and atomic restoration through the editor entry points.
+- bccf2dc: Add `DataTableWidget` (generic sortable, filterable, multi-select virtualized data table with resizable columns and keyboard navigation), `FlameGraphWidget` (deterministic hierarchical profiler flamegraph with self/total time, subtree zoom, search highlighting, and category breakdown), and `HotkeyCheatsheetWidget` (searchable keyboard shortcut cheat sheet & live rebinding editor with canonical chord normalization, conflict detection, and JSON-safe override export/import) to `@fourjs/ui`.
+- eb4f4d5: Add reusable, tree-shakeable `DockTabs`, `ContextMenu`, and `PropertyGrid` workbench widgets to `@fourjs/ui`.
+- bccf2dc: Add cross-file `EditorBookmarkManager` and built-in pure TypeScript Shell (`sh`/`bash`/`zsh`) and SQL language services (`SHELL_MONARCH_LANGUAGE`, `registerShellLanguage`, `analyzeShellText`, `registerShellLanguageFeatures`, `SQL_MONARCH_LANGUAGE`, `registerSqlLanguage`, `analyzeSqlText`, `formatSqlText`, `registerSqlLanguageFeatures`) to `@fourjs/ui/editor`.
+- 924cc19: Add pure-TypeScript built-in CSS language service (`analyzeCssText`, `formatCssText`, `registerCssLanguageFeatures`) to `@fourjs/ui/editor` with live diagnostics, document symbols, document color swatches/presentations, formatting, hover docs, and property/value/at-rule completions.
+- 924cc19: Add a built-in pure-TypeScript HTML5 language service (`analyzeHtmlText`, `formatHtmlText`, `registerHtmlLanguageFeatures`) to `@fourjs/ui/editor` with live syntax and duplicate-attribute diagnostics, outline symbols, folding ranges, matching-tag highlights, synchronized open/close tag rename, formatting, hover docs, and tag/attribute/value completions.
+- bccf2dc: Add a pure TypeScript language service for JavaScript and TypeScript (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) to `@fourjs/ui/editor`. It gives live diagnostics, outline symbols, folding ranges, formatting, completions, hover docs, signature help, go-to-definition, highlights and rename without external workers. The `modelRegistry` option publishes live diagnostics for each model of a registry.
+- 924cc19: Add a built-in pure-TypeScript JSON language service (`analyzeJsonText`, `formatJsonText`, `registerJsonLanguageFeatures`) to `@fourjs/ui/editor` providing live syntax/schema diagnostics, duplicate-key warnings, outline symbols, formatting, hover docs, and schema-aware completions with zero external dependencies.
+- bccf2dc: Add deterministic editor macro recorder/replay registry (`EditorMacroRecorder`, `EditorMacroRegistry`), user snippet library (`SnippetLibrary`, `expandUserSnippet`), and pure TypeScript INI/`.env`/`.properties` language service (`INI_MONARCH_LANGUAGE`, `registerIniLanguage`, `analyzeIniText`, `formatIniText`, `registerIniLanguageFeatures`) to `@fourjs/ui/editor`.
+- c706f19: Add pure TypeScript built-in Markdown and Python language services (`analyzeMarkdownText`, `formatMarkdownText`, `registerMarkdownLanguageFeatures`, `analyzePythonText`, `registerPythonLanguageFeatures`) to `@fourjs/ui/editor`.
+- bccf2dc: Add hierarchical document outline & breadcrumb controller (`EditorOutlineModel`), unified diff parser/formatter/review session (`parseUnifiedDiff`, `formatUnifiedDiff`, `createUnifiedDiffFromText`, `DiffReviewSession`), and built-in pure-TS XML / SVG / MaterialX / Collada language service (`XML_MONARCH_LANGUAGE`, `XML_LANGUAGE_CONFIGURATION`, `registerXmlLanguage`, `analyzeXmlText`, `formatXmlText`, `registerXmlLanguageFeatures`) to `@fourjs/ui/editor`.
+- 924cc19: Wire secondary DOM pointer interactions in `@fourjs/ui/editor`: click-to-fold on gutter chevrons, click-to-jump on sticky scroll headers, click/drag scrolling on the minimap and custom vertical/horizontal scrollbars, and an inline clickable quick-fix lightbulb glyph.
+- 73d687b: Add pure TypeScript built-in WGSL & GLSL shader language services (`analyzeShaderText`, `formatShaderText`, `registerShaderLanguageFeatures`) to `@fourjs/ui/editor`.
+- bccf2dc: Add multi-tab editor group and split workbench layout models (`EditorTabGroupModel`, `EditorWorkbenchLayout`) and built-in pure TypeScript TOML language registration and language service (`TOML_MONARCH_LANGUAGE`, `TOML_LANGUAGE_CONFIGURATION`, `registerTomlLanguage`, `analyzeTomlText`, `formatTomlText`, `registerTomlLanguageFeatures`) to `@fourjs/ui/editor`.
+- bccf2dc: Add multi-model workspace services (`matchUriGlob`, `searchWorkspace`, `replaceInWorkspace`, `queryWorkspaceSymbols`, `collectWorkspaceProblems`) and built-in pure TypeScript YAML language registration and language service (`registerYamlLanguage`, `analyzeYamlText`, `formatYamlText`, `registerYamlLanguageFeatures`) to `@fourjs/ui/editor`.
+- eb4f4d5: Add the reusable `ColorRampEditor` studio widget to `@fourjs/ui`.
+- eb4f4d5: Add reusable `NumberInput`, `ColorPicker`, and `TreeView` scene-inspector widgets to `@fourjs/ui`.
+
+  Fix sliders so End reaches a maximum that aligns with the decimal step, such as 1.5 with a minimum and step of 0.05.
+
+- bccf2dc: Add tree-shakeable studio widgets `LightRigWidget` (with `kelvinToLinearRgb` and `LIGHT_RIG_PRESETS`), `EnvironmentMapWidget`, and `AnimationClipPlayerWidget` to `@fourjs/ui`.
+- bccf2dc: Add tree-shakeable studio widgets `TexturePreviewWidget`, `MaterialSwatchWidget`, and `CameraRigWidget` (plus `focalLengthToVerticalFovDeg`, `verticalFovDegToFocalLength`, and `MATERIAL_SWATCH_PRESETS`) to `@fourjs/ui`.
+- eb4f4d5: Add tree-shakeable application chrome widgets (`MenuBar`, `StatusBar`, and `BreadcrumbBar`) to `@fourjs/ui` with WAI-ARIA roles, keyboard navigation, and zero bundle impact on unused consumers.
+- bccf2dc: Add tree-shakeable `NodeGraphWidget`, `KeyframeDopeSheet`, and `LogConsoleWidget` studio authoring widgets to `@fourjs/ui`.
+- 3c7ec8c: Auto-detect `(prefers-reduced-motion: reduce)` in `installAccessibilityMirror`, add `onReducedMotionChange` and `effectiveTransitionDuration` helpers to `@fourjs/ui`, and add safe zero-`innerHTML` GFM pipe tables, bullet/ordered lists, and italic spans to `@fourjs/ui/editor`'s `renderMarkdownToElement`.
+- eb4f4d5: Add tree-shakeable `VectorInput`, `CurveEditorWidget`, and `SplitPane` scene-authoring and layout widgets to `@fourjs/ui`.
+- eb4f4d5: Add tree-shakeable `TimelineWidget`, `CommandPalette`, and `AccordionSection` workspace authoring widgets to `@fourjs/ui`.
+- eb4f4d5: Add tree-shakeable `Toolbar`, `ToastHost`, and `AssetGrid` studio workbench widgets to `@fourjs/ui`.
+- bccf2dc: Add `TransformInspectorWidget` (position, synchronized XYZ Euler & quaternion rotation, uniform-locked scale, snapping, and `@fourjs/scene` `Node` binding), `LayerMatrixWidget` (named 32-bit layer bitmask and symmetric N x N collision matrix with keyboard navigation), and `ViewportHudWidget` (camera view presets, shading & gizmo controls, snapping flags, deterministic rolling telemetry, and hit-testable overlay regions) to `@fourjs/ui`.
+
+### Patch Changes
+
+- d29bcde: Mirror editor widget entries and values for assistive technology. Preserve tab change indices during nested closes and stop widget notifications after disposal.
+- dce1186: Speed up HTML closing tag suggestions while an opening tag is incomplete.
+- 634396b: Rename JavaScript and TypeScript values and types separately. Publish live editor markers only while a model has a served language, and clear them when the last attachment or the language service is released.
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ecdc9b9]
+- Updated dependencies [ed2da1b]
+- Updated dependencies [ed2da1b]
+  - @fourjs/scene@0.4.0
+  - @fourjs/math@0.4.0
+  - @fourjs/text@1.1.0
+  - @fourjs/input@0.3.5
+  - @fourjs/core@0.2.2
+
 ## 0.5.0
 
 ### Minor Changes
