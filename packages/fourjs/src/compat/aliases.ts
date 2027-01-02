@@ -736,6 +736,12 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/utils/LDrawUtils.js": prefix + "addons/utils/LDrawUtils.js",
     "three/addons/misc/Gyroscope.js": prefix + "addons/misc/Gyroscope.js",
     "three/addons/misc/TubePainter.js": prefix + "addons/misc/TubePainter.js",
+    "three/addons/tsl/lighting/data/AmbientLightDataNode.js":
+      prefix + "addons/tsl/lighting/data/AmbientLightDataNode.js",
+    "three/addons/tsl/display/BleachBypass.js":
+      prefix + "addons/tsl/display/BleachBypass.js",
+    "three/addons/tsl/display/Sepia.js": prefix + "addons/tsl/display/Sepia.js",
+    "three/addons/tsl/display/Shape.js": prefix + "addons/tsl/display/Shape.js",
   });
 }
 

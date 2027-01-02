@@ -2526,3 +2526,17 @@ export function interactiveEffectsAndMisc(
     painter,
   };
 }
+
+import { vec2 } from "three/tsl";
+import AmbientLightDataNode from "three/addons/tsl/lighting/data/AmbientLightDataNode.js";
+import { bleach } from "three/addons/tsl/display/BleachBypass.js";
+import { sepia } from "three/addons/tsl/display/Sepia.js";
+import { circle } from "three/addons/tsl/display/Shape.js";
+
+export function verifyTslLightingAndDisplay() {
+  const color = vec4(0.5, 0.4, 0.3, 1);
+  return {
+    irradiance: new AmbientLightDataNode().setup(),
+    effects: [bleach(color), sepia(color), circle(0.5, 0.25, vec2(0.5, 0.5))],
+  };
+}

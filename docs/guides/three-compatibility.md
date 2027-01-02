@@ -392,12 +392,28 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/utils/LDrawUtils.js`                                              | `./compat/addons/utils/LDrawUtils.js`                                              |
 | `three/addons/misc/Gyroscope.js`                                                | `./compat/addons/misc/Gyroscope.js`                                                |
 | `three/addons/misc/TubePainter.js`                                              | `./compat/addons/misc/TubePainter.js`                                              |
+| `three/addons/tsl/lighting/data/AmbientLightDataNode.js`                        | `./compat/addons/tsl/lighting/data/AmbientLightDataNode.js`                        |
+| `three/addons/tsl/display/BleachBypass.js`                                      | `./compat/addons/tsl/display/BleachBypass.js`                                      |
+| `three/addons/tsl/display/Sepia.js`                                             | `./compat/addons/tsl/display/Sepia.js`                                             |
+| `three/addons/tsl/display/Shape.js`                                             | `./compat/addons/tsl/display/Shape.js`                                             |
 
 A 2026-12-31 runtime name inventory found 439 of 443 exports on `three` (the 4 missing names are RFC 0012 shader-source non-goals), 485 of 637 on `three/webgpu` and 574 of 819 on `three/tsl`. The inventory also checked 175 add-on modules and reported zero type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. Run the [inventory command](../R187-METHOD-REVIEW.md#import-coverage) to check the current export counts and missing names.
 `three/webgpu` also exports `TSL`, `PostProcessing`, `RenderPipeline`, `QuadMesh`, `ClippingGroup`, `BundleGroup`, `PassNode`, `ToonOutlinePassNode`, `ReflectorNode`, `RTTNode`, `RenderOutputNode`, `StorageBufferAttribute`, `StorageInstancedBufferAttribute`, `IndirectStorageBufferAttribute`, `StorageTexture`, `Storage3DTexture`, `StorageArrayTexture`, `NodeMaterialObserver`, `NodeUtils`, `InspectorBase`, `NodeError`, `StackTrace`, `RendererUtils`, and the r187 node enums/constants (`NodeAccess`, `NodeShaderStage`, `NodeType`, `NodeUpdateType`, `defaultBuildStages`, `defaultShaderStages`, `shaderStages`, `vectorComponents`). `three/tsl` includes bounded `Loop`/`Break`/`Continue` (unrolled up to 256 total iterations inside `Fn`), `Discard` (via native fragment coverage), live `material*` property accessors (including physical sheen, iridescence, anisotropy, transmission, thickness, attenuation, dispersion, clearcoat normal, AO, lightmap, and environment rotation), `pass`/`depthPass`/`passTexture`/`toonOutlinePass`, `reflector`, `rtt`/`convertToTexture`, GPU `storage`/`storageElement`/`attributeArray`/`instancedArray` (WebGPU-only per §82; WebGL2 refuses storage graphs), `storageTexture`/`storageTexture3D`, `buffer`, `bufferAttribute`/`dynamicBufferAttribute`/`instancedBufferAttribute`/`instancedDynamicBufferAttribute`, `uniformTexture`/`uniformCubeTexture`, `userData`/`rendererReference`/`referenceBuffer`, `backgroundIntensity`/`backgroundBlurriness`/`backgroundRotation`, `velocity`/`positionPrevious`, `clipping`/`clippingAlpha`/`hardwareClipping`, `subBuild`, `vertexStage`, `property`/`varyingProperty`/`parameter`/`label`/`setName`/`inspect`/`uniformFlow`/`mergeContext`/`stack`/`replaceDefaultUV`, `reference`/`materialReference`/`range`, `fog`, `billboarding`, `pmremTexture`, `viewportLinearDepth`, `refractView`/`refractVector`, `LTC_Uv`/`LTC_Evaluate`/`LTC_Evaluate_Volume`, planar and point shadow filters (`BasicShadowFilter`, `BasicPointShadowFilter`, `PCFShadowFilter`, `PointShadowFilter`, `VSMShadowFilter`), `sample`, `defined`, `Color4`, `ChainMap`, `Three_TSL`, `uniformGroup`/`sharedUniformGroup`/`frameGroup`/`renderGroup`/`objectGroup`, and `builtinAOContext`/`builtinGIContext`/`builtinShadowContext`.
 `RectAreaLightUniformsLib.init()` and `RectAreaLightTexturesLib.init()` succeed but create nothing, because fourJS area lights need no LTC table. Each `RectAreaLightTexturesLib.LTC_*` texture throws an error when it is read.
 `RapierPhysics` uses the exact triangles of a plain `BufferGeometry`. It also supports box, sphere, icosahedron, cylinder, capsule and cone geometries. For any other geometry type it logs an error and adds no body.
 `ForestGenerator` places 5,000 trees by default, not 500,000, because each tree is a separate scene node. `setCameraPosition()` hides distant trees with the r187 `from` and `to` distances.
+
+### Use TSL lighting and display add-ons
+
+Use `AmbientLightDataNode.setLights(lights)` to supply the ambient lights. Call
+`setup()` to get the irradiance expression for a compatibility graph. The
+uniform reads the current light colors and intensities each time the material
+renders.
+
+Use `bleach(color, opacity)` or `sepia(color)` to grade an RGBA expression.
+Both functions preserve the input alpha. The default bleach opacity is 1.
+Use `circle(scale, softness, coord)` to create a circular mask. The defaults
+are scale 1, softness 0.5 and the geometry UV.
 
 ## Draw a scene
 

@@ -14,6 +14,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### Added
 
+- Add compatibility routes for ambient light data, bleach bypass, sepia, and circular TSL masks.
+
 - Add compatibility routes for selection and interaction tools, stereo and outline effects, WebGPU helper and object aliases, LDraw mesh merging, Gyroscope, and TubePainter. SelectionBox reports instance and batch IDs. SelectionHelper ends drags when the pointer leaves the canvas. InteractiveGroup sends pointer and XR hits to the selected mesh. Stereo effects account for drawing-buffer size. LDraw merging preserves partial draw ranges and incompatible vertex layouts. OutlineEffect can draw outlines alone and reuse hulls. TubePainter supports stroke colors.
 
 - Focus context menus when they open and release focus when they close.

@@ -1756,6 +1756,22 @@
     "./compat/addons/misc/TubePainter.js": {
       "types": "./dist/compat/addons/misc/TubePainter.d.ts",
       "import": "./dist/compat/addons/misc/TubePainter.js"
+    },
+    "./compat/addons/tsl/lighting/data/AmbientLightDataNode.js": {
+      "types": "./dist/compat/addons/tsl/lighting/data/AmbientLightDataNode.d.ts",
+      "import": "./dist/compat/addons/tsl/lighting/data/AmbientLightDataNode.js"
+    },
+    "./compat/addons/tsl/display/BleachBypass.js": {
+      "types": "./dist/compat/addons/tsl/display/BleachBypass.d.ts",
+      "import": "./dist/compat/addons/tsl/display/BleachBypass.js"
+    },
+    "./compat/addons/tsl/display/Sepia.js": {
+      "types": "./dist/compat/addons/tsl/display/Sepia.d.ts",
+      "import": "./dist/compat/addons/tsl/display/Sepia.js"
+    },
+    "./compat/addons/tsl/display/Shape.js": {
+      "types": "./dist/compat/addons/tsl/display/Shape.d.ts",
+      "import": "./dist/compat/addons/tsl/display/Shape.js"
     }
   },
   "files": [
