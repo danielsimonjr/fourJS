@@ -1,5 +1,7 @@
 import {
   applyColladaTransformAnimation,
+  sampleColladaMorph,
+  sampleColladaSkinGeometry,
   type ColladaAnimationClip,
   type ColladaAnimationTrack,
   type ColladaMeshDraw,
@@ -21,12 +23,15 @@ import { Matrix4, Quaternion, Vector3 } from "../../../math.js";
 import { Mesh } from "../../../mesh.js";
 import { Object3D, Scene } from "../../../object3d.js";
 import { MeshStandardMaterial } from "../../../standard.js";
+import type { Texture } from "../../../texture.js";
 import {
+  colladaColorBinding,
   colladaGeometryFor,
   colladaMaterialOptions,
 } from "../../../../collada.js";
 import { colladaCamera, colladaLight } from "../../../../collada-optics.js";
 import { requireHierarchyDepth } from "../../../../hierarchy-limit.js";
+import { applyImportedMatrix } from "../apply-imported-matrix.js";
 import { parseId, type ParsedColladaDocument } from "./ColladaParser.js";
 
 /** Result returned by {@link ColladaComposer.compose}. */
@@ -63,9 +68,18 @@ function buildClip(
     const target = nodes.get(id);
     if (!target) continue;
     const authoredTimes = new Set([clip.start, clip.end]);
+    const discontinuities = new Set<number>();
     for (const channel of channels) {
-      for (const time of channel.times) {
+      for (const [key, time] of channel.times.entries()) {
         if (time > clip.start && time < clip.end) authoredTimes.add(time);
+        if (
+          time > clip.start &&
+          time <= clip.end &&
+          key > 0 &&
+          channel.interpolation[key - 1] === "STEP"
+        ) {
+          discontinuities.add(time);
+        }
       }
     }
     const knots = [...authoredTimes].sort((a, b) => a - b);
@@ -92,20 +106,39 @@ function buildClip(
     };
     const sampleScene = { ...scene, nodes: [source] };
     const sampleClip = { ...clip, tracks: channels };
-    for (const time of sampledTimes) {
-      if (!applyColladaTransformAnimation(sampleScene, sampleClip, time)) break;
+    const discrete = channels.every((channel) =>
+      channel.interpolation.every((value) => value === "STEP"),
+    );
+    const appendSample = (time: number, key: number): boolean => {
+      if (!applyColladaTransformAnimation(sampleScene, sampleClip, time))
+        return false;
       matrix.fromArray(source.matrix).decompose(position, rotation, scale);
-      times.push(time - clip.start);
+      times.push(key);
       positions.push(position.x, position.y, position.z);
       rotations.push(rotation.x, rotation.y, rotation.z, rotation.w);
       scales.push(scale.x, scale.y, scale.z);
+      return true;
+    };
+    const keyBits = new Uint32Array(1);
+    const keyValue = new Float32Array(keyBits.buffer);
+    for (const time of sampledTimes) {
+      const key = Math.fround(time - clip.start);
+      const previous = times.at(-1) ?? -1;
+      if (!discrete && discontinuities.has(time) && key > 0) {
+        // Place the left limit at the nearest preceding representable track time.
+        keyValue[0] = key;
+        keyBits[0]--;
+        if (keyValue[0] > previous) {
+          const left =
+            time - Math.max(Math.abs(time) * Number.EPSILON, Number.MIN_VALUE);
+          if (!appendSample(left, keyValue[0])) break;
+        }
+      }
+      if (!appendSample(time, key)) break;
     }
     if (times.length === 0) continue;
-    const mode = channels.every((channel) =>
-      channel.interpolation.every((value) => value === "STEP"),
-    )
-      ? InterpolateDiscrete
-      : InterpolateLinear;
+    target.object.matrixAutoUpdate = true;
+    const mode = discrete ? InterpolateDiscrete : InterpolateLinear;
     const targetName = target.object.uuid;
     tracks.push(
       new VectorKeyframeTrack(targetName + ".position", times, positions, mode),
@@ -142,8 +175,11 @@ export class ColladaComposer {
     return a + (b - a) * t;
   }
 
-  /** Composes a {@link ParsedColladaDocument} or native {@link ColladaScene} into a {@link Scene}. */
-  compose(input: ParsedColladaDocument | ColladaScene): ComposedColladaResult {
+  /** Composes a COLLADA scene using caller-supplied textures keyed by image URI. */
+  compose(
+    input: ParsedColladaDocument | ColladaScene,
+    textures: ReadonlyMap<string, Texture> = new Map(),
+  ): ComposedColladaResult {
     const nativeScene: ColladaScene = "draws" in input ? input : input.scene;
     const drawsByGeometry = new Map<string, ColladaMeshDraw[]>();
     for (const draw of nativeScene.draws) {
@@ -164,8 +200,6 @@ export class ColladaComposer {
       string,
       { source: ColladaSceneNode; object: Object3D }
     >();
-    const textures = new Map();
-
     const visit = (
       node: ColladaSceneNode,
       parent: Object3D,
@@ -175,9 +209,11 @@ export class ColladaComposer {
       const group = new Object3D();
       group.name = node.name ?? node.id ?? "";
       if (node.matrix && node.matrix.length === 16) {
-        const m = new Matrix4().fromArray(Array.from(node.matrix));
-        m.decompose(group.position, group.quaternion, group.scale);
-        group.updateMatrix();
+        applyImportedMatrix(
+          group,
+          new Matrix4().fromArray(node.matrix),
+          2 ** -23,
+        );
       }
       if (node.id) nodes.set(node.id, { source: node, object: group });
       for (const definition of node.cameras) {
@@ -208,7 +244,36 @@ export class ColladaComposer {
           const authored = nativeScene.materials.get(
             inst.materials.get(symbol) ?? symbol,
           );
-          const params = colladaMaterialOptions(authored, textures);
+          const binding = colladaColorBinding(authored);
+          const texcoord = binding?.texcoord;
+          const uvSet = texcoord
+            ? (inst.textureCoordinates.get(symbol)?.get(texcoord) ?? 0)
+            : 0;
+          const map = binding ? textures.get(binding.uri) : undefined;
+          const pose = inst.skin
+            ? sampleColladaSkinGeometry(
+                nativeScene,
+                inst.skin,
+                draw,
+                inst.skin.skin.morph?.weights,
+              )
+            : undefined;
+          const morphed =
+            inst.morph && !inst.skin
+              ? sampleColladaMorph(inst.morph, draw)
+              : undefined;
+          const geometryData = colladaGeometryFor(draw, uvSet);
+          if (pose || morphed) {
+            geometryData.positions = pose?.positions ?? morphed!;
+            if (pose?.normals) geometryData.normals = pose.normals;
+            else if (draw.mode === "triangles")
+              geometryData.computeVertexNormals();
+          }
+          if (map && !geometryData.uvs)
+            geometryData.uvs = new Float32Array(
+              (positions.array.length / 3) * 2,
+            );
+          const params = colladaMaterialOptions(authored, () => map?.native);
           const material = new MeshStandardMaterial({
             color: new Color().setRGB(
               params.baseColor[0],
@@ -218,6 +283,7 @@ export class ColladaComposer {
             roughness: params.roughness,
             metalness: params.metalness,
             side: params.side === "double" ? DoubleSide : FrontSide,
+            map,
             emissive: new Color().setRGB(
               params.emissive[0],
               params.emissive[1],
@@ -228,10 +294,10 @@ export class ColladaComposer {
             vertexColors: params.vertexColors,
           });
           material.native.unlit = params.unlit;
-          const geometry = new BufferGeometry(colladaGeometryFor(draw, 0));
+          const geometry = new BufferGeometry(geometryData);
           const mesh = new Mesh(geometry, material);
           mesh.name = draw.geometry;
-          group.add(mesh);
+          (inst.skin ? root : group).add(mesh);
         }
       }
       parent.add(group);

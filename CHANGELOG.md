@@ -8,6 +8,9 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Preserve shear in USD and COLLADA scene transforms. Keep stepped COLLADA animation transitions, texture and UV bindings, and initial controller poses.
+- Resolve MaterialX overloads from complete input signatures and honor named outputs, channels, texture placement order, image samplers and archive file prefixes.
+
 - Focus context menus when they open and release focus when they close.
 - Announce toast messages and refuse toast actions while the host is disabled.
 - Keep keyboard focus in the same asset grid column when it reaches the first row.
