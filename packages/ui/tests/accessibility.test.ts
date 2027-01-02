@@ -8,6 +8,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
+import { SceneKeyEvent } from "@fourjs/input";
 
 import {
   accessibilityElementId,
@@ -24,8 +25,9 @@ import {
 } from "../src/editor-workspace-widgets.js";
 import { Checkbox, Toggle } from "../src/checkable.js";
 import { BreadcrumbBar, MenuBar, StatusBar } from "../src/chrome-widgets.js";
+import { ColorRampEditor } from "../src/curve-and-layout-widgets.js";
 import { Panel } from "../src/panel.js";
-import { ToastHost } from "../src/studio-widgets.js";
+import { AssetGrid, ToastHost, Toolbar } from "../src/studio-widgets.js";
 import {
   ColorPicker,
   NumberInput,
@@ -36,6 +38,11 @@ import { RadioButton } from "../src/radio.js";
 import { Tabs } from "../src/selection.js";
 import { Slider } from "../src/slider.js";
 import { UIWidget } from "../src/widget.js";
+import {
+  ContextMenu,
+  DockTabs,
+  PropertyGrid,
+} from "../src/workbench-widgets.js";
 
 class FakeElement implements ElementLike {
   readonly tagName: string;
@@ -154,6 +161,19 @@ function projected(
   return document.getElementById(accessibilityElementId(widget));
 }
 
+function pressKey(widget: UIWidget, key: string, shift = false): void {
+  widget.emit(
+    "keydown",
+    new SceneKeyEvent({
+      type: "keydown",
+      target: widget,
+      key,
+      code: key,
+      modifiers: { alt: false, ctrl: false, meta: false, shift },
+    }),
+  );
+}
+
 describe("installAccessibilityMirror (§75)", () => {
   const installed: Array<{ dispose(): void }> = [];
 
@@ -172,6 +192,185 @@ describe("installAccessibilityMirror (§75)", () => {
     installed.push(mirror);
     return { mirror, document };
   }
+
+  it("mirrors dock tabs and moves the selected tab with the keyboard", () => {
+    const tabs = new DockTabs({
+      tabs: [
+        { id: "scene", label: "Scene" },
+        { id: "assets", label: "Assets" },
+      ],
+    });
+    const { document } = install(tabs);
+    const element = projected(document, tabs)!;
+    expect(element.children.map((item) => item.getAttribute("role"))).toEqual([
+      "tab",
+      "tab",
+    ]);
+    const [scene, assets] = element.children;
+    expect(scene.getAttribute("aria-label")).toBe("Scene");
+    expect(scene.getAttribute("aria-selected")).toBe("true");
+    pressKey(tabs, "ArrowRight");
+    expect(scene.getAttribute("aria-selected")).toBe("false");
+    expect(assets.getAttribute("aria-selected")).toBe("true");
+    expect(element.getAttribute("aria-activedescendant")).toBe(assets.id);
+    tabs.moveTab("assets", 0);
+    expect(element.children).toEqual([assets, scene]);
+  });
+
+  it("mirrors the open menu level with active, disabled and checked states", () => {
+    const menu = new ContextMenu({
+      items: [
+        { id: "copy", label: "Copy", type: "action" },
+        { id: "paste", label: "Paste", type: "action", disabled: true },
+        { id: "line", label: "", type: "separator" },
+        { id: "snap", label: "Snap", type: "checkbox", checked: false },
+        { id: "local", label: "Local", type: "radio", checked: true },
+        {
+          id: "more",
+          label: "More",
+          type: "submenu",
+          children: [{ id: "reset", label: "Reset", type: "action" }],
+        },
+      ],
+    });
+    const { document } = install(menu);
+    menu.openAt(0, 0);
+    const element = projected(document, menu)!;
+    expect(element.children.map((item) => item.getAttribute("role"))).toEqual([
+      "menuitem",
+      "menuitem",
+      "separator",
+      "menuitemcheckbox",
+      "menuitemradio",
+      "menuitem",
+    ]);
+    const [copy, paste, , snap, local, more] = element.children;
+    expect(element.getAttribute("aria-activedescendant")).toBe(copy.id);
+    expect(paste.getAttribute("aria-disabled")).toBe("true");
+    expect(local.getAttribute("aria-checked")).toBe("true");
+    expect(snap.getAttribute("aria-checked")).toBe("false");
+    pressKey(menu, "ArrowDown");
+    expect(element.getAttribute("aria-activedescendant")).toBe(snap.id);
+    pressKey(menu, "Enter");
+    expect(snap.getAttribute("aria-checked")).toBe("true");
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
+    menu.openSubmenu("more");
+    expect(
+      element.children.map((item) => item.getAttribute("aria-label")),
+    ).toEqual(["Reset"]);
+    expect(element.getAttribute("aria-activedescendant")).toBe(
+      element.children[0].id,
+    );
+  });
+
+  it("mirrors visible property rows and the current row after arrow navigation", () => {
+    const grid = new PropertyGrid({
+      properties: [
+        { key: "x", label: "X", group: "Transform", type: "number", value: 1 },
+        {
+          key: "name",
+          label: "Name",
+          group: "General",
+          type: "string",
+          value: "Box",
+        },
+      ],
+    });
+    const { document } = install(grid);
+    const element = projected(document, grid)!;
+    expect(element.children.map((row) => row.getAttribute("role"))).toEqual([
+      "row",
+      "row",
+    ]);
+    const [x, name] = element.children;
+    expect(x.getAttribute("aria-label")).toBe("X");
+    expect(x.getAttribute("aria-selected")).toBe("true");
+    pressKey(grid, "ArrowDown");
+    expect(x.getAttribute("aria-selected")).toBe("false");
+    expect(name.getAttribute("aria-selected")).toBe("true");
+    expect(element.getAttribute("aria-activedescendant")).toBe(name.id);
+    grid.setFilter("Transform");
+    expect(element.children).toEqual([x]);
+    expect(element.getAttribute("aria-activedescendant")).toBe(x.id);
+  });
+
+  it("mirrors toolbar navigation, pressed buttons and disabled items", () => {
+    const toolbar = new Toolbar({
+      items: [
+        { id: "move", label: "Move" },
+        { id: "rotate", label: "Rotate", disabled: true },
+        { id: "snap", label: "Snap", toggle: true },
+      ],
+    });
+    const { document } = install(toolbar);
+    const element = projected(document, toolbar)!;
+    expect(element.children.map((item) => item.getAttribute("role"))).toEqual([
+      "button",
+      "button",
+      "button",
+    ]);
+    const [move, rotate, snap] = element.children;
+    expect(element.getAttribute("aria-activedescendant")).toBe(move.id);
+    expect(move.getAttribute("aria-pressed")).toBeNull();
+    expect(rotate.getAttribute("aria-disabled")).toBe("true");
+    pressKey(toolbar, "ArrowRight");
+    expect(element.getAttribute("aria-activedescendant")).toBe(snap.id);
+    expect(snap.getAttribute("aria-pressed")).toBe("false");
+    pressKey(toolbar, "Enter");
+    expect(snap.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("mirrors virtual asset rows and distinguishes focus from selection", () => {
+    const grid = new AssetGrid({
+      columns: 2,
+      rowHeight: 10,
+      viewportHeight: 10,
+      multiSelect: true,
+      items: Array.from({ length: 7 }, (_, i) => ({
+        id: String(i),
+        name: "Asset " + String(i),
+        category: "model",
+      })),
+    });
+    const { document } = install(grid);
+    const element = projected(document, grid)!;
+    expect(element.getAttribute("aria-rowcount")).toBe("4");
+    expect(element.getAttribute("aria-colcount")).toBe("2");
+    expect(element.getAttribute("aria-multiselectable")).toBe("true");
+    expect(element.children).toHaveLength(2);
+    pressKey(grid, "ArrowRight", true);
+    pressKey(grid, "ArrowDown", true);
+    const [first, second] = element.children;
+    const [previous, selected] = first.children;
+    expect(previous.getAttribute("aria-selected")).toBe("false");
+    expect(selected.getAttribute("aria-selected")).toBe("true");
+    expect(first.getAttribute("aria-rowindex")).toBe("2");
+    expect(second.getAttribute("aria-rowindex")).toBe("3");
+    expect(selected.getAttribute("role")).toBe("gridcell");
+    expect(selected.getAttribute("aria-colindex")).toBe("2");
+    expect(selected.getAttribute("aria-label")).toBe("Asset 3");
+    pressKey(grid, "ArrowLeft");
+    expect(element.getAttribute("aria-activedescendant")).toBe(previous.id);
+    expect(previous.getAttribute("aria-selected")).toBe("false");
+    expect(selected.getAttribute("aria-selected")).toBe("true");
+    grid.setScrollTop(30);
+    expect(element.children).toHaveLength(1);
+    expect(element.children[0].getAttribute("aria-rowindex")).toBe("4");
+    expect(element.getAttribute("aria-activedescendant")).toBeNull();
+  });
+
+  it("mirrors the selected ramp stop position as a slider value", () => {
+    const ramp = new ColorRampEditor();
+    const { document } = install(ramp);
+    const element = projected(document, ramp)!;
+    expect(element.getAttribute("aria-valuemin")).toBe("0");
+    expect(element.getAttribute("aria-valuemax")).toBe("1");
+    expect(element.getAttribute("aria-valuenow")).toBe("0");
+    pressKey(ramp, "ArrowRight");
+    expect(Number(element.getAttribute("aria-valuenow"))).toBeGreaterThan(0);
+    ramp.selectStop("stop-1");
+    expect(element.getAttribute("aria-valuenow")).toBe("1");
+  });
 
   it("updates the status region with visible status text", () => {
     const bar = new StatusBar({

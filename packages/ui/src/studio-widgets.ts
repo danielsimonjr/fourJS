@@ -12,6 +12,7 @@ import {
   UIWidget,
   type UIWidgetOptions,
   type WidgetActivationSource,
+  type WidgetAccessibilityItem,
 } from "./widget.js";
 
 /** Orientation of a {@link Toolbar}. */
@@ -124,6 +125,20 @@ export class Toolbar extends UIWidget {
   /** Identifier of the currently focused interactive item, or `null` if none. */
   get focusedItemId(): string | null {
     return this.#items[this.#focusedIndex]?.id ?? null;
+  }
+
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return this.#items.map((item, index) => ({
+      key: item.id,
+      role: item.separator ? "separator" : "button",
+      label: item.label,
+      active: index === this.#focusedIndex,
+      disabled: item.disabled,
+      pressed:
+        !item.separator && (item.toggle || item.group !== undefined)
+          ? item.pressed
+          : undefined,
+    }));
   }
 
   /** Replaces all toolbar items and focuses the first enabled interactive item. */
@@ -630,6 +645,32 @@ export class AssetGrid extends UIWidget {
     return this.#filtered
       .filter((item) => this.#selection.has(item.id))
       .map((item) => item.id);
+  }
+
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    const { startRow, endRow, items } = this.visibleRange();
+    const rows: WidgetAccessibilityItem[] = [];
+    for (let row = startRow; row <= endRow; row++) {
+      const start = (row - startRow) * this.#columns;
+      const children = items
+        .slice(start, start + this.#columns)
+        .map((item, column) => ({
+          key: item.id,
+          role: "gridcell",
+          label: item.name,
+          active: row * this.#columns + column === this.#focusedIndex,
+          selected: this.#selection.has(item.id),
+          columnIndex: column + 1,
+        }));
+      rows.push({
+        key: String(row),
+        role: "row",
+        label: "",
+        rowIndex: row + 1,
+        children,
+      });
+    }
+    return rows;
   }
 
   /** Updates column count (minimum 1). */

@@ -38,6 +38,57 @@ function dispatchKey(widget: UIWidget, key: string, extra?: KeyModifiers) {
 }
 
 describe("workbench widget interaction", () => {
+  it("reports the active index of each nested close at the time it changed", () => {
+    const changes: number[][] = [];
+    const tabs = new DockTabs({
+      tabs: ["a", "b", "c"].map((id) => ({ id, label: id, closable: true })),
+      onChange: (id) => {
+        if (id === "b") tabs.closeTab(id);
+      },
+    });
+    tabs.on("uivaluechange", ({ previous, current }) =>
+      changes.push([previous, current]),
+    );
+    tabs.closeTab("a");
+    expect(tabs.activeId).toBe("c");
+    expect(changes).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
+  });
+
+  it.each(["select", "closeTab"] as const)(
+    "stops publishing when a dock tab %s callback disposes the widget",
+    (method) => {
+      const onValueChange = vi.fn();
+      const tabs = new DockTabs({
+        tabs: [
+          { id: "a", label: "A", closable: true },
+          { id: "b", label: "B" },
+        ],
+        onChange: () => tabs.dispose(),
+      });
+      tabs.on("uivaluechange", onValueChange);
+      tabs[method](method === "select" ? "b" : "a");
+      expect(tabs.disposed).toBe(true);
+      expect(onValueChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("stops publishing when a property change callback disposes the widget", () => {
+    const onValueChange = vi.fn();
+    const grid = new PropertyGrid({
+      properties: [
+        { key: "x", label: "X", group: "G", type: "number", value: 1 },
+      ],
+      onChange: () => grid.dispose(),
+    });
+    grid.on("uivaluechange", onValueChange);
+    grid.setValue("x", 2);
+    expect(grid.disposed).toBe(true);
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it("moves retained keyboard focus to an open menu and clears it on close", () => {
     const root = new Panel();
     const tabs = new DockTabs();

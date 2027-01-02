@@ -14,6 +14,7 @@ import {
   scopeRootOf,
   type UIWidgetOptions,
   type WidgetActivationSource,
+  type WidgetAccessibilityItem,
 } from "./widget.js";
 
 /** Read-only snapshot of a tab managed by {@link DockTabs}. */
@@ -103,6 +104,15 @@ export class DockTabs extends UIWidget {
     return tab ? { ...tab } : null;
   }
 
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return this.#tabs.map((tab) => ({
+      key: tab.id,
+      role: "tab",
+      label: tab.label,
+      selected: tab.id === this.#activeId,
+    }));
+  }
+
   /** Adds a new tab (pinned tabs insert at the pinned boundary) and throws on duplicate ids. */
   addTab(init: DockTabInit): DockTabItem {
     if (this.#tabs.some((t) => t.id === init.id)) {
@@ -141,7 +151,7 @@ export class DockTabs extends UIWidget {
     this.publishChangeInOrder(() => {
       this.notifyContentChange();
       this.#onChange?.(id);
-      if (this.listenerCount("uivaluechange") > 0) {
+      if (!this.disposed && this.listenerCount("uivaluechange") > 0) {
         this.emit("uivaluechange", {
           widget: this,
           previous: previousIndex,
@@ -187,24 +197,28 @@ export class DockTabs extends UIWidget {
       this.notifyContentChange();
       return true;
     }
-    const next = this.#tabs[index] ?? this.#tabs[index - 1];
-    const activeId = next?.id ?? null;
+    const nextIndex = Math.min(index, this.#tabs.length - 1);
+    const activeId = this.#tabs[nextIndex]?.id ?? null;
     this.#activeId = activeId;
     this.publishChangeInOrder(() => {
       this.notifyContentChange();
       this.#onChange?.(activeId);
-      if (this.listenerCount("uivaluechange") > 0) {
+      if (!this.disposed && this.listenerCount("uivaluechange") > 0) {
         this.emit("uivaluechange", {
           widget: this,
           previous: index,
-          current: this.#tabs.findIndex((item) => item.id === activeId),
+          current: nextIndex,
         });
       }
     });
     return true;
   }
 
-  /** Reorders a tab within its pinned or unpinned partition. */
+  /**
+   * Reorders a tab within its pinned or unpinned partition.
+   * Use Alt and the arrow keys to reorder with the keyboard.
+   * DockTabs does not support pointer reordering.
+   */
   moveTab(id: string, targetIndex: number): boolean {
     const from = this.#tabs.findIndex((t) => t.id === id);
     if (from === -1 || Number.isNaN(targetIndex)) return false;
@@ -319,6 +333,14 @@ function isNavigableItem(item: WorkbenchContextMenuItem): boolean {
   return item.type !== "separator" && !item.disabled;
 }
 
+const menuItemRoles: Record<WorkbenchContextMenuItem["type"], string> = {
+  action: "menuitem",
+  checkbox: "menuitemcheckbox",
+  radio: "menuitemradio",
+  separator: "separator",
+  submenu: "menuitem",
+};
+
 function cloneMenuItems(
   items: readonly WorkbenchContextMenuItem[],
 ): WorkbenchContextMenuItem[] {
@@ -390,6 +412,22 @@ export class ContextMenu extends UIWidget {
   /** Snapshot of items in the currently active menu or submenu level. */
   get visibleItems(): readonly WorkbenchContextMenuItem[] {
     return cloneMenuItems(this.#visibleItems());
+  }
+
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return this.#visibleItems().map((item) => {
+      const { type } = item;
+      const checkable = type === "checkbox" || type === "radio";
+      return {
+        key: item.id,
+        role: menuItemRoles[type],
+        label: item.label,
+        active: item.id === this.#highlightedId,
+        checked: checkable ? (item.checked ?? false) : undefined,
+        disabled: item.disabled,
+        hasPopup: type === "submenu" ? "menu" : undefined,
+      };
+    });
   }
 
   #visibleItems(): readonly WorkbenchContextMenuItem[] {
@@ -732,6 +770,16 @@ export class PropertyGrid extends UIWidget {
     return this.#selectedKey;
   }
 
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return this.visibleProperties.map((row) => ({
+      key: row.key,
+      role: "row",
+      label: row.label,
+      selected: row.key === this.#selectedKey,
+      children: [{ key: "value", role: "gridcell", label: String(row.value) }],
+    }));
+  }
+
   /** Snapshots of the visible properties, after collapsed groups and {@link filter}. */
   get visibleProperties(): readonly PropertyDescriptor[] {
     const query = this.#filter.trim().toLowerCase();
@@ -769,6 +817,7 @@ export class PropertyGrid extends UIWidget {
       this.notifyContentChange();
       this.#onChange?.({ key, previous, current: resolved });
       if (
+        !this.disposed &&
         typeof previous === "number" &&
         typeof resolved === "number" &&
         this.listenerCount("uivaluechange") > 0

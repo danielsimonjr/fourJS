@@ -54,7 +54,7 @@ import type { Node } from "@fourjs/scene";
 import { Button } from "./button.js";
 import { Checkbox, Toggle } from "./checkable.js";
 import { BreadcrumbBar, MenuBar, StatusBar } from "./chrome-widgets.js";
-import { ToastHost } from "./studio-widgets.js";
+import { AssetGrid, ToastHost } from "./studio-widgets.js";
 import { ProgressIndicator } from "./progress.js";
 import { RadioButton } from "./radio.js";
 import { Slider } from "./slider.js";
@@ -295,7 +295,7 @@ class DomAccessibilityMirror implements AccessibilityMirror {
   readonly #document: DocumentLike;
   readonly #roots: readonly Node[];
   readonly #elements = new Map<UIWidget, ElementLike>();
-  readonly #items = new Map<UIWidget, Map<string, ElementLike>>();
+  readonly #items = new WeakMap<ElementLike, Map<string, ElementLike>>();
   #nextItemId = 0;
   readonly #unsubscribe: Unsubscribe;
   #disposed = false;
@@ -374,7 +374,22 @@ class DomAccessibilityMirror implements AccessibilityMirror {
       this.#elements.set(widget, element);
     }
     writeProjection(element, widget, role);
-    this.#syncItems(element, widget);
+    const active = this.#syncItems(element, widget.accessibilityItems);
+    if (widget instanceof AssetGrid) {
+      element.setAttribute(
+        "aria-rowcount",
+        String(Math.ceil(widget.filteredItems.length / widget.columns)),
+      );
+      element.setAttribute("aria-colcount", String(widget.columns));
+      writeAttribute(
+        element,
+        "aria-multiselectable",
+        widget.multiSelect || undefined,
+      );
+    }
+    if (active !== undefined || this.#items.has(element)) {
+      writeAttribute(element, "aria-activedescendant", active);
+    }
     if (widget instanceof MenuBar) this.#syncMenuBar(element, widget);
     if (widget instanceof BreadcrumbBar) this.#syncBreadcrumbs(element, widget);
   }
@@ -522,7 +537,6 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     this.#unsubscribe();
     this.#unsubscribeMedia?.();
     this.#elements.clear();
-    this.#items.clear();
     detach(this.root);
     this.#updateReducedMotion(false);
   }
@@ -537,11 +551,13 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     if (current !== previous) notifyReducedMotion(current);
   }
 
-  /** Projects the rows that `widget` draws itself as children of `parent`. */
-  #syncItems(parent: ElementLike, widget: UIWidget): void {
-    const items = widget.accessibilityItems;
-    const previous = this.#items.get(widget);
-    if (items.length === 0 && previous === undefined) return;
+  /** Projects items under the parent and returns the active descendant ID. */
+  #syncItems(
+    parent: ElementLike,
+    items: readonly WidgetAccessibilityItem[],
+  ): string | undefined {
+    const previous = this.#items.get(parent);
+    if (items.length === 0 && previous === undefined) return undefined;
     const order = previous ? [...previous.keys()] : [];
     const next = new Map<string, ElementLike>();
     let active: string | undefined;
@@ -549,10 +565,12 @@ class DomAccessibilityMirror implements AccessibilityMirror {
       let element = previous?.get(item.key);
       if (element === undefined) {
         element = this.#document.createElement("div");
-        element.id = `${accessibilityElementId(widget)}-${String(this.#nextItemId++)}`;
+        element.id = parent.id + "-" + String(this.#nextItemId++);
       }
       writeItem(element, item);
-      if (item.selected) active = element.id;
+      const childActive = this.#syncItems(element, item.children ?? []);
+      if (item.active ?? item.selected) active = element.id;
+      if (childActive !== undefined) active = childActive;
       next.set(item.key, element);
     }
     for (const [key, element] of previous ?? []) {
@@ -565,15 +583,14 @@ class DomAccessibilityMirror implements AccessibilityMirror {
     ) {
       for (const element of next.values()) parent.appendChild(element);
     }
-    this.#items.set(widget, next);
-    writeAttribute(parent, "aria-activedescendant", active);
+    this.#items.set(parent, next);
+    return active;
   }
 
   #drop(widget: UIWidget): void {
     const element = this.#elements.get(widget);
     if (element === undefined) return;
     this.#elements.delete(widget);
-    this.#items.delete(widget);
     detach(element);
   }
 }
@@ -865,7 +882,12 @@ function writeItem(element: ElementLike, item: WidgetAccessibilityItem): void {
   writeAttribute(element, "aria-level", item.level);
   writeAttribute(element, "aria-expanded", item.expanded);
   writeAttribute(element, "aria-selected", item.selected);
+  writeAttribute(element, "aria-checked", item.checked);
+  writeAttribute(element, "aria-pressed", item.pressed);
+  writeAttribute(element, "aria-haspopup", item.hasPopup);
   writeAttribute(element, "aria-disabled", item.disabled || undefined);
+  writeAttribute(element, "aria-rowindex", item.rowIndex);
+  writeAttribute(element, "aria-colindex", item.columnIndex);
 }
 
 /** Re-export so a reader of this module does not have to bounce to widget.ts. */

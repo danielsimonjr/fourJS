@@ -419,9 +419,23 @@ export interface WidgetAccessibilityItem {
   readonly level?: number;
   /** Open state. Omit it for a row that cannot open. */
   readonly expanded?: boolean;
-  /** Whether the row is the current one. */
+  /** Whether the row is selected. */
   readonly selected?: boolean;
+  /** Whether the item has navigation focus. Defaults to its selected state. */
+  readonly active?: boolean;
+  /** Checked state of a checkable item. */
+  readonly checked?: boolean;
+  /** Pressed state of a toggle button. */
+  readonly pressed?: boolean;
+  /** Type of popup the item opens. */
+  readonly hasPopup?: "menu";
   readonly disabled?: boolean;
+  /** Row index in the full grid, from 1. */
+  readonly rowIndex?: number;
+  /** Column index in the full grid, from 1. */
+  readonly columnIndex?: number;
+  /** Nested items, such as cells in a grid row. Keys are unique among siblings. */
+  readonly children?: readonly WidgetAccessibilityItem[];
 }
 
 /**
