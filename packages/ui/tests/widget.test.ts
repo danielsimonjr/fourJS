@@ -202,25 +202,31 @@ describe("UIWidget construction", () => {
     expect(widget.accessibility).toEqual({ role: "slider" });
   });
 
-  it("writes label and role through the existing accessibility record", () => {
-    const accessibility: WidgetAccessibility = {
+  it("copies the caller's accessibility record before writing label and role", () => {
+    const accessibility: WidgetAccessibility = Object.freeze({
       description: "does the thing",
       tabIndex: 1,
-    };
+    });
     const widget = new TestWidget({
       accessibility,
       label: "Go",
       role: "button",
     });
-    expect(widget.accessibility).toBe(accessibility);
-    expect(accessibility.label).toBe("Go");
-    expect(accessibility.role).toBe("button");
-    expect(accessibility.description).toBe("does the thing");
+    expect(widget.accessibility).not.toBe(accessibility);
+    expect(widget.accessibility).toEqual({
+      ...accessibility,
+      label: "Go",
+      role: "button",
+    });
     widget.label = "Stop";
-    expect(accessibility.label).toBe("Stop");
+    expect(widget.label).toBe("Stop");
     expect(widget.accessibilityVersion).toBeGreaterThan(0);
     widget.role = undefined;
-    expect(accessibility.role).toBeUndefined();
+    expect(widget.role).toBeUndefined();
+    expect(accessibility).toEqual({
+      description: "does the thing",
+      tabIndex: 1,
+    });
   });
 
   it("defaults everything else", () => {
