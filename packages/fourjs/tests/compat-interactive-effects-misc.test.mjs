@@ -188,11 +188,17 @@ describe("three/addons/interactive/* (4/4 complete)", () => {
     ray.native.emit("xrinteraction", "select");
     group.onXRControllerEvent("select", ray);
     expect(listener).toHaveBeenCalledTimes(3);
-    const controller = new NativeWebXRController();
+    const controller = new NativeWebXRController({});
     group.listenToXRControllerEvents(controller);
     group.listenToXRControllerEvents({ native: controller });
     group.onXRControllerEvent("select", ray.native);
     expect(listener).toHaveBeenCalledTimes(4);
+    group.disconnectXrControllerEvents();
+    ray.native.emit("xrinteraction", "select");
+    expect(listener).toHaveBeenCalledTimes(4);
+    group.listenToXRControllerEvents(ray);
+    group.disconnectionPointerEvents();
+    expect(handlers.size).toBe(0);
     group.dispose();
     expect(handlers.size).toBe(0);
     ray.native.emit("xrinteraction", "select");

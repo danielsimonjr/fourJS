@@ -10,7 +10,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ### Added
 
-- Add compatibility routes for selection and interaction tools, stereo and outline effects, WebGPU helper and object aliases, LDraw mesh merging, Gyroscope, and TubePainter. SelectionBox reports instance IDs. StereoEffect uses a separate viewport for each eye. LDraw merging preserves meshes with different vertex layouts.
+- Add compatibility routes for selection and interaction tools, stereo and outline effects, WebGPU helper and object aliases, LDraw mesh merging, Gyroscope, and TubePainter. SelectionBox reports instance IDs. InteractiveGroup sends pointer and XR hits to the selected mesh. StereoEffect uses a separate viewport for each eye. LDraw merging preserves meshes with different vertex layouts.
 
 - Focus context menus when they open and release focus when they close.
 - Announce toast messages and refuse toast actions while the host is disabled.
