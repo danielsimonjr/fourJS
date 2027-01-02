@@ -1422,7 +1422,6 @@ test("traces mapped materials and reopens packed glTF factors with the normal Y 
 test("edits secondary UV bindings and preserves them in raster, trace, projects, glTF and Object JSON", async ({
   page,
 }) => {
-  test.setTimeout(120000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const texture = await page.evaluate(() => {

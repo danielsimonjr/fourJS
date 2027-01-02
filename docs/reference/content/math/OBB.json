@@ -1,42 +1,143 @@
 {
-  "usage": "new OBB(center, halfSize, rotation)",
-  "definition": "Represents an oriented box using a center, half-extents and an orientation matrix.",
+  "usage": "new OBB(center = new Vector3(), halfSize = new Vector3(), rotation = new Matrix3())",
+  "definition": "`OBB` is a mutable oriented box, given by its center, its half-size along each local axis and a rotation matrix. The surface is part of the box.",
   "details": [
+    "The columns of `rotation` are the local X, Y and Z axes of the box in world space. They must be perpendicular and have unit length; the class does not check this.",
+    "`rotation` is a `Matrix3`, not a quaternion. To build it from an angle in radians, use `new Matrix3().setFromMatrix4(new Matrix4().makeRotationZ(angle))`.",
+    "`halfSize` holds half of each edge length. `getSize` gives the full edge lengths.",
+    "A negative half-size on an axis means an empty box. The default box has zero size and is not empty; it contains its center. For an empty box, `clampPoint` gives `NaN` coordinates.",
+    "The constructor keeps the objects that you give it. `set` and `copy` copy the values into the existing objects, and `clone` makes new ones.",
+    "`intersectsOBB(box, epsilon = Number.EPSILON)` tests fifteen separating axes. Boxes that touch overlap. `epsilon` is a relative tolerance.",
+    "`rayParameter` returns the ray parameter of the hit, or -1 for a miss. One unit of the parameter corresponds to the length of the direction vector. For an origin strictly inside the box, the default query returns 0. With `surface` set to true, the result is the parameter of the exit if the ray reaches the surface. `intersectRay` writes the first forward surface point, if there is one.",
+    "`applyMatrix4(m)` is exact for a rotation, a translation and a scale along the local axes of the box. For a shear, or a non-uniform scale of a turned box, the result is a larger box that contains the transformed box.",
     "`fromBox3` sets the center and half-extents from axis-aligned bounds and resets the orientation.",
     "`containsPoint` tests the point in the local box coordinates with inclusive limits.",
     "`getBoundingBox` writes the tight axis-aligned envelope.",
     "An empty source box gives negative half-extents and an empty oriented box."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { OBB, Vector3, Matrix3, Matrix4, Box3, Ray } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Turn a long box by 30 degrees about +Z. A positive angle turns +X toward +Y.",
+      "input": "const angle = Math.PI / 6;\nconst rotation = new Matrix3().setFromMatrix4(new Matrix4().makeRotationZ(angle));\nconst box = new OBB(new Vector3(), new Vector3(2, 0.1, 0.1), rotation);\nconst along = (a) => new Vector3(1.9 * Math.cos(a), 1.9 * Math.sin(a), 0);\nconst results = [box.containsPoint(along(angle)), box.containsPoint(along(-angle))];\nconsole.log(results);\nassert.deepEqual(results, [true, false]);",
+      "output": "[ true, false ]",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Make an oriented box from an axis-aligned box.",
+      "input": "const box = new OBB().fromBox3(new Box3(new Vector3(2, -1, -1), new Vector3(4, 1, 3)));\nconst size = box.getSize(new Vector3()).toArray();\nconsole.log(box.center.toArray(), box.halfSize.toArray(), size);\nassert.deepEqual(box.center.toArray(), [3, 0, 1]);\nassert.deepEqual(box.halfSize.toArray(), [1, 1, 2]);\nassert.deepEqual(size, [2, 2, 4]);",
+      "output": "[ 3, 0, 1 ] [ 1, 1, 2 ] [ 2, 2, 4 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Get the axis-aligned box around a turned box.",
+      "input": "const rotation = new Matrix3().setFromMatrix4(new Matrix4().makeRotationZ(Math.PI / 4));\nconst bounds = new OBB(new Vector3(), new Vector3(1, 1, 1), rotation).getBoundingBox(new Box3());\nconsole.log(bounds.max.toArray().map((c) => c.toFixed(4)).join(' '));\nassert.ok(bounds.max.equalsApprox(new Vector3(Math.SQRT2, Math.SQRT2, 1), 1e-12));\nassert.equal(bounds.max.z, 1);",
+      "output": "1.4142 1.4142 1.0000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Find the first hit of a ray. The parameter counts lengths of the direction vector.",
+      "input": "const box = new OBB(new Vector3(), new Vector3(1, 1, 1));\nconst ray = new Ray(new Vector3(-5, 0, 0), new Vector3(2, 0, 0));\nconst t = box.rayParameter(ray.origin, ray.direction);\nconst hit = box.intersectRay(ray, new Vector3()).toArray();\nconsole.log(t, hit);\nassert.equal(t, 2);\nassert.deepEqual(hit, [-1, 0, 0]);",
+      "output": "2 [ -1, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Move and scale a box with a matrix.",
+      "input": "const m = new Matrix4().makeTranslation(10, 0, 0).scale(new Vector3(2, 3, 4));\nconst box = new OBB(new Vector3(1, 0, 0), new Vector3(1, 1, 1)).applyMatrix4(m);\nconsole.log(box.center.toArray(), box.halfSize.toArray());\nassert.deepEqual(box.center.toArray(), [12, 0, 0]);\nassert.deepEqual(box.halfSize.toArray(), [2, 3, 4]);",
+      "output": "[ 12, 0, 0 ] [ 2, 3, 4 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Two oriented boxes can be separate although their axis-aligned bounds overlap.",
+      "input": "const rotation = new Matrix3().setFromMatrix4(new Matrix4().makeRotationZ(Math.PI / 4));\nconst a = new OBB(new Vector3(), new Vector3(1, 1, 1));\nconst b = new OBB(new Vector3(2.2, 2.2, 0), new Vector3(1, 1, 1), rotation);\nconst boundsOverlap = a.getBoundingBox(new Box3()).intersectsBox(b.getBoundingBox(new Box3()));\nconst overlap = a.intersectsOBB(b);\nconsole.log(boundsOverlap, overlap);\nassert.equal(boundsOverlap, true);\nassert.equal(overlap, false);",
+      "output": "true false",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "A rotation matrix that you apply to an unturned box becomes its `rotation`.",
+      "input": "const m = new Matrix4().makeRotationX(0.7);\nconst box = new OBB(new Vector3(), new Vector3(1, 2, 3)).applyMatrix4(m);\nconst sameRotation = box.rotation.equalsApprox(new Matrix3().setFromMatrix4(m), 1e-12);\nconst sameSize = box.halfSize.equalsApprox(new Vector3(1, 2, 3), 1e-12);\nconsole.log(sameRotation, sameSize);\nassert.equal(sameRotation, true);\nassert.equal(sameSize, true);",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "From an origin inside the box, `rayParameter` returns 0, but `intersectRay` gives the exit point.",
+      "input": "const box = new OBB(new Vector3(), new Vector3(1, 1, 1));\nconst ray = new Ray(new Vector3(0, 0, 0), new Vector3(1, 0, 0));\nconst t = box.rayParameter(ray.origin, ray.direction);\nconst exit = box.intersectRay(ray, new Vector3()).toArray();\nconsole.log(t, exit);\nassert.equal(t, 0);\nassert.deepEqual(exit, [1, 0, 0]);",
+      "output": "0 [ 1, 0, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A non-uniform scale of a turned box gives a larger box. The volume should change from 8 to 16, but the box has a volume of 25.6.",
+      "input": "const rotation = new Matrix3().setFromMatrix4(new Matrix4().makeRotationZ(Math.PI / 4));\nconst box = new OBB(new Vector3(), new Vector3(1, 1, 1), rotation);\nconst volume = (b) => b.halfSize.x * b.halfSize.y * b.halfSize.z * 8;\nconst scale = new Matrix4().makeScale(2, 1, 1);\nconst before = volume(box);\nconst exact = before * scale.determinant();\nbox.applyMatrix4(scale);\nconst after = volume(box);\nconsole.log(before, exact, after.toFixed(3));\nassert.equal(before, 8);\nassert.equal(exact, 16);\nassert.ok(Math.abs(after - 25.6) < 1e-9);",
+      "output": "8 16 25.600",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An empty box has no closest point. `clampPoint` gives `NaN` coordinates.",
+      "input": "const empty = new OBB().fromBox3(new Box3());\nconst closest = empty.clampPoint(new Vector3(1, 2, 3), new Vector3());\nconsole.log(empty.isEmpty(), Number.isNaN(closest.x));\nassert.equal(empty.isEmpty(), true);\nassert.equal(Number.isNaN(closest.x), true);",
+      "output": "true true",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Construct an oriented box from axis-aligned bounds.",
-      "input": "import { Box3, OBB, Vector3 } from '@danielsimonjr/fourjs/math';\nconst bounds = new Box3(new Vector3(0, 0, 0), new Vector3(2, 4, 6));\nconst box = new OBB().fromBox3(bounds);\nconst values = [box.center.toArray(), box.halfSize.toArray()];\nassert.deepEqual(values, [[1, 2, 3], [1, 2, 3]]);\nconsole.log(JSON.stringify(values));",
+      "input": "const bounds = new Box3(new Vector3(0, 0, 0), new Vector3(2, 4, 6));\nconst box = new OBB().fromBox3(bounds);\nconst values = [box.center.toArray(), box.halfSize.toArray()];\nassert.deepEqual(values, [[1, 2, 3], [1, 2, 3]]);\nconsole.log(JSON.stringify(values));",
       "output": "[[1,2,3],[1,2,3]]",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "A quarter turn about z moves the longer box axis to y.",
-      "input": "import { Matrix3, OBB, Vector3 } from '@danielsimonjr/fourjs/math';\nconst rotation = new Matrix3(0, -1, 0, 1, 0, 0, 0, 0, 1);\nconst box = new OBB(new Vector3(), new Vector3(2, 1, 1), rotation);\nconst result = [box.containsPoint(new Vector3(0, 2, 0)), box.containsPoint(new Vector3(2, 0, 0))];\nassert.deepEqual(result, [true, false]);\nconsole.log(JSON.stringify(result));",
+      "input": "const rotation = new Matrix3(0, -1, 0, 1, 0, 0, 0, 0, 1);\nconst box = new OBB(new Vector3(), new Vector3(2, 1, 1), rotation);\nconst result = [box.containsPoint(new Vector3(0, 2, 0)), box.containsPoint(new Vector3(2, 0, 0))];\nassert.deepEqual(result, [true, false]);\nconsole.log(JSON.stringify(result));",
       "output": "[true,false]",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "Recover the original bounds when the orientation is the identity.",
-      "input": "import { Box3, OBB, Vector3 } from '@danielsimonjr/fourjs/math';\nconst source = new Box3(new Vector3(-1, -2, -3), new Vector3(1, 2, 3));\nconst bounds = new OBB().fromBox3(source).getBoundingBox(new Box3());\nconst values = [bounds.min.toArray(), bounds.max.toArray()];\nassert.deepEqual(values, [[-1, -2, -3], [1, 2, 3]]);\nconsole.log(JSON.stringify(values));",
+      "input": "const source = new Box3(new Vector3(-1, -2, -3), new Vector3(1, 2, 3));\nconst bounds = new OBB().fromBox3(source).getBoundingBox(new Box3());\nconst values = [bounds.min.toArray(), bounds.max.toArray()];\nassert.deepEqual(values, [[-1, -2, -3], [1, 2, 3]]);\nconsole.log(JSON.stringify(values));",
       "output": "[[-1,-2,-3],[1,2,3]]",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "Empty bounds stay empty through conversion to an oriented box.",
-      "input": "import { Box3, OBB } from '@danielsimonjr/fourjs/math';\nconst box = new OBB().fromBox3(new Box3());\nassert.equal(box.isEmpty(), true);\nconst empty = box.getBoundingBox(new Box3()).isEmpty();\nassert.equal(empty, true);\nconsole.log(empty);",
+      "input": "const box = new OBB().fromBox3(new Box3());\nassert.equal(box.isEmpty(), true);\nconst empty = box.getBoundingBox(new Box3()).isEmpty();\nassert.equal(empty, true);\nconsole.log(empty);",
       "output": "true",
       "executed": true
     }
   ],
-  "seeAlso": ["Box3", "Matrix3", "Vector3"]
+  "seeAlso": ["Box3", "Matrix3", "Ray", "Plane", "rayBoxParameter", "Vector3"],
+  "members": {
+    "center": "The center of the box. The constructor keeps the vector that you give it.",
+    "halfSize": "Half of the edge length along each local axis. A negative component means an empty box.",
+    "rotation": "The rotation matrix. Its columns are the local axes of the box, and they must be perpendicular and have unit length.",
+    "set": "Copies a center, a half-size and a rotation into the existing objects.",
+    "copy": "Copies the values of another oriented box.",
+    "clone": "Returns a new box with new center, half-size and rotation objects.",
+    "equals": "Returns true when all values are exactly equal.",
+    "isEmpty": "Returns true when a component of `halfSize` is negative.",
+    "getSize": "Writes the full edge lengths to `out`, or `(0, 0, 0)` for an empty box.",
+    "fromBox3": "Sets the box to an axis-aligned box, with the identity rotation.",
+    "getBoundingBox": "Writes the smallest axis-aligned box around the oriented box to `out`.",
+    "containsPoint": "Returns true for a point inside the box or on its surface.",
+    "clampPoint": "Writes the closest point of the box to `target`. An empty box gives `NaN` coordinates.",
+    "intersectsSphere": "Returns true when the box and a sphere overlap or touch.",
+    "intersectsPlane": "Returns true when the box touches or crosses the plane `normal · p + constant = 0`.",
+    "intersectsOBB": "Returns true when two oriented boxes overlap or touch.",
+    "intersectsBox3": "Returns true when the box and an axis-aligned box overlap or touch.",
+    "rayParameter": "Returns the ray parameter of the hit, or -1 for a miss. An origin inside the box gives 0 unless `surface` is true.",
+    "intersectRay": "Writes the first surface point on the ray to `target` and returns it, or returns `null` for a miss.",
+    "intersectsRay": "Returns true when the ray touches or enters the box, or starts inside it.",
+    "applyMatrix4": "Transforms the box by an affine matrix and fits it to the transformed corners."
+  }
 }

@@ -712,6 +712,8 @@ function parseDeclarations(
   starts: readonly number[],
   markers: IMarkerData[],
   colors: ColorInformation[],
+  nestedRules: number[],
+  nestingDepth = 0,
 ): ParsedDeclaration[] {
   const declarations: ParsedDeclaration[] = [];
   const seenProps = new Set<string>();
@@ -724,6 +726,37 @@ function parseDeclarations(
       continue;
     }
     const declStart = i;
+    const head = scanCss(text, i, end, "{;");
+    if (
+      head.stop < end &&
+      text[head.stop] === "{" &&
+      !text.startsWith("--", i)
+    ) {
+      // A nested rule: its braces end it, not the next semicolon.
+      scanCss(text, i, head.stop, "", starts, markers);
+      const block = scanCss(text, head.stop + 1, end, "}");
+      nestedRules.push(declStart);
+      if (nestingDepth >= MAX_NESTING_DEPTH) {
+        markers.push({
+          severity: MarkerSeverity.Error,
+          message: `Maximum CSS nesting depth (${MAX_NESTING_DEPTH}) exceeded.`,
+          ...rangeFromOffsets(starts, declStart, head.stop),
+        });
+      } else {
+        parseDeclarations(
+          text,
+          head.stop + 1,
+          block.stop,
+          starts,
+          markers,
+          colors,
+          nestedRules,
+          nestingDepth + 1,
+        );
+      }
+      i = block.stop + 1;
+      continue;
+    }
     const propertySpan = scanCss(text, i, end, ":;", starts, markers);
     const colon = propertySpan.stop;
     const isDeclaration = colon < end && text[colon] === ":";
@@ -805,6 +838,7 @@ function parseRuleList(
   starts: readonly number[],
   markers: IMarkerData[],
   colors: ColorInformation[],
+  nestedRules: number[],
   nestingDepth = 0,
 ): ParsedRule[] {
   const rules: ParsedRule[] = [];
@@ -855,7 +889,8 @@ function parseRuleList(
     const blockEnd = j - 1;
     const atHead = /^@[a-zA-Z-]+/.exec(header)?.[0].toLowerCase();
     const isNestedContainer =
-      atHead !== undefined && NESTED_AT_RULES.has(atHead);
+      atHead !== undefined &&
+      NESTED_AT_RULES.has(atHead.replace(/^@-(?:webkit|moz|ms|o)-/, "@"));
     let children: ParsedRule[] = [];
     if (isNestedContainer) {
       if (nestingDepth >= MAX_NESTING_DEPTH) {
@@ -872,14 +907,28 @@ function parseRuleList(
           starts,
           markers,
           colors,
+          nestedRules,
           nestingDepth + 1,
         );
       }
     }
+    const nestedBefore = nestedRules.length;
     const declarations = isNestedContainer
       ? []
-      : parseDeclarations(text, brace + 1, blockEnd, starts, markers, colors);
-    if (!isNestedContainer && declarations.length === 0) {
+      : parseDeclarations(
+          text,
+          brace + 1,
+          blockEnd,
+          starts,
+          markers,
+          colors,
+          nestedRules,
+        );
+    if (
+      !isNestedContainer &&
+      declarations.length === 0 &&
+      nestedRules.length === nestedBefore
+    ) {
       const inner = text.slice(brace + 1, blockEnd).trim();
       if (inner.length === 0) {
         markers.push({
@@ -926,7 +975,15 @@ export function analyzeCssText(text: string): CssAnalysisResult {
   const starts = buildLineStarts(text);
   const markers: IMarkerData[] = [];
   const colors: ColorInformation[] = [];
-  const rules = parseRuleList(text, 0, text.length, starts, markers, colors);
+  const rules = parseRuleList(
+    text,
+    0,
+    text.length,
+    starts,
+    markers,
+    colors,
+    [],
+  );
   const valid = !markers.some((m) => m.severity === MarkerSeverity.Error);
   return {
     valid,
@@ -936,12 +993,16 @@ export function analyzeCssText(text: string): CssAnalysisResult {
   };
 }
 
-/** Deterministically format valid CSS text. Returns null on syntax errors. */
+/**
+ * Deterministically format valid CSS text. Returns null on syntax errors, and
+ * the text unchanged when it holds nested rules, which have no layout here.
+ */
 export function formatCssText(
   text: string,
   options: CssFormatOptions = {},
 ): string | null {
   const markers: IMarkerData[] = [];
+  const nestedRules: number[] = [];
   const rules = parseRuleList(
     text,
     0,
@@ -949,9 +1010,11 @@ export function formatCssText(
     buildLineStarts(text),
     markers,
     [],
+    nestedRules,
   );
   if (markers.some((marker) => marker.severity === MarkerSeverity.Error))
     return null;
+  if (nestedRules.length > 0) return text;
   const indent =
     options.insertSpaces === false ? "\t" : " ".repeat(options.tabSize ?? 2);
   const eol = /\r\n|\r|\n/.exec(text)?.[0] ?? "\n";
@@ -1024,7 +1087,10 @@ export function formatCssText(
   };
 
   formatRules(rules, 0, text.length, 0);
-  const lastContent = text.search(/[\t\n\f\r ]*$/);
+  // Scanned backwards: a `\s*$` search is quadratic in interior whitespace.
+  let lastContent = text.length;
+  while (lastContent > 0 && CSS_WHITESPACE.test(text[lastContent - 1]))
+    lastContent--;
   return (
     lines.join(eol) +
     (lastContent === 0
@@ -1140,6 +1206,7 @@ export function registerCssLanguageFeatures(
           starts,
           markers,
           colors,
+          [],
         );
         const offset =
           (starts[position.lineNumber - 1] ?? 0) + (position.column - 1);

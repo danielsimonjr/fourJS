@@ -35,6 +35,7 @@ describe("mixed interpolation export limits", () => {
           scale: "step",
         };
     const { clip } = sceneAnimations(root, [item])[0];
+    expect(clip.tracks.length).toBeGreaterThan(0);
     for (const track of clip.tracks) expect(track.times).toHaveLength(2000);
     for (const key of frames) key.time++;
     expect(() => sceneAnimations(root, [item])).toThrow(/2,000 keys/);
@@ -64,6 +65,7 @@ describe("mixed interpolation export limits", () => {
     expect(
       clip.tracks.find((t) => t.path.endsWith(".position.y"))?.interpolation,
     ).toBe("linear");
+    expect(clip.tracks.length).toBeGreaterThan(0);
     for (const track of clip.tracks) expect(track.times.length).toBe(1001);
   });
 
@@ -119,6 +121,7 @@ describe("mixed interpolation export limits", () => {
         if (key.time % 2) key.weights = [0.25];
       }
       const { clip } = sceneAnimations(root, [item])[0];
+      expect(clip.tracks.length).toBeGreaterThan(0);
       for (const track of clip.tracks) expect(track.times).toHaveLength(2000);
       frames.at(-1)!.weights = [1];
       expect(() => sceneAnimations(root, [item])).toThrow(/2,000 keys/);

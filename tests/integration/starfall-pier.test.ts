@@ -35,14 +35,15 @@ describe("Starfall Pier", () => {
       coasterFrame(coasterDuration).position.distanceTo(first.position),
     ).toBeLessThan(0.001);
   });
-  it("keeps both seats attached across a complete lap and returns to the starting pose", () => {
-    const scene = new Scene();
-    const wheel = buildMidway(scene);
-    const coaster = buildCoaster(scene);
-    const eye = new Vector3(),
-      look = new Vector3(),
-      up = new Vector3();
-    for (const ride of [wheel, coaster]) {
+  for (const [name, build] of [
+    ["wheel", buildMidway],
+    ["coaster", buildCoaster],
+  ] as const) {
+    it(`keeps the ${name} seat attached across a lap and returns to the starting pose`, () => {
+      const ride = build(new Scene());
+      const eye = new Vector3(),
+        look = new Vector3(),
+        up = new Vector3();
       ride.ride(0, eye, look, up);
       const start = eye.clone();
       for (let i = 1; i <= 360; i++) {
@@ -52,7 +53,7 @@ describe("Starfall Pier", () => {
         expect(eye.distanceTo(look)).toBeGreaterThan(1);
         expect(up.length()).toBeCloseTo(1, 5);
         expect(eye.y).toBeGreaterThan(1);
-        if (ride === wheel) expect(up.y).toBeGreaterThan(0.99);
+        if (name === "wheel") expect(up.y).toBeGreaterThan(0.99);
         else
           expect(eye.distanceTo(coasterFrame(t).position)).toBeCloseTo(
             1.426,
@@ -60,8 +61,8 @@ describe("Starfall Pier", () => {
           );
       }
       expect(eye.distanceTo(start)).toBeLessThan(0.001);
-    }
-  });
+    });
+  }
   it("batches a mixed assembly by finish and preserves the span of a sloping beam", () => {
     const scene = new Scene(),
       model = new Model(),

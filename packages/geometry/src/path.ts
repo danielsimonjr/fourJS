@@ -4202,6 +4202,19 @@ function scanlineTiles(
   byLower.sort((a, b) => eMinY[a] - eMinY[b] || a - b);
   byUpper.sort((a, b) => eMaxY[a] - eMaxY[b] || a - b);
 
+  // Many edges can span the same y range. Skip disjoint blocks without
+  // changing the sweep order or the order of coincident crossings.
+  const blockSize = 64;
+  const blocks = Math.ceil(edgeCount / blockSize);
+  const minXByBlock = new Float64Array(blocks).fill(Infinity);
+  const maxXByBlock = new Float64Array(blocks).fill(-Infinity);
+  for (let b = 0; b < edgeCount; b++) {
+    const block = Math.floor(b / blockSize);
+    const edge = byLower[b];
+    minXByBlock[block] = Math.min(minXByBlock[block], eMinX[edge]);
+    maxXByBlock[block] = Math.max(maxXByBlock[block], eMaxX[edge]);
+  }
+
   let crossCap = edgeCount < 256 ? 256 : edgeCount * 2;
   let crossCount = 0;
   let crossY = new Float64Array(crossCap);
@@ -4217,6 +4230,13 @@ function scanlineTiles(
     for (let b = a + 1; b < edgeCount; b += 1) {
       const rawJ = byLower[b];
       if (eMinY[rawJ] > maxYi) break;
+      if (b % blockSize === 0) {
+        const block = b / blockSize;
+        if (maxXByBlock[block] < minXi || minXByBlock[block] > maxXi) {
+          b += blockSize - 1;
+          continue;
+        }
+      }
       if (eMaxX[rawJ] < minXi || eMinX[rawJ] > maxXi) continue;
       // Order by input edge index so den/t/u/x/y round identically regardless
       // of byLower ordering (§33).

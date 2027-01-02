@@ -129,6 +129,14 @@ export function splitClip(settings: EditorSettings, time: number) {
   if (!current.name || !(time > current.start && time < current.end))
     throw Error("Place the playhead inside a clip.");
   const clips = settings.clips!;
+  // A layer follows its source by name, so each half would replay only a part.
+  const used = clips.some((clip) =>
+    clip.layers?.some((layer) => layer.source === current.name),
+  );
+  if (used)
+    throw Error(
+      `Another clip uses "${current.name}" as a layer. Remove that layer first.`,
+    );
   if (clips.length >= 64) throw Error("A project can have up to 64 clips.");
   const phase = (time - current.start) / (current.end - current.start);
   const left = { ...current, end: time, ...sliceLayers(current, 0, phase) };

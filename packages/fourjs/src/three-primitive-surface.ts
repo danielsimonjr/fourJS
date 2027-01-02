@@ -33,6 +33,23 @@ export const MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES = 4_000_000;
  */
 export class PrimitiveBudget {
   #remaining = MAXIMUM_DOCUMENT_PRIMITIVE_VERTICES;
+  /** Sphere grids have an exact count before any streams are built. Other
+   * shapes and the final counts still go through the normal running budget. */
+  static checkSphereGrids(
+    records: readonly unknown[],
+    empty?: ReadonlySet<unknown>,
+  ) {
+    const estimate = new PrimitiveBudget();
+    for (const value of records) {
+      const d = value as RecordData | null;
+      if (d?.type !== "SphereGeometry" || empty?.has(d.uuid)) continue;
+      const cols = segments(d, "widthSegments", 32, 3);
+      const rows = segments(d, "heightSegments", 16, 2);
+      const count = (cols + 1) * (rows + 1);
+      reserve(count);
+      estimate.take(count);
+    }
+  }
   /** Charges one generated primitive, refusing the document once the total is exceeded. */
   take(vertices: number) {
     this.#remaining -= vertices;

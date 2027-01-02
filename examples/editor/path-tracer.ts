@@ -287,6 +287,25 @@ function displayRgb(rgb: Vec, mode: ViewSettings["toneMapping"]): Vec {
   ];
 }
 
+/**
+ * Estimator weight of the transmission lobe: its share of the light that the
+ * specular lobe did not reflect, divided by the probability of picking it. A
+ * refracted ray and a totally reflected ray carry the same share.
+ */
+export function transmissionWeight(
+  fresnel: readonly [number, number, number],
+  transmission: number,
+  coatAtten: number,
+  probability: number,
+): [number, number, number] {
+  const share = (transmission * coatAtten) / probability;
+  return [
+    (1 - fresnel[0]) * share,
+    (1 - fresnel[1]) * share,
+    (1 - fresnel[2]) * share,
+  ];
+}
+
 /** Deterministic CPU path tracer with direct light sampling and four surface bounces. */
 export function traceImage(job: TraceJob, progress?: (done: number) => void) {
   const {
@@ -785,14 +804,20 @@ export function traceImage(job: TraceJob, progress?: (done: number) => void) {
             mesh.attenuationColor,
             mesh.attenuationDistance,
           );
-          gain = scale(
-            mul(gain, mul(transmitted, plus(white, fresnel, -1))),
-            (transmission * coatAtten) / pTrans,
+          gain = mul(
+            gain,
+            mul(
+              transmitted,
+              transmissionWeight(fresnel, transmission, coatAtten, pTrans),
+            ),
           );
         } else {
           // Total internal reflection.
           direction = plus(direction, n, -2 * dot(direction, n));
-          gain = scale(gain, coatAtten / pTrans);
+          gain = mul(
+            gain,
+            transmissionWeight(fresnel, transmission, coatAtten, pTrans),
+          );
         }
       } else {
         const pDiff = Math.max(1e-6, 1 - pCoat - pSpec - pTrans);

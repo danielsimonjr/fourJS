@@ -58,7 +58,8 @@ function samples(el: Element, names: boolean, budget: ModelBudget) {
     offset + (count - 1) * stride + consumed > size
   )
     reject("Invalid COLLADA animation accessor.");
-  budget.take(size * 8 + count * fields.length * 16);
+  const bytes = size * 8 + count * fields.length * 16;
+  budget.take(bytes);
   const words = array.text.trim().split(/\s+/);
   if (words.length !== size) reject("Invalid COLLADA animation array count.");
   const data = Array.from(
@@ -70,7 +71,7 @@ function samples(el: Element, names: boolean, budget: ModelBudget) {
           fields[i % fields.length]
       ],
   );
-  return { data, width: fields.length, count };
+  return { data, width: fields.length, count, bytes };
 }
 
 /** Resolve document animations and named clip membership. */
@@ -106,6 +107,10 @@ export function readColladaAnimations(
   }
   roots.forEach(register);
   const tracks = new Map<Element, ColladaAnimationTrack[]>();
+  // Adjacent channels often share a sampler. Keep only its decoded fields,
+  // charging each use as before and building separate arrays for each track.
+  let previous: Element | undefined;
+  const decoded = new Map<string, ReturnType<typeof samples>>();
   function collect(a: Element): ColladaAnimationTrack[] {
     const cached = tracks.get(a);
     if (cached) return cached;
@@ -122,12 +127,23 @@ export function readColladaAnimations(
       const sampler = samplers.get(local(ch.attrs.source));
       if (!sampler || !ch.attrs.target)
         reject("Missing COLLADA animation sampler or target.");
+      if (sampler !== previous) {
+        decoded.clear();
+        previous = sampler;
+      }
       const inputs = children(sampler, "input");
       function input(key: string) {
+        const cached = decoded.get(key);
+        if (cached) {
+          budget.take(cached.bytes);
+          return cached;
+        }
         const ref = inputs.find((i) => i.attrs.semantic === key),
           src = sources.get(local(ref?.attrs.source));
         if (!src) reject("Missing COLLADA animation source.");
-        return samples(src, key === "INTERPOLATION", budget);
+        const fields = samples(src, key === "INTERPOLATION", budget);
+        decoded.set(key, fields);
+        return fields;
       }
       const times = input("INPUT"),
         values = input("OUTPUT");

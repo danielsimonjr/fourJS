@@ -253,13 +253,15 @@ export function layerBaker(
     if (!layers.length) return;
     const grid = anchors(item, range, layers);
     const additive = layers.some(({ layer }) => layer.additive);
-    const first = layers[0];
-    const scaleExtrema =
-      first.layer.additive &&
-      first.layer.startWeight !== first.layer.endWeight &&
-      !item.keyframes!.some((key) => key.tangents?.scale)
-        ? linearScaleExtrema(item, range, first)
-        : undefined;
+    // Any fading additive layer can take the scale to its limit and back.
+    const scaleExtrema = item.keyframes!.some((key) => key.tangents?.scale)
+      ? []
+      : layers
+          .filter(
+            ({ layer }) =>
+              layer.additive && layer.startWeight !== layer.endWeight,
+          )
+          .map((active) => linearScaleExtrema(item, range, active));
     const rest = item.keyframes!.some((k) => k.weights)
       ? item.mesh?.morphs?.map((m) => m.weight)
       : undefined;
@@ -309,8 +311,8 @@ export function layerBaker(
             ))
         ) {
           split = m;
-        } else if (scaleExtrema) {
-          for (const time of scaleExtrema(a.time, b.time)) {
+        } else {
+          for (const time of scaleExtrema.flatMap((at) => at(a.time, b.time))) {
             if (!(time > a.time && time < b.time)) continue;
             const peak = evaluate(time);
             if (mismatch(peak)) {

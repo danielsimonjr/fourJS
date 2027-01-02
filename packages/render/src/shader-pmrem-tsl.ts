@@ -169,53 +169,7 @@ class CubeSampler {
     z: number,
     out: Float64Array,
   ): void {
-    const last = this.levels.length - 1;
-    const low = Math.min(last, Math.max(0, Math.floor(lod)));
-    const blend = Math.min(1, Math.max(0, lod - low));
-    const a = this.levels[low];
-    this.#read(a, x, y, z, 0, out);
-    if (blend === 0 || low === last) return;
-    const b = this.levels[low + 1];
-    const second = this.#second;
-    this.#read(b, x, y, z, 0, second);
-    out[0] = out[0] * (1 - blend) + second[0] * blend;
-    out[1] = out[1] * (1 - blend) + second[1] * blend;
-    out[2] = out[2] * (1 - blend) + second[2] * blend;
-    out[3] = out[3] * (1 - blend) + second[3] * blend;
-  }
-
-  /** Accumulates `weight × sample(level)` into `out`. */
-  accumulate(
-    lod: number,
-    x: number,
-    y: number,
-    z: number,
-    weight: number,
-    out: Float64Array,
-    scratch: Float64Array,
-  ): void {
-    this.sample(lod, x, y, z, scratch);
-    out[0] = out[0] + scratch[0] * weight;
-    out[1] = out[1] + scratch[1] * weight;
-    out[2] = out[2] + scratch[2] * weight;
-    out[3] = out[3] + scratch[3] * weight;
-  }
-
-  /** The single level-0 fetch a mirrored (roughness 0) texel needs. */
-  sampleBase(x: number, y: number, z: number, out: Float64Array): void {
-    this.#read(this.levels[0], x, y, z, 0, out);
-  }
-
-  /** Reads the four bilinear corners of a padded `level` for a direction. */
-  #read(
-    level: FaceLevel,
-    x: number,
-    y: number,
-    z: number,
-    _channelOffset: number,
-    out: Float64Array,
-  ): void {
-    const edge = level.edge;
+    // Both mip levels use the same face and projected coordinates.
     const ax = Math.abs(x),
       ay = Math.abs(y),
       az = Math.abs(z);
@@ -254,6 +208,52 @@ class CubeSampler {
         t = -y / major;
       }
     }
+    const last = this.levels.length - 1;
+    const low = Math.min(last, Math.max(0, Math.floor(lod)));
+    const blend = Math.min(1, Math.max(0, lod - low));
+    const a = this.levels[low];
+    this.#read(a, face, s, t, out);
+    if (blend === 0 || low === last) return;
+    const b = this.levels[low + 1];
+    const second = this.#second;
+    this.#read(b, face, s, t, second);
+    out[0] = out[0] * (1 - blend) + second[0] * blend;
+    out[1] = out[1] * (1 - blend) + second[1] * blend;
+    out[2] = out[2] * (1 - blend) + second[2] * blend;
+    out[3] = out[3] * (1 - blend) + second[3] * blend;
+  }
+
+  /** Accumulates `weight × sample(level)` into `out`. */
+  accumulate(
+    lod: number,
+    x: number,
+    y: number,
+    z: number,
+    weight: number,
+    out: Float64Array,
+    scratch: Float64Array,
+  ): void {
+    this.sample(lod, x, y, z, scratch);
+    out[0] = out[0] + scratch[0] * weight;
+    out[1] = out[1] + scratch[1] * weight;
+    out[2] = out[2] + scratch[2] * weight;
+    out[3] = out[3] + scratch[3] * weight;
+  }
+
+  /** The single level-0 fetch a mirrored (roughness 0) texel needs. */
+  sampleBase(x: number, y: number, z: number, out: Float64Array): void {
+    this.sample(0, x, y, z, out);
+  }
+
+  /** Reads the four bilinear corners of a padded `level` for a direction. */
+  #read(
+    level: FaceLevel,
+    face: number,
+    s: number,
+    t: number,
+    out: Float64Array,
+  ): void {
+    const edge = level.edge;
     const px = ((s + 1) * edge) / 2 - 0.5,
       py = ((t + 1) * edge) / 2 - 0.5;
     const x0 = Math.floor(px),
@@ -463,29 +463,63 @@ function tangentBasis(
   return [tx, ty, tz, y * tz - z * ty, z * tx - x * tz, x * ty - y * tx];
 }
 
-/**
- * The GGX-filtered radiance r187's `ggxConvolution` computes: VNDF importance
- * sampling on a Hammersley set, each sample reading the source mip whose solid
- * angle matches its shadowing through `lodBias`.
- */
-function ggxRadiance(
+// Only the tangent basis varies across a face. Keep the angular factors
+// separate so rotating each sample preserves the order of operations.
+interface KernelSample {
+  cosPhi: number;
+  sinPhi: number;
+  cosTheta: number;
+  sinTheta: number;
+  lod: number;
+  weight: number;
+}
+
+interface FilterKernel {
+  samples: KernelSample[];
+  weight: number;
+}
+
+function filterRadiance(
   sampler: CubeSampler,
   nx: number,
   ny: number,
   nz: number,
-  roughness: number,
-  lodBias: number,
+  kernel: FilterKernel,
   out: Float64Array,
   scratch: Float64Array,
 ): void {
   out[0] = out[1] = out[2] = out[3] = 0;
-  if (roughness < 0.001) {
-    sampler.sampleBase(nx, ny, nz, out);
-    return;
+  const [tx, ty, tz, bx, by, bz] = tangentBasis(nx, ny, nz);
+  for (const {
+    cosPhi,
+    sinPhi,
+    cosTheta,
+    sinTheta,
+    lod,
+    weight,
+  } of kernel.samples) {
+    const ox = tx * cosPhi + bx * sinPhi,
+      oy = ty * cosPhi + by * sinPhi,
+      oz = tz * cosPhi + bz * sinPhi;
+    sampler.accumulate(
+      lod,
+      nx * cosTheta + ox * sinTheta,
+      ny * cosTheta + oy * sinTheta,
+      nz * cosTheta + oz * sinTheta,
+      weight,
+      out,
+      scratch,
+    );
   }
+  for (let c = 0; c < 4; c++)
+    out[c] = kernel.weight > 0 ? out[c] / kernel.weight : 0;
+}
+
+/** VNDF importance samples and source mip levels for one roughness. */
+function ggxKernel(roughness: number, lodBias: number): FilterKernel {
+  const samples: KernelSample[] = [];
   const alpha = roughness * roughness,
     alpha2 = alpha * alpha;
-  const [tx, ty, tz, bx, by, bz] = tangentBasis(nx, ny, nz);
   let weight = 0;
   for (let i = 0; i < PMREM_GGX_SAMPLES; i++) {
     const xi = i / PMREM_GGX_SAMPLES;
@@ -496,23 +530,18 @@ function ggxRadiance(
     const sinTheta = 2 * alpha * Math.sqrt(xi * (1 - xi)) * invQ;
     const cosPhi = Math.cos(phi),
       sinPhi = Math.sin(phi);
-    const ox = tx * cosPhi + bx * sinPhi,
-      oy = ty * cosPhi + by * sinPhi,
-      oz = tz * cosPhi + bz * sinPhi;
     const lod = Math.max(Math.log2(alpha2 * invQ) + lodBias, 0);
-    sampler.accumulate(
+    samples.push({
+      cosPhi,
+      sinPhi,
+      cosTheta: ndotl,
+      sinTheta,
       lod,
-      nx * ndotl + ox * sinTheta,
-      ny * ndotl + oy * sinTheta,
-      nz * ndotl + oz * sinTheta,
-      ndotl,
-      out,
-      scratch,
-    );
+      weight: ndotl,
+    });
     weight += ndotl;
   }
-  if (weight === 0) out[0] = out[1] = out[2] = 0;
-  else for (let c = 0; c < 4; c++) out[c] = out[c] / weight;
+  return { samples, weight };
 }
 
 // Integration visits the same directions for every output texel. Only the
@@ -584,14 +613,35 @@ function integratedRadiance(
   else for (let c = 0; c < 4; c++) out[c] = out[c] / weight;
 }
 
-/**
- * One pass of r187's `sphericalGaussianBlur`: stratified inverse-CDF samples of
- * a spherical Gaussian on a golden-angle spiral, read from level 0.
- */
+/** Both blur passes use the same spherical Gaussian on a golden-angle spiral. */
+function blurKernel(sigma: number): FilterKernel {
+  const samples: KernelSample[] = [];
+  const thetaMax = Math.min(sigma * 3, Math.PI);
+  const truncation = 1 - Math.exp((-thetaMax * thetaMax) / (2 * sigma * sigma));
+  let weight = 0;
+  for (let i = 0; i < PMREM_BLUR_SAMPLES; i++) {
+    const stratum = (i + 0.5) / PMREM_BLUR_SAMPLES;
+    const theta = sigma * Math.sqrt(-2 * Math.log1p(-stratum * truncation));
+    const phi = i * GOLDEN_ANGLE;
+    const sinTheta = Math.sin(theta);
+    const sampleWeight = theta === 0 ? 1 : sinTheta / theta;
+    samples.push({
+      cosPhi: Math.cos(phi),
+      sinPhi: Math.sin(phi),
+      cosTheta: Math.cos(theta),
+      sinTheta,
+      lod: 0,
+      weight: sampleWeight,
+    });
+    weight += sampleWeight;
+  }
+  return { samples, weight };
+}
+
 function blurFaces(
   faces: Float32Array,
   edge: number,
-  sigma: number,
+  kernel: FilterKernel,
 ): Float32Array {
   const base: FaceLevel = { edge, data: faces };
   const sampler = new CubeSampler({
@@ -601,8 +651,6 @@ function blurFaces(
   const out = new Float32Array(faces.length);
   const scratch = new Float64Array(4),
     sum = new Float64Array(4);
-  const thetaMax = Math.min(sigma * 3, Math.PI);
-  const truncation = 1 - Math.exp((-thetaMax * thetaMax) / (2 * sigma * sigma));
   for (let face = 0; face < 6; face++)
     for (let y = 0; y < edge; y++)
       for (let x = 0; x < edge; x++) {
@@ -616,35 +664,8 @@ function blurFaces(
         const nx = direction[0] / length,
           ny = direction[1] / length,
           nz = direction[2] / length;
-        const [tx, ty, tz, bx, by, bz] = tangentBasis(nx, ny, nz);
-        sum[0] = sum[1] = sum[2] = sum[3] = 0;
-        let weight = 0;
-        for (let i = 0; i < PMREM_BLUR_SAMPLES; i++) {
-          const stratum = (i + 0.5) / PMREM_BLUR_SAMPLES;
-          const theta =
-            sigma * Math.sqrt(-2 * Math.log1p(-stratum * truncation));
-          const phi = i * GOLDEN_ANGLE;
-          const sinTheta = Math.sin(theta),
-            cosTheta = Math.cos(theta);
-          const cosPhi = Math.cos(phi),
-            sinPhi = Math.sin(phi);
-          const ox = tx * cosPhi + bx * sinPhi,
-            oy = ty * cosPhi + by * sinPhi,
-            oz = tz * cosPhi + bz * sinPhi;
-          const sampleWeight = theta === 0 ? 1 : sinTheta / theta;
-          sampler.accumulate(
-            0,
-            nx * cosTheta + ox * sinTheta,
-            ny * cosTheta + oy * sinTheta,
-            nz * cosTheta + oz * sinTheta,
-            sampleWeight,
-            sum,
-            scratch,
-          );
-          weight += sampleWeight;
-        }
-        for (let c = 0; c < 4; c++)
-          out[index + c] = weight > 0 ? sum[c] / weight : 0;
+        filterRadiance(sampler, nx, ny, nz, kernel, sum, scratch);
+        out.set(sum, index);
       }
   return out;
 }
@@ -703,7 +724,7 @@ export function createPmremCube(
   const maxLod = Math.max(0, Math.round(Math.log2(size)) - PMREM_LOD_MIN);
   let capture = faces;
   if (sigma > 0) {
-    const pass = Math.min(sigma, Math.PI) / Math.SQRT2;
+    const pass = blurKernel(Math.min(sigma, Math.PI) / Math.SQRT2);
     capture = blurFaces(blurFaces(capture, size, pass), size, pass);
   }
   capture = quantizeLevel(capture);
@@ -726,6 +747,8 @@ export function createPmremCube(
           0.5 * Math.log2(6 / (PMREM_GGX_SAMPLES * roughness ** 4)) +
           0.5
         : 0;
+    const kernel =
+      !integrate && roughness >= 0.001 ? ggxKernel(roughness, lodBias) : null;
     for (let face = 0; face < 6; face++)
       for (let y = 0; y < edge; y++)
         for (let x = 0; x < edge; x++) {
@@ -740,25 +763,17 @@ export function createPmremCube(
             nz = direction[2] / length;
           if (integrate)
             integratedRadiance(points, nx, ny, nz, roughness, filtered);
-          else
-            ggxRadiance(
-              sampler,
-              nx,
-              ny,
-              nz,
-              roughness,
-              lodBias,
-              filtered,
-              scratch,
-            );
+          else if (kernel)
+            filterRadiance(sampler, nx, ny, nz, kernel, filtered, scratch);
+          else sampler.sampleBase(nx, ny, nz, filtered);
           const index = ((face * edge + y) * edge + x) * 4;
           data[index] = filtered[0];
           data[index + 1] = filtered[1];
           data[index + 2] = filtered[2];
           data[index + 3] = 1;
         }
-    const stored = quantizeLevel(data);
-    levels.push(encodeLevel(stored));
+    // These levels are only published. Encoding already rounds to half precision.
+    levels.push(encodeLevel(data));
   }
   return { size, maxLod, levels };
 }

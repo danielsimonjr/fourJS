@@ -245,8 +245,12 @@ function replace(project: Project) {
   viewport?.view("Perspective");
 }
 async function openFile(files: File[]) {
+  const before = session.items;
   try {
-    replace(await openProject(files));
+    const project = await openProject(files);
+    if (session.items !== before)
+      throw Error("The scene changed while the file opened. Open it again.");
+    replace(project);
   } catch (e) {
     if (e instanceof SyntaxError)
       throw Error("Choose a valid fourJS editor JSON file.");

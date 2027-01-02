@@ -30,6 +30,7 @@ import { load, object, save } from "../../examples/editor/project.js";
 import {
   initialSettings,
   type ClipLayer,
+  type ClipRange,
   type EditorSettings,
   type Item,
 } from "../../examples/editor/types.js";
@@ -827,7 +828,7 @@ describe("ordered clip layers", () => {
       rotation: [0, 0, 0],
       scale: [1, 1, 1],
     }));
-    const clips = [
+    const clips: ClipRange[] = [
       {
         name: "Walk",
         start: 0,
@@ -856,7 +857,7 @@ describe("ordered clip layers", () => {
       rotation: [0, 0, 0],
       scale: [x, 1, 1],
     }));
-    const clips = [
+    const clips: ClipRange[] = [
       {
         name: "Walk",
         start: 0,
@@ -880,7 +881,10 @@ describe("ordered clip layers", () => {
       );
   });
 
-  it("preserves a scale excursion between all the fixed bake probes", () => {
+  it.each([
+    ["alone", false],
+    ["behind an earlier additive layer", true],
+  ])("preserves a scale excursion between the bake probes, %s", (_, held) => {
     const clipped = { ...item };
     clipped.keyframes = [
       [0, 0.001],
@@ -894,7 +898,7 @@ describe("ordered clip layers", () => {
       rotation: [0, 0, 0],
       scale: [x, 1, 1],
     }));
-    const clips = [
+    const clips: ClipRange[] = [
       {
         name: "Walk",
         start: 0,
@@ -910,7 +914,16 @@ describe("ordered clip layers", () => {
         ],
       },
       { name: "Leap", start: 2, end: 4 },
+      { name: "Hold", start: 5, end: 6 },
     ];
+    if (held)
+      clips[0].layers!.unshift({
+        ...layer,
+        source: "Hold",
+        startWeight: 1,
+        endWeight: 1,
+        additive: true,
+      });
     const preview = clipSampler({ clips, activeClip: "Walk" });
     const baked = {
       ...clipped,

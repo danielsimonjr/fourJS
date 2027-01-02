@@ -834,7 +834,7 @@ export function analyzeJsonText(
  */
 function layoutJson(text: string, indent: string): string {
   const tokens =
-    text.match(/"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:"]+/g) ?? [];
+    text.match(/"[^"\\]*(?:\\.[^"\\]*)*"|[{}[\],:]|[^\s{}[\],:\x22]+/g) ?? [];
   const parts: string[] = [];
   let depth = 0;
   const breakLine = () => parts.push("\n", indent.repeat(depth));
@@ -874,7 +874,8 @@ export function formatJsonText(
     ? Math.min(10, Math.max(1, Math.floor(requested)))
     : 2;
   const indent = options.insertSpaces === false ? "\t" : " ".repeat(tabSize);
-  return layoutJson(text, indent);
+  // The layout drops all whitespace: put back the final line break.
+  return layoutJson(text, indent) + (/\r?\n$/.exec(text)?.[0] ?? "");
 }
 
 function rangeContains(range: IRange, line: number, col: number): boolean {

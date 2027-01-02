@@ -286,9 +286,13 @@ export function traceScene(
       const vi = input ? input[start + i] : start + i;
       center.fromArray(geometry.positions, vi * 3).applyMatrix4(worldMatrix);
       const px = pixelWorldSize(center);
+      // An attenuated point has a fixed world size, as in the renderer.
       const half =
         sizeAttenuation && camera instanceof PerspectiveCamera
-          ? Math.max(px * 0.5, pointSize * 0.025)
+          ? Math.max(
+              px * 0.5,
+              pointSize / (2 * camera.projectionMatrix.elements[5]),
+            )
           : Math.max(px * 0.5, pointSize * 0.5 * px);
       const rx = camRight.x * half,
         ry = camRight.y * half,

@@ -78,6 +78,8 @@ interface DeclarationInfo {
 }
 
 interface InternalAnalysis {
+  /** True when the text holds JSX. */
+  jsx: boolean;
   readonly result: JsAnalysisResult;
   readonly tokens: readonly JsToken[];
   readonly declarations: ReadonlyMap<string, DeclarationInfo>;
@@ -290,28 +292,33 @@ function isFunctionDeclarationBody(
   );
 }
 
-function regexLiteralEnd(text: string, start: number): number | undefined {
-  let inClass = false;
-  for (
-    let i = start + 1;
-    i < text.length && !JS_LINE_BREAK.test(text[i]);
-    i++
-  ) {
+/**
+ * Returns a lookup for the end of the regular expression literal that starts at
+ * an offset. Both states of the scan (outside and inside a character class) are
+ * computed once, right to left, so repeated unterminated openers stay linear.
+ */
+function regexLiteralEnds(text: string): (start: number) => number | undefined {
+  const outside = new Int32Array(text.length + 2).fill(-1);
+  const inside = new Int32Array(text.length + 2).fill(-1);
+  for (let i = text.length - 1; i >= 0; i--) {
     const ch = text[i];
+    if (JS_LINE_BREAK.test(ch)) continue;
     if (ch === "\\") {
-      if (JS_LINE_BREAK.test(text[i + 1] ?? "")) break;
-      i++;
-    } else if (ch === "[") {
-      inClass = true;
-    } else if (ch === "]") {
-      inClass = false;
-    } else if (ch === "/" && !inClass) {
-      i++;
-      while (i < text.length && isIdentPart(text[i])) i++;
-      return i;
+      if (JS_LINE_BREAK.test(text[i + 1] ?? "")) continue;
+      outside[i] = outside[i + 2];
+      inside[i] = inside[i + 2];
+    } else {
+      outside[i] =
+        ch === "/" ? i + 1 : ch === "[" ? inside[i + 1] : outside[i + 1];
+      inside[i] = ch === "]" ? outside[i + 1] : inside[i + 1];
     }
   }
-  return undefined;
+  return (start) => {
+    let end = outside[start + 1];
+    if (end < 0) return undefined;
+    while (end < text.length && isIdentPart(text[end])) end++;
+    return end;
+  };
 }
 
 function analyzeInternal(text: string): InternalAnalysis {
@@ -325,6 +332,9 @@ function analyzeInternal(text: string): InternalAnalysis {
   let depthOverflow = false;
   let templateDepth = 0;
   let canStartRegex = true;
+  const regexLiteralEnd = regexLiteralEnds(text);
+  // A `<` in expression position opens JSX when the text also closes a tag.
+  let opensTag = false;
   const len = text.length;
 
   const pushError = (
@@ -451,7 +461,7 @@ function analyzeInternal(text: string): InternalAnalysis {
       continue;
     }
     if (ch === "/" && canStartRegex) {
-      const end = regexLiteralEnd(text, i);
+      const end = regexLiteralEnd(i);
       if (end !== undefined) {
         while (i < end) advance();
         tokens.push({
@@ -475,6 +485,7 @@ function analyzeInternal(text: string): InternalAnalysis {
         if (c === "\n") break;
         if (c === "\\") {
           advance();
+          if (text[i] === "\r" && text[i + 1] === "\n") advance();
           if (i < len) advance();
           continue;
         }
@@ -650,9 +661,20 @@ function analyzeInternal(text: string): InternalAnalysis {
       : two === "=>" || two === "?." || two === "++" || two === "--"
         ? two
         : ch;
+    // A `!` that follows an expression on the same line is the TypeScript
+    // non-null assertion: a `/` after it is still a division.
+    const postfixBang =
+      punct === "!" && !canStartRegex && tokens.at(-1)?.endLine === line;
+    const opensExpression = canStartRegex || tokens.at(-1)?.text === "default";
     for (let k = 0; k < punct.length; k++) advance();
+    if (punct === "<" && opensExpression && /[A-Za-z_$>]/.test(text[i] ?? ""))
+      opensTag = true;
     canStartRegex =
-      punct !== "." && punct !== "?." && punct !== "++" && punct !== "--";
+      !postfixBang &&
+      punct !== "." &&
+      punct !== "?." &&
+      punct !== "++" &&
+      punct !== "--";
     tokens.push({
       kind: "punct",
       text: punct,
@@ -829,6 +851,7 @@ function analyzeInternal(text: string): InternalAnalysis {
     },
     tokens,
     declarations,
+    jsx: opensTag && /<\/|\/>/.test(text),
   };
 }
 
@@ -890,6 +913,75 @@ const OBJECT_PREFIX = new Set([
   "$" + "{",
 ]);
 const FUNCTION_PREFIX = new Set([...OBJECT_PREFIX, "=>", "default"]);
+/** Operators and words after which `{` can only start an object literal. */
+const OBJECT_OPERATORS = new Set([
+  ...OBJECT_PREFIX,
+  "!",
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "&",
+  "|",
+  "^",
+  "~",
+  "<",
+  "...",
+  "default",
+  "typeof",
+  "delete",
+  "await",
+  "in",
+  "of",
+  "throw",
+]);
+
+type BraceKind = "object" | "block" | "unknown";
+
+/** Decides what the `{` at `open` starts, from the tokens in front of it. */
+function braceKind(
+  tokens: readonly JsToken[],
+  open: number,
+  parentKind: BraceKind | undefined,
+): BraceKind {
+  const word = (i: number) => tokens[i]?.text;
+  const before = word(open - 1);
+  if (before === ">" || before === "++" || before === "--") return "unknown";
+  // `void` is also a TypeScript return type, in front of a function body.
+  if (before === "void") return word(open - 2) === ":" ? "block" : "unknown";
+  if (before === "return" || before === "yield") {
+    return tokens[open].startLine > tokens[open - 1].endLine
+      ? "unknown"
+      : "object";
+  }
+  if (before !== ":")
+    return OBJECT_OPERATORS.has(before ?? "") ? "object" : "block";
+  if (parentKind === "object" || parentKind === "unknown") return parentKind;
+
+  const colon = open - 1;
+  const startsStatement = (i: number) =>
+    i < 0 || word(i) === ";" || word(i) === "{" || word(i) === "}";
+  if (word(colon - 1) === "default") return "block";
+  if (tokens[colon - 1]?.kind === "ident" && startsStatement(colon - 2))
+    return "block"; // a label
+  let pending = 0;
+  for (let i = colon - 1; i >= 0; i--) {
+    const text = word(i);
+    const pair = tokens[i].pair;
+    if (pair !== undefined && pair < i) i = pair;
+    else if (text === ":") pending++;
+    else if (text === "?") {
+      if (word(i - 1) === "?") i--;
+      else if (pending === 0)
+        return "object"; // a ternary
+      else pending--;
+    } else if (text === "case") return "block";
+    else if (startsStatement(i) || text === "(" || text === "[") break;
+  }
+  return "unknown";
+}
+
 const PARAMETER_MODIFIERS = new Set([
   "public",
   "private",
@@ -1021,7 +1113,9 @@ function indexBindings(tokens: readonly JsToken[]) {
   >();
   const localFunctionNames = new Set<number>();
   const memberBodies = new Set<number>();
-  const objects = new Set<number>();
+  const braces = new Map<number, BraceKind>();
+  // Shorthand-like names in braces that may be either an object or a block.
+  const unsure = new Set<number>();
   const parents: number[] = [];
   const groups: number[] = [];
   for (let i = 0; i < tokens.length; i++) {
@@ -1029,7 +1123,11 @@ function indexBindings(tokens: readonly JsToken[]) {
       groups.pop();
     parents.push(groups.at(-1) ?? -1);
     if (skipGroup(i) > i) groups.push(i);
-    if (word(i) === "{" && OBJECT_PREFIX.has(word(i - 1) ?? "")) objects.add(i);
+    if (word(i) === "{")
+      braces.set(i, braceKind(tokens, i, braces.get(parents[i])));
+    // No object literal holds a `;` of its own.
+    else if (word(i) === ";" && braces.has(parents[i]))
+      braces.set(parents[i], "block");
     if (
       (word(i) === "class" || word(i) === "interface" || word(i) === "enum") &&
       isName(i + 1)
@@ -1063,7 +1161,8 @@ function indexBindings(tokens: readonly JsToken[]) {
       const catchClause = word(i - 1) === "catch";
       const parent = parents[i];
       const method =
-        (objects.has(parent) || memberBodies.has(parent)) &&
+        ((braces.get(parent) ?? "block") !== "block" ||
+          memberBodies.has(parent)) &&
         (isName(i - 1) || word(i - 1) === "]");
       let body = last + 1;
       if (word(body) === ":" && (isFunction || method)) {
@@ -1221,12 +1320,13 @@ function indexBindings(tokens: readonly JsToken[]) {
         following === ",")
     )
       return false;
+    const kind = braces.get(parent);
     if (
-      objects.has(parent) &&
       firstInProperty &&
       (following === "," || following === "}" || following === "=")
     ) {
-      replacements.set(i, token.text + ": ");
+      if (kind === "object") replacements.set(i, token.text + ": ");
+      else if (kind === "unknown") unsure.add(i);
     }
     return true;
   });
@@ -1237,6 +1337,7 @@ function indexBindings(tokens: readonly JsToken[]) {
     typeReferences,
     replacements,
     suffixes,
+    unsure,
   };
 }
 
@@ -1253,6 +1354,7 @@ function renameBinding(
     typeReferences,
     replacements,
     suffixes,
+    unsure,
   } = indexBindings(tokens);
   const resolve = (i: number): LocalBinding | undefined => {
     const declaration = declarations.get(i);
@@ -1282,6 +1384,7 @@ function renameBinding(
     if (!references[i]) continue;
     const token = tokens[i];
     if (token.text === hit.text && resolve(i) === binding) {
+      if (unsure.has(i)) return null;
       for (
         let scope: BindingScope | undefined = scopes[i];
         scope && scope !== binding.scope;
@@ -1439,6 +1542,8 @@ export function registerJsLanguageFeatures(
             position.column,
           );
           if (!hit || RESERVED_KEYWORDS.has(hit.text)) return null;
+          // JSX names are not modelled, so a rename could corrupt them.
+          if (analysis.jsx) return null;
           return renameBinding(model, analysis.tokens, hit, newName);
         },
       }),

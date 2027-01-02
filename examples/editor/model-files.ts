@@ -14,11 +14,12 @@ function validUnicode(path: string) {
     throw new Error("Invalid Unicode in a model path.");
 }
 
-function validatePath(path: string) {
+/** A loose file name is not a path: ":" and "\\" are legal in it. */
+function validatePath(path: string, loose = false) {
   if (
     path.length > 4096 ||
     path.split("/").some((part) => !part || part === "." || part === "..") ||
-    /[\\:]/.test(path) ||
+    (!loose && /[\\:]/.test(path)) ||
     Array.from(path).some((c) => c.charCodeAt(0) < 32)
   )
     throw new Error("Expected a relative model file path.");
@@ -59,7 +60,7 @@ export class ModelFiles {
     this.#root = new URL(files.some(inCollection) ? "selection/" : "", local);
     for (const file of files) {
       const path = modelPath(file);
-      validatePath(path);
+      validatePath(path, !inCollection(file));
       const id = key(path);
       if (this.#entries.has(id))
         throw new Error("Choose files with distinct relative paths.");
@@ -99,6 +100,14 @@ export class ModelFiles {
         : source
           ? this.url(source)
           : this.#root;
+    // A file name can hold characters that URL syntax reads as its own: try
+    // the name as written first, then the reference as a URL.
+    const name = path.replace(/%(?![\da-f]{2})|[#?]/gi, encodeURIComponent);
+    const found = this.#lookup(name, base);
+    return found || name === path ? found : this.#lookup(path, base);
+  }
+
+  #lookup(path: string, base: URL | string) {
     const target = new URL(path, base);
     if (
       !target.href.startsWith(this.#root.href) ||

@@ -1,42 +1,187 @@
 {
-  "usage": "new Vector4(x, y, z, w)",
-  "definition": "Stores four mutable numeric components, including the homogeneous component when used with a matrix.",
+  "usage": "new Vector4(x = 0, y = 0, z = 0, w = 0)",
+  "definition": "`Vector4` is a mutable vector with the numeric fields `x`, `y`, `z` and `w`, used for homogeneous coordinates, plane equations, RGBA channels and axis-angle rotations.",
   "details": [
-    "The constructor defaults all four components to zero, including w.",
-    "`dot` and `length` include the fourth component.",
-    "`applyMatrix4` writes the column-major matrix product across all four components.",
-    "A zero input stays zero when normalized."
+    "All four components take part in `scale`, `add`, `dot`, `length` and `normalize`.",
+    "A method that produces a vector writes into the receiver and returns it. `clone()` is the only method that constructs another vector; it uses the constructor of the receiver.",
+    "`w` defaults to 0 in the constructor. `copy(v)` sets `w` to 1 when `v` has no `w`, so a copied `Vector3` becomes a homogeneous point.",
+    "`applyMatrix4(m)` multiplies the full column vector by the matrix. It does not divide by `w`.",
+    "`setFromMatrixPosition(m)` copies the fourth column of the matrix, including its last element.",
+    "`setAxisAngleFromQuaternion(q)` reads a unit quaternion with components in (x, y, z, w) order. It writes the unit rotation axis to `x`, `y`, `z` and the angle in radians, from 0 to 2π, to `w`. A quaternion with a zero vector part gives the axis `(1, 0, 0)`.",
+    "`setAxisAngleFromRotationMatrix(m)` reads a pure rotation from the upper-left 3x3 part and gives an angle of at most π.",
+    "The rotation is right-handed: a positive angle is counter-clockwise when you look down the axis toward the origin.",
+    "`width` and `height` read and write `z` and `w`. In `Vector2` they are `x` and `y`.",
+    "`normalize()` leaves a zero vector at zero. If the squared length overflows, every finite component becomes 0. For example, one component with a magnitude of `1.35e154` is sufficient. If every component has a magnitude of `1.5e-162` or less, the squared length underflows to zero and the vector keeps its components.",
+    "`equalsApprox(v, epsilon = 1e-6)` compares each component with an absolute tolerance. `equals` compares exactly.",
+    "`getComponent` and `setComponent` throw `Error: index is out of range: <index>` for an index other than 0, 1, 2 or 3.",
+    "Mutating methods call the optional `onChanged` hook after they write. A direct field write does not call it, and `copy` and `clone` do not copy it."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { Vector4, Vector3, Matrix4, Quaternion } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Construct a vector and use all four components in vector arithmetic.",
+      "input": "const v = new Vector4(1, 2, 3, 4).scale(2);\nconst dot = v.dot(new Vector4(1, 1, 1, 1));\nconsole.log(v.toArray(), dot);\nassert.deepEqual(v.toArray(), [2, 4, 6, 8]);\nassert.equal(dot, 20);",
+      "output": "[ 2, 4, 6, 8 ] 20",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Transform a point, which has `w` = 1, and a direction, which has `w` = 0. Only the point takes the translation.",
+      "input": "const m = new Matrix4().makeTranslation(10, 0, 0);\nconst point = new Vector4(1, 2, 3, 1).applyMatrix4(m).toArray();\nconst direction = new Vector4(1, 2, 3, 0).applyMatrix4(m).toArray();\nconsole.log(point, direction);\nassert.deepEqual(point, [11, 2, 3, 1]);\nassert.deepEqual(direction, [1, 2, 3, 0]);",
+      "output": "[ 11, 2, 3, 1 ] [ 1, 2, 3, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the axis and the angle of a quaternion. The angle is in radians.",
+      "input": "const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 2);\nconst v = new Vector4().setAxisAngleFromQuaternion(q);\nconsole.log(v.toArray().map((c) => c.toFixed(4)).join(' '));\nassert.ok(v.equalsApprox(new Vector4(0, 1, 0, Math.PI / 2)));\nassert.equal(v.w.toFixed(4), '1.5708');",
+      "output": "0.0000 1.0000 0.0000 1.5708",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "The component order of the quaternion is (x, y, z, w). The fourth component gives the angle.",
+      "input": "const half = Math.PI / 6;\nconst q = new Quaternion(Math.sin(half), 0, 0, Math.cos(half));\nconst v = new Vector4().setAxisAngleFromQuaternion(q);\nconst degrees = (v.w * 180) / Math.PI;\nconsole.log(v.x.toFixed(3), degrees.toFixed(3));\nassert.ok(Math.abs(v.x - 1) < 1e-12 && v.y === 0 && v.z === 0);\nassert.ok(Math.abs(degrees - 60) < 1e-9);",
+      "output": "1.000 60.000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read the axis and the angle of a rotation matrix.",
+      "input": "const m = new Matrix4().makeRotationZ(0.5);\nconst v = new Vector4().setAxisAngleFromRotationMatrix(m);\nconsole.log(v.toArray().map((c) => c.toFixed(4)).join(' '));\nassert.ok(v.equalsApprox(new Vector4(0, 0, 1, 0.5), 1e-12));\nassert.equal(v.w.toFixed(4), '0.5000');",
+      "output": "0.0000 0.0000 1.0000 0.5000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Copy the translation column of a matrix, and copy a `Vector3` as a point.",
+      "input": "const column = new Vector4().setFromMatrixPosition(new Matrix4().makeTranslation(4, 5, 6)).toArray();\nconst point = new Vector4().copy(new Vector3(1, 2, 3)).toArray();\nconsole.log(column, point);\nassert.deepEqual(column, [4, 5, 6, 1]);\nassert.deepEqual(point, [1, 2, 3, 1]);",
+      "output": "[ 4, 5, 6, 1 ] [ 1, 2, 3, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Division by `w` after `applyMatrix4` gives the result of `Vector3.applyProjection`.",
+      "input": "const projection = new Matrix4().setPerspectiveFrustum(-1, 1, -1, 1, 1, 3);\nconst clip = new Vector4(0, 0, -3, 1).applyMatrix4(projection);\nconst depth = clip.z / clip.w;\nconst direct = new Vector3(0, 0, -3).applyProjection(projection).z;\nconsole.log(clip.w, depth, direct);\nassert.equal(clip.w, 3);\nassert.equal(depth, 1);\nassert.equal(direct, 1);",
+      "output": "3 1 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`Quaternion.setFromAxisAngle` converts the axis and the angle back to the same rotation.",
+      "input": "const q = new Quaternion().setFromEuler({ x: 0.3, y: 0.4, z: 0.5, order: 'XYZ' });\nconst v = new Vector4().setAxisAngleFromQuaternion(q);\nconst back = new Quaternion().setFromAxisAngle(new Vector3(v.x, v.y, v.z), v.w);\nconst same = back.equalsApprox(q, 1e-12);\nconsole.log(same);\nassert.equal(same, true);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`w` defaults to 0, so a new vector is not a homogeneous point. A translation does not move it.",
+      "input": "const m = new Matrix4().makeTranslation(10, 0, 0);\nconst moved = new Vector4(1, 2, 3).applyMatrix4(m).toArray();\nconsole.log(moved);\nassert.deepEqual(moved, [1, 2, 3, 0]);",
+      "output": "[ 1, 2, 3, 0 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`q` and `-q` are the same rotation, but `setAxisAngleFromQuaternion` gives a different axis and angle for each one. The angle for `-q` is 2π minus the angle for `q`.",
+      "input": "const q = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 1);\nconst minus = new Quaternion(-q.x, -q.y, -q.z, -q.w);\nconst a = new Vector4().setAxisAngleFromQuaternion(q);\nconst b = new Vector4().setAxisAngleFromQuaternion(minus);\nconsole.log(a.z, a.w.toFixed(4), b.z, b.w.toFixed(4));\nassert.equal(a.z, 1);\nassert.equal(b.z, -1);\nassert.ok(Math.abs(a.w - 1) < 1e-12 && Math.abs(b.w - (2 * Math.PI - 1)) < 1e-12);",
+      "output": "1 1.0000 -1 5.2832",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`width` and `height` are `z` and `w`, not `x` and `y`.",
+      "input": "const viewport = new Vector4(0, 0, 640, 480);\nconsole.log(viewport.width, viewport.height);\nassert.equal(viewport.width, 640);\nassert.equal(viewport.height, 480);",
+      "output": "640 480",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Read the four components of a newly constructed vector.",
-      "input": "import { Vector4 } from '@danielsimonjr/fourjs/math';\nconst data = new Vector4(1, 2, 3, 4).toArray();\nassert.deepEqual(data, [1, 2, 3, 4]);\nconsole.log(JSON.stringify(data));",
+      "input": "const data = new Vector4(1, 2, 3, 4).toArray();\nassert.deepEqual(data, [1, 2, 3, 4]);\nconsole.log(JSON.stringify(data));",
       "output": "[1,2,3,4]",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Transform a homogeneous point with w equal to one.",
-      "input": "import { Matrix4, Vector4 } from '@danielsimonjr/fourjs/math';\nconst transform = new Matrix4().makeTranslation(2, 3, 4);\nconst point = new Vector4(1, 1, 1, 1).applyMatrix4(transform).toArray();\nassert.deepEqual(point, [3, 4, 5, 1]);\nconsole.log(JSON.stringify(point));",
+      "input": "const transform = new Matrix4().makeTranslation(2, 3, 4);\nconst point = new Vector4(1, 1, 1, 1).applyMatrix4(transform).toArray();\nassert.deepEqual(point, [3, 4, 5, 1]);\nconsole.log(JSON.stringify(point));",
       "output": "[3,4,5,1]",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "Compare squared length with the dot product of the vector with itself.",
-      "input": "import { Vector4 } from '@danielsimonjr/fourjs/math';\nconst vector = new Vector4(1, 2, 2, 4);\nconst squared = vector.lengthSq();\nassert.equal(squared, 25);\nassert.equal(squared, vector.dot(vector));\nconsole.log(squared);",
+      "input": "const vector = new Vector4(1, 2, 2, 4);\nconst squared = vector.lengthSq();\nassert.equal(squared, 25);\nassert.equal(squared, vector.dot(vector));\nconsole.log(squared);",
       "output": "25",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "Omitting w makes a vector unaffected by affine translation.",
-      "input": "import { Matrix4, Vector4 } from '@danielsimonjr/fourjs/math';\nconst translation = new Matrix4().makeTranslation(2, 3, 4);\nconst direction = new Vector4(1, 1, 1).applyMatrix4(translation).toArray();\nassert.deepEqual(direction, [1, 1, 1, 0]);\nconsole.log(JSON.stringify(direction));",
+      "input": "const translation = new Matrix4().makeTranslation(2, 3, 4);\nconst direction = new Vector4(1, 1, 1).applyMatrix4(translation).toArray();\nassert.deepEqual(direction, [1, 1, 1, 0]);\nconsole.log(JSON.stringify(direction));",
       "output": "[1,1,1,0]",
       "executed": true
     }
   ],
-  "seeAlso": ["Vector2", "Vector3", "Matrix4"]
+  "seeAlso": ["Vector2", "Vector3", "Matrix4", "Quaternion"],
+  "members": {
+    "isVector4": "Always `true`. Identifies a four-component vector.",
+    "x": "The X component. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "y": "The Y component. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "z": "The Z component. The constructor defaults it to 0. A direct write does not call `onChanged`.",
+    "w": "The W component. The constructor defaults it to 0, not 1. A direct write does not call `onChanged`.",
+    "onChanged": "Optional hook that mutating methods call after they write. `copy` and `clone` do not copy it.",
+    "set": "Sets all four components.",
+    "copy": "Copies the components of `v`. When `v` has no `w`, `w` becomes 1.",
+    "clone": "Returns a new vector with the same components and no hook, made with the constructor of the receiver.",
+    "add": "Adds `v` component by component.",
+    "sub": "Subtracts `v` component by component.",
+    "scale": "Multiplies every component, including `w`, by the number `s`.",
+    "multiplyScalar": "Same operation as `scale`.",
+    "divideScalar": "Multiplies every component by `1 / s`. A divisor of 0 does not throw.",
+    "dot": "Returns the dot product with `v`, including the product of the `w` components.",
+    "lengthSq": "Returns the squared length over all four components.",
+    "length": "Returns the Euclidean length over all four components.",
+    "normalize": "Uses all four components to scale the vector to approximately unit length when its squared length is in the normal finite range. A zero vector stays zero.",
+    "lerp": "Moves the vector toward `target` by the factor `t`. A `t` outside 0 to 1 extrapolates.",
+    "equalsApprox": "Returns true when each component differs by at most `epsilon`, which defaults to 1e-6.",
+    "setScalar": "Sets all components to the same number.",
+    "setX": "Sets `x` and calls the hook.",
+    "setY": "Sets `y` and calls the hook.",
+    "setZ": "Sets `z` and calls the hook.",
+    "setW": "Sets `w` and calls the hook.",
+    "addScalar": "Adds a number to every component.",
+    "addVectors": "Sets the vector to `a + b`.",
+    "subScalar": "Subtracts a number from every component.",
+    "subVectors": "Sets the vector to `a - b`.",
+    "divide": "Divides by `v` component by component.",
+    "multiply": "Multiplies by `v` component by component.",
+    "addScaledVector": "Adds `v * s`.",
+    "negate": "Reverses the sign of all four components.",
+    "min": "Keeps the smaller of each pair of components.",
+    "max": "Keeps the larger of each pair of components.",
+    "clamp": "Limits each component to the range from `min` to `max` of the same component.",
+    "clampScalar": "Limits all components to one numeric range.",
+    "floor": "Rounds every component down.",
+    "ceil": "Rounds every component up.",
+    "round": "Rounds every component with `Math.round`, so a half goes toward positive infinity.",
+    "roundToZero": "Removes the fractional part of every component.",
+    "manhattanLength": "Returns the sum of the absolute values of the four components.",
+    "setLength": "Scales the vector to the given length. A zero vector stays zero.",
+    "clampLength": "Limits the length to the range from `min` to `max` and keeps the direction. A zero vector stays zero.",
+    "lerpVectors": "Sets the vector to the linear interpolation from `a` to `b`. Either input can be the receiver.",
+    "equals": "Returns true when all components are exactly equal.",
+    "applyMatrix4": "Multiplies the column vector by the matrix `m`, with no division by `w`.",
+    "getComponent": "Returns the component at index 0 to 3. Another index throws an `Error`.",
+    "setComponent": "Sets the component at index 0 to 3. Another index throws an `Error`.",
+    "width": "Another name for `z`. Assignment calls `onChanged`.",
+    "height": "Another name for `w`. Assignment calls `onChanged`.",
+    "fromArray": "Reads four consecutive numbers, starting at `offset`.",
+    "toArray": "Writes the components to an array at `offset`, or to a new array, and returns that array.",
+    "fromBufferAttribute": "Reads the four values of one element through `getX`, `getY`, `getZ` and `getW`.",
+    "setFromMatrixPosition": "Copies the fourth column of the matrix.",
+    "setAxisAngleFromQuaternion": "Writes the unit axis of a unit quaternion to `x`, `y`, `z` and its angle in radians to `w`.",
+    "setAxisAngleFromRotationMatrix": "Writes the axis and the shortest angle, in radians, of the pure rotation in the upper-left 3x3 part of the matrix."
+  }
 }

@@ -435,7 +435,12 @@ async function readModel(
           // Game files often name an absolute path. It selects no local skin.
         }
         if (!skinFile) continue;
-        skin = new Texture(await local.image(local.url(skinFile)));
+        try {
+          skin = new Texture(await local.image(local.url(skinFile)));
+        } catch {
+          // A skin in a format with no decoder leaves the mesh untextured.
+          continue;
+        }
         break;
       }
       return buildMd2Import(asset, ranges, skin);

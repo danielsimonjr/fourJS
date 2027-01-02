@@ -305,7 +305,9 @@ export function parseThreeObject(
       shapeDefinitions.set(key, shape);
     }
     const primitiveBudget = new PrimitiveBudget();
-    for (const value of records(source.geometries)) {
+    const geometryRecords = records(source.geometries);
+    PrimitiveBudget.checkSphereGrids(geometryRecords, emptyBatches);
+    for (const value of geometryRecords) {
       const geometryRecord = doc(value),
         key = id(geometryRecord.uuid);
       unique(geometries, key);

@@ -350,6 +350,8 @@ interface ParseOutput {
   readonly roots: ParsedElement[];
   readonly markers: IMarkerData[];
   readonly starts: readonly number[];
+  /** Tag of the innermost element that is still open where the text ends. */
+  readonly openTag?: string;
 }
 
 function isTagNameChar(ch: string): boolean {
@@ -362,6 +364,7 @@ function parseHtml(text: string): ParseOutput {
   const roots: ParsedElement[] = [];
   const documentNodes: (ParsedElement | DocumentTrivia)[] = [];
   const stack: ParsedElement[] = [];
+  let openRawText: string | undefined;
 
   let i = 0;
   while (i < text.length) {
@@ -597,6 +600,7 @@ function parseHtml(text: string): ParseOutput {
         closePattern.lastIndex = j;
         const match = closePattern.exec(text);
         if (!match) {
+          openRawText = tag;
           markers.push({
             severity: MarkerSeverity.Error,
             message: `Unclosed <${tag}> element.`,
@@ -644,7 +648,8 @@ function parseHtml(text: string): ParseOutput {
     });
   }
 
-  return { roots, documentNodes, markers, starts };
+  const openTag = openRawText ?? stack.at(-1)?.tag;
+  return { roots, documentNodes, markers, starts, openTag };
 }
 
 function elementDetail(el: ParsedElement): string {
@@ -1000,27 +1005,13 @@ export function registerHtmlLanguageFeatures(
         // Closing tag completion: </...
         const closeMatch = /<\/([a-zA-Z0-9:_-]*)$/.exec(before);
         if (closeMatch) {
-          const openStack: string[] = [];
-          const tagRe = /<(\/?)([a-zA-Z][a-zA-Z0-9:_-]*)(?:\s[^>]*)?(\/?)>/g;
-          let m: RegExpExecArray | null;
-          while ((m = tagRe.exec(before.slice(0, closeMatch.index))) !== null) {
-            const isClose = m[1] === "/";
-            const name = m[2].toLowerCase();
-            const isSelf = m[3] === "/" || VOID_ELEMENTS.has(name);
-            if (isClose) {
-              const idx = openStack.lastIndexOf(name);
-              if (idx >= 0) openStack.length = idx;
-            } else if (!isSelf) {
-              openStack.push(name);
-            }
-          }
           const range = new Range(
             position.lineNumber,
             position.column - closeMatch[1].length,
             position.lineNumber,
             position.column,
           );
-          const expected = openStack[openStack.length - 1];
+          const expected = parseHtml(before.slice(0, closeMatch.index)).openTag;
           if (expected) {
             suggestions.push({
               label: expected,
