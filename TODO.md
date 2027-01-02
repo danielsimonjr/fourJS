@@ -66,6 +66,24 @@ Use this list for active work. Keep the supporting tests and scope limits with e
 
 ## Three.js functional parity
 
+- [ ] Implement and verify the [unavailable TSL post-processing display nodes](docs/R187-PARITY-STATUS.md#tsl-post-processing-display-nodes).
+  - `three/addons/tsl/display/AfterImageNode.js`
+  - `three/addons/tsl/display/BilateralBlurNode.js`
+  - `three/addons/tsl/display/BloomNode.js`
+  - `three/addons/tsl/display/ChromaticAberrationNode.js`
+  - `three/addons/tsl/display/DenoiseNode.js`
+  - `three/addons/tsl/display/DepthOfFieldNode.js`
+  - `three/addons/tsl/display/DotScreenNode.js`
+  - `three/addons/tsl/display/FXAANode.js`
+  - `three/addons/tsl/display/FilmNode.js`
+  - `three/addons/tsl/display/GaussianBlurNode.js`
+  - `three/addons/tsl/display/Lut3DNode.js`
+  - `three/addons/tsl/display/OutlineNode.js`
+  - `three/addons/tsl/display/PixelationPassNode.js`
+  - `three/addons/tsl/display/RGBShiftNode.js`
+  - `three/addons/tsl/display/SharpenNode.js`
+  - `three/addons/tsl/display/SobelOperatorNode.js`
+
 - [x] Route map and transform controls, glTF import and export and shared loading through the [compatibility entry points](docs/guides/three-compatibility.md). Cover the renderer shadow switch and glTF round trips.
 
 - [ ] Extend the supported subset with the remaining concrete operations and imports. Keep source injection excluded under RFC 0012 and hardware checks deferred under [#1414](https://github.com/danielsimonjr/fourJS/issues/1414).

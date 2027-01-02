@@ -1,42 +1,141 @@
 {
-  "usage": "new Sphere(center, radius)",
-  "definition": "Represents a closed sphere with a center and radius.",
+  "usage": "new Sphere(center = new Vector3(), radius = -1)",
+  "definition": "`Sphere` is a mutable sphere with a `center` and a `radius`. The surface is part of the sphere, and a negative radius means an empty sphere.",
   "details": [
-    "A negative radius denotes an empty sphere and is the default.",
-    "`containsPoint` includes the surface of a nonempty sphere.",
-    "`setFromPoints` encloses the points using the supplied center or the bounds midpoint.",
-    "`distanceToPoint` returns a signed distance and yields positive infinity for an empty sphere."
+    "The default radius is -1, so a new sphere is empty until you set a radius. A sphere with a radius of 0 is not empty; it contains its center.",
+    "The constructor keeps the center vector that you give it. `set`, `copy` and `fromJSON` copy the coordinates into the existing vector.",
+    "`distanceToPoint(p)` is the signed distance to the surface. It is negative inside the sphere, and `Infinity` for an empty sphere.",
+    "`setFromPoints(points, center?)` uses the center of the bounding box of the points, or the given center, and the largest distance from it. The result contains all the points but is not always the smallest sphere. Without points the sphere is empty.",
+    "`union(other)` gives the smallest sphere that contains both spheres. An empty sphere has no effect on the other one.",
+    "`applyMatrix4(m)` is for an affine matrix. It multiplies the radius by a factor that is large enough to contain the transformed sphere. For a scale along the axes that a rotation follows, the factor is the largest scale. For a shear the result can be larger than necessary.",
+    "`clampPoint(p, target)` writes the closest point of the solid sphere: `p` itself when it is inside, or a point on the surface. An empty sphere gives `p`.",
+    "`intersectsSphere` and `intersectsBox` include contact at one point, and are false for an empty sphere.",
+    "`containsPoint` includes the surface of a nonempty sphere."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { Sphere, Vector3, Box3, Matrix4 } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Test a point on the surface, and measure signed distances.",
+      "input": "const sphere = new Sphere(new Vector3(0, 0, 0), 2);\nconst onSurface = sphere.containsPoint(new Vector3(0, 2, 0));\nconst outside = sphere.distanceToPoint(new Vector3(0, 5, 0));\nconst inside = sphere.distanceToPoint(new Vector3(0, 0, 0));\nconsole.log(onSurface, outside, inside);\nassert.equal(onSurface, true);\nassert.equal(outside, 3);\nassert.equal(inside, -2);",
+      "output": "true 3 -2",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Find a sphere around a set of points.",
+      "input": "const sphere = new Sphere().setFromPoints([new Vector3(-1, 0, 0), new Vector3(3, 0, 0), new Vector3(1, 1, 0)]);\nconsole.log(sphere.center.x, sphere.radius.toFixed(4));\nassert.equal(sphere.center.x, 1);\nassert.ok(Math.abs(sphere.radius - Math.sqrt(4.25)) < 1e-12);",
+      "output": "1 2.0616",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Transform a sphere with an axis scale. The radius is multiplied by the largest scale magnitude.",
+      "input": "const m = new Matrix4().makeTranslation(10, 0, 0).scale(new Vector3(2, 3, 1));\nconst sphere = new Sphere(new Vector3(1, 0, 0), 1).applyMatrix4(m);\nconsole.log(sphere.center.toArray(), sphere.radius);\nassert.deepEqual(sphere.center.toArray(), [12, 0, 0]);\nassert.equal(sphere.radius, 3);",
+      "output": "[ 12, 0, 0 ] 3",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Combine two spheres, and grow a sphere to contain a point.",
+      "input": "const both = new Sphere(new Vector3(0, 0, 0), 1).union(new Sphere(new Vector3(4, 0, 0), 1));\nconst grown = new Sphere(new Vector3(0, 0, 0), 1).expandByPoint(new Vector3(3, 0, 0));\nconsole.log(both.center.x, both.radius, grown.center.x, grown.radius);\nassert.ok(Math.abs(both.center.x - 2) < 1e-12);\nassert.equal(both.radius, 3);\nassert.ok(Math.abs(grown.center.x - 1) < 1e-12);\nassert.equal(grown.radius, 2);",
+      "output": "2 3 1 2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert to JSON data and back.",
+      "input": "const text = JSON.stringify(new Sphere(new Vector3(1, 2, 3), 4));\nconst restored = new Sphere().fromJSON(JSON.parse(text));\nconsole.log(text, restored.radius);\nassert.equal(text, '{\"center\":[1,2,3],\"radius\":4}');\nassert.equal(restored.radius, 4);",
+      "output": "{\"center\":[1,2,3],\"radius\":4} 4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "For this exterior point, the distance to the closest point of the sphere equals `distanceToPoint`.",
+      "input": "const sphere = new Sphere(new Vector3(0, 0, 1), 2);\nconst p = new Vector3(0, 0, 8);\nconst closest = sphere.clampPoint(p, new Vector3());\nconst distances = [closest.distanceTo(p), sphere.distanceToPoint(p)];\nconsole.log(closest.toArray(), distances);\nassert.deepEqual(closest.toArray(), [0, 0, 3]);\nassert.deepEqual(distances, [5, 5]);",
+      "output": "[ 0, 0, 3 ] [ 5, 5 ]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The bounding box of a sphere has edges of twice the radius.",
+      "input": "const box = new Sphere(new Vector3(1, 2, 3), 2).getBoundingBox(new Box3());\nconsole.log(box.min.toArray(), box.max.toArray());\nassert.deepEqual(box.min.toArray(), [-1, 0, 1]);\nassert.deepEqual(box.max.toArray(), [3, 4, 5]);",
+      "output": "[ -1, 0, 1 ] [ 3, 4, 5 ]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A sphere without a radius is empty, also when you give a center.",
+      "input": "const sphere = new Sphere(new Vector3(1, 2, 3));\nconst contains = sphere.containsPoint(new Vector3(1, 2, 3));\nconsole.log(sphere.radius, sphere.isEmpty(), contains);\nassert.equal(sphere.radius, -1);\nassert.equal(sphere.isEmpty(), true);\nassert.equal(contains, false);",
+      "output": "-1 true false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`setFromPoints` does not always give the smallest sphere. A better center gives a smaller radius.",
+      "input": "const points = [new Vector3(0, 0, 0), new Vector3(2, 0, 0), new Vector3(1, 2, 0)];\nconst automatic = new Sphere().setFromPoints(points).radius;\nconst selected = new Sphere().setFromPoints(points, new Vector3(1, 0.75, 0)).radius;\nconsole.log(automatic.toFixed(4), selected);\nassert.ok(Math.abs(automatic - Math.SQRT2) < 1e-12);\nassert.equal(selected, 1.25);",
+      "output": "1.4142 1.25",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "After a shear the sphere can be larger than necessary. This shear stretches a unit sphere to 1.6180, but the new radius is the square root of 3.",
+      "input": "const shear = new Matrix4(1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);\nconst radius = new Sphere(new Vector3(), 1).applyMatrix4(shear).radius;\nconst stretch = (1 + Math.sqrt(5)) / 2;\nconsole.log(radius.toFixed(4), stretch.toFixed(4));\nassert.ok(Math.abs(radius - Math.sqrt(3)) < 1e-12);\nassert.ok(radius > stretch);\nassert.equal(stretch.toFixed(4), '1.6180');",
+      "output": "1.7321 1.6180",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Test one point on the surface and one outside.",
-      "input": "import { Sphere, Vector3 } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere(new Vector3(), 2);\nconst result = [sphere.containsPoint(new Vector3(2, 0, 0)), sphere.containsPoint(new Vector3(3, 0, 0))];\nassert.deepEqual(result, [true, false]);\nconsole.log(JSON.stringify(result));",
+      "input": "const sphere = new Sphere(new Vector3(), 2);\nconst result = [sphere.containsPoint(new Vector3(2, 0, 0)), sphere.containsPoint(new Vector3(3, 0, 0))];\nassert.deepEqual(result, [true, false]);\nconsole.log(JSON.stringify(result));",
       "output": "[true,false]",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Fit two points using the midpoint of their bounds.",
-      "input": "import { Sphere, Vector3 } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere().setFromPoints([new Vector3(0, 2, 0), new Vector3(4, 2, 0)]);\nconst values = [sphere.center.toArray(), sphere.radius];\nassert.deepEqual(values, [[2, 2, 0], 2]);\nconsole.log(JSON.stringify(values));",
+      "input": "const sphere = new Sphere().setFromPoints([new Vector3(0, 2, 0), new Vector3(4, 2, 0)]);\nconst values = [sphere.center.toArray(), sphere.radius];\nassert.deepEqual(values, [[2, 2, 0], 2]);\nconsole.log(JSON.stringify(values));",
       "output": "[[2,2,0],2]",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "Signed distance is negative inside and zero on the surface.",
-      "input": "import { Sphere, Vector3 } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere(new Vector3(), 2);\nconst distances = [0, 2, 5].map((x) => sphere.distanceToPoint(new Vector3(x, 0, 0)));\nassert.deepEqual(distances, [-2, 0, 3]);\nconsole.log(JSON.stringify(distances));",
+      "input": "const sphere = new Sphere(new Vector3(), 2);\nconst distances = [0, 2, 5].map((x) => sphere.distanceToPoint(new Vector3(x, 0, 0)));\nassert.deepEqual(distances, [-2, 0, 3]);\nconsole.log(JSON.stringify(distances));",
       "output": "[-2,0,3]",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "The default sphere is empty and does not contain its center.",
-      "input": "import { Sphere } from '@danielsimonjr/fourjs/math';\nconst sphere = new Sphere();\nassert.equal(sphere.isEmpty(), true);\nassert.equal(sphere.distanceToPoint(sphere.center), Infinity);\nconst contains = sphere.containsPoint(sphere.center);\nassert.equal(contains, false);\nconsole.log(contains);",
+      "input": "const sphere = new Sphere();\nassert.equal(sphere.isEmpty(), true);\nassert.equal(sphere.distanceToPoint(sphere.center), Infinity);\nconst contains = sphere.containsPoint(sphere.center);\nassert.equal(contains, false);\nconsole.log(contains);",
       "output": "false",
       "executed": true
     }
   ],
-  "seeAlso": ["Box3", "Capsule", "Vector3"]
+  "seeAlso": ["Box3", "Capsule", "Vector3", "Ray", "Plane"],
+  "members": {
+    "isSphere": "Always `true`. Identifies a sphere.",
+    "center": "The center. The constructor keeps the vector that you give it.",
+    "radius": "The radius, in the length unit of the caller. A negative value means an empty sphere. The constructor defaults it to -1.",
+    "toJSON": "Returns the center as an array and the radius.",
+    "fromJSON": "Reads the format of `toJSON` into the existing center vector.",
+    "set": "Copies a center into the existing vector and sets the radius.",
+    "copy": "Copies the center and the radius of another sphere.",
+    "clone": "Returns a new sphere with a new center vector.",
+    "makeEmpty": "Sets the center to the origin and the radius to -1.",
+    "isEmpty": "Returns true when the radius is negative.",
+    "setFromPoints": "Sets the sphere to contain all the points, about the center of their bounding box or about a given center.",
+    "containsPoint": "Returns true for a point inside the sphere or on its surface.",
+    "distanceToPoint": "Returns the signed distance from the surface to a point, negative inside.",
+    "intersectsSphere": "Returns true when two spheres overlap or touch.",
+    "intersectsBox": "Returns true when the sphere and an axis-aligned box overlap or touch.",
+    "clampPoint": "Writes the closest point of the solid sphere to `target`.",
+    "getBoundingBox": "Writes the axis-aligned box around the sphere to `target`. An empty sphere gives an empty box.",
+    "translate": "Moves the center by an offset.",
+    "applyMatrix4": "Transforms the center and increases or decreases the radius so that the sphere contains the transformed volume.",
+    "expandByPoint": "Grows the sphere to contain a point, and moves the center toward that point. An empty sphere becomes that point.",
+    "union": "Sets the sphere to the smallest sphere that contains both spheres.",
+    "equals": "Returns true when the center and the radius are exactly equal."
+  }
 }

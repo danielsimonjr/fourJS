@@ -1,41 +1,107 @@
 {
   "usage": "srgbToLinearRGB(source, out)",
-  "definition": "Converts sRGB RGB components to linear-light and returns the output tuple.",
+  "definition": "`srgbToLinearRGB(source, out)` decodes the sRGB-encoded color `source` as linear-light, writes the result to `out`, and returns `out`.",
   "details": [
-    "The function applies the scalar transfer to each of the three components.",
-    "The caller supplies the output tuple. The input and output may be the same tuple.",
-    "The scalar transfer allows negative and above-range RGB values."
+    "Each of the first three components goes through `srgbToLinear`, so the same rules apply: negative input uses odd symmetry, nothing is clamped, and non-finite input passes through.",
+    "The function reads and writes exactly three components. It has no alpha; use the RGBA form for a color with opacity.",
+    "`out` is required. The function allocates nothing and returns the same `out` array.",
+    "`source` and `out` can be the same array. The conversion then happens in place. When they are different arrays, `source` does not change.",
+    "Use it on the result of `parseColorRGB` before you give the color to a material or a light, because those take linear-light values."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { srgbToLinearRGB, linearToSrgbRGB, srgbToLinear, parseColorRGB } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Decode an authored CSS color to linear-light.",
+      "input": "const out = [0, 0, 0];\nsrgbToLinearRGB(parseColorRGB('#ff8000'), out);\nconsole.log(out.map((c) => c.toFixed(4)).join(' '));\nassert.equal(out.map((c) => c.toFixed(4)).join(' '), '1.0000 0.2159 0.0000');",
+      "output": "1.0000 0.2159 0.0000",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "The function returns `out`, so a call can go inside an expression.",
+      "input": "const out = [0, 0, 0];\nconsole.log(srgbToLinearRGB([1, 0, 1], out) === out, out);\nassert.equal(srgbToLinearRGB([1, 0, 1], out), out);\nassert.deepEqual(out, [1, 0, 1]);",
+      "output": "true [ 1, 0, 1 ]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Convert in place: pass the same array as `source` and `out`.",
+      "input": "const color = [0.5, 0.25, 0];\nsrgbToLinearRGB(color, color);\nconsole.log(color.map((c) => c.toFixed(4)).join(' '));\nassert.equal(color.map((c) => c.toFixed(4)).join(' '), '0.2140 0.0509 0.0000');",
+      "output": "0.2140 0.0509 0.0000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Extended-range and negative components are converted, not clamped.",
+      "input": "const out = srgbToLinearRGB([4, -0.5, 1], [0, 0, 0]);\nconsole.log(out.map((c) => c.toFixed(4)).join(' '));\nassert.equal(out.map((c) => c.toFixed(4)).join(' '), '25.3147 -0.2140 1.0000');",
+      "output": "25.3147 -0.2140 1.0000",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The color components equal `srgbToLinear` applied to each one.",
+      "input": "const source = [0.1, 0.5, 0.9];\nconst out = srgbToLinearRGB(source, [0, 0, 0]);\nconsole.log([0, 1, 2].every((i) => out[i] === srgbToLinear(source[i])));\n[0, 1, 2].forEach((i) => assert.equal(out[i], srgbToLinear(source[i])));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Round-trip these values through `linearToSrgbRGB` within rounding error.",
+      "input": "const source = [0.1, 0.5, 0.9];\nconst back = linearToSrgbRGB(srgbToLinearRGB(source, [0, 0, 0]), [0, 0, 0]);\nconsole.log(back.every((c, i) => Math.abs(c - source[i]) < 1e-12));\nsource.forEach((c, i) => assert.ok(Math.abs(back[i] - c) < 1e-12));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "The function cannot tell whether a color is already converted. A second call converts it again.",
+      "input": "const color = [0.5, 0.5, 0.5];\nsrgbToLinearRGB(color, color);\nconsole.log(color[0].toFixed(4));\nsrgbToLinearRGB(color, color);\nconsole.log(color[0].toFixed(4));\nconst twice = [0.5, 0.5, 0.5];\nsrgbToLinearRGB(twice, twice);\nassert.equal(twice[0].toFixed(4), '0.2140');\nsrgbToLinearRGB(twice, twice);\nassert.equal(twice[0].toFixed(4), '0.0376');",
+      "output": "0.2140\n0.0376",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`out` has no default. A call from plain JavaScript without it throws a `TypeError`.",
+      "input": "try {\n  srgbToLinearRGB([1, 1, 1]);\n} catch (e) {\n  console.log(e.name);\n}\nassert.throws(() => srgbToLinearRGB([1, 1, 1]), { name: 'TypeError' });",
+      "output": "TypeError",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Write the converted color to the supplied tuple.",
-      "input": "import { srgbToLinearRGB } from '@danielsimonjr/fourjs/math';\nconst out = [0, 0, 0];\nassert.equal(srgbToLinearRGB([0.5, 0, 1], out), out);\nassert.ok(Math.abs(out[0] - 0.21404114048223255) < 1e-12);\nassert.equal(out[1], 0);\nassert.ok(Math.abs(out[2] - 1) < 1e-12);\nconsole.log(JSON.stringify(out.map((value) => Number(value.toFixed(6)))));",
+      "input": "const out = [0, 0, 0];\nassert.equal(srgbToLinearRGB([0.5, 0, 1], out), out);\nassert.ok(Math.abs(out[0] - 0.21404114048223255) < 1e-12);\nassert.equal(out[1], 0);\nassert.ok(Math.abs(out[2] - 1) < 1e-12);\nconsole.log(JSON.stringify(out.map((value) => Number(value.toFixed(6)))));",
       "output": "[0.214041,0,1]",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Reuse the source tuple as the destination.",
-      "input": "import { srgbToLinearRGB } from '@danielsimonjr/fourjs/math';\nconst color = [0, 0.5, 0];\nassert.equal(srgbToLinearRGB(color, color), color);\nconst rounded = color.map((value) => Number(value.toFixed(6)));\nassert.deepEqual(rounded, [0, 0.214041, 0]);\nconsole.log(JSON.stringify(rounded));",
+      "input": "const color = [0, 0.5, 0];\nassert.equal(srgbToLinearRGB(color, color), color);\nconst rounded = color.map((value) => Number(value.toFixed(6)));\nassert.deepEqual(rounded, [0, 0.214041, 0]);\nconsole.log(JSON.stringify(rounded));",
       "output": "[0,0.214041,0]",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "Round-trip the tuple with its inverse conversion.",
-      "input": "import { srgbToLinearRGB, linearToSrgbRGB } from '@danielsimonjr/fourjs/math';\nconst color = [0.125, 0.25, 0.5];\nconst converted = srgbToLinearRGB(color, [0, 0, 0]);\nconst restored = linearToSrgbRGB(converted, [0, 0, 0]);\ncolor.forEach((component, index) => assert.ok(Math.abs(restored[index] - component) < 1e-12));\nconsole.log(JSON.stringify(restored.map((value) => Number(value.toFixed(6)))));",
+      "input": "const color = [0.125, 0.25, 0.5];\nconst converted = srgbToLinearRGB(color, [0, 0, 0]);\nconst restored = linearToSrgbRGB(converted, [0, 0, 0]);\ncolor.forEach((component, index) => assert.ok(Math.abs(restored[index] - component) < 1e-12));\nconsole.log(JSON.stringify(restored.map((value) => Number(value.toFixed(6)))));",
       "output": "[0.125,0.25,0.5]",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "The conversion leaves extended RGB values outside the nominal range.",
-      "input": "import { srgbToLinearRGB } from '@danielsimonjr/fourjs/math';\nconst out = srgbToLinearRGB([-0.5, 0, 2], [0, 0, 0]);\nassert.ok(Math.abs(out[0] + 0.21404114048223255) < 1e-12);\nassert.equal(out[1], 0);\nassert.ok(out[2] > 1);\nconsole.log(JSON.stringify([Number(out[0].toFixed(6)), out[1], out[2] > 1]));",
+      "input": "const out = srgbToLinearRGB([-0.5, 0, 2], [0, 0, 0]);\nassert.ok(Math.abs(out[0] + 0.21404114048223255) < 1e-12);\nassert.equal(out[1], 0);\nassert.ok(out[2] > 1);\nconsole.log(JSON.stringify([Number(out[0].toFixed(6)), out[1], out[2] > 1]));",
       "output": "[-0.214041,0,true]",
       "executed": true
     }
   ],
-  "seeAlso": ["srgbToLinear", "linearToSrgbRGB", "srgbToLinearRGBA"]
+  "seeAlso": [
+    "linearToSrgbRGB",
+    "srgbToLinear",
+    "linearToSrgb",
+    "ColorRGB",
+    "parseColorRGB",
+    "ColorManagement",
+    "srgbToLinearRGBA"
+  ]
 }
