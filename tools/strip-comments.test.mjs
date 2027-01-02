@@ -55,6 +55,37 @@ test("blankedCommentsAndStrings preserves length and every offset", () => {
   assert.ok(!blanked.includes("trailing"));
 });
 
+test("a quote in a regex leaves comments on later lines visible to the scanner", () => {
+  for (const quote of ['"', "'"]) {
+    for (const line of [
+      `const re = /[a${quote}]/g;`,
+      `if (ok) /[a${quote}]/.test(input);`,
+    ]) {
+      const source = [
+        line,
+        "/** Example only. */",
+        "export const value = 1;",
+      ].join("\n");
+      for (const scan of [blankedComments, blankedCommentsAndStrings]) {
+        const result = scan(source);
+        assert.equal(result.includes("Example"), false, line);
+        assert.equal(result.indexOf("export"), source.indexOf("export"), line);
+      }
+    }
+  }
+});
+
+test("escaped line breaks keep comment markers inside a string", () => {
+  for (const newline of ["\n", "\r", "\r\n"]) {
+    const code = `const s = "start\\${newline}/* text */";`;
+    const source = code + " // tail";
+    assert.equal(blankedComments(source).trimEnd(), code);
+    const blanked = blankedCommentsAndStrings(source);
+    assert.equal(blanked.indexOf(";"), code.indexOf(";"));
+    assert.equal(blanked.includes("text"), false);
+  }
+});
+
 test("a brace inside a string no longer ends the block early", () => {
   // The real shape: an object literal whose first property value is a message
   // carrying an unbalanced brace. Counting raw `{`/`}` stops at that brace.
