@@ -1,6 +1,7 @@
 import type { Node } from "@fourjs/scene";
 import { SelectionBox as NativeSelectionBox } from "../../../selection-box.js";
 import type { Camera } from "../../cameras.js";
+import { InstancedMesh } from "../../instanced-mesh.js";
 import { Vector3 } from "../../math.js";
 import type { Object3D } from "../../object3d.js";
 
@@ -36,6 +37,7 @@ class CompatSelectionBox {
 
     const nativeToCompat = new Map<Node, Object3D>();
     this.scene.traverse((obj) => {
+      if (obj instanceof InstancedMesh) obj.syncResources();
       nativeToCompat.set(obj.native, obj);
     });
 
@@ -50,7 +52,9 @@ class CompatSelectionBox {
       if (compat) this.collection.push(compat);
     }
     for (const [hostNode, ids] of this.#native.instances) {
-      const compat = nativeToCompat.get(hostNode);
+      const compat =
+        nativeToCompat.get(hostNode) ??
+        (hostNode.parent && nativeToCompat.get(hostNode.parent));
       if (compat && ids.length > 0) this.instances[compat.uuid] = [...ids];
     }
     return this.collection;

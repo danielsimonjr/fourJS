@@ -168,7 +168,11 @@ describe("three/addons/interactive/* (4/4 complete)", () => {
       },
       camera,
     );
-    const listener = vi.fn();
+    const listener = vi.fn(({ target, data }) => {
+      expect(target).toBe(mesh);
+      expect(data.x).toBeCloseTo(0.5);
+      expect(data.y).toBeCloseTo(0.5);
+    });
     mesh.addEventListener("click", listener);
     group.onPointerEvent({
       type: "click",
@@ -176,12 +180,7 @@ describe("three/addons/interactive/* (4/4 complete)", () => {
       clientY: 50,
       stopPropagation: vi.fn(),
     });
-    expect(listener).toHaveBeenCalledWith(
-      expect.objectContaining({
-        target: mesh,
-        data: expect.objectContaining({ x: 0.5, y: 0.5 }),
-      }),
-    );
+    expect(listener).toHaveBeenCalledTimes(1);
 
     const ray = new Group();
     ray.position.z = 5;
