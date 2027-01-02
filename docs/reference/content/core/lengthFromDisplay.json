@@ -1,0 +1,51 @@
+{
+  "usage": "lengthFromDisplay(displayed, units)",
+  "definition": "`lengthFromDisplay(displayed, units)` converts an authored length from the selected display unit to world length units.",
+  "otherImports": [
+    "import { lengthFromDisplay } from '@danielsimonjr/fourjs/core';",
+    "import { lengthFromDisplay } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Multiply by metres per display unit and divide by `scale.lengthToMeters`.",
+    "The `custom` selector uses `scale.lengthToMeters` as the display factor. The function returns the input directly when both factors match.",
+    "Apply conversions at the display or authoring boundary. A round trip through unequal factors can round."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { lengthToDisplay, resolveUnitSystem } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Convert an authored length to world units.",
+      "input": "const units = resolveUnitSystem({ length: 'millimeter', scale: { lengthToMeters: 0.01 } });\nconst result = lengthFromDisplay(20, units);\nassert.deepEqual(result, 2);\nconsole.log(result);",
+      "output": "2",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Use a custom display unit equal to one world length unit.",
+      "input": "const units = resolveUnitSystem({ length: 'custom', scale: { lengthToMeters: 0.01 } });\nconst result = lengthFromDisplay(2.5, units);\nassert.deepEqual(result, 2.5);\nconsole.log(result);",
+      "output": "2.5",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Apply the inverse in the same unit system.",
+      "input": "const units = resolveUnitSystem({ length: 'millimeter', scale: { lengthToMeters: 0.01 } });\nconst result = lengthToDisplay(lengthFromDisplay(20, units), units);\nassert.deepEqual(result, 20);\nconsole.log(result);",
+      "output": "20",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Preserve the sign of a negative input.",
+      "input": "const units = resolveUnitSystem({ length: 'millimeter', scale: { lengthToMeters: 0.01 } });\nconst result = lengthFromDisplay(-20, units);\nassert.deepEqual(result, -2);\nconsole.log(result);",
+      "output": "-2",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "lengthToDisplay",
+    "LengthUnit",
+    "worldLengthToMeters",
+    "formatLength",
+    "resolveUnitSystem"
+  ]
+}

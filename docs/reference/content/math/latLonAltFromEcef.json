@@ -1,0 +1,53 @@
+{
+  "usage": "latLonAltFromEcef(point, ellipsoid, out)",
+  "definition": "`latLonAltFromEcef({ x, y, z }, ellipsoid, out)` converts an Earth-centered, Earth-fixed (ECEF) Cartesian point to geodetic latitude, east-positive longitude (radians), and ellipsoidal height in `out`, returning `out`.",
+  "otherImports": [
+    "import { latLonAltFromEcef } from '@danielsimonjr/fourjs/math';",
+    "import { latLonAltFromEcef } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "Validates `ellipsoid` first (`semiMajorAxis` positive finite, `0 <= firstEccentricitySquared < 1`), throwing `RangeError` if invalid.",
+    "Rejects non-finite coordinates or positions inside or on the central exclusion sphere `radius <= (a * e2) / Math.sqrt(1 - e2)` (about `42.84 km` on WGS 84, enclosing the ellipsoid's evolute) with `RangeError`.",
+    "Iterates geodetic latitude from `Math.atan2(z, p * (1 - e2))` for up to 64 steps until `|next - lat| <= 4 * Number.EPSILON`; throws `RangeError(\"Geodetic latitude did not converge.\")` if it fails to converge.",
+    "Errors leave `out` completely untouched.",
+    "Writes `lon = 0` directly on the polar axis (`p === 0`), and `Math.atan2(y, x)` in `[-Math.PI, Math.PI]` elsewhere. Computes `alt` by projecting onto the geodetic normal so poles avoid dividing by `cos(lat)`."
+  ],
+  "exampleImports": "import { Wgs84Ellipsoid, ecefFromLatLonAlt } from '@danielsimonjr/fourjs/math';\nimport assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Recover equator and polar geodetic coordinates from ECEF meters on WGS 84.",
+      "input": "const eq = latLonAltFromEcef({ x: 6378137, y: 0, z: 0 }, Wgs84Ellipsoid, { lat: 0, lon: 0, alt: 0 });\nconst np = latLonAltFromEcef({ x: 0, y: 0, z: Wgs84Ellipsoid.semiMinorAxis + 500 }, Wgs84Ellipsoid, { lat: 0, lon: 0, alt: 0 });\nassert.equal(eq.lat, 0);\nassert.equal(eq.lon, 0);\nassert.ok(Math.abs(eq.alt) < 1e-9);\nassert.ok(Math.abs(np.lat - Math.PI / 2) < 1e-12);\nassert.equal(np.lon, 0);\nassert.ok(Math.abs(np.alt - 500) < 1e-6);\nconsole.log(eq.alt.toFixed(3), np.lat.toFixed(6), np.alt.toFixed(3));",
+      "output": "0.000 1.570796 500.000",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Works accurately at orbital altitudes and in the southern/western hemisphere.",
+      "input": "const src = { lat: -0.6, lon: -2.1, alt: 400000 };\nconst ecef = ecefFromLatLonAlt(src, Wgs84Ellipsoid, { x: 0, y: 0, z: 0 });\nconst back = latLonAltFromEcef(ecef, Wgs84Ellipsoid, { lat: 0, lon: 0, alt: 0 });\nassert.ok(Math.abs(back.lat - src.lat) < 1e-12);\nassert.ok(Math.abs(back.lon - src.lon) < 1e-12);\nassert.ok(Math.abs(back.alt - src.alt) < 1e-6);\nconsole.log(back.lat.toFixed(4), back.lon.toFixed(4), back.alt.toFixed(2));",
+      "output": "-0.6000 -2.1000 400000.00",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Directly on the polar axis (`x = 0, y = 0`), `lon` is normalized to 0.",
+      "input": "const sp = latLonAltFromEcef({ x: 0, y: 0, z: -Wgs84Ellipsoid.semiMinorAxis }, Wgs84Ellipsoid, { lat: 0, lon: 1, alt: 0 });\nassert.ok(Math.abs(sp.lat - (-Math.PI / 2)) < 1e-12);\nassert.equal(sp.lon, 0);\nassert.ok(Math.abs(sp.alt) < 1e-6);\nconsole.log(sp.lat.toFixed(6), sp.lon, sp.alt.toFixed(3));",
+      "output": "-1.570796 0 0.000",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Points inside the central exclusion sphere (including the Earth's center `(0, 0, 0)`) throw `RangeError` and leave `out` unchanged.",
+      "input": "const out = { lat: 1, lon: 2, alt: 3 };\nlet err = '';\ntry {\n  latLonAltFromEcef({ x: 0, y: 0, z: 0 }, Wgs84Ellipsoid, out);\n} catch (e) {\n  err = e.name;\n}\nassert.equal(err, 'RangeError');\nassert.deepEqual(out, { lat: 1, lon: 2, alt: 3 });\nconsole.log(err, out.lat, out.lon, out.alt);",
+      "output": "RangeError 1 2 3",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "ecefFromLatLonAlt",
+    "Wgs84Ellipsoid",
+    "ReferenceEllipsoid",
+    "LatLonAlt",
+    "LocalTangentFrame"
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "usage": "quadraticBezier(t, start, control, end)",
+  "definition": "`quadraticBezier(t, start, control, end)` evaluates the scalar quadratic Bezier polynomial `(1 - t)^2 * start + 2 * (1 - t) * t * control + t^2 * end` at parameter `t`.",
+  "otherImports": [
+    "import { quadraticBezier } from '@danielsimonjr/fourjs/math';",
+    "import { quadraticBezier } from '@danielsimonjr/fourjs-math';"
+  ],
+  "details": [
+    "At `t = 0` the value equals `start`, and at `t = 1` the value equals `end`.",
+    "At `t = 0.5` the value is `0.25 * start + 0.5 * control + 0.25 * end`.",
+    "The parameter `t` is not clamped, so values outside `[0, 1]` extrapolate along the parabola.",
+    "The function is pure and allocates no objects."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Evaluate a quadratic Bezier at `t = 0`, `0.5`, and `1`.",
+      "input": "const samples = [0, 0.5, 1].map((t) => quadraticBezier(t, 0, 2, 1));\nassert.deepEqual(samples, [0, 1.25, 1]);\nconsole.log(samples);",
+      "output": "[0,1.25,1]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Extrapolate beyond the `[0, 1]` interval.",
+      "input": "const before = quadraticBezier(-1, 0, 1, 0);\nconst after = quadraticBezier(2, 0, 1, 0);\nassert.equal(before, -4);\nassert.equal(after, -4);\nconsole.log(before, after);",
+      "output": "-4 -4",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "When `control` is the midpoint of `start` and `end`, the quadratic Bezier reduces to linear interpolation.",
+      "input": "import { MathUtils } from '@danielsimonjr/fourjs/math';\nconst diffs = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.abs(quadraticBezier(t, 2, 6, 10) - MathUtils.lerp(2, 10, t)));\nconst maxDiff = Math.max(...diffs);\nassert.ok(maxDiff < 1e-12);\nconsole.log(maxDiff);",
+      "output": "0",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Because `t` is unclamped, passing `t` outside `[0, 1]` can move outside the `[start, control, end]` convex hull.",
+      "input": "const y = quadraticBezier(3, 0, 1, 2);\nassert.equal(y, 6);\nconsole.log(y);",
+      "output": "6",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["cubicBezier", "catmullRom", "MathUtils"]
+}

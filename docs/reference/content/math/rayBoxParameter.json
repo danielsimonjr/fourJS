@@ -1,0 +1,42 @@
+{
+  "usage": "rayBoxParameter(origin, direction, min, max, surface)",
+  "definition": "Returns the first forward ray parameter for an axis-aligned box, or minus one for a miss.",
+  "details": [
+    "The default query returns zero when the origin is inside the box.",
+    "Surface mode chooses the outgoing face when the ray starts inside.",
+    "A direction of zero along an axis requires the origin to lie within that axis’s bounds.",
+    "The parameter uses the direction components as supplied."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Find the parameter for a ray entering the box from outside.",
+      "input": "import { Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst result = rayBoxParameter(new Vector3(-3, 0.5, 0.5), new Vector3(2, 0, 0), min, max);\nassert.equal(result, 1.5);\nconsole.log(result);",
+      "output": "1.5",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Compare the volume and surface queries for an inside origin.",
+      "input": "import { Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst origin = new Vector3(0.5, 0.5, 0.5);\nconst direction = new Vector3(1, 0, 0);\nconst values = [rayBoxParameter(origin, direction, min, max), rayBoxParameter(origin, direction, min, max, true)];\nassert.deepEqual(values, [0, 0.5]);\nconsole.log(JSON.stringify(values));",
+      "output": "[0,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "The surface parameter locates the same point as the Ray box query.",
+      "input": "import { Box3, Ray, Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst ray = new Ray(new Vector3(0.5, 0.5, 0.5), new Vector3(1, 0, 0));\nconst t = rayBoxParameter(ray.origin, ray.direction, min, max, true);\nconst point = ray.at(t, new Vector3()).toArray();\nassert.deepEqual(point, [1, 0.5, 0.5]);\nassert.deepEqual(point, ray.intersectBox(new Box3(min, max), new Vector3()).toArray());\nconsole.log(JSON.stringify(point));",
+      "output": "[1,0.5,0.5]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A parallel ray outside a slab misses the box.",
+      "input": "import { Vector3, rayBoxParameter } from '@danielsimonjr/fourjs/math';\nconst min = new Vector3();\nconst max = new Vector3(1, 1, 1);\nconst result = rayBoxParameter(new Vector3(-1, 2, 0.5), new Vector3(1, 0, 0), min, max);\nassert.equal(result, -1);\nconsole.log(result);",
+      "output": "-1",
+      "executed": true
+    }
+  ],
+  "seeAlso": ["Ray", "Box3", "rayTriangleParameter"]
+}

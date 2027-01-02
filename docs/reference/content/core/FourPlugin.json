@@ -1,0 +1,52 @@
+{
+  "usage": "{ name, version, dependencies?, engineRange?, install(context), uninstall?(context) }",
+  "definition": "`FourPlugin` describes a plugin value with an installation callback and optional dependency, compatibility, and cleanup declarations.",
+  "otherImports": [
+    "import type { FourPlugin } from '@danielsimonjr/fourjs/core';",
+    "import type { FourPlugin } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "Provide a non-empty `name` and a `version` in `X.Y.Z` form. Plugin names must be unique within an installation set.",
+    "`dependencies` lists other plugins to install first. `engineRange` checks the host's plugin API version. Omit `engineRange` to skip that check.",
+    "The host passes a `PluginContext` to `install` and awaits it. The plugin appears in `context.plugins` after its callback succeeds.",
+    "`uninstall` is an optional synchronous callback. `PluginHost` invokes it only after the dependency and capability checks allow removal."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { PluginHost, defineCapability, installPlugins } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Install a plugin and inspect its identity.",
+      "input": "const grid = { name: 'grid', version: '1.0.0', install() {} };\nconst context = await installPlugins([grid]);\nassert.equal(context.plugins[0], grid);\nconsole.log(context.plugins[0].name);",
+      "output": "grid",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Read a host capability after an await inside the install callback.",
+      "input": "const settings = defineCapability('app:settings');\nconst host = new PluginHost().provide(settings, { theme: 'light' });\nlet theme;\nhost.add({\n  name: 'grid', version: '1.0.0',\n  async install(context) {\n    await Promise.resolve();\n    theme = context.require(settings).theme;\n  },\n});\nawait host.install();\nassert.equal(theme, 'light');\nconsole.log(theme);",
+      "output": "light",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "Pair an install callback with a cleanup callback.",
+      "input": "const active = new Set();\nconst host = new PluginHost().add({\n  name: 'grid', version: '1.0.0',\n  install() { active.add('grid'); },\n  uninstall() { active.delete('grid'); },\n});\nawait host.install();\nassert.equal(active.has('grid'), true);\nhost.uninstall('grid');\nassert.equal(active.has('grid'), false);\nconsole.log(active.has('grid'));",
+      "output": "false",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "A failed callback does not add its plugin to the installed list.",
+      "input": "const failure = new Error('setup failed');\nconst host = new PluginHost().add({ name: 'grid', version: '1.0.0', install() { throw failure; } });\nawait assert.rejects(host.install(), error => error === failure);\nassert.deepEqual(host.context.plugins, []);\nconsole.log(host.context.plugins);",
+      "output": "[]",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "PluginContext",
+    "PluginDependency",
+    "PluginHost",
+    "PLUGIN_API_VERSION",
+    "installPlugins"
+  ]
+}

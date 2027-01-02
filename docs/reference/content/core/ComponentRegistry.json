@@ -1,0 +1,66 @@
+{
+  "usage": "new ComponentRegistry(host?)",
+  "definition": "`ComponentRegistry` stores at most one attached `Component` per `typeName` in insertion order, drives attach/detach/dispose lifecycle hooks for non-re-entrant calls, and implements `ComponentHost`.",
+  "otherImports": [
+    "import { ComponentRegistry } from '@danielsimonjr/fourjs/core';",
+    "import { ComponentRegistry } from '@danielsimonjr/fourjs-core';"
+  ],
+  "details": [
+    "When constructed without `host`, the registry passes itself as the `ComponentHost` to attached components; a host object such as a scene `Node` passes itself (`new ComponentRegistry(this)`). Backing `Map` storage is allocated lazily on first `add` or `components` access.",
+    "`add(component)` requires a string `component.constructor.typeName` and otherwise throws `FourError` with code `\"INVALID_SCENE_GRAPH\"`. Adding the exact same already-attached instance is a no-op. Adding a different instance of an already-attached `typeName` emits a `devWarn` when `DEV` is `true`, detaches the old instance (without calling `dispose`), registers the new one, binds `host`, and invokes `onAttach(host)`. If the replaced component's `onDetach` throws, `add` aborts before registering or binding the new component (with the old entry already deleted and its `host` still set); if binding `host` or `onAttach` throws, the new component stays registered and any replaced component has already been detached. `add` does not check prior ownership on other registries; remove an instance from one registry before adding it to another.",
+    "`get(type)` and `has(type)` look up components by `type.typeName`. `components` returns a new single-use `Map` value iterator (`IterableIterator<Component>`) in insertion order (once exhausted, it does not yield later additions), and `size` reports the count of attached components.",
+    "`remove(component)` detaches `component` only if it is the exact instance currently attached for its `typeName` (otherwise returns `false`). Detachment deletes the entry, invokes `onDetach(host)`, and sets `component.host = null` (if `onDetach` throws, the entry is already deleted, `host` is not cleared, and `remove` throws instead of returning `true`); it never calls `dispose()`.",
+    "`disposeAll()` snapshots attached components in reverse insertion order, clears the map before invoking callbacks (so `get` cannot find original siblings during teardown), and for each component runs detach (`onDetach` then `host = null`) followed by `component.dispose?.()`. Do not add components during teardown (newly added entries can remain registered or be deleted by key if a later teardown entry shares `typeName`), and do not add a component of the same `typeName` from `onDetach` during `remove` or replacement (the registry has no re-entrancy guard: a replacement's `onDetach` addition is silently overwritten with `host` still bound, and re-adding the same instance in `remove`'s `onDetach` leaves it registered with `host === null`). If an `onDetach` or `dispose` throws in `disposeAll()`, remaining entries are skipped with their `host` still set while no longer in the registry.",
+    "`addComponent`, `getComponent`, and `removeComponent` implement `ComponentHost` by forwarding directly to `add`, `get`, and `remove`."
+  ],
+  "exampleImports": "import assert from 'node:assert/strict';\nimport { setDevConsoleFunction } from '@danielsimonjr/fourjs/core';",
+  "examples": [
+    {
+      "section": "Basic Examples",
+      "description": "Add, query, iterate in insertion order, and remove components.",
+      "input": "class Position { static typeName = 'Position'; host = null; constructor(x) { this.x = x; } }\nclass Label { static typeName = 'Label'; host = null; constructor(t) { this.t = t; } }\nconst reg = new ComponentRegistry();\nconst p = reg.add(new Position(4));\nconst l = reg.add(new Label('box'));\nassert.equal(reg.size, 2);\nassert.equal(reg.get(Position), p);\nassert.equal(reg.has(Label), true);\nassert.deepEqual([...reg.components].map((c) => c.constructor.typeName), ['Position', 'Label']);\nassert.equal(reg.remove(p), true);\nassert.equal(reg.size, 1);\nassert.equal(p.host, null);\nconst remaining = [...reg.components].map((c) => c.t);\nassert.deepEqual(remaining, ['box']);\nconsole.log(reg.size, remaining);",
+      "output": "1 [\"box\"]",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Replacing a component of the same `typeName` warns in development, detaches the old one before attaching the new one, and does not dispose the old one.",
+      "input": "const log = [];\nclass Audio {\n  static typeName = 'Audio';\n  host = null;\n  constructor(id) { this.id = id; }\n  onAttach() { log.push('attach:' + this.id); }\n  onDetach() { log.push('detach:' + this.id); }\n  dispose() { log.push('dispose:' + this.id); }\n}\nconst warnings = [];\nsetDevConsoleFunction((level, msg) => warnings.push([level, msg]));\nconst reg = new ComponentRegistry();\nconst first = reg.add(new Audio(1));\nassert.equal(reg.add(first), first);\ntry {\n  reg.add(new Audio(2));\n} finally {\n  setDevConsoleFunction(null);\n}\nassert.deepEqual(log, ['attach:1', 'detach:1', 'attach:2']);\nassert.equal(first.host, null);\nassert.equal(warnings.length, 1);\nassert.equal(warnings[0][0], 'warn');\nconsole.log(log, warnings.length);",
+      "output": "[\"attach:1\",\"detach:1\",\"attach:2\"] 1",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`disposeAll()` detaches and disposes every component in reverse insertion order and leaves the registry empty.",
+      "input": "const trace = [];\nfunction makeComp(name) {\n  return class {\n    static typeName = name;\n    host = null;\n    onDetach() { trace.push('detach:' + name); }\n    dispose() { trace.push('dispose:' + name); }\n  };\n}\nconst A = makeComp('A');\nconst B = makeComp('B');\nconst reg = new ComponentRegistry();\nconst it = reg.components;\nreg.add(new A());\nreg.add(new B());\nassert.equal([...it].length, 2);\nreg.disposeAll();\nassert.equal(reg.size, 0);\nassert.deepEqual(trace, ['detach:B', 'dispose:B', 'detach:A', 'dispose:A']);\nconsole.log(reg.size, trace);",
+      "output": "0 [\"detach:B\",\"dispose:B\",\"detach:A\",\"dispose:A\"]",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "Adding a component without `static typeName` throws `FourError(\"INVALID_SCENE_GRAPH\")`, and `remove` returns `false` for non-matching instances.",
+      "input": "class Bad { host = null; }\nclass Good { static typeName = 'Good'; host = null; }\nconst reg = new ComponentRegistry();\nlet errCode = '';\ntry { reg.add(new Bad()); } catch (e) { errCode = e.code; }\nconst attached = reg.add(new Good());\nconst detached = new Good();\nassert.equal(errCode, 'INVALID_SCENE_GRAPH');\nassert.equal(reg.remove(detached), false);\nassert.equal(reg.remove(attached), true);\nassert.equal(reg.remove(attached), false);\nassert.equal(reg.size, 0);\nconsole.log(errCode, reg.size);",
+      "output": "INVALID_SCENE_GRAPH 0",
+      "executed": true
+    }
+  ],
+  "seeAlso": [
+    "Component",
+    "ComponentHost",
+    "ComponentHostBinding",
+    "ComponentType",
+    "FourError"
+  ],
+  "members": {
+    "components": "Read-only getter returning a new single-use `IterableIterator<Component>` over attached components in insertion order.",
+    "size": "Read-only count of currently attached components.",
+    "add": "Attaches `component` keyed by `static typeName`, replacing and detaching any different existing instance; re-adding the same instance is a no-op.",
+    "get": "Returns the attached component for `type.typeName`, or `undefined`.",
+    "has": "Returns `true` if a component with `type.typeName` is attached.",
+    "remove": "Detaches `component` if currently attached (without calling `dispose`) and returns whether it was removed.",
+    "disposeAll": "Clears the registry, then detaches and disposes all previously attached components in reverse insertion order (assuming callbacks do not throw or re-add components).",
+    "addComponent": "`ComponentHost` adapter forwarding to `add`.",
+    "getComponent": "`ComponentHost` adapter forwarding to `get`.",
+    "removeComponent": "`ComponentHost` adapter forwarding to `remove`."
+  }
+}
