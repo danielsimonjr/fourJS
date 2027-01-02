@@ -8,6 +8,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Preserve authored matrices when compatibility loaders convert native scene trees.
 - Load compatibility texture modules without a circular dependency.
 - Decode Windows-1252 text consistently across runtimes.
 - Preserve short scale changes when baking additive editor clips for glTF export.

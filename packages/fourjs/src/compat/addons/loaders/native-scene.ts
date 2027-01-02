@@ -124,6 +124,10 @@ function copyTransform(source: Node, target: Object3D): void {
     source.rotation.w,
   );
   target.scale.set(source.scale.x, source.scale.y, source.scale.z);
+  if (!source.transform.matrixAutoUpdate) {
+    target.matrixAutoUpdate = false;
+    target.native.transform.setLocalMatrix(source.transform.localMatrix);
+  }
 }
 
 function cloneNativeGeometry(
