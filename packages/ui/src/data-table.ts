@@ -155,34 +155,38 @@ export class DataTableWidget<T> extends UIWidget {
     this.addSubscription(() => {
       this.#listeners.clear();
     });
-    this.on("keydown", (event: SceneKeyEvent) => {
-      if (event.target !== this || !this.interactive) return;
-      if (this.#processed.length === 0) return;
-      const last = this.#processed.length - 1;
-      let next: number;
-      switch (event.key) {
-        case "ArrowDown":
-          next = Math.min(last, this.focusedRowIndex + 1);
-          break;
-        case "ArrowUp":
-          next = Math.max(0, this.focusedRowIndex - 1);
-          break;
-        case "Home":
-          next = 0;
-          break;
-        case "End":
-          next = last;
-          break;
-        case "Enter":
-          this.activateRow();
-          event.preventDefault();
-          return;
-        default:
-          return;
-      }
-      this.selectRow(this.#getRowId(this.#processed[next]));
-      event.preventDefault();
-    });
+    this.addSubscription(
+      this.on("keydown", (event: SceneKeyEvent) => {
+        if (event.target !== this || this.disabled || !this.enabled) return;
+        if (this.#processed.length === 0) return;
+        const last = this.#processed.length - 1;
+        // Without a focused row, the first arrow key lands on the first row.
+        const current = this.#focusedRowId === null ? -1 : this.focusedRowIndex;
+        let next: number;
+        switch (event.key) {
+          case "ArrowDown":
+            next = Math.min(last, current + 1);
+            break;
+          case "ArrowUp":
+            next = Math.max(0, current - 1);
+            break;
+          case "Home":
+            next = 0;
+            break;
+          case "End":
+            next = last;
+            break;
+          case "Enter":
+            this.activateRow();
+            event.preventDefault();
+            return;
+          default:
+            return;
+        }
+        this.selectRow(this.#getRowId(this.#processed[next]));
+        event.preventDefault();
+      }),
+    );
   }
 
   /** Current column configurations including resized widths. */

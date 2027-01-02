@@ -38,6 +38,22 @@
       "reason": "The r187 add-on accepts a random provider and exposes the original add-on methods."
     },
     {
+      "names": ["List"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/inspector/ui/List.ts",
+        "packages/ui/src/controls.ts"
+      ],
+      "reason": "The r187 inspector UI List manages inspector Item entries with grid/list modes, distinct from the retained-mode @fourjs/ui List control."
+    },
+    {
+      "names": ["Timeline"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/inspector/tabs/Timeline.ts",
+        "packages/animation/src/timeline.ts"
+      ],
+      "reason": "The r187 inspector Timeline tab visualizes recorded renderer frames via native groupTimelineCalls, distinct from @fourjs/animation Timeline."
+    },
+    {
       "names": ["AnimationAction", "AnimationClip", "AnimationMixer"],
       "filesGlob": [
         "packages/fourjs/src/compat/animation.ts",
@@ -971,6 +987,86 @@
         "packages/input/src/transform-controls.ts"
       ],
       "reason": "The add-on supplies r187 Object3D selection, helper and event APIs around the native input handles."
+    },
+    {
+      "names": ["TileCreasedNormalsPlugin"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/misc/TileCreasedNormalsPlugin.ts",
+        "packages/fourjs/src/tile-creased-normals.ts"
+      ],
+      "reason": "The r187 add-on unwraps compatibility Object3D trees onto the native TileCreasedNormalsPlugin."
+    },
+    {
+      "names": ["decompress"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/utils/WebGLTextureUtils.ts",
+        "packages/fourjs/src/compat/addons/utils/WebGPUTextureUtils.ts"
+      ],
+      "reason": "The WebGL utility returns a DataTexture synchronously while the WebGPU utility returns a Promise per Three.js r187."
+    },
+    {
+      "names": ["InteractionManager"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/interaction/InteractionManager.ts",
+        "packages/fourjs/src/interaction-manager.ts"
+      ],
+      "reason": "The r187 add-on unwraps compatibility Mesh and Camera facades onto the native InteractionManager."
+    },
+    {
+      "names": ["LightProbeGrid"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/lighting/LightProbeGrid.ts",
+        "packages/scene/src/light-probe-grid.ts"
+      ],
+      "reason": "The r187 add-on exposes Object3D bounding-box and bake methods over the native LightProbeGrid node."
+    },
+    {
+      "names": ["LightProbeGridHelper"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/helpers/LightProbeGridHelper.ts",
+        "packages/fourjs/src/light-probe-grid-helper.ts"
+      ],
+      "reason": "The r187 add-on wraps the native LightProbeGridHelper mesh in a compatibility Object3D facade."
+    },
+    {
+      "names": ["SunLight"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/lights/SunLight.ts",
+        "packages/scene/src/sun-light.ts"
+      ],
+      "reason": "The r187 add-on extends the compatibility DirectionalLight with SunLightShadow and Three.js JSON serialization."
+    },
+    {
+      "names": ["part"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/generators/city/CityGeneratorUtils.ts",
+        "packages/fourjs/src/city-part.ts"
+      ],
+      "reason": "The compatibility utility writes partId on a compat BufferGeometry while city-part tags native CityPart instances."
+    },
+    {
+      "names": ["createTreeMaterial"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/generators/TreeGenerator.ts",
+        "packages/fourjs/src/tree-bark.ts"
+      ],
+      "reason": "The compatibility helper returns a MeshStandardMaterial backed by native treeBarkGrain while tree-bark builds a native StandardMaterial with a baked grain atlas."
+    },
+    {
+      "names": ["Sculptor"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/misc/Sculptor.ts",
+        "packages/fourjs/src/sculptor.ts"
+      ],
+      "reason": "The compatibility adapter exposes r187 getter/setter and EventDispatcher methods around the native fourJS Sculptor session."
+    },
+    {
+      "names": ["ProgressiveLightMap"],
+      "filesGlob": [
+        "packages/fourjs/src/compat/addons/misc/ProgressiveLightMap.ts",
+        "packages/fourjs/src/compat/addons/misc/ProgressiveLightMapGPU.ts"
+      ],
+      "reason": "Three.js r187 ships both ProgressiveLightMap.js and ProgressiveLightMapGPU.js exporting a class named ProgressiveLightMap."
     }
   ]
 }

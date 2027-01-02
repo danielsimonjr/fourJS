@@ -143,6 +143,158 @@ function finish(
 }
 /** Encoded and decoded storage bounds for LightWave object files. */
 export type LwoLoaderOptions = MeshLoaderOptions;
+/** Decodes an LWO2 or LWO3 IFF binary buffer synchronously. */
+export function parseLwoBuffer(
+  bytes: ArrayBuffer,
+  options: LwoLoaderOptions = {},
+): LwoAsset {
+  return parseLwoWithSettings(bytes, meshLoaderSettings(options, "LWO"));
+}
+
+function parseLwoWithSettings(
+  bytes: ArrayBuffer,
+  limits: ReturnType<typeof meshLoaderSettings>,
+): LwoAsset {
+  if (bytes.byteLength > limits.maximumBytes) fail("LWO exceeds maximumBytes.");
+  const budget = new ModelBudget(limits.maximumDecodedBytes, "lwo"),
+    head = new Reader(new DataView(bytes), 0, bytes.byteLength);
+  if (head.tag() !== "FORM") fail("Missing LightWave FORM.");
+  const file = head.block(head.u32()),
+    version = file.tag();
+  if (head.at !== head.end || !["LWO2", "LWO3"].includes(version))
+    fail("Invalid LightWave FORM.");
+  const layers = new Map<number, Raw>(),
+    names: string[] = [],
+    surfaces = new Map<string, Vec3>(),
+    surfaceNodes = new Map<string, LwoSurface>(),
+    pending = new Map<string, Reader>(),
+    clips = new Map<number, string>();
+  let layer: Raw | undefined;
+  while (file.at < file.end) {
+    const tag = file.tag(),
+      r = file.block(file.u32());
+    budget.take(16);
+    if (tag === "LAYR") {
+      const id = r.u16();
+      r.u16();
+      const pivot: Vec3 = [-r.float(), r.float(), r.float()],
+        name = r.str(),
+        parent = r.at < r.end ? r.u16() : undefined;
+      if (layers.has(id) || r.at !== r.end)
+        fail("Invalid or duplicate LightWave layer.");
+      layer = {
+        id,
+        name,
+        parent: parent === 65535 ? undefined : parent,
+        pivot,
+        points: [],
+        polys: [],
+        tags: new Map(),
+        maps: new Map(),
+      };
+      layers.set(id, layer);
+    } else if (tag === "TAGS") {
+      while (r.at < r.end) {
+        const name = r.str();
+        budget.take(16 + name.length * 2);
+        names.push(name);
+      }
+    } else if (tag === "FORM" && version === "LWO3") {
+      const form = r.tag();
+      if (form === "SURF") {
+        r.take(8);
+        const name = r.str();
+        r.str();
+        pending.set(name, r);
+      } else if (form === "CLIP") {
+        let id, path;
+        for (const [tag, v] of r.records()) {
+          if (tag === "    ") id = v.u32();
+          if (tag === "FORM STIL")
+            for (const [field, text] of v.records())
+              if (field === "    ") path = text.str();
+        }
+        if (id !== undefined && path) clips.set(id, path);
+      }
+    } else if (tag === "SURF" && version === "LWO2") {
+      const name = r.str();
+      r.str();
+      let color: Vec3 = [1, 1, 1];
+      while (r.at < r.end) {
+        const field = r.tag(),
+          value = r.block(r.u16());
+        if (field === "COLR")
+          color = [value.float(), value.float(), value.float()];
+      }
+      surfaces.set(name, color);
+    } else if (["PNTS", "POLS", "PTAG", "VMAP", "VMAD"].includes(tag)) {
+      if (!layer) return fail("LightWave geometry precedes its layer.");
+      if (tag === "PNTS") {
+        if (layer.points.length) fail("Duplicate point list.");
+        budget.take((r.end - r.at) * 3);
+        while (r.at < r.end)
+          layer.points.push(-r.float(), r.float(), r.float());
+      } else if (tag === "POLS") {
+        const kind = r.tag();
+        if (!["FACE", "PTCH", "SUBD"].includes(kind)) continue;
+        while (r.at < r.end) {
+          const n = r.u16() & 1023;
+          if (!n) fail("Empty LightWave polygon.");
+          budget.take(64 + n * 12);
+          const poly = [];
+          for (let i = 0; i < n; i++) poly.push(r.vx());
+          layer.polys.push(poly);
+        }
+      } else if (tag === "PTAG") {
+        if (r.tag() === "SURF")
+          while (r.at < r.end) {
+            budget.take(32);
+            layer.tags.set(r.vx(), r.u16());
+          }
+      } else if (r.tag() === "TXUV") {
+        if (r.u16() !== 2) fail("Invalid LightWave UV dimension.");
+        const name = r.str();
+        let map = layer.maps.get(name);
+        if (!map) {
+          map = new Map();
+          layer.maps.set(name, map);
+        }
+        while (r.at < r.end) {
+          budget.take(96);
+          const ix = r.vx();
+          const key = tag === "VMAD" ? r.vx() + ":" + ix : String(ix);
+          map.set(key, [r.float(), r.float()]);
+        }
+      }
+    }
+  }
+  const done = new Set<number>();
+  for (const l of layers.values()) {
+    const path = new Set<number>();
+    let cursor: Raw | undefined = l;
+    while (cursor && !done.has(cursor.id)) {
+      if (path.has(cursor.id)) fail("Cyclic LightWave layers.");
+      path.add(cursor.id);
+      if (cursor.parent === undefined) break;
+      cursor = layers.get(cursor.parent);
+      if (!cursor) fail("Missing LightWave parent.");
+    }
+    for (const n of path) done.add(n);
+  }
+  for (const [name, r] of pending) {
+    const surface = readLwoSurface(r, budget, clips);
+    surfaces.set(name, surface.color);
+    surfaceNodes.set(name, surface);
+  }
+  return {
+    layers: [...layers.values()].map((l) =>
+      finish(l, names, budget, surfaceNodes),
+    ),
+    surfaces,
+    surfaceNodes,
+  };
+}
+
 /** Decodes LWO2 and LWO3 IFF polygon geometry, named surfaces and layer hierarchy. */
 export function createLwoLoader(
   options: LwoLoaderOptions = {},
@@ -154,144 +306,7 @@ export function createLwoLoader(
       const bytes = await readBoundedBytes(response, limits.maximumBytes, () =>
         fail("LWO exceeds maximumBytes."),
       );
-
-      const budget = new ModelBudget(limits.maximumDecodedBytes, "lwo"),
-        head = new Reader(new DataView(bytes), 0, bytes.byteLength);
-      if (head.tag() !== "FORM") fail("Missing LightWave FORM.");
-      const file = head.block(head.u32()),
-        version = file.tag();
-      if (head.at !== head.end || !["LWO2", "LWO3"].includes(version))
-        fail("Invalid LightWave FORM.");
-      const layers = new Map<number, Raw>(),
-        names: string[] = [],
-        surfaces = new Map<string, Vec3>(),
-        surfaceNodes = new Map<string, LwoSurface>(),
-        pending = new Map<string, Reader>(),
-        clips = new Map<number, string>();
-      let layer: Raw | undefined;
-      while (file.at < file.end) {
-        const tag = file.tag(),
-          r = file.block(file.u32());
-        budget.take(16);
-        if (tag === "LAYR") {
-          const id = r.u16();
-          r.u16();
-          const pivot: Vec3 = [-r.float(), r.float(), r.float()],
-            name = r.str(),
-            parent = r.at < r.end ? r.u16() : undefined;
-          if (layers.has(id) || r.at !== r.end)
-            fail("Invalid or duplicate LightWave layer.");
-          layer = {
-            id,
-            name,
-            parent: parent === 65535 ? undefined : parent,
-            pivot,
-            points: [],
-            polys: [],
-            tags: new Map(),
-            maps: new Map(),
-          };
-          layers.set(id, layer);
-        } else if (tag === "TAGS") {
-          while (r.at < r.end) {
-            const name = r.str();
-            budget.take(16 + name.length * 2);
-            names.push(name);
-          }
-        } else if (tag === "FORM" && version === "LWO3") {
-          const form = r.tag();
-          if (form === "SURF") {
-            r.take(8);
-            const name = r.str();
-            r.str();
-            pending.set(name, r);
-          } else if (form === "CLIP") {
-            let id, path;
-            for (const [tag, v] of r.records()) {
-              if (tag === "    ") id = v.u32();
-              if (tag === "FORM STIL")
-                for (const [field, text] of v.records())
-                  if (field === "    ") path = text.str();
-            }
-            if (id !== undefined && path) clips.set(id, path);
-          }
-        } else if (tag === "SURF" && version === "LWO2") {
-          const name = r.str();
-          r.str();
-          let color: Vec3 = [1, 1, 1];
-          while (r.at < r.end) {
-            const field = r.tag(),
-              value = r.block(r.u16());
-            if (field === "COLR")
-              color = [value.float(), value.float(), value.float()];
-          }
-          surfaces.set(name, color);
-        } else if (["PNTS", "POLS", "PTAG", "VMAP", "VMAD"].includes(tag)) {
-          if (!layer) return fail("LightWave geometry precedes its layer.");
-          if (tag === "PNTS") {
-            if (layer.points.length) fail("Duplicate point list.");
-            budget.take((r.end - r.at) * 3);
-            while (r.at < r.end)
-              layer.points.push(-r.float(), r.float(), r.float());
-          } else if (tag === "POLS") {
-            const kind = r.tag();
-            if (!["FACE", "PTCH", "SUBD"].includes(kind)) continue;
-            while (r.at < r.end) {
-              const n = r.u16() & 1023;
-              if (!n) fail("Empty LightWave polygon.");
-              budget.take(64 + n * 12);
-              const poly = [];
-              for (let i = 0; i < n; i++) poly.push(r.vx());
-              layer.polys.push(poly);
-            }
-          } else if (tag === "PTAG") {
-            if (r.tag() === "SURF")
-              while (r.at < r.end) {
-                budget.take(32);
-                layer.tags.set(r.vx(), r.u16());
-              }
-          } else if (r.tag() === "TXUV") {
-            if (r.u16() !== 2) fail("Invalid LightWave UV dimension.");
-            const name = r.str();
-            let map = layer.maps.get(name);
-            if (!map) {
-              map = new Map();
-              layer.maps.set(name, map);
-            }
-            while (r.at < r.end) {
-              budget.take(96);
-              const ix = r.vx();
-              const key = tag === "VMAD" ? r.vx() + ":" + ix : String(ix);
-              map.set(key, [r.float(), r.float()]);
-            }
-          }
-        }
-      }
-      const done = new Set<number>();
-      for (const l of layers.values()) {
-        const path = new Set<number>();
-        let cursor: Raw | undefined = l;
-        while (cursor && !done.has(cursor.id)) {
-          if (path.has(cursor.id)) fail("Cyclic LightWave layers.");
-          path.add(cursor.id);
-          if (cursor.parent === undefined) break;
-          cursor = layers.get(cursor.parent);
-          if (!cursor) fail("Missing LightWave parent.");
-        }
-        for (const n of path) done.add(n);
-      }
-      for (const [name, r] of pending) {
-        const surface = readLwoSurface(r, budget, clips);
-        surfaces.set(name, surface.color);
-        surfaceNodes.set(name, surface);
-      }
-      return {
-        layers: [...layers.values()].map((l) =>
-          finish(l, names, budget, surfaceNodes),
-        ),
-        surfaces,
-        surfaceNodes,
-      };
+      return parseLwoWithSettings(bytes, limits);
     },
   };
 }

@@ -79,12 +79,14 @@ export function advanceMorphActions(
 export class MorphBlendPlayback {
   readonly actions: Map<string, Action> = new Map();
   constructor(readonly target: { readonly weights: Float32Array }) {
-    this.createAnimation(
-      "__default",
-      0,
-      target.weights.length - 1,
-      target.weights.length,
-    );
+    // A mesh without morph targets has no clip to play.
+    if (target.weights.length > 0)
+      this.createAnimation(
+        "__default",
+        0,
+        target.weights.length - 1,
+        target.weights.length,
+      );
   }
   createAnimation(name: string, start: number, end: number, fps: number) {
     if (

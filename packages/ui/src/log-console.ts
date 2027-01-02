@@ -123,9 +123,11 @@ export class LogConsoleWidget extends UIWidget {
     this.#onCommand = options.onCommand;
     this.#onChange = options.onChange;
 
-    this.on("keydown", (event) => {
-      this.#handleKeyDown(event);
-    });
+    this.addSubscription(
+      this.on("keydown", (event) => {
+        this.#handleKeyDown(event);
+      }),
+    );
   }
 
   /** All buffered log entries in chronological order. */

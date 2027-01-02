@@ -231,9 +231,11 @@ export class KeyframeDopeSheet extends UIWidget {
       ),
     );
 
-    this.on("keydown", (event) => {
-      this.#handleKeyDown(event);
-    });
+    this.addSubscription(
+      this.on("keydown", (event) => {
+        this.#handleKeyDown(event);
+      }),
+    );
   }
 
   /** All tracks in display order. */

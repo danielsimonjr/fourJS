@@ -32,8 +32,12 @@ export class MeshStandardMaterial extends MeshMaterialView<StandardMaterial> {
     ),
   );
 
-  constructor(options: MeshStandardMaterialParameters = {}) {
-    super(new StandardMaterial({ blendMode: "source-over" }));
+  /** `native` replaces the material that this view wraps and then owns. */
+  constructor(
+    options: MeshStandardMaterialParameters = {},
+    native = new StandardMaterial({ blendMode: "source-over" }),
+  ) {
+    super(native);
     try {
       this.#emissive.setHex(0);
       this.#apply(options);
@@ -196,8 +200,11 @@ export class MeshPhysicalMaterial extends MeshStandardMaterial {
       b * this.#sheen,
     ),
   );
-  constructor(options: MeshPhysicalMaterialParameters = {}) {
-    super(options);
+  constructor(
+    options: MeshPhysicalMaterialParameters = {},
+    native?: StandardMaterial,
+  ) {
+    super(options, native);
     try {
       this.#sheenColor.setHex(0);
       this.sheenRoughness = 1;
