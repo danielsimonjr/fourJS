@@ -44,6 +44,31 @@ describe("compat loaders/lwo/*", () => {
     },
   );
 
+  it.each([
+    ["LWO2", "lwo/demo-surfaces.lwo", (parser) => parser.lwo2Parser],
+    ["LWO3", "lwo/boxuv.lwo", (parser) => parser.lwo3Parser],
+  ])(
+    "rejects a form with the wrong version in the %s delegate",
+    (format, path, select) => {
+      const buffer = Uint8Array.from(readFileSync(fixtureUrl(path))).buffer;
+      const parser = new IFFParser();
+      expect(() => select(parser).parseBlock(buffer)).toThrow(
+        new RangeError(`Expected a ${format} form.`),
+      );
+    },
+  );
+
+  it("rejects truncated and unsupported forms before publishing a result", () => {
+    const parser = new IFFParser();
+    const bytes = Uint8Array.from(readFileSync(fixtureUrl("lwo/boxuv.lwo")));
+    expect(() => parser.parse(bytes.slice(0, 6).buffer)).toThrow(
+      "Truncated LightWave record.",
+    );
+    bytes[11] = "9".charCodeAt(0);
+    expect(() => parser.parse(bytes.buffer)).toThrow("Invalid LightWave FORM.");
+    expect(parser.currentFormEnd).toBe(0);
+  });
+
   it("IFFParser, LWO2Parser, and LWO3Parser parse real LWO2 and LWO3 binary fixtures", () => {
     const boxBytes = readFileSync(fixtureUrl("lwo/boxuv.lwo"));
     const boxBuf = boxBytes.buffer.slice(

@@ -142,6 +142,45 @@ describe("inspector browser state", () => {
     expect(viewer.domElement.textContent).toContain("Stop comparison");
   });
 
+  it("uses the comparison controls and forwards input to the selected source", () => {
+    useBrowserElements();
+    const viewer = new Viewer();
+    const initial = Object.assign(new EventTarget(), { width: 2, height: 2 });
+    const replacement = Object.assign(new EventTarget(), {
+      width: 4,
+      height: 4,
+    });
+    const onInitial = vi.fn();
+    const onReplacement = vi.fn((event: Event) => event.preventDefault());
+    initial.addEventListener("wheel", onInitial);
+    replacement.addEventListener("wheel", onReplacement);
+    viewer.addNodeItem("primary");
+    viewer.addNodeItem("initial", { source: initial, width: 2, height: 2 });
+    viewer.addNodeItem("replacement", {
+      source: replacement,
+      width: 4,
+      height: 4,
+    });
+    const [, , , comparison, toggle, select] = Array.from(
+      viewer.domElement.children,
+    );
+
+    toggle.dispatchEvent(new Event("click"));
+    expect(viewer.selectedNodeId).toBe("primary");
+    expect(comparison.hidden).toBe(false);
+    (select as HTMLSelectElement).value = "replacement";
+    select.dispatchEvent(new Event("change"));
+    expect(viewer.domElement.textContent).toContain("replacement (4 × 4)");
+
+    const input = new Event("wheel", { cancelable: true });
+    expect(comparison.dispatchEvent(input)).toBe(false);
+    expect(onReplacement).toHaveBeenCalledTimes(1);
+    expect(onInitial).not.toHaveBeenCalled();
+    toggle.dispatchEvent(new Event("click"));
+    expect(comparison.hidden).toBe(true);
+    expect(select.hidden).toBe(true);
+  });
+
   it("sets independent valid style values for both alignment axes", () => {
     useBrowserElements();
     const profiler = new Profiler();
@@ -161,6 +200,18 @@ describe("inspector browser state", () => {
     profiler.tabs.set(tab.id, tab);
     expect(profiler.removeTab(tab.id)).toBe(true);
     expect(profiler.tabs.has(tab.id)).toBe(false);
+  });
+
+  it("removes a registered tab after its button was detached", () => {
+    useBrowserElements();
+    const profiler = new Profiler();
+    const tab = new Tab({ id: "removed-button" });
+    profiler.addTab(tab);
+    const strip = profiler.domElement.children[0];
+    strip.removeChild(strip.children[0]);
+    expect(profiler.removeTab(tab.id)).toBe(true);
+    expect(profiler.activeTabId).toBeNull();
+    expect(strip.children).toHaveLength(0);
   });
 
   it("updates registered buttons when built-in visibility changes", () => {
@@ -279,6 +330,32 @@ describe("asynchronous timeline capture", () => {
       { method: "renderAsync", drawCalls: null },
       { method: "render", drawCalls: 1 },
     ]);
+    timeline.stopRecording();
+  });
+
+  it("marks both calls unavailable when a renderer starts an asynchronous call before returning", async () => {
+    const statistics = { drawCalls: 0, triangles: 0, instances: 0 };
+    const renderer = {
+      statistics,
+      async renderEffect() {
+        await Promise.resolve();
+        statistics.drawCalls++;
+      },
+      async renderAsync() {
+        await this.renderEffect();
+        statistics.drawCalls++;
+      },
+    };
+    const timeline = new Timeline();
+    timeline.setRenderer(renderer);
+    timeline.startRecording();
+    await renderer.renderAsync();
+    timeline.update();
+    expect(timeline.frames[0]?.calls).toMatchObject([
+      { method: "renderAsync", depth: 0, drawCalls: null },
+      { method: "renderEffect", depth: 1, drawCalls: null },
+    ]);
+    expect(statistics.drawCalls).toBe(2);
     timeline.stopRecording();
   });
 
@@ -730,6 +807,30 @@ describe("Profiler", () => {
     expect(profiler.reattachTab("a")).toBe(true);
     profiler.saveLayout();
     expect(getItem("fourjs-profiler-layout")).toMatchObject({ detached: [] });
+  });
+
+  it("restores known tabs from mixed layout entries and leaves new tabs in order", () => {
+    const key = "fourjs-profiler-layout";
+    useBrowserElements();
+    const profiler = new Profiler();
+    profiler.addTab(new Tab({ id: "active" })).addTab(new Tab({ id: "saved" }));
+    profiler.tabs.set("direct", new Tab({ id: "direct" }));
+    setItem(key, {
+      position: "left",
+      tabOrder: [8, "missing", "direct", "saved", "saved"],
+      activeTabId: "missing",
+      detached: [8, "saved"],
+    });
+    try {
+      profiler.loadLayout();
+      profiler.restoreDetachedTabs();
+      expect(profiler.position).toBe("left");
+      expect([...profiler.tabs.keys()]).toEqual(["direct", "saved", "active"]);
+      expect(profiler.activeTabId).toBe("active");
+      expect([...profiler.detachedWindows.keys()]).toEqual(["saved"]);
+    } finally {
+      setItem(key, null);
+    }
   });
 
   it("keeps defaults for an empty or absent layout", () => {
