@@ -1434,8 +1434,11 @@ function readStructure(tokens: readonly CodeToken[]) {
       : expressionEnds[skipGroup(start) + 1];
   const statementEnd = (start: number): number => {
     if (word(start) === "{") return blockEnd(start);
-    const end = statementEnds.get(start) ?? expressionEnd(start);
-    return !statementEnds.has(start) && word(end) === ";" ? end + 1 : end;
+    const known = statementEnds.get(start);
+    if (known !== undefined) return known;
+    let end = expressionEnd(start);
+    while (word(end) === ",") end = expressionEnd(end + 1);
+    return word(end) === ";" ? end + 1 : end;
   };
   for (let i = count - 1; i >= 0; i--) {
     expressionEnds[i] = endsExpression(i)
@@ -2584,6 +2587,19 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     }
     return undefined;
   };
+  /** True when the name at `i` can be a value and a type: an export, a predicate or a computed key. */
+  const namesBoth = (i: number): boolean => {
+    if (!types.has(i)) return exported.has(i) || word(i - 1) === "default";
+    if (word(i + 1) === "is" || word(i - 1) === "asserts") return true;
+    return (
+      word(i - 1) === "[" &&
+      word(i + 1) === "]" &&
+      /^[:?(]$/.test(word(i + 2) ?? "") &&
+      (word(i - 2) === "readonly" ||
+        structure.startsLine(i - 1) ||
+        !endsOperandAt(tokens, i - 2))
+    );
+  };
   /** Returns the binding of the name at `i`, unless the name is no reference. */
   const resolve = (i: number): LocalBinding | undefined => {
     if (!references[i]) return undefined;
@@ -2593,7 +2609,8 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     const [first, second] = types.has(i)
       ? (["types", "names"] as const)
       : (["names", "types"] as const);
-    return lookUp(i, first) ?? lookUp(i, second);
+    const binding = lookUp(i, first);
+    return binding || !namesBoth(i) ? binding : lookUp(i, second);
   };
   /** True when the export of the name at `i` covers `binding` and another one. */
   const sharesExport = (i: number, binding: LocalBinding): boolean => {

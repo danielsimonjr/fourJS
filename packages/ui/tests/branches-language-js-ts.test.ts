@@ -761,6 +761,65 @@ describe("JS/TS rename in module, type and class syntax", () => {
     expect(await rename(source, newName)).toBeNull();
   });
 
+  it("separates values from types and reads complete comma expressions", async () => {
+    for (const [marked, renamed] of [
+      // A value and a type with the same name are two things.
+      [
+        "const |Date = 1;\nlet d: Date = new Date();",
+        "const z = 1;\nlet d: Date = new z();",
+      ],
+      [
+        "type |Date = 1;\nlet d: Date = new Date();",
+        "type z = 1;\nlet d: z = new Date();",
+      ],
+      // These are both a value and a type.
+      ["class |A {}\nlet a: A = new A();", "class z {}\nlet a: z = new z();"],
+      ["enum |E { X }\nlet e: E = E.X;", "enum z { X }\nlet e: z = z.X;"],
+      [
+        'import { |A } from "a";\nlet a: A = new A();',
+        'import { A as z } from "a";\nlet a: z = new z();',
+      ],
+      [
+        "namespace |N { export type T = 1; }\nlet a: N.T;",
+        "namespace z { export type T = 1; }\nlet a: z.T;",
+      ],
+      // Some type positions name a value.
+      ["const |a = 1;\nlet b: typeof a;", "const z = 1;\nlet b: typeof z;"],
+      [
+        "function f(|a: unknown): a is string { return !a; }",
+        "function f(z: unknown): z is string { return !z; }",
+      ],
+      [
+        "function f(|a: unknown): asserts a is string {}",
+        "function f(z: unknown): asserts z is string {}",
+      ],
+      [
+        "function f(|a: unknown): asserts a {}",
+        "function f(z: unknown): asserts z {}",
+      ],
+      [
+        "const |a = Symbol();\ninterface I { [a]: 1; readonly [a]: 1 }",
+        "const z = Symbol();\ninterface I { [z]: 1; readonly [z]: 1 }",
+      ],
+      // An export without a declaration covers values and types.
+      [
+        "interface |I {}\nexport default I;",
+        "interface z {}\nexport default z;",
+      ],
+      ["interface |I {}\nexport { I };", "interface z {}\nexport { z as I };"],
+      // The body of a loop holds a complete comma expression.
+      [
+        "const i = 9;\nfor (let |i = 0; i < 2; i++) f(i), g(i);\nh(i);",
+        "const i = 9;\nfor (let z = 0; z < 2; z++) f(z), g(z);\nh(i);",
+      ],
+      [
+        "for (const |i of a) if (i) f(i), g(i);\nelse g(i), f(i);",
+        "for (const z of a) if (z) f(z), g(z);\nelse g(z), f(z);",
+      ],
+    ])
+      expect(await rename(marked, "z"), marked).toBe(renamed);
+  });
+
   it("keeps the own key of a __proto__ shorthand", async () => {
     // `{ __proto__: z }` would set the prototype instead of a key.
     expect(
