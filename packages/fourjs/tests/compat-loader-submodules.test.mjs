@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Matrix4, Object3D } from "../src/compat/three.js";
 import { IFFParser } from "../src/compat/addons/loaders/lwo/IFFParser.js";
 import { LWO2Parser } from "../src/compat/addons/loaders/lwo/LWO2Parser.js";
@@ -24,6 +24,51 @@ const fixtureUrl = (rel) =>
   new URL(`../../assets/tests/fixtures/${rel}`, import.meta.url);
 
 describe("compat loaders/lwo/*", () => {
+  it.each([
+    ["LWO2", "lwo/boxuv.lwo"],
+    ["LWO3", "lwo/demo-surfaces.lwo"],
+  ])(
+    "delegates decoding of a %s form to the matching block parser",
+    (format, path) => {
+      const buffer = Uint8Array.from(readFileSync(fixtureUrl(path))).buffer;
+      const parser = new IFFParser();
+      const delegate =
+        format === "LWO2" ? parser.lwo2Parser : parser.lwo3Parser;
+      const parseBlock = vi.spyOn(delegate, "parseBlock");
+      const result = parser.parse(buffer);
+      expect(parseBlock).toHaveBeenCalledExactlyOnceWith(buffer);
+      expect(parseBlock.mock.results[0].value).toBe(result.asset);
+      expect(result.layers[0].primitives[0].positions.length).toBeGreaterThan(
+        0,
+      );
+    },
+  );
+
+  it.each([
+    ["LWO2", "lwo/demo-surfaces.lwo", (parser) => parser.lwo2Parser],
+    ["LWO3", "lwo/boxuv.lwo", (parser) => parser.lwo3Parser],
+  ])(
+    "rejects a form with the wrong version in the %s delegate",
+    (format, path, select) => {
+      const buffer = Uint8Array.from(readFileSync(fixtureUrl(path))).buffer;
+      const parser = new IFFParser();
+      expect(() => select(parser).parseBlock(buffer)).toThrow(
+        new RangeError(`Expected a ${format} form.`),
+      );
+    },
+  );
+
+  it("rejects truncated and unsupported forms before publishing a result", () => {
+    const parser = new IFFParser();
+    const bytes = Uint8Array.from(readFileSync(fixtureUrl("lwo/boxuv.lwo")));
+    expect(() => parser.parse(bytes.slice(0, 6).buffer)).toThrow(
+      "Truncated LightWave record.",
+    );
+    bytes[11] = "9".charCodeAt(0);
+    expect(() => parser.parse(bytes.buffer)).toThrow("Invalid LightWave FORM.");
+    expect(parser.currentFormEnd).toBe(0);
+  });
+
   it("IFFParser, LWO2Parser, and LWO3Parser parse real LWO2 and LWO3 binary fixtures", () => {
     const boxBytes = readFileSync(fixtureUrl("lwo/boxuv.lwo"));
     const boxBuf = boxBytes.buffer.slice(

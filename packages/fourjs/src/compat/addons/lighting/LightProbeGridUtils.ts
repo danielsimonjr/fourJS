@@ -9,6 +9,15 @@ export interface ReplacedSunLightEntry {
   readonly directionalLight: DirectionalLight;
 }
 
+function swapLight(parent: Object3D, previous: Object3D, next: Object3D): void {
+  const siblings = parent.children;
+  const index = siblings.indexOf(previous);
+  const following = index < 0 ? [] : siblings.slice(index + 1);
+  next.add(...previous.children);
+  parent.remove(previous, ...following);
+  parent.add(next, ...following);
+}
+
 /**
  * Replaces every {@link SunLight} in a scene subtree with an equivalent
  * {@link DirectionalLight} during light-probe baking and returns handles for
@@ -37,11 +46,16 @@ export function replaceSunLights(scene: Object3D): ReplacedSunLightEntry[] {
     directionalLight.position.copy(sunLight.position);
     directionalLight.quaternion.copy(sunLight.quaternion);
     directionalLight.scale.copy(sunLight.scale);
+    directionalLight.pivot = sunLight.pivot?.clone() ?? null;
+    directionalLight.matrixAutoUpdate = sunLight.matrixAutoUpdate;
+    if (!directionalLight.matrixAutoUpdate) {
+      directionalLight.native.transform.setLocalMatrix(sunLight.matrix);
+      directionalLight.matrixWorldNeedsUpdate = true;
+    }
     directionalLight.target = sunLight.target;
     directionalLight.shadow.copy(sunLight.shadow);
 
-    parent.remove(sunLight);
-    parent.add(directionalLight);
+    swapLight(parent, sunLight, directionalLight);
     entries.push({ parent, sunLight, directionalLight });
   }
   return entries;
@@ -51,9 +65,8 @@ export function replaceSunLights(scene: Object3D): ReplacedSunLightEntry[] {
 export function restoreSunLights(
   entries: readonly ReplacedSunLightEntry[],
 ): void {
-  for (const { parent, sunLight, directionalLight } of entries) {
-    parent.remove(directionalLight);
-    parent.add(sunLight);
+  for (const { parent, sunLight, directionalLight } of [...entries].reverse()) {
+    swapLight(parent, directionalLight, sunLight);
     directionalLight.dispose();
   }
 }

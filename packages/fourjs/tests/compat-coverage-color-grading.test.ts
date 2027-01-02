@@ -32,6 +32,16 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("grade module parameters", () => {
   it.each([
+    new SaturationModule({ saturation: 0.5 }),
+    new VibranceModule({ vibrance: -1 }),
+    new SatVibranceModule({ saturation: 0.5 }),
+  ])("preserves HDR value through %s", (module) => {
+    const lift = new ExposureModule({ exposure: 1 });
+    const lower = new ExposureModule({ exposure: -1 });
+    expectRgb(lower.apply(module.apply(lift.apply([1, 0, 0]))), [1, 0.5, 0.5]);
+  });
+
+  it.each([
     ["brightness", new BrightnessModule()],
     ["contrast", new ContrastModule()],
     ["exposure", new ExposureModule()],

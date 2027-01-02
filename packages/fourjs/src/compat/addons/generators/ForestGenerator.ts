@@ -92,16 +92,16 @@ export class ForestGenerator {
 
   /** Applies the r187 distance rule to the visibility of each tree. */
   #cull(): void {
-    if (!this.placement) return;
+    const group = this.#mesh;
+    if (!this.placement || !group) return;
     const { cull } = this.placement;
     const { from = 300, to = 620 } = this.parameters;
-    const group = this.#mesh;
-    group?.updateWorldMatrix(true, false);
+    group.updateWorldMatrix(true, false);
     const position = new Vector3();
     this.#trees.forEach((tree, i) => {
-      // The camera position is in world space, so move the placement there too.
-      position.set(cull[i * 4], cull[i * 4 + 1], cull[i * 4 + 2]);
-      if (group) position.applyMatrix4(group.matrixWorld);
+      const matrix = group.matrices[i];
+      if (!matrix) return;
+      position.setFromMatrixPosition(matrix).applyMatrix4(group.matrixWorld);
       const distance = position.distanceTo(this.cameraPosition);
       tree.visible = cull[i * 4 + 3] >= (distance - from) / (to - from);
     });

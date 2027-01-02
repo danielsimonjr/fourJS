@@ -50,22 +50,26 @@ export class Tab {
   show(): void {
     this.visible = true;
     this.domElement.hidden = false;
+    this.domElement.dispatchEvent(new Event("visibilitychange"));
   }
 
   /** Hides the tab panel. */
   hide(): void {
     this.visible = false;
     this.domElement.hidden = true;
+    this.domElement.dispatchEvent(new Event("visibilitychange"));
   }
 
   /** Marks a built-in tab visible in the tab strip. */
   showBuiltin(): void {
     this.builtinVisible = true;
+    this.domElement.dispatchEvent(new Event("visibilitychange"));
   }
 
   /** Marks a built-in tab hidden in the tab strip. */
   hideBuiltin(): void {
     this.builtinVisible = false;
+    this.domElement.dispatchEvent(new Event("visibilitychange"));
   }
 
   /** Periodic update hook invoked by the owning inspector. */

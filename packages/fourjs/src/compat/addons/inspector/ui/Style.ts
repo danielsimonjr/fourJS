@@ -19,8 +19,17 @@ export class Style {
     Style.initialized = true;
     const style = doc.createElement("style");
     style.setAttribute("data-fourjs-inspector", "true");
-    style.textContent =
-      ".fourjs-inspector{font-family:monospace;font-size:12px;}";
+    style.textContent = `
+      .fourjs-inspector{font-family:monospace;font-size:12px;}
+      .inspector-viewer-split:not([hidden]){
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:8px;
+      }
+      .inspector-viewer-split > .inspector-viewer-list,
+      .inspector-viewer-split > .inspector-value{grid-column:1 / -1;}
+      .inspector-viewer-split > canvas{max-width:100%;}
+    `;
     doc.head.appendChild(style);
   }
 }
