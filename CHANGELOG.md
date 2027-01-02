@@ -8,13 +8,16 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Preserve short scale changes when baking additive editor clips for glTF export.
+- Fix editor language services: nested CSS rules are read and no longer reformatted, JavaScript rename refuses JSX and ambiguous braces, HTML close-tag completion and hostile input run in linear time, and formatted JSON keeps its final newline.
+- Fix the editor example: traced attenuated points match the renderer, totally reflected light is weighted correctly, a clip used as a layer cannot split, and loose file names with path characters import.
+
+### 2027-01-02 — Compatibility corrections
+
 - Preserve authored matrices when compatibility loaders convert native scene trees.
 - Allow a TSL reflector node to change its capture target after construction.
 - Load compatibility texture modules without a circular dependency.
 - Decode Windows-1252 text consistently across runtimes.
-- Preserve short scale changes when baking additive editor clips for glTF export.
-- Fix editor language services: nested CSS rules are read and no longer reformatted, JavaScript rename refuses JSX and ambiguous braces, HTML close-tag completion and hostile input run in linear time, and formatted JSON keeps its final newline.
-- Fix the editor example: traced attenuated points match the renderer, totally reflected light is weighted correctly, a clip used as a layer cannot split, and loose file names with path characters import.
 
 ### 2027-01-01 — Processing performance
 
