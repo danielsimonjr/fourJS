@@ -1,11 +1,13 @@
 /**
- * Wait for a prebuilt probe to start. Reload once after a local script aborts on a network change.
+ * Wait for a prebuilt probe to start. Allow one reload per interrupted local
+ * script, up to two reloads when successive loads fail on different chunks.
  * @param {import("@playwright/test").Page} page Playwright page for the probe.
  * @param {string} path Path to the prebuilt probe HTML.
  * @param {string} selector Selector the probe attaches when ready.
  */
 export async function navigatePrebuiltProbe(page, path, selector) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const retried = new Set();
+  for (;;) {
     const interruptedScripts = [];
     const interruption = Promise.withResolvers();
     let probeRoot;
@@ -38,10 +40,11 @@ export async function navigatePrebuiltProbe(page, path, selector) {
             .then(() => null),
         ]));
       if (!interruptedScript) return;
-      if (attempt === 1)
+      if (retried.has(interruptedScript) || retried.size >= 2)
         throw new Error(
-          `net::ERR_NETWORK_CHANGED while loading ${interruptedScript} after one reload`,
+          `net::ERR_NETWORK_CHANGED while loading ${interruptedScript} after ${retried.size} reload(s)`,
         );
+      retried.add(interruptedScript);
       console.warn(
         `Reloading ${path} after net::ERR_NETWORK_CHANGED on ${interruptedScript}`,
       );

@@ -8,6 +8,11 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+### 2027-01-01 — Complete math reference pages
+
+- Restore the full text of 39 math pages in the API reference, such as `Matrix4`, `Quaternion` and `Vector3`. They hold 529 verified examples.
+- Correct statements on those pages that did not match the source.
+
 ### 2027-01-01 — API reference
 
 - The website has a new API reference at `/reference/`, in the style of the MathTS reference. It has a page for each of the 4,709 exports of the packages, with the import line, the complete types and the public members. `repo-tools api` builds it from the source on each deploy. The TypeDoc pages stay at `/api/`.
@@ -16,6 +21,14 @@ specification; until then, entries are grouped by date under **Unreleased**.
 ### 2027-01-01 — Browser probe startup
 
 - Reload a prebuilt browser probe once when a network change aborts a local script during navigation or before the probe becomes ready.
+
+### 2027-01-01 — Rhino test coverage
+
+- Run the Rhino legacy damaged-field checks separately for each archive.
+
+### 2027-01-01 — Changeset package names
+
+- CI reports changesets that name a package absent from the workspace.
 
 ### 2026-12-31 — Built-in WGSL & GLSL shader language services for `@fourjs/ui/editor`
 
@@ -34,6 +47,18 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 sRGB transfer tests compare with the r187 recording within four ULP (relative),
 because `Math.pow` last bits differ between platforms.
+
+### 2026-12-31 — Document ConvolutionShader.buildKernel
+
+- Add the missing doc comment on `ConvolutionShader.buildKernel`, which failed the code documentation gate.
+
+### 2026-12-31 — Compatibility `ShaderPass` and 33 native-backed screen-space shader descriptors
+
+- `ShaderPass.clear` clears the requested write buffer before the draw, as r187 does. It cleared the target that was bound, which can be another surface.
+- Add `three/addons/postprocessing/ShaderPass.js` (`ShaderPass`) backed by `@fourjs/render`'s closed screen-effect IR, rejecting arbitrary raw GLSL strings with `FourError("UNTRUSTED_INPUT_REJECTED")` per RFC 0012.
+- Correct the typed screen shaders. `BasicShader` writes constant `vec4(1, 0, 0, 0.5)`. `UnpackDepthRGBAShader` reads depth from red. `FXAAShader` selects the r187 filter. `BlendShader` and `DOFMipMapShader` read both inputs, whichever one the read buffer fills.
+- `ShaderPass` frees the textures it clones, accepts a native write target, and refuses a write buffer that has no target.
+- Add 33 native-backed `three/addons/shaders/*` screen-space shader descriptors (`ACESFilmicToneMappingShader`, `BasicShader`, `BleachBypassShader`, `BlendShader`, `BrightnessContrastShader`, `ColorCorrectionShader`, `ColorifyShader`, `ConvolutionShader`, `CopyShader`, `DOFMipMapShader`, `ExposureShader`, `FXAAShader`, `FocusShader`, `FreiChenShader`, `GammaCorrectionShader`, `HorizontalBlurShader`, `HorizontalTiltShiftShader`, `HueSaturationShader`, `KaleidoShader`, `LuminosityHighPassShader`, `LuminosityShader`, `MirrorShader`, `NormalMapShader`, `OutputShader`, `RGBShiftShader`, `SepiaShader`, `SobelOperatorShader`, `TechnicolorShader`, `TriangleBlurShader`, `UnpackDepthRGBAShader`, `VerticalBlurShader`, `VerticalTiltShiftShader`, `VignetteShader`).
 
 ### 2026-12-31 — Compatibility WebXR UI, SVG renderer, GaussianSplat, and TTFLoader
 

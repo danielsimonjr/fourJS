@@ -94,7 +94,32 @@ test("prebuilt probe navigation does not retry other request failures", async ()
   assert.equal(page.listenerCount("requestfailed"), 0);
 });
 
-test("prebuilt probe navigation reports a second network change", async () => {
+test("prebuilt probe recovers when a different chunk is interrupted on reload", async () => {
+  const { page, navigations, readinessWaits } = probePage(
+    [interruptedChunk],
+    [{ ...interruptedChunk, url: new URL("./viewport.js", probeURL).href }],
+  );
+  await navigatePrebuiltProbe(page, probePath, readySelector);
+  assert.deepEqual(navigations, [probePath, probePath, probePath]);
+  assert.equal(readinessWaits.length, 1);
+  assert.equal(page.listenerCount("requestfailed"), 0);
+});
+
+test("prebuilt probe stops after two reloads even for different chunks", async () => {
+  const { page, navigations } = probePage(
+    ...["scene.js", "render.js", "viewport.js"].map((file) => [
+      { ...interruptedChunk, url: new URL(file, probeURL).href },
+    ]),
+  );
+  await assert.rejects(
+    navigatePrebuiltProbe(page, probePath, readySelector),
+    /net::ERR_NETWORK_CHANGED.*viewport\.js/,
+  );
+  assert.deepEqual(navigations, [probePath, probePath, probePath]);
+  assert.equal(page.listenerCount("requestfailed"), 0);
+});
+
+test("prebuilt probe reports a repeat interruption of the same chunk", async () => {
   const { page, navigations } = probePage(
     [interruptedChunk],
     [interruptedChunk],
