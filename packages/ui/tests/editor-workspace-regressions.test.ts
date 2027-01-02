@@ -301,6 +301,28 @@ describe("Editor workspace widgets", () => {
     expect(seen).toEqual([1, 2]);
   });
 
+  it("publishes a tab that closes in a selection listener after the selection", () => {
+    const seen: (string | null)[] = [];
+    const tabs: DockTabs = new DockTabs({
+      tabs: ["a", "b", "c"].map((id) => ({ id, label: id, closable: true })),
+      onChange: (id) => {
+        seen.push(id);
+        if (id === "b") tabs.closeTab("b");
+      },
+    });
+    const moves: [number, number][] = [];
+    tabs.on("uivaluechange", ({ previous, current }) =>
+      moves.push([previous, current]),
+    );
+    tabs.select("b");
+    expect(tabs.activeId).toBe("c");
+    expect(seen).toEqual(["b", "c"]);
+    expect(moves).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
+  });
+
   it("publishes nested property edits in edit order", () => {
     const grid: PropertyGrid = new PropertyGrid({
       properties: [

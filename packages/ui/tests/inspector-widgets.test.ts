@@ -297,6 +297,36 @@ describe("ColorPicker", () => {
     );
   });
 
+  it("publishes a nested change after a listener throws", () => {
+    const colors: string[] = [];
+    const picker: ColorPicker = new ColorPicker({
+      hex: "#000000",
+      onColorChange: () => {
+        colors.push(picker.hex);
+        if (colors.length > 1) return;
+        picker.setHex("#00ff00");
+        throw new Error("listener");
+      },
+    });
+    expect(() => picker.setHex("#ff0000")).toThrow("listener");
+    expect(colors).toEqual(["#ff0000", "#00ff00"]);
+    picker.setHex("#0000ff");
+    expect(colors).toHaveLength(3);
+  });
+
+  it("publishes no nested change after a listener disposes the widget", () => {
+    const onColorChange = vi.fn(() => {
+      picker.setHex("#00ff00");
+      picker.dispose();
+    });
+    const picker: ColorPicker = new ColorPicker({
+      hex: "#000000",
+      onColorChange,
+    });
+    picker.setHex("#ff0000");
+    expect(onColorChange).toHaveBeenCalledTimes(1);
+  });
+
   it("maps wheel points, SV square points, and keyboard nudges", () => {
     const picker = new ColorPicker({
       width: 100,

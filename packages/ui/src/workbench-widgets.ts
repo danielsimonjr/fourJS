@@ -183,22 +183,24 @@ export class DockTabs extends UIWidget {
     const tab = this.#tabs[index];
     if (!tab.closable || tab.pinned) return false;
     this.#tabs.splice(index, 1);
-    if (this.#activeId === id) {
-      const next = this.#tabs[index] ?? this.#tabs[index - 1] ?? null;
-      this.#activeId = next ? next.id : null;
-      this.#onChange?.(this.#activeId);
+    if (this.#activeId !== id) {
+      this.notifyContentChange();
+      return true;
+    }
+    const next = this.#tabs[index] ?? this.#tabs[index - 1];
+    const activeId = next?.id ?? null;
+    this.#activeId = activeId;
+    this.publishChangeInOrder(() => {
+      this.notifyContentChange();
+      this.#onChange?.(activeId);
       if (this.listenerCount("uivaluechange") > 0) {
-        const nextIndex = this.#tabs.findIndex(
-          (item) => item.id === this.#activeId,
-        );
         this.emit("uivaluechange", {
           widget: this,
           previous: index,
-          current: nextIndex,
+          current: this.#tabs.findIndex((item) => item.id === activeId),
         });
       }
-    }
-    this.notifyContentChange();
+    });
     return true;
   }
 

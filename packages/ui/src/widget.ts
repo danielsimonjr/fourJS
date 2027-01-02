@@ -1829,7 +1829,11 @@ export abstract class UIWidget extends Node implements Disposable {
     this.notifyAccessibility();
   }
 
-  /** Publishes nested value changes after the current change's listeners. */
+  /**
+   * Publishes nested value changes after the current change's listeners. An
+   * error of a listener does not drop the changes that wait. A disposed widget
+   * publishes nothing more.
+   */
   protected publishChangeInOrder(publish: () => void): void {
     if (this.#pendingChanges !== null) {
       this.#pendingChanges.push(publish);
@@ -1837,8 +1841,17 @@ export abstract class UIWidget extends Node implements Disposable {
     }
     const pending = [publish];
     this.#pendingChanges = pending;
+    const publishNext = (): void => {
+      const change = this.disposed ? undefined : pending.shift();
+      if (change === undefined) return;
+      try {
+        change();
+      } finally {
+        publishNext();
+      }
+    };
     try {
-      for (const change of pending) change();
+      publishNext();
     } finally {
       this.#pendingChanges = null;
     }
