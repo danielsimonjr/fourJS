@@ -90,6 +90,7 @@ import type {
   GltfCameraRecord,
   GltfChannelRecord,
   GltfMaterialRecord,
+  GltfPrimitiveRecord,
 } from "@fourjs/assets";
 import {
   AnimationClip,
@@ -555,8 +556,17 @@ export function instantiateGltf(
  * streams. Give each editable document a private table, including when a
  * caller also has a native instance of the same parsed asset.
  */
-export function instantiateEditableGltf(asset: GltfAsset): GltfInstance {
-  return createInstance(asset, 100_000, new WeakMap());
+export function instantiateEditableGltf(asset: GltfAsset) {
+  const cache: typeof sharedResources = new WeakMap();
+  const instance = createInstance(asset, 100_000, cache);
+  // Join the original primitive to its draw without retaining a second
+  // reference to the native resources for the document.
+  const { geometries } = cache.get(asset)!;
+  const records = new Map<BufferGeometry, GltfPrimitiveRecord>();
+  for (const [meshIndex, mesh] of asset.meshes.entries())
+    for (const [index, primitive] of mesh.primitives.entries())
+      records.set(geometries[meshIndex][index], primitive);
+  return { instance, records };
 }
 
 function createInstance(

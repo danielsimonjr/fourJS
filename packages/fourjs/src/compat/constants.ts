@@ -105,10 +105,12 @@ export const NeverCompare = 512,
 export const MultiplyOperation = 0,
   MixOperation = 1,
   AddOperation = 2;
-export const CubeReflectionMapping = 301,
-  CubeRefractionMapping = 302,
-  EquirectangularReflectionMapping = 303,
-  EquirectangularRefractionMapping = 304;
+export {
+  CubeReflectionMapping,
+  CubeRefractionMapping,
+  EquirectangularReflectionMapping,
+  EquirectangularRefractionMapping,
+} from "./texture.js";
 
 /** Output transforms and color transfer functions. */
 export const NoToneMapping = 0,
@@ -147,13 +149,13 @@ export const ByteType = 1010,
   UnsignedShortType = 1012,
   IntType = 1013,
   UnsignedIntType = 1014,
-  FloatType = 1015,
-  HalfFloatType = 1016,
   UnsignedShort4444Type = 1017,
   UnsignedShort5551Type = 1018,
   UnsignedInt248Type = 1020,
   UnsignedInt5999Type = 35902,
   UnsignedInt101111Type = 35899;
+export { FloatType, HalfFloatType } from "./texture.js";
+
 export const AlphaFormat = 1021,
   DepthFormat = 1026,
   DepthStencilFormat = 1027,

@@ -978,12 +978,23 @@ function decodeObj(text: string, budget: number): ObjAsset {
 /** Creates an OBJ loader for triangle fans, connected polylines and point sets. */
 export function createObjLoader(
   options: ObjLoaderOptions = {},
-): AssetLoader<ObjAsset> {
+): AssetLoader<ObjAsset> & {
+  /** Decode an in-memory file with the same byte limits as a network request. */
+  parse(bytes: ArrayBuffer): ObjAsset;
+} {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
     "OBJ",
   );
+  function parse(bytes: ArrayBuffer): ObjAsset {
+    if (bytes.byteLength > maximumBytes)
+      throw objError("OBJ exceeds maximumBytes.");
+    if (!decode)
+      throw new FourError("ASSET_LOAD_FAILED", "OBJ needs a UTF-8 decoder.");
+    return decodeObj(decode(bytes), maximumDecodedBytes);
+  }
   return {
+    parse,
     name: "obj",
     /** Loads and validates OBJ data into native vertex attributes. */
     async load(response) {
@@ -991,9 +1002,7 @@ export function createObjLoader(
         throw objError("OBJ exceeds maximumBytes.");
       });
 
-      if (!decode)
-        throw new FourError("ASSET_LOAD_FAILED", "OBJ needs a UTF-8 decoder.");
-      return decodeObj(decode(bytes), maximumDecodedBytes);
+      return parse(bytes);
     },
   };
 }

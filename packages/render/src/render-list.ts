@@ -1325,7 +1325,15 @@ function selectSurfaceGroup(
     : null;
   const group = slots ? source.groups[index] : undefined;
   const range = source.drawRange;
-  if (!group && (!range || (range.start === 0 && range.count === Infinity)))
+  // An explicitly repeated surface must bypass ordinary mesh merging and
+  // single-draw bundles, even if its element interval covers the full mesh.
+  const repeated =
+    range?.instanceCount !== undefined && range.instanceCount !== Infinity;
+  if (
+    !group &&
+    !repeated &&
+    (!range || (range.start === 0 && range.count === Infinity))
+  )
     return node.material;
   const total = source.drawCount;
   const start = Math.max(0, range.start, group?.start ?? 0);
@@ -1335,7 +1343,7 @@ function selectSurfaceGroup(
     group ? group.start + group.count : Infinity,
   );
   if (!(end > start)) return undefined;
-  if (start !== 0 || end !== total) {
+  if (repeated || start !== 0 || end !== total) {
     item.drawStart = start;
     item.drawCount = end - start;
   }

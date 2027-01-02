@@ -47,6 +47,16 @@ function evaluateNode(node, values, env) {
       return values[node.elements[index]];
     }
     case "ternary": {
+      if (node.op === "faceForward") {
+        const [normal, incident, reference] = node.inputs.map(
+          (id) => values[id],
+        );
+        const dot = reference.reduce(
+          (sum, value, i) => sum + value * incident[i],
+          0,
+        );
+        return dot < 0 ? normal : normal.map((value) => -value);
+      }
       if (node.op !== "choose")
         throw new Error(`unsupported ternary ${node.op}`);
       const [condition, yes, no] = node.inputs;
@@ -79,6 +89,10 @@ function evaluateNode(node, values, env) {
     case "unary": {
       const source = values[node.source];
       switch (node.op) {
+        case "round":
+          return source.map(Math.round);
+        case "sqrt":
+          return source.map(Math.sqrt);
         case "cos":
           return source.map(Math.cos);
         case "sin":
@@ -101,6 +115,8 @@ function evaluateNode(node, values, env) {
       const left = values[node.left];
       const right = values[node.right];
       switch (node.op) {
+        case "<":
+          return [Number(left[0] < right[0])];
         case ">":
           return [Number(left[0] > right[0])];
         case "==":

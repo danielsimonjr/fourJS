@@ -196,6 +196,22 @@ function geometryRecord(g: BufferGeometry): Fields {
   return { uuid: g.id, type: "BufferGeometry", data };
 }
 
+function isWriterMaterial(value: unknown): value is Material {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "kind" in value &&
+    typeof value.kind === "string"
+  );
+}
+
+function writerMaterialOrMissing(value: unknown): Material {
+  // Preserve the original call for a missing or non-material sprite material.
+  return value as Material;
+}
+
 function materialRecord(
   m: Material,
   mode: string,
@@ -521,7 +537,16 @@ export function writeThreeObject(
     } else if (node instanceof Sprite) {
       result.type = "Sprite";
       result.center = [node.anchor.x, node.anchor.y];
-      result.material = materialRecordFor(node.material, "sprite");
+      const spriteMaterial: unknown = node.material;
+      // @fourjs/materials has no isMaterial brand. Narrow on the identity the writer stores.
+      // A value that fails the guard still goes through materialRecordFor, which is
+      // the existing path for a sprite with no material.
+      result.material = materialRecordFor(
+        isWriterMaterial(spriteMaterial)
+          ? spriteMaterial
+          : writerMaterialOrMissing(spriteMaterial),
+        "sprite",
+      );
       result.frustumCulled = node.frustumCulled;
       result.castShadow = node.castShadow;
       result.receiveShadow = node.receiveShadow;

@@ -7,7 +7,9 @@ import {
   type CameraViewOffset,
 } from "@fourjs/scene";
 import {
+  Matrix4,
   Vector2,
+  type Vector4,
   MathUtils,
   WebGLCoordinateSystem,
   WebGPUCoordinateSystem,
@@ -24,6 +26,8 @@ class ManualCamera extends NativeCamera {
 /** Scene camera with linked view, projection and world transforms. */
 export class Camera extends Object3D {
   readonly isCamera = true;
+  /** Optional ArrayCamera rectangle in drawing-buffer pixels, measured from bottom left. */
+  viewport?: Vector4;
   override type = "Camera";
   declare readonly native: NativeCamera;
   coordinateSystem: number = WebGLCoordinateSystem;
@@ -58,6 +62,7 @@ export class Camera extends Object3D {
     this.projectionMatrix.copy(source.projectionMatrix);
     this.projectionMatrixInverse.copy(source.projectionMatrixInverse);
     this.coordinateSystem = source.coordinateSystem;
+    this.viewport = source.viewport?.clone();
     this.native.projectionDepthRange = source.native.projectionDepthRange;
     return this;
   }
@@ -280,5 +285,93 @@ export class OrthographicCamera extends TiledCamera {
       bottom: this.bottom,
     });
     return data;
+  }
+}
+
+/**
+ * A render-time list of perspective views. The list does not imply parenting.
+ * Cameras without an explicit viewport occupy the entire render target.
+ */
+export class ArrayCamera extends PerspectiveCamera {
+  readonly isArrayCamera = true;
+  constructor(public cameras: PerspectiveCamera[] = []) {
+    super();
+  }
+  override copy(source: ArrayCamera, recursive = true): this {
+    const offset = this.children.length;
+    super.copy(source, recursive);
+    const children = this.children;
+    const originals = new Map(source.children.map((child, i) => [child, i]));
+    this.cameras = source.cameras.map((camera) => {
+      const index = recursive ? originals.get(camera) : undefined;
+      return index === undefined
+        ? camera
+        : (children[offset + index] as PerspectiveCamera);
+    });
+    return this;
+  }
+}
+
+/**
+ * Parallel stereo eyes with off-axis frusta. Render each eye separately or
+ * supply both to ArrayCamera. Keep the eyes unparented. The rig writes world
+ * poses, including any transforms above the source camera.
+ */
+export class StereoCamera {
+  readonly isStereoCamera = true;
+  readonly type = "StereoCamera";
+  /** Ratio of one eye's aspect to the source camera's aspect. */
+  aspect = 1;
+  /** Distance between the eyes, in scene units. */
+  eyeSep = 0.064;
+  readonly cameraL = new PerspectiveCamera();
+  readonly cameraR = new PerspectiveCamera();
+  readonly #world = new Matrix4();
+
+  constructor() {
+    this.cameraL.layers.enable(1);
+    this.cameraR.layers.enable(2);
+    this.cameraL.matrixAutoUpdate = this.cameraR.matrixAutoUpdate = false;
+  }
+
+  /** Refresh both lenses and world poses, preserving custom eye masks and viewports. */
+  update(camera: PerspectiveCamera): void {
+    if (!(
+      camera.focus > 0 &&
+      this.aspect > 0 &&
+      Number.isFinite(this.aspect) &&
+      this.eyeSep >= 0 &&
+      Number.isFinite(this.eyeSep)
+    ))
+      throw new RangeError(
+        "Stereo cameras need positive focus and aspect and finite nonnegative eye separation.",
+      );
+    camera.updateWorldMatrix(true, false);
+    camera.native.getViewWorldMatrix(this.#world);
+    this.#eye(camera, this.cameraL, -this.eyeSep / 2);
+    this.#eye(camera, this.cameraR, this.eyeSep / 2);
+  }
+
+  #eye(source: PerspectiveCamera, eye: PerspectiveCamera, offset: number) {
+    eye.native.fieldOfView = source.native.fieldOfView;
+    eye.aspect = source.aspect * this.aspect;
+    eye.near = source.near;
+    eye.far = source.far;
+    eye.zoom = source.zoom;
+    eye.focus = source.focus;
+    eye.view = source.view && { ...source.view };
+    eye.filmGauge = source.filmGauge;
+    // Express the near-plane shift as a lens setting, so changing the native
+    // backend depth convention won't undo the off-axis stereo projection.
+    eye.filmOffset =
+      eye.getFilmWidth() *
+      ((source.filmOffset / source.getFilmWidth()) * this.aspect -
+        offset / source.focus);
+    eye.coordinateSystem = source.coordinateSystem;
+    eye.native.projectionDepthRange = source.native.projectionDepthRange;
+    eye.updateProjectionMatrix();
+    eye.matrix.makeTranslation(offset, 0, 0).premultiply(this.#world);
+    eye.matrix.decompose(eye.position, eye.quaternion, eye.scale);
+    eye.updateMatrixWorld(true);
   }
 }

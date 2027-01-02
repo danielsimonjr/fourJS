@@ -13,7 +13,7 @@
  * existence stay the same fact.
  */
 
-import type { Frustum } from "@fourjs/math";
+import type { Frustum, Rectangle2 } from "@fourjs/math";
 import type { Camera } from "./camera.js";
 import type { StereoCamera } from "./stereo-camera.js";
 import type { LayerMask } from "./layers.js";
@@ -73,6 +73,14 @@ export interface Viewport {
   normalized?: boolean;
 
   /**
+   * Optional WebGL and WebGPU raster clip in absolute, bottom-left drawing
+   * buffer pixels, independent of `normalized`. Its integer bounds limit both
+   * clears and draws without changing projection, shader viewport coordinates
+   * or view dimensions. A per-item scissor clips the result further.
+   */
+  scissor?: Readonly<Pick<Rectangle2, "x" | "y" | "width" | "height">>;
+
+  /**
    * Colour this viewport's rectangle is cleared to before drawing, as RGBA
    * components in `[0, 1]` with straight (non-premultiplied) alpha. Absent
    * means the renderer does not clear colour for this view — which is how a
@@ -89,6 +97,12 @@ export interface Viewport {
    * when that type arrives, so widening the field then is source-compatible.
    */
   clearColor?: [number, number, number, number];
+
+  /** On WebGL and WebGPU, apply this view's clears to the whole destination
+   * before drawing inside the view rectangle. Defaults to rectangle-only clears.
+   * Use this on the first inset view to reset the gaps around a set of cameras.
+   * A supplied scissor still bounds the clear. */
+  clearSurface?: boolean;
 
   /** Depth buffer value clamped to [0,1]. Defaults to the far plane, including reversed depth. */
   clearDepth?: number;

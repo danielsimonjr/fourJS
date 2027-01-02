@@ -7,6 +7,7 @@ const kinds = [
   "images",
   "shapes",
   "animations",
+  "skeletons",
 ] as const;
 type Kind = (typeof kinds)[number];
 /** Shared resource records indexed by kind and UUID. */

@@ -286,7 +286,13 @@ export {
   type AmfObject,
   type AmfVolume,
 } from "./amf.js";
-export { createVoxLoader, createVoxVolumeLoader } from "./vox.js";
+export {
+  createVoxLoader,
+  createVoxVolumeLoader,
+  createVoxChunkLoader,
+  rebuildVoxChunk,
+  type VoxChunk,
+} from "./vox.js";
 export type {
   VoxAsset,
   VoxModel,
@@ -336,7 +342,12 @@ export {
 } from "./gaussian-splat.js";
 
 export { createSpzLoader, type SpzAsset, type SpzOptions } from "./spz.js";
-export { createPvrLoader, type PvrMip, type PvrTexture } from "./pvr.js";
+export {
+  createPvrLoader,
+  parsePvr,
+  type PvrMip,
+  type PvrTexture,
+} from "./pvr.js";
 export type {
   BlockTextureAsset,
   BlockTextureFileOptions,

@@ -324,10 +324,10 @@ it("refuses untrusted absolute companion URIs, malformed input and unavailable b
   await expect(
     loader.parseAsync('{"asset":{"version":"2.0"}}'),
   ).rejects.toThrow(/scene/);
-  const points = fixture();
-  points.meshes[0].primitives[0].mode = 0;
-  await expect(loader.parseAsync(JSON.stringify(points))).rejects.toThrow(
-    /non-triangle/,
+  const invalid = fixture();
+  invalid.meshes[0].primitives[0].mode = 7;
+  await expect(loader.parseAsync(JSON.stringify(invalid))).rejects.toThrow(
+    /primitive mode 7/,
   );
   const outside = fixture();
   outside.scenes[0].nodes = [1];

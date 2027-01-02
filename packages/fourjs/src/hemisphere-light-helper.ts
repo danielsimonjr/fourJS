@@ -8,7 +8,8 @@ import {
   type HemisphereLight,
 } from "@fourjs/scene";
 
-function hemisphereLines(radius: number): BufferGeometry {
+/** Native indexed marker also used for the compatibility helper. */
+export function hemisphereLines(radius: number): BufferGeometry {
   const solid = octahedronGeometry({ radius });
   const positions = solid.positions.slice();
   solid.dispose();

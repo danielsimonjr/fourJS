@@ -1,3 +1,4 @@
+import { MaterialEnvironments } from "./wgpu-material-environments.js";
 import { StaticDrawBundles } from "./wgpu-static-bundle.js";
 import {
   createCountedComputeKernel,
@@ -45,7 +46,7 @@ import { FOG_OFFSET, FOG_BINDING_BYTES } from "./wgpu-fog.js";
  * draws test them — see `DEPTH_STENCIL_FORMAT` below for the per-frame
  * stencil-format decision), WP-R1.5's two **shaded** tiers — §68's
  * Lambert `lit` family and §59's metallic-roughness `standard` family, both
- * under one per-view light uniform block (`wgpu-lights.ts`) — and WP-R1.6's
+ * under per-view light uniform blocks (`wgpu-lights.ts`) — and WP-R1.6's
  * off-screen tier: **render targets** (`wgpu-render-target.ts`, sampled back
  * through R-4's `resolveTexture` seam with the same feedback refusal), §70's
  * **effects** (`renderEffect`, `wgpu-effect.ts`), and §61's **`readPixels`**
@@ -148,6 +149,7 @@ import {
   packViewFog,
   copyCameraProjection,
   getEnvironmentLight,
+  getMaterialEnvironment,
   buildViewRenderList,
   MAX_SKINNING_JOINTS,
   MAX_TEXTURE_SKINNING_JOINTS,
@@ -164,6 +166,7 @@ import {
   isSkinnedLitItem,
   isSkinnedUnlitItem,
   intersectScissor,
+  resolveViewScissors,
   resolveViewRect,
   type PixelRect,
   validateReadbackRegion,
@@ -227,6 +230,7 @@ import type { WgpuRenderBatching } from "./wgpu-batch.js";
 import {
   EFFECT_BIND_GROUP_INDEX,
   EFFECT_PASS_VERTEX_COUNT,
+  setEffectRegion,
   EFFECT_UNIFORM_BYTES,
   createEffectBindGroupLayout,
   type WgpuEffectKind,
@@ -999,8 +1003,8 @@ export class WebgpuRenderer implements Renderer {
 
   /**
    * §68's per-view light block (WP-R1.5, `wgpu-lights.ts`): the group-1
-   * layout, one buffer holding a 768-byte-strided block per rendered view,
-   * the single bind group the shaded draws offset into, and the CPU staging
+   * layout, one strided block per rendered view plus any environment
+   * overrides, the bind groups shaded draws offset into, and the CPU staging
    * the view loop packs. All `null`/empty until the first frame that contains
    * a lit or standard item — the WP-R1.2 lazy-subsystem precedent — so an
    * unshaded application records not one of these allocations.
@@ -1493,6 +1497,8 @@ export class WebgpuRenderer implements Renderer {
       return;
     }
 
+    textures.releaseDisposedCubes();
+
     // §36's once-per-frame instance-upload gate (WP-R1.8): pure CPU state,
     // advanced per render call, compared by nothing else — a particle-less
     // frame records not one call more or less for it.
@@ -1642,18 +1648,26 @@ export class WebgpuRenderer implements Renderer {
     // block (the node block carries its own copy).
     let hasNodeLights = false;
     let hasNodeProfiles = false;
+    let environments: MaterialEnvironments | undefined;
     let standardUvBlocks = 0;
     let skinnedCount = 0;
     let skinnedTextureDraws = 0;
     let skinnedTextureTexels = 0;
     for (const item of items) {
-      if (
-        item.kind === "standard" &&
-        (item.material.textureTransformRows ||
+      if (item.kind === "standard") {
+        const override = getMaterialEnvironment(item.material);
+        if (override)
+          (environments ??= new MaterialEnvironments()).add(
+            item.material,
+            override,
+          );
+        if (
+          item.material.textureTransformRows ||
           (item.material.lightMap && !item.material.unlit) ||
-          hasSpecularFactors(item.material))
-      )
-        standardUvBlocks += 3;
+          hasSpecularFactors(item.material)
+        )
+          standardUvBlocks += 3;
+      }
       if (item.kind === "node" && item.material.reflection.lights.length > 0) {
         hasNodeLights = true;
         if (item.material.reflection.lightProfile) hasNodeProfiles = true;
@@ -1712,9 +1726,12 @@ export class WebgpuRenderer implements Renderer {
         this.#bindLightsBuffer(device, this.#lightsBuffer);
       if (wgpuProbeGrid?.update(device, sceneLights) && this.#lightsBuffer)
         this.#bindLightsBuffer(device, this.#lightsBuffer);
-      // Sized before recording, like the draw uniforms below: one block per
-      // view at most, and growth mid-pass would orphan the bound group.
-      this.#growLights(device, views.length);
+      // Each view needs its own eye for both scene and override blocks.
+      // Growth during recording would orphan the bound group.
+      this.#growLights(
+        device,
+        views.length * (1 + (environments?.lights.length ?? 0)),
+      );
     }
     // §69 (WP-R1.7): does this frame want a shadow map? The GL condition,
     // verbatim — a light asked (`hasShadow`) and something shaded will read
@@ -1926,8 +1943,8 @@ export class WebgpuRenderer implements Renderer {
     if (batching !== null) {
       batching.beginFrame();
     }
-    // §68: how many light blocks the view loop has packed — one per *rendered*
-    // view, so skipped (zero-area) views leave no gap and every uploaded byte
+    // §68: how many light blocks the view loop has packed across rendered
+    // views. Skipped (zero-area) views leave no gap and every uploaded byte
     // was written this frame (`writeLightUniforms`' determinism contract).
     let lightBlock = 0;
     // §67: the pass's stencil reference, a pass command mirrored here so it is
@@ -1950,16 +1967,25 @@ export class WebgpuRenderer implements Renderer {
         surfaceHeight,
         this.#rect,
       );
-      if (rect.width === 0 || rect.height === 0) {
-        continue;
-      }
+      // Draw hooks may retain the viewport after the scratch rect is reused.
+      const viewRect = { ...rect };
+      const { clear, draw: viewScissor } = resolveViewScissors(
+        view,
+        viewRect,
+        surfaceWidth,
+        surfaceHeight,
+      );
+      const empty = viewScissor.width === 0 || viewScissor.height === 0;
+      if (!clear.width || !clear.height) continue;
       // §48's rectangle is bottom-left with +Y up; WebGPU's pass rectangles are
       // top-left. The flip happens here and never leaks into `Viewport` — the
       // clause §61 writes for "a backend whose native scissor rectangle is
       // top-left based".
       const top = Math.max(0, surfaceHeight - (rect.y + rect.height));
-      // Draw hooks may retain this view after the scratch rect is reused.
-      const viewScissor = { ...rect };
+      const scissorTop = Math.max(
+        0,
+        surfaceHeight - (viewScissor.y + viewScissor.height),
+      );
       let itemScissorActive = false;
       // The clear primitive always writes far depth. Collapse its depth range
       // for an explicit §48 clear, then restore it before drawing scene items.
@@ -1967,15 +1993,26 @@ export class WebgpuRenderer implements Renderer {
         view.clearDepth === undefined
           ? undefined
           : Math.min(1, Math.max(0, view.clearDepth || 0));
+      // The clear is a draw, so both viewport and scissor must span the
+      // destination for a whole-surface clear, including offscreen targets.
+      const clearX = view.clearSurface ? 0 : rect.x;
+      const clearY = view.clearSurface ? 0 : top;
+      const clearWidth = view.clearSurface ? surfaceWidth : rect.width;
+      const clearHeight = view.clearSurface ? surfaceHeight : rect.height;
       pass.setViewport(
-        rect.x,
-        top,
-        rect.width,
-        rect.height,
+        clearX,
+        clearY,
+        clearWidth,
+        clearHeight,
         clearDepth ?? 0,
         clearDepth ?? 1,
       );
-      pass.setScissorRect(rect.x, top, rect.width, rect.height);
+      pass.setScissorRect(
+        clear.x,
+        Math.max(0, surfaceHeight - (clear.y + clear.height)),
+        clear.width,
+        clear.height,
+      );
 
       const camera = view.camera;
       const range = this.#reversedDepth
@@ -2003,32 +2040,36 @@ export class WebgpuRenderer implements Renderer {
         lightBase = lightBlock * LIGHT_UNIFORM_STRIDE_BYTES;
         const orthographic = camera.projectionMatrix.elements[11] === 0;
         const eyeBase = orthographic ? 8 : 12;
-        writeLightUniforms(
-          this.#lightsStaging,
-          lightBlock * LIGHT_UNIFORM_STRIDE_FLOATS,
-          sceneLights,
-          viewEye[eyeBase],
-          viewEye[eyeBase + 1],
-          viewEye[eyeBase + 2],
-          environment?.intensity,
-          this.#fog,
-          environment?.texture.radianceMips?.length,
-          environment?.orientation,
-          wgpuClusters ? views.indexOf(view) : 0,
-          orthographic,
-          viewEye,
-        );
-        // §69's tail of the same block (WP-R1.7): the shadow matrix and
-        // biases when a light casts, zeros when none does — written on every
-        // shaded view either way, so the uploaded stride is a function of
-        // this frame alone and a landed shadowless upload stays
-        // byte-identical (`wgpu-shadow.ts`).
-        writeShadowUniforms(
-          this.#lightsStaging,
-          lightBlock * LIGHT_UNIFORM_STRIDE_FLOATS,
-          sceneLights,
-        );
-        lightBlock += 1;
+        for (let slot = 0; slot <= (environments?.lights.length ?? 0); slot++) {
+          const selected =
+            slot === 0 ? environment : environments?.lights[slot - 1];
+          writeLightUniforms(
+            this.#lightsStaging,
+            lightBlock * LIGHT_UNIFORM_STRIDE_FLOATS,
+            sceneLights,
+            viewEye[eyeBase],
+            viewEye[eyeBase + 1],
+            viewEye[eyeBase + 2],
+            selected?.intensity,
+            this.#fog,
+            selected?.texture.radianceMips?.length,
+            selected?.orientation,
+            wgpuClusters ? views.indexOf(view) : 0,
+            orthographic,
+            viewEye,
+          );
+          // §69's tail of the same block (WP-R1.7): the shadow matrix and
+          // biases when a light casts, zeros when none does — written on every
+          // shaded view either way, so the uploaded stride is a function of
+          // this frame alone and a landed shadowless upload stays
+          // byte-identical (`wgpu-shadow.ts`).
+          writeShadowUniforms(
+            this.#lightsStaging,
+            lightBlock * LIGHT_UNIFORM_STRIDE_FLOATS,
+            sceneLights,
+          );
+          lightBlock += 1;
+        }
       }
 
       // The clear draw: colour where the view asks for it, depth whenever the
@@ -2063,8 +2104,16 @@ export class WebgpuRenderer implements Renderer {
         block += 1;
       }
 
-      if (clearDepth !== undefined)
+      if (empty) continue;
+      if (view.clearSurface || clearDepth !== undefined)
         pass.setViewport(rect.x, top, rect.width, rect.height, 0, 1);
+      if (view.clearSurface)
+        pass.setScissorRect(
+          viewScissor.x,
+          scissorTop,
+          viewScissor.width,
+          viewScissor.height,
+        );
 
       if (screen && image) {
         this.#screenBackground ??= new WgpuCubeBackground(
@@ -2143,7 +2192,7 @@ export class WebgpuRenderer implements Renderer {
         if (itemScissorActive) {
           pass.setScissorRect(
             viewScissor.x,
-            top,
+            scissorTop,
             viewScissor.width,
             viewScissor.height,
           );
@@ -2325,7 +2374,7 @@ export class WebgpuRenderer implements Renderer {
             item,
             view,
             shaderViewIndex,
-            viewScissor,
+            viewRect,
             this.#reversedDepth ? "reversed-zero-to-one" : "zero-to-one",
           );
           stencilReference = nodeFrame.draw(pass, item, state, afterDraw);
@@ -2734,9 +2783,20 @@ export class WebgpuRenderer implements Renderer {
             receiving = true;
             shadedLights = shadowGroup;
           }
+          const environmentSlot =
+            item.kind === "standard"
+              ? (environments?.slots.get(item.material) ?? 0)
+              : 0;
+          // Defer material cube residency until the draw survives view culling.
+          const override = environmentSlot
+            ? environments?.lights[environmentSlot - 1]
+            : undefined;
+          const radiance = override
+            ? textures.acquireResource(override.texture)
+            : environmentRecord;
           const useEnvironment =
             item.kind === "standard" &&
-            environmentRecord !== null &&
+            radiance !== null &&
             shadowLightsBuffer !== null;
           if (useEnvironment) {
             shadedLights = this.#environmentGroup(
@@ -2744,7 +2804,7 @@ export class WebgpuRenderer implements Renderer {
               shadedLights,
               shadowLightsBuffer,
               receiving ? shadowView : null,
-              environmentRecord,
+              radiance,
             );
           }
           // §67's resolution, the unlit arm's verbatim.
@@ -2999,7 +3059,7 @@ export class WebgpuRenderer implements Renderer {
               dynamicOffset(block * UNIFORM_STRIDE_BYTES),
             );
           }
-          // The view's light block, at this view's dynamic offset — bound per
+          // The view and surface's light block, at its dynamic offset — bound per
           // draw rather than mirrored, because slot 1 is also where the unlit
           // family binds its textures, so "what group 1 holds" is not a
           // per-view constant (and eliding rebinds here would have to model
@@ -3009,7 +3069,9 @@ export class WebgpuRenderer implements Renderer {
           pass.setBindGroup(
             LIGHTS_BIND_GROUP_INDEX,
             shadedLights,
-            dynamicOffset(lightBase),
+            dynamicOffset(
+              lightBase + environmentSlot * LIGHT_UNIFORM_STRIDE_BYTES,
+            ),
           );
           if (stencilRecord !== undefined) {
             stencilReference = applyStencilReference(
@@ -3261,7 +3323,7 @@ export class WebgpuRenderer implements Renderer {
       if (itemScissorActive) {
         pass.setScissorRect(
           viewScissor.x,
-          top,
+          scissorTop,
           viewScissor.width,
           viewScissor.height,
         );
@@ -3277,7 +3339,7 @@ export class WebgpuRenderer implements Renderer {
       0,
       block * UNIFORM_STRIDE_FLOATS,
     );
-    // §68: the frame's light blocks, one strided block per rendered view —
+    // §68: one strided light block per rendered view and environment —
     // the same one-upload-per-frame shape, absent to the byte on a frame with
     // no shaded item. The buffer is re-read off the field so a reentrant
     // mid-frame dispose skips the upload along with the draws.
@@ -3312,9 +3374,8 @@ export class WebgpuRenderer implements Renderer {
    *   rectangles, the depth test and a texture unit inside a `try`/`finally`;
    *   here the effect is its own render pass in its own command encoder, and
    *   a WebGPU pass has no ambient state to corrupt — the one place this
-   *   backend is structurally safer, restated for §70. No scissor or viewport
-   *   is set: a pass's defaults are the whole attachment, which is exactly
-   *   what "an effect covers its destination surface" means.
+   *   backend is structurally safer, restated for §70. An effect with no
+   *   viewport or scissor uses the whole attachment by default.
    * - **The effect kind is pipeline identity, not uniform state** — a lazy
    *   per-(kind × format) pipeline (`wgpu-effect.ts` carries the inverted
    *   R-19 argument), so a chain that only ever copies compiles one module
@@ -3509,6 +3570,13 @@ export class WebgpuRenderer implements Renderer {
         targetColorAttachment(colorView, destinationRecord?.multisampleView),
       ],
     });
+    setEffectRegion(
+      renderPass,
+      pass.rect,
+      pass.scissor,
+      destination?.width ?? Math.round(this.#width * this.#resolution),
+      destination?.height ?? Math.round(this.#height * this.#resolution),
+    );
     renderPass.setPipeline(
       targetPipeline(device, pipeline, destination?.samples ?? 1),
     );
@@ -5644,13 +5712,27 @@ export class WebgpuRenderer implements Renderer {
     if (blocks <= this.#lightsCapacity) {
       return;
     }
-    const capacity = Math.max(blocks, this.#lightsCapacity * 2, 4);
-    this.#lightsBuffer?.destroy();
+    // Bound both the staging array and GPU allocation before replacing
+    // the old buffer. The view count multiplies the number of environments.
+    const limit = Math.floor(
+      Math.min(64 * 1024 * 1024, device.limits?.maxBufferSize ?? Infinity) /
+        LIGHT_UNIFORM_STRIDE_BYTES,
+    );
+    if (!(blocks <= limit))
+      throw new FourError(
+        "UNSUPPORTED_GPU_FEATURE",
+        "Lights across all views exceed the light buffer capacity.",
+      );
+    const capacity = Math.min(
+      limit,
+      Math.max(blocks, this.#lightsCapacity * 2, 4),
+    );
     const buffer = device.createBuffer({
       label: "fourJS:lights",
       size: capacity * LIGHT_UNIFORM_STRIDE_BYTES,
       usage: GPU_BUFFER_USAGE.UNIFORM | GPU_BUFFER_USAGE.COPY_DST,
     });
+    this.#lightsBuffer?.destroy();
     this.#lightsBuffer = buffer;
     this.#lightsStaging = new Float32Array(
       capacity * LIGHT_UNIFORM_STRIDE_FLOATS,

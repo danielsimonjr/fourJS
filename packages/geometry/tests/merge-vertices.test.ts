@@ -119,3 +119,17 @@ it("can disregard split normals without dropping wide named attributes", () => {
   merged.dispose();
   source.dispose();
 });
+
+it("opts into r187 negative coordinate buckets without changing native rounding or exact welding", () => {
+  const source = new BufferGeometry({
+    positions: Float32Array.of(-0.75, 0, 0, 0, 0, 0, 0.75, 0, 0),
+  });
+  const nearest = mergeVertices(source, 1);
+  const r187 = mergeVertices(source, 1, true);
+  const exact = mergeVertices(source, 0, true);
+  expect(nearest.indices).toEqual(Uint16Array.of(0, 1, 2));
+  expect(r187.indices).toEqual(Uint16Array.of(0, 0, 1));
+  expect(r187.positions).toEqual(Float32Array.of(-0.75, 0, 0, 0.75, 0, 0));
+  expect(exact.indices).toEqual(nearest.indices);
+  for (const g of [source, nearest, r187, exact]) g.dispose();
+});

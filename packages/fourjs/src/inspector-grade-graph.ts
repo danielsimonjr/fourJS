@@ -90,6 +90,7 @@ export function createGradePass(
     graded.source = source;
     graded.target = pass.target;
     graded.rect = pass.rect;
+    graded.scissor = pass.scissor;
     renderer.renderEffect(graded);
   };
   return { draw, suspend };

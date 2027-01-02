@@ -1560,13 +1560,18 @@ export function registerCubeBackgroundTest(): void {
             voxVolume(
               file: string,
               gpu: boolean,
-            ): Promise<{ data: number[]; reference: number[] }>;
+            ): Promise<{
+              data: number[];
+              compatibility: number[];
+              reference: number[];
+            }>;
           }
         ).voxVolume(file, gpu),
       [archive, info.project.name === "webgpu"] as const,
     );
     expect(output.data).toHaveLength(60);
     expect(output.data).toEqual(output.reference);
+    expect(output.compatibility).toEqual(output.reference);
   });
   test("texture subregion copies match r187 across independent layers and mips", async ({
     page,

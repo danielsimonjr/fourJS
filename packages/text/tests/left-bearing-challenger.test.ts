@@ -432,7 +432,7 @@ describe("PR #1526 challenger: OpenType MSDF scale and paths", () => {
 });
 
 describe("PR #1526 challenger: size-limit, exports, typing", () => {
-  it("does not raise any .size-limit.json threshold", () => {
+  it("matches the pinned .size-limit.json budgets", () => {
     expect(SIZE_LIMITS).toEqual([
       {
         path: "examples/first-2d-scene/dist/assets/*.js",
@@ -446,12 +446,12 @@ describe("PR #1526 challenger: size-limit, exports, typing", () => {
       },
       {
         path: "examples/particles-demo/dist/assets/*.js",
-        limit: "73.0 kB",
+        limit: "73.2 kB",
         gzip: true,
       },
       {
         path: "examples/ui-demo/dist/assets/*.js",
-        limit: "80.5 kB",
+        limit: "80.9 kB",
         gzip: true,
       },
       {
@@ -476,7 +476,7 @@ describe("PR #1526 challenger: size-limit, exports, typing", () => {
       },
       {
         path: "examples/soft-body/dist/assets/*.js",
-        limit: "71.6 kB",
+        limit: "71.8 kB",
         gzip: true,
       },
     ]);

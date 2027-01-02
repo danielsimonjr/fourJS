@@ -119,3 +119,20 @@ it("matches scaled strafing and forward travel on authored ground planes", () =>
     }
   }
 });
+
+it("releases an outstanding lock if the browser grants permission after disposal", async () => {
+  const doc = new LockDocument();
+  const host = {
+    ownerDocument: doc,
+    async requestPointerLock() {
+      await Promise.resolve();
+      doc.set(this);
+    },
+  };
+  const controls = new PointerLockControls(new PerspectiveCamera(), host);
+  const pending = controls.lock();
+  controls.dispose();
+  await pending;
+  expect(doc.pointerLockElement).toBeNull();
+  expect(controls.isLocked).toBe(false);
+});

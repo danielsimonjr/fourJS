@@ -15,7 +15,9 @@ import {
 import { threeObjectOptics } from "../three-object-optics.js";
 import { Color, type ColorRepresentation } from "./basic.js";
 import type { Texture } from "./texture.js";
-import { ShadowSettings } from "./shadows.js";
+import { createShadow, type LightShadow } from "./shadows.js";
+import type { OrthographicCamera, PerspectiveCamera } from "./cameras.js";
+export { LightShadow } from "./shadows.js";
 import { Object3D } from "./object3d.js";
 
 type Emitter = Directional | Hemisphere | Point | Spot | Area | Probe;
@@ -98,14 +100,14 @@ export class AmbientLight extends Light {
 
 abstract class ShadowLight extends Light {
   declare readonly native: Spot | Directional | Point;
-  readonly shadow: ShadowSettings;
+  readonly shadow: LightShadow<OrthographicCamera | PerspectiveCamera>;
   constructor(
     color: ColorRepresentation | undefined,
     intensity: number,
     native: Spot | Directional | Point,
   ) {
     super(color, intensity, native, Math.PI);
-    this.shadow = new ShadowSettings(native);
+    this.shadow = createShadow(native);
   }
   override copy(source: ShadowLight, recursive = true): this {
     super.copy(source, recursive);
@@ -171,6 +173,7 @@ export class DirectionalLight extends TargetLight {
   readonly isDirectionalLight = true;
   override type = "DirectionalLight";
   declare readonly native: Directional;
+  declare readonly shadow: LightShadow<OrthographicCamera>;
   constructor(color?: ColorRepresentation, intensity = 1) {
     super("DirectionalLight", color, intensity);
   }
@@ -214,6 +217,7 @@ export class PointLight extends ShadowLight {
   readonly isPointLight = true;
   override type = "PointLight";
   declare readonly native: Point;
+  declare readonly shadow: LightShadow<PerspectiveCamera>;
   constructor(
     color?: ColorRepresentation,
     intensity = 1,
@@ -259,6 +263,7 @@ export class SpotLight extends TargetLight {
   readonly isSpotLight = true;
   override type = "SpotLight";
   declare readonly native: Spot;
+  declare readonly shadow: LightShadow<PerspectiveCamera>;
   private falloff = 0;
   #map: Texture | null = null;
   /** Borrow an image to project inside the light cone. */

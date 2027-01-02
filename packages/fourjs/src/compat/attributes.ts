@@ -2,11 +2,22 @@ import { decodeFloat16 } from "@fourjs/core";
 import {
   BufferAttribute as NativeAttribute,
   Float16BufferAttribute as NativeHalf,
+  transformAttribute,
+  copyAttributeElement,
+  markAttributeRangesDirty,
   type AttributeArray,
   type AttributeSize,
   type AttributeRate,
   type WebglBufferUsage,
 } from "@fourjs/geometry";
+
+import type { Matrix3, Matrix4 } from "@fourjs/math";
+import {
+  attributeRange,
+  attributeUsage,
+  type AttributeRange,
+} from "./attribute-updates.js";
+import { EventDispatcher } from "./events.js";
 
 type Values = ArrayLike<number> | ArrayBuffer | number;
 type StorageConstructor<T extends AttributeArray> = {
@@ -20,6 +31,128 @@ export class BufferAttribute<
 > extends NativeAttribute {
   declare readonly array: T;
   readonly isBufferAttribute = true;
+  addEventListener(...args: Parameters<EventDispatcher["addEventListener"]>) {
+    return EventDispatcher.prototype.addEventListener.call(this, ...args);
+  }
+  hasEventListener(...args: Parameters<EventDispatcher["hasEventListener"]>) {
+    return EventDispatcher.prototype.hasEventListener.call(this, ...args);
+  }
+  removeEventListener(
+    ...args: Parameters<EventDispatcher["removeEventListener"]>
+  ) {
+    return EventDispatcher.prototype.removeEventListener.call(this, ...args);
+  }
+  dispatchEvent(...args: Parameters<EventDispatcher["dispatchEvent"]>) {
+    return EventDispatcher.prototype.dispatchEvent.call(this, ...args);
+  }
+  readonly updateRanges: AttributeRange[] = [];
+  #replacement?: NativeAttribute;
+  dispose() {
+    this.dispatchEvent({ type: "dispose" });
+  }
+  onUploadCallback: () => void = () => {};
+  // Existing native code calls onUpload() after a successful upload. The
+  // compatibility API calls the same hook with a callback to register it.
+  override onUpload = (callback?: () => void) => {
+    if (callback) this.onUploadCallback = callback;
+    else {
+      this.clearUpdateRanges();
+      this.onUploadCallback();
+    }
+    return this;
+  };
+  setUsage(value: WebglBufferUsage) {
+    Object.assign(this, { webglUsage: attributeUsage(value) });
+    return this;
+  }
+  addUpdateRange(start: number, count: number) {
+    this.updateRanges.push(attributeRange(this.array.length, start, count));
+  }
+  clearUpdateRanges() {
+    this.updateRanges.length = 0;
+  }
+  override set needsUpdate(value: boolean) {
+    if (!value) return;
+    if (this.updateRanges.length)
+      markAttributeRangesDirty(this, this.updateRanges);
+    else this.markDirty();
+  }
+  copyArray(values: ArrayLike<number>) {
+    this.array.set(values);
+    this.markDirty();
+    return this;
+  }
+  copyAt(to: number, source: PackedAttribute, from: number) {
+    copyAttributeElement(
+      this,
+      to,
+      source instanceof NativeAttribute ? source : source.native,
+      from,
+    );
+    return this;
+  }
+  copy(source: this) {
+    if (source.constructor !== this.constructor || source.rate !== this.rate)
+      throw new TypeError(
+        "Expected matching attribute classes and input rates.",
+      );
+    const array = source.array.slice();
+    // The original native codec's divisor is immutable. A copied declaration
+    // may switch normalization or storage, so replace its codec as a unit.
+    this.#replacement = new NativeAttribute(
+      array,
+      source.itemSize,
+      source.normalized,
+      source.rate,
+      source.webglUsage,
+    );
+    Object.assign(this, {
+      array,
+      itemSize: source.itemSize,
+      count: source.count,
+      normalized: source.normalized,
+      webglUsage: source.webglUsage,
+      name: source.name,
+      gpuType: source.gpuType,
+      semantic: source.semantic,
+    });
+    this.clearUpdateRanges();
+    this.markDirty();
+    return this;
+  }
+  override getComponent(i: number, c: number) {
+    return this.#replacement
+      ? this.#replacement.getComponent(i, c)
+      : super.getComponent(i, c);
+  }
+  override setComponent(i: number, c: number, value: number) {
+    if (!this.#replacement) return super.setComponent(i, c, value);
+    this.#replacement.setComponent(i, c, value);
+    this.markDirty();
+    return this;
+  }
+  override toFloat32(start?: number, count?: number) {
+    return this.#replacement
+      ? this.#replacement.toFloat32(start, count)
+      : super.toFloat32(start, count);
+  }
+  applyMatrix3(matrix: Matrix3) {
+    transformAttribute(this, matrix);
+    return this;
+  }
+  applyMatrix4(matrix: Matrix4) {
+    transformAttribute(this, matrix);
+    return this;
+  }
+  applyNormalMatrix(matrix: Matrix3) {
+    transformAttribute(this, matrix, "normal");
+    return this;
+  }
+  transformDirection(matrix: Matrix4) {
+    transformAttribute(this, matrix, "direction");
+    return this;
+  }
+
   // Clamped editing needs its own byte view, but keeps the same public
   // BufferAttribute identity. Other subclasses use ordinary prototype checks.
   static [Symbol.hasInstance](value: unknown): boolean {
@@ -145,7 +278,17 @@ export class Float32BufferAttribute
 /** Packed binary16 words. Component access uses floating-point values. */
 export class Float16BufferAttribute extends /* @__PURE__ */ typed(Uint16Array) {
   override readonly isFloat16BufferAttribute = true;
-  readonly #words = new NativeHalf(
+  override copy(source: this) {
+    super.copy(source);
+    this.#words = new NativeHalf(
+      this.array,
+      this.itemSize,
+      this.normalized,
+      this.rate,
+    );
+    return this;
+  }
+  #words = new NativeHalf(
     this.array,
     this.itemSize,
     this.normalized,
@@ -197,6 +340,18 @@ export class InstancedBufferAttribute<
   override get native() {
     return this.syncInstances();
   }
+  override copy(source: this) {
+    super.copy(source);
+    Object.assign(this, { meshPerAttribute: source.meshPerAttribute });
+    this.#expanded = undefined;
+    return this;
+  }
+  override setUsage(value: WebglBufferUsage) {
+    super.setUsage(value);
+    if (this.#expanded)
+      Object.assign(this.#expanded, { webglUsage: this.webglUsage });
+    return this;
+  }
   /** Attach repeated tuples even when passed directly to a native geometry. */
   override attach(...args: Parameters<NativeAttribute["attach"]>) {
     if (this.meshPerAttribute === 1) super.attach(...args);
@@ -239,6 +394,7 @@ export class InstancedBufferAttribute<
         this.webglUsage,
       );
     }
+    this.#expanded.onUpload = this.onUpload;
     if (this.#version !== this.version) {
       const target = this.#expanded.array;
       let out = 0;
@@ -270,7 +426,7 @@ export class InstancedBufferAttribute<
 }
 
 /** A clamped CPU view sharing storage with a native unsigned byte input. */
-export class Uint8ClampedBufferAttribute {
+export class Uint8ClampedBufferAttribute extends EventDispatcher {
   readonly isBufferAttribute = true;
   readonly array: Uint8ClampedArray;
   readonly native: BufferAttribute<Uint8Array>;
@@ -283,6 +439,7 @@ export class Uint8ClampedBufferAttribute {
     readonly rate: AttributeRate = "vertex",
     readonly webglUsage?: WebglBufferUsage,
   ) {
+    super();
     const Type = Uint8ClampedArray as new (input: Values) => Uint8ClampedArray;
     this.array = new Type(values);
     this.native = new BufferAttribute(
@@ -294,6 +451,88 @@ export class Uint8ClampedBufferAttribute {
     );
   }
   declare readonly isFloat16BufferAttribute?: false;
+  readonly #register = (callback?: () => void) => {
+    if (callback) this.onUploadCallback = callback;
+    else {
+      this.clearUpdateRanges();
+      this.onUploadCallback();
+    }
+    return this;
+  };
+  #custom?: () => void;
+  dispose() {
+    this.dispatchEvent({ type: "dispose" });
+  }
+  setUsage(value: WebglBufferUsage) {
+    this.native.setUsage(value);
+    Object.assign(this, { webglUsage: value });
+    return this;
+  }
+  get updateRanges() {
+    return this.native.updateRanges;
+  }
+  addUpdateRange(start: number, count: number) {
+    this.native.addUpdateRange(start, count);
+  }
+  clearUpdateRanges() {
+    this.native.clearUpdateRanges();
+  }
+  get onUploadCallback() {
+    return this.native.onUploadCallback;
+  }
+  set onUploadCallback(value: () => void) {
+    this.native.onUploadCallback = value;
+  }
+  copy(source: this) {
+    const copy = source.clone();
+    copy.native.version = this.version + 1;
+    const callback = this.onUploadCallback;
+    Object.assign(this, copy);
+    this.onUploadCallback = callback;
+    if (this.#custom) this.onUpload = this.#custom;
+    return this;
+  }
+  copyArray(values: ArrayLike<number>) {
+    this.array.set(values);
+    this.markDirty();
+    return this;
+  }
+  copyAt(to: number, source: PackedAttribute, from: number) {
+    if (this.itemSize !== source.itemSize)
+      throw new RangeError("Expected equally wide attribute records.");
+    this.getX(to);
+    source.getX(from);
+    const size = this.itemSize;
+    this.array.set(
+      source.array.subarray(from * size, (from + 1) * size),
+      to * size,
+    );
+    this.markDirty();
+    return this;
+  }
+  #transform(
+    matrix: Matrix3 | Matrix4,
+    mode: "point" | "normal" | "direction",
+  ) {
+    const values = new NativeAttribute(this.toFloat32(), this.itemSize);
+    transformAttribute(values, matrix, mode);
+    for (let i = 0; i < this.count; i++)
+      for (let c = 0; c < this.itemSize; c++)
+        this.setComponent(i, c, values.getComponent(i, c));
+    return this;
+  }
+  applyMatrix3(matrix: Matrix3) {
+    return this.#transform(matrix, "point");
+  }
+  applyMatrix4(matrix: Matrix4) {
+    return this.#transform(matrix, "point");
+  }
+  applyNormalMatrix(matrix: Matrix3) {
+    return this.#transform(matrix, "normal");
+  }
+  transformDirection(matrix: Matrix4) {
+    return this.#transform(matrix, "direction");
+  }
   get count() {
     return this.native.count;
   }
@@ -307,10 +546,11 @@ export class Uint8ClampedBufferAttribute {
     this.native.semantic = value;
   }
   get onUpload() {
-    return this.native.onUpload;
+    return this.#custom ?? this.#register;
   }
   set onUpload(value: (() => void) | undefined) {
-    this.native.onUpload = value;
+    this.#custom = value;
+    (this.native as NativeAttribute).onUpload = value ?? this.#register;
   }
   get uploadRangesSince() {
     return this.native.uploadRangesSince;
@@ -408,4 +648,4 @@ export class Uint8ClampedBufferAttribute {
 }
 
 /** Authoring inputs accepted by BufferGeometry, including CPU clamped bytes. */
-export type GeometryAttribute = BufferAttribute | Uint8ClampedBufferAttribute;
+export type PackedAttribute = BufferAttribute | Uint8ClampedBufferAttribute;

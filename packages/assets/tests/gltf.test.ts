@@ -1735,6 +1735,12 @@ describe("mesh primitives", () => {
         const asset = await load(document);
         const result = asset.meshes[0].primitives[0];
         expect(result.mode).toBe(mode < 4 ? "lines" : "triangles");
+        if (mode === 2 || mode === 3) {
+          expect(result.authoredLine?.mode).toBe(mode);
+          expect(result.authoredLine?.indices).toEqual(
+            indexed ? order : undefined,
+          );
+        } else expect(result.authoredLine).toBeUndefined();
         expect(Array.from(result.indices!)).toEqual(
           indexed ? expected : expected.map((v) => order.indexOf(v)),
         );

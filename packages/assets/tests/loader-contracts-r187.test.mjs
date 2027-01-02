@@ -98,12 +98,13 @@ it("delivers encoded bytes to bitmap decoders and propagates failures", async ()
 });
 
 it("decodes non-UTF-8 text with the same charset as r187 MIME overrides", async () => {
-  const bytes = Uint8Array.of(0x80, 0x20, 0xe9);
+  const bytes = Uint8Array.of(0x80, 0x20, 0xe9, 0x20, 0x81, 0x9f);
   const url = "https://assets.test/text";
   const manager = new AssetManager({ fetch: async () => new Response(bytes) });
   const actual = await manager.load(url, createTextLoader("windows-1252"));
   // r187 reads the same text with a windows-1252 MIME type.
-  expect(actual).toBe("€ é");
+  expect(actual).toBe("€ é \u0081Ÿ");
+  expect(await manager.load(url, createTextLoader("iso-8859-1"))).toBe(actual);
   expect(await manager.load(url, textLoader)).not.toBe(actual);
   expect(() => createTextLoader("unrecognized-label")).toThrow(RangeError);
   manager.dispose();

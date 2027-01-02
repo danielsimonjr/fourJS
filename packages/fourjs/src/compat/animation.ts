@@ -1,9 +1,9 @@
 import {
   AnimationActionMixer,
   type AnimationAction as NativeAction,
+  type PropertyBinding as NativeBinding,
   parseThreeAnimationClip,
   flattenThreeKeyframes,
-  parseThreeTrackPath,
   keyframeOrder,
   reorderKeyframeValues,
   type PackedSample,
@@ -21,7 +21,20 @@ import { InterpolateBezier, InterpolateSmooth } from "./constants.js";
 import { doc, finite, id, records } from "../three-object-data.js";
 import { EventDispatcher } from "./events.js";
 import { MathUtils, Quaternion } from "./math.js";
-import type { Object3D } from "./object3d.js";
+import {
+  AnimationObjectGroup,
+  AnimationTargets,
+  prepareTrack,
+  retainChannels,
+  releaseChannels,
+  type AnimationRoot,
+} from "./property-binding.js";
+export {
+  AnimationObjectGroup,
+  PropertyBinding,
+  type AnimationRoot,
+} from "./property-binding.js";
+export { PropertyMixer } from "./property-mixer.js";
 export * from "./interpolant.js";
 
 export const LoopOnce = 2200,
@@ -70,17 +83,19 @@ function copyHandles(settings: BezierSettings, count: number) {
   };
 }
 
-/** Packed numeric keys. Actions snapshot the current arrays when first cached. */
-export abstract class KeyframeTrack {
-  abstract readonly ValueTypeName: "number" | "vector" | "quaternion";
+type Values = Float32Array | boolean[] | string[];
+/** Packed keys. Actions snapshot the current arrays when first cached. */
+export abstract class KeyframeTrack<A extends Values = Values> {
+  abstract readonly ValueTypeName:
+    "number" | "vector" | "quaternion" | "color" | "bool" | "string";
   times: Float32Array;
-  values: Float32Array;
+  values: A;
   #interpolation: number = InterpolateLinear;
   settings: BezierSettings | null = null;
   constructor(
     public name: string,
     times: Keys,
-    values: Keys,
+    values: A,
     interpolation = InterpolateLinear,
     settings?: BezierSettings | null,
   ) {
@@ -94,16 +109,21 @@ export abstract class KeyframeTrack {
         "Expected a named track with equally sized nonempty keys.",
       );
     this.times = new Float32Array(times);
-    this.values = new Float32Array(values);
+    this.values = values;
     this.setInterpolation(interpolation, settings);
   }
+  abstract createInterpolant():
+    Interpolant | HeldSample<boolean> | HeldSample<string>;
   static toJSON(track: KeyframeTrack) {
     const interpolation = track.getInterpolation();
     return {
       name: track.name,
       times: Array.from(track.times),
-      values: Array.from(track.values),
-      ...(interpolation === InterpolateLinear ? {} : { interpolation }),
+      values: [...track.values],
+      ...(interpolation ===
+      (track instanceof SteppedTrack ? InterpolateDiscrete : InterpolateLinear)
+        ? {}
+        : { interpolation }),
       ...(track.settings
         ? { settings: copyHandles(track.settings, track.values.length) }
         : {}),
@@ -116,13 +136,143 @@ export abstract class KeyframeTrack {
   getInterpolation() {
     return this.#interpolation;
   }
+  setInterpolation(mode: number, settings?: BezierSettings | null) {
+    if (
+      mode !== InterpolateDiscrete &&
+      (this instanceof SteppedTrack ||
+        (mode !== InterpolateLinear &&
+          ((mode !== InterpolateSmooth && mode !== InterpolateBezier) ||
+            this instanceof QuaternionKeyframeTrack)))
+    )
+      throw new RangeError(
+        "Unsupported interpolation for this transform track.",
+      );
+    if (settings && mode !== InterpolateBezier)
+      throw new RangeError("Time/value handles require Bézier interpolation.");
+    this.settings = settings ? copyHandles(settings, this.values.length) : null;
+    this.#interpolation = mode;
+    return this;
+  }
+  #retime(factor: number, offset: number) {
+    for (let i = 0; i < this.times.length; i++)
+      this.times[i] = factor * this.times[i] + offset;
+    if (this.settings)
+      for (const handles of [
+        this.settings.inTangents,
+        this.settings.outTangents,
+      ])
+        for (let i = 0; i < handles.length; i += 2)
+          handles[i] = factor * handles[i] + offset;
+    return this;
+  }
+  shift(offset: number) {
+    return this.#retime(1, offset);
+  }
+  scale(factor: number) {
+    return this.#retime(factor, 0);
+  }
+  /** Retain authored keys inside an inclusive time interval, keeping at least one sample. */
+  trim(start: number, end: number) {
+    let first = 0,
+      last = this.times.length;
+    while (first < last && this.times[first] < start) first++;
+    while (last > 0 && this.times[last - 1] > end) last--;
+    if (first >= last) {
+      last = Math.max(1, last);
+      first = last - 1;
+    }
+    const size = this.getValueSize();
+    this.times = this.times.slice(first, last);
+    this.values = this.values.slice(first * size, last * size) as A;
+    if (this.settings)
+      for (const key of ["inTangents", "outTangents"] as const)
+        this.settings[key] = this.settings[key].slice(
+          2 * first * size,
+          2 * last * size,
+        );
+    return this;
+  }
+  protected abstract validSamples(): boolean;
+  /** Report whether the current buffers meet the packed sampler's input contract. */
+  validate() {
+    const size = this.getValueSize();
+    return (
+      validWidth(size, this instanceof QuaternionKeyframeTrack) &&
+      this.times.every(
+        (t, i) => Number.isFinite(t) && (!i || t > this.times[i - 1]),
+      ) &&
+      this.validSamples() &&
+      (!this.settings || validHandles(this.settings, this.values.length))
+    );
+  }
+  /** Drop constant interior samples unless neighbors determine a cubic tangent. */
+  optimize() {
+    if (
+      this.#interpolation === InterpolateSmooth ||
+      this.settings ||
+      this.times.length < 3
+    )
+      return this;
+    const size = this.getValueSize();
+    const keep = [0];
+    for (let key = 1; key < this.times.length - 1; key++) {
+      for (let i = key * size; i < (key + 1) * size; i++) {
+        if (
+          this.values[i] !== this.values[i - size] ||
+          this.values[i] !== this.values[i + size]
+        ) {
+          keep.push(key);
+          break;
+        }
+      }
+    }
+    keep.push(this.times.length - 1);
+    const values = this.values.slice(0, keep.length * size) as A;
+    keep.forEach((i, j) => {
+      for (let k = 0; k < size; k++)
+        values[j * size + k] = this.values[i * size + k];
+    });
+    this.times = Float32Array.from(keep, (i) => this.times[i]);
+    this.values = values;
+    return this;
+  }
+  clone(): this {
+    const Track = this.constructor as new (
+      name: string,
+      times: Keys,
+      values: A,
+      interpolation: number,
+      settings: BezierSettings | null,
+    ) => this;
+    return new Track(
+      this.name,
+      this.times,
+      this.values,
+      this.#interpolation,
+      this.settings,
+    );
+  }
+}
+abstract class NumericTrack extends KeyframeTrack<Float32Array> {
+  constructor(
+    name: string,
+    times: Keys,
+    values: Keys,
+    interpolation = InterpolateLinear,
+    settings?: BezierSettings | null,
+  ) {
+    super(name, times, new Float32Array(values), interpolation, settings);
+  }
+  protected override validSamples() {
+    return this.values.every(Number.isFinite);
+  }
   /** Bind the current buffers to an independent sampler of the selected type. */
-  createInterpolant(result?: Output): Interpolant {
-    if (this.#interpolation === InterpolateDiscrete)
+  override createInterpolant(result?: Output): Interpolant {
+    if (this.getInterpolation() === InterpolateDiscrete)
       return this.InterpolantFactoryMethodDiscrete(result);
-    if (this.#interpolation === InterpolateSmooth)
+    if (this.getInterpolation() === InterpolateSmooth)
       return this.InterpolantFactoryMethodSmooth(result);
-    if (this.#interpolation === InterpolateBezier)
+    if (this.getInterpolation() === InterpolateBezier)
       return this.InterpolantFactoryMethodBezier(result);
     return this.InterpolantFactoryMethodLinear(result);
   }
@@ -169,130 +319,80 @@ export abstract class KeyframeTrack {
     interpolant.settings = this.settings;
     return interpolant;
   }
-  setInterpolation(mode: number, settings?: BezierSettings | null) {
-    if (
-      mode !== InterpolateDiscrete &&
-      mode !== InterpolateLinear &&
-      ((mode !== InterpolateSmooth && mode !== InterpolateBezier) ||
-        this instanceof QuaternionKeyframeTrack)
-    )
-      throw new RangeError(
-        "Unsupported interpolation for this transform track.",
-      );
-    if (settings && mode !== InterpolateBezier)
-      throw new RangeError("Time/value handles require Bézier interpolation.");
-    this.settings = settings ? copyHandles(settings, this.values.length) : null;
-    this.#interpolation = mode;
-    return this;
-  }
-  #retime(factor: number, offset: number) {
-    for (let i = 0; i < this.times.length; i++)
-      this.times[i] = factor * this.times[i] + offset;
-    if (this.settings)
-      for (const handles of [
-        this.settings.inTangents,
-        this.settings.outTangents,
-      ])
-        for (let i = 0; i < handles.length; i += 2)
-          handles[i] = factor * handles[i] + offset;
-    return this;
-  }
-  shift(offset: number) {
-    return this.#retime(1, offset);
-  }
-  scale(factor: number) {
-    return this.#retime(factor, 0);
-  }
-  /** Retain authored keys inside an inclusive time interval, keeping at least one sample. */
-  trim(start: number, end: number) {
-    let first = 0,
-      last = this.times.length;
-    while (first < last && this.times[first] < start) first++;
-    while (last > 0 && this.times[last - 1] > end) last--;
-    if (first >= last) {
-      last = Math.max(1, last);
-      first = last - 1;
+}
+
+/** RGB keys in the same working space as the animated color. */
+export class ColorKeyframeTrack extends NumericTrack {
+  readonly ValueTypeName = "color";
+}
+
+/** Right-continuous discrete sampling. Preserve the original value type. */
+class HeldSample<T extends boolean | string> {
+  readonly valueSize = 1;
+  constructor(
+    readonly parameterPositions: Float32Array,
+    readonly sampleValues: T[],
+    public resultBuffer: T[],
+  ) {}
+  evaluate(time: number) {
+    let lo = 0,
+      hi = this.parameterPositions.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (this.parameterPositions[mid] <= time) lo = mid + 1;
+      else hi = mid;
     }
-    const size = this.getValueSize();
-    this.times = this.times.slice(first, last);
-    this.values = this.values.slice(first * size, last * size);
-    if (this.settings)
-      for (const key of ["inTangents", "outTangents"] as const)
-        this.settings[key] = this.settings[key].slice(
-          2 * first * size,
-          2 * last * size,
-        );
-    return this;
-  }
-  /** Report whether the current buffers meet the packed sampler's input contract. */
-  validate() {
-    const size = this.getValueSize();
-    return (
-      validWidth(size, this instanceof QuaternionKeyframeTrack) &&
-      this.times.every(
-        (t, i) => Number.isFinite(t) && (!i || t > this.times[i - 1]),
-      ) &&
-      this.values.every(Number.isFinite) &&
-      (!this.settings || validHandles(this.settings, this.values.length))
-    );
-  }
-  /** Drop constant interior samples unless neighbors determine a cubic tangent. */
-  optimize() {
-    if (
-      this.#interpolation === InterpolateSmooth ||
-      this.settings ||
-      this.times.length < 3
-    )
-      return this;
-    const size = this.getValueSize();
-    const keep = [0];
-    for (let key = 1; key < this.times.length - 1; key++) {
-      for (let i = key * size; i < (key + 1) * size; i++) {
-        if (
-          this.values[i] !== this.values[i - size] ||
-          this.values[i] !== this.values[i + size]
-        ) {
-          keep.push(key);
-          break;
-        }
-      }
-    }
-    keep.push(this.times.length - 1);
-    const values = new Float32Array(keep.length * size);
-    keep.forEach((i, j) =>
-      values.set(this.values.subarray(i * size, (i + 1) * size), j * size),
-    );
-    this.times = Float32Array.from(keep, (i) => this.times[i]);
-    this.values = values;
-    return this;
-  }
-  clone(): this {
-    const Track = this.constructor as new (
-      name: string,
-      times: Keys,
-      values: Keys,
-      interpolation: number,
-      settings: BezierSettings | null,
-    ) => this;
-    return new Track(
-      this.name,
-      this.times,
-      this.values,
-      this.#interpolation,
-      this.settings,
-    );
+    this.resultBuffer[0] = this.sampleValues[Math.max(0, lo - 1)];
+    return this.resultBuffer;
   }
 }
+
+abstract class SteppedTrack<
+  A extends boolean[] | string[],
+> extends KeyframeTrack<A> {
+  constructor(
+    name: string,
+    times: Keys,
+    values: A,
+    interpolation = InterpolateDiscrete,
+    settings?: BezierSettings | null,
+  ) {
+    super(name, times, [...values] as A, interpolation, settings);
+    if (this.getValueSize() !== 1 || !this.validSamples())
+      throw new TypeError("Expected one typed discrete value per key.");
+  }
+}
+/** Step keys for visibility flags. */
+export class BooleanKeyframeTrack extends SteppedTrack<boolean[]> {
+  readonly ValueTypeName = "bool";
+  protected override validSamples() {
+    return this.values.every((v) => typeof v === "boolean");
+  }
+  override createInterpolant(result?: boolean[] | null) {
+    return new HeldSample(this.times, this.values, result ?? []);
+  }
+}
+/** Step keys for object names. */
+export class StringKeyframeTrack extends SteppedTrack<string[]> {
+  readonly ValueTypeName = "string";
+  protected override validSamples() {
+    return this.values.every((v) => typeof v === "string");
+  }
+  override createInterpolant(result?: string[] | null) {
+    return new HeldSample(this.times, this.values, result ?? []);
+  }
+}
+
 /** Packed vector samples. Transform bindings use three components per key. */
-export class VectorKeyframeTrack extends KeyframeTrack {
+export class VectorKeyframeTrack extends NumericTrack {
   readonly ValueTypeName = "vector";
 }
 /** Packed number samples. Transform component bindings use one per key. */
-export class NumberKeyframeTrack extends KeyframeTrack {
+export class NumberKeyframeTrack extends NumericTrack {
   readonly ValueTypeName = "number";
 }
 /** One or more rotation samples per key, each in x, y, z, w order. */
-export class QuaternionKeyframeTrack extends KeyframeTrack {
+export class QuaternionKeyframeTrack extends NumericTrack {
   readonly ValueTypeName = "quaternion";
 }
 
@@ -323,23 +423,42 @@ export class AnimationClip {
     const tracks = records(data.tracks).map((raw) => {
       const record = doc(raw);
       const type = id(record.type).toLowerCase();
-      const Track =
-        type === "vector" || type === "vector3"
-          ? VectorKeyframeTrack
-          : type === "number" || type === "float"
-            ? NumberKeyframeTrack
-            : type === "quaternion"
-              ? QuaternionKeyframeTrack
-              : null;
-      if (!Track) throw new TypeError("Unsupported animation track: " + type);
       const keys =
         record.times === undefined ? legacyKeys(record.keys) : record;
-      const times = records(keys.times).map(finite),
-        values = records(keys.values).map(finite);
+      const times = records(keys.times).map(finite);
+      if (type === "string" || type === "bool" || type === "boolean") {
+        if (
+          record.settings !== undefined ||
+          (record.interpolation !== undefined &&
+            record.interpolation !== InterpolateDiscrete)
+        )
+          throw new RangeError("Discrete keys require stepped interpolation.");
+        const values = records(keys.values);
+        const name = id(record.name);
+        const track =
+          type === "string"
+            ? new StringKeyframeTrack(name, times, values as string[])
+            : new BooleanKeyframeTrack(name, times, values as boolean[]);
+        track.scale(1 / fps);
+        if (!track.validate()) throw new RangeError("Invalid discrete keys.");
+        return track;
+      }
+      const Track =
+        type === "color"
+          ? ColorKeyframeTrack
+          : type === "vector" || type === "vector3"
+            ? VectorKeyframeTrack
+            : type === "number" || type === "float"
+              ? NumberKeyframeTrack
+              : type === "quaternion"
+                ? QuaternionKeyframeTrack
+                : null;
+      if (!Track) throw new TypeError("Unsupported animation track: " + type);
+      const values = records(keys.values).map(finite);
       const width = values.length / times.length;
       if (
         !validWidth(width, Track === QuaternionKeyframeTrack) ||
-        (type === "vector3" && width !== 3) ||
+        ((type === "vector3" || type === "color") && width !== 3) ||
         (type === "float" && width !== 1)
       )
         throw new RangeError("Invalid packed animation key width.");
@@ -428,7 +547,7 @@ export class AnimationClip {
     return result;
   }
   static findByName(
-    source: Object3D | readonly unknown[],
+    source: AnimationRoot | readonly unknown[],
     name: string,
   ): AnimationClip | null {
     const clips = "animations" in source ? source.animations : source;
@@ -540,10 +659,15 @@ export class AnimationUtils {
     const byName = new Map(
       reference.tracks.map((track) => [track.name, track]),
     );
-    const samples = new Map<KeyframeTrack, PackedSample>();
+    const samples = new Map<NumericTrack, PackedSample>();
     for (const track of target.tracks) {
       const match = byName.get(track.name);
-      if (!match || match.ValueTypeName !== track.ValueTypeName) continue;
+      if (
+        !(track instanceof NumericTrack) ||
+        !(match instanceof NumericTrack) ||
+        match.ValueTypeName !== track.ValueTypeName
+      )
+        continue;
       const size = track.getValueSize();
       if (size !== match.getValueSize())
         throw new RangeError("Mismatched reference track width.");
@@ -588,67 +712,17 @@ export class AnimationUtils {
   }
 }
 
-/**
- * Longest track name resolved against a hierarchy. The track grammar's pattern
- * backtracks quadratically over bracketed selectors, so a name read from a
- * file is bounded before it is matched. Authored names are a node name or
- * UUID and a property.
- */
-const MAXIMUM_TRACK_NAME_LENGTH = 1024;
-
-// Resolve only the supported transform grammar, never arbitrary object properties.
-// A stable numeric key keeps a binding on its original child after sibling reordering.
-function pathFor(
-  track: KeyframeTrack,
-  root: Object3D,
-  targets: Record<string, Object3D>,
-) {
-  if (track.name.length > MAXIMUM_TRACK_NAME_LENGTH)
-    throw new RangeError(
-      "Animation track name is longer than " +
-        MAXIMUM_TRACK_NAME_LENGTH +
-        " characters.",
-    );
-  const { nodeName, objectName, propertyName, propertyIndex } =
-    parseThreeTrackPath(track.name);
-  const vector = propertyName === "position" || propertyName === "scale";
-  const component = propertyIndex !== undefined;
-  const valid = component
-    ? (vector || propertyName === "rotation") &&
-      /^[xyz]$/.test(propertyIndex) &&
-      track.ValueTypeName === "number" &&
-      track.getValueSize() === 1
-    : (vector &&
-        track.ValueTypeName === "vector" &&
-        track.getValueSize() === 3) ||
-      (propertyName === "quaternion" &&
-        track.ValueTypeName === "quaternion" &&
-        track.getValueSize() === 4);
-  if (objectName || !valid)
-    throw new TypeError("Unsupported transform track: " + track.name);
-  const node =
-    !nodeName ||
-    nodeName === "." ||
-    nodeName === root.uuid ||
-    nodeName === root.name
-      ? root
-      : (root.getObjectByName(nodeName) ??
-        root.getObjectByProperty("uuid", nodeName));
-  if (!node) throw new TypeError("Unknown animation target: " + nodeName);
-  const key = "node" + node.id;
-  targets[key] = node;
-  return key + "." + propertyName + (component ? "." + propertyIndex : "");
-}
+const reactivate = Symbol("reactivateGroupAction");
 
 /** Playback, time scaling, and blend controls for one clip binding. */
-export class AnimationAction {
+export class AnimationAction<R extends AnimationRoot = AnimationRoot> {
   #loop = LoopRepeat;
   #repetitions = Infinity;
   /** Created by AnimationMixer.clipAction. */
   constructor(
     private readonly mixer: AnimationMixer,
     private readonly clip: AnimationClip,
-    private readonly root: Object3D,
+    private readonly root: R,
     readonly native: NativeAction,
     readonly blendMode: number,
   ) {}
@@ -722,6 +796,7 @@ export class AnimationAction {
     return this;
   }
   play() {
+    this.mixer[reactivate](this);
     this.native.play();
     return this;
   }
@@ -800,17 +875,26 @@ export class AnimationAction {
 }
 
 /**
- * Transform mixer for position, scale, quaternion and indexed xyz Euler,
- * position or scale channels. Unsupported bindings fail at clipAction().
+ * Mixer for transform, skeletal joint, morph weight, color, visibility and name channels.
+ * Unsupported bindings fail at clipAction().
  * Keys are snapshots. Uncache and rebind after changing the clip. Native
  * lifecycle events are dispatched after the blended pose is written.
  */
-export class AnimationMixer extends EventDispatcher {
+export class AnimationMixer<
+  R extends AnimationRoot = AnimationRoot,
+> extends EventDispatcher {
   readonly native: AnimationActionMixer;
   readonly #actions = new Set<AnimationAction>();
   readonly #handles = new WeakMap<NativeAction, AnimationAction>();
-  readonly #targets = new WeakMap<Object3D, Record<string, Object3D>>();
-  constructor(private readonly root: Object3D) {
+  // A mesh can be addressed by UUID under the scene and by a local path
+  // under an optional root. These refer to one pose and must blend together.
+  readonly #targets = new AnimationTargets();
+  readonly #bindings = new WeakMap<
+    AnimationAction,
+    Map<string, NativeBinding>
+  >();
+  readonly #groupPaths = new WeakMap<AnimationAction, readonly string[]>();
+  constructor(private readonly root: R) {
     super();
     this.native = new AnimationActionMixer(root, (event) => {
       const action = this.#handles.get(event.action);
@@ -841,7 +925,14 @@ export class AnimationMixer extends EventDispatcher {
     this.native.stopAll();
     return this;
   }
-  existingAction(selection: AnimationClip | string, root = this.root) {
+  existingAction<T extends AnimationRoot = R>(
+    selection: AnimationClip | string,
+    root?: T,
+  ): AnimationAction<T> | null;
+  existingAction(
+    selection: AnimationClip | string,
+    root: AnimationRoot = this.root,
+  ) {
     const clip =
       typeof selection === "string"
         ? AnimationClip.findByName(root, selection)
@@ -854,19 +945,19 @@ export class AnimationMixer extends EventDispatcher {
         return action;
     return null;
   }
-  clipAction(
+  clipAction<T extends AnimationRoot = R>(
     selection: AnimationClip,
-    root?: Object3D,
+    root?: T,
     blendMode?: number,
-  ): AnimationAction;
-  clipAction(
+  ): AnimationAction<T>;
+  clipAction<T extends AnimationRoot = R>(
     selection: string,
-    root?: Object3D,
+    root?: T,
     blendMode?: number,
-  ): AnimationAction | null;
+  ): AnimationAction<T> | null;
   clipAction(
     selection: AnimationClip | string,
-    root = this.root,
+    root: AnimationRoot = this.root,
     blendMode?: number,
   ): AnimationAction | null {
     const existing = this.existingAction(selection, root);
@@ -884,12 +975,19 @@ export class AnimationMixer extends EventDispatcher {
         action.blendMode === mode
       )
         return action;
-    const targets =
-      this.#targets.get(root) ??
-      (Object.create(null) as Record<string, Object3D>);
-    const bindings = Object.create(null) as Record<string, Object3D>;
+    let channels = 0,
+      morphValues = 0;
     const paths = new Map(
-      clip.tracks.map((track) => [track.name, pathFor(track, root, bindings)]),
+      clip.tracks.map((track) => {
+        const result = prepareTrack(root, track);
+        channels += result.lanes?.length ?? 1;
+        if (result.lanes) morphValues += track.values.length;
+        if (channels > 100000 || morphValues > 4194304)
+          throw new RangeError(
+            "Animation exceeds 100,000 bindings or 4,194,304 morph values.",
+          );
+        return [track.name, result] as const;
+      }),
     );
     const tracks = clip.tracks.map((track) => KeyframeTrack.toJSON(track));
     const parsed = parseThreeAnimationClip(
@@ -900,33 +998,64 @@ export class AnimationMixer extends EventDispatcher {
         tracks,
         blendMode: mode,
       },
-      { mapPath: (name) => paths.get(name)! },
+      { mapPath: (name) => paths.get(name)!.key },
     );
-    Object.assign(targets, bindings);
-    this.#targets.set(root, targets);
+    let targets: AnimationTargets | AnimationObjectGroup["native"];
+    const names = [...paths.keys()];
+    const bindings = new Map<string, NativeBinding>();
+    if (root instanceof AnimationObjectGroup) {
+      root[retainChannels](names);
+      targets = root.native;
+    } else {
+      for (const { key, binding, lanes } of paths.values()) {
+        if (lanes)
+          lanes.forEach((lane, i) =>
+            bindings.set(lanes.length === 1 ? key : key + "[" + i + "]", lane),
+          );
+        else bindings.set(key, binding!.native);
+      }
+      this.#targets.retain(bindings);
+      targets = this.#targets;
+    }
     const native = this.native.action(parsed, parsed.blendMode, targets);
     const action = new AnimationAction(this, clip, root, native, mode);
+    if (root instanceof AnimationObjectGroup)
+      this.#groupPaths.set(action, names);
+    else this.#bindings.set(action, bindings);
     this.#actions.add(action);
     this.#handles.set(native, action);
     return action;
+  }
+  // Native action handles may be replayed after uncacheRoot or uncacheAction.
+  [reactivate](action: AnimationAction) {
+    if (this.#actions.has(action)) return;
+    const root = action.getRoot(),
+      paths = this.#groupPaths.get(action);
+    if (root instanceof AnimationObjectGroup && paths)
+      root[retainChannels](paths);
+    else this.#targets.retain(this.#bindings.get(action)!);
+    this.#actions.add(action);
   }
   #remove(action: AnimationAction) {
     this.native.uncache(action.native.clip);
     this.#actions.delete(action);
     const root = action.getRoot();
-    for (const cached of this.#actions) if (cached.getRoot() === root) return;
-    this.#targets.delete(root);
+    if (root instanceof AnimationObjectGroup)
+      root[releaseChannels](this.#groupPaths.get(action)!);
+    else this.#targets.release(this.#bindings.get(action)!);
   }
   uncacheClip(clip: AnimationClip) {
     for (const action of this.#actions)
       if (action.getClip() === clip) this.#remove(action);
   }
-  uncacheRoot(root: Object3D) {
+  uncacheRoot(root: AnimationRoot) {
     for (const action of this.#actions)
       if (action.getRoot() === root) this.#remove(action);
-    this.#targets.delete(root);
   }
-  uncacheAction(selection: AnimationClip | string, root = this.root) {
+  uncacheAction(
+    selection: AnimationClip | string,
+    root: AnimationRoot = this.root,
+  ) {
     const action = this.existingAction(selection, root);
     if (action) this.#remove(action);
   }

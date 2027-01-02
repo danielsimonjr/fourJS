@@ -248,7 +248,7 @@ export type {
   WebglContextEventLike,
 } from "./webgl-renderer.js";
 export type { WebglFramebufferSurface } from "./webgl-renderer.js";
-export { WebglRenderer } from "./webgl-renderer.js";
+export { WebglRenderer, readWebglPixelsSync } from "./webgl-renderer.js";
 
 export { queryWebglBoundsVisibility as queryBoundsVisibility } from "./bounds-visibility.js";
 

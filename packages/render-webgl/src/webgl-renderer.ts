@@ -86,6 +86,7 @@ import {
   createSceneLights,
   isRenderTargetTexture,
   intersectScissor,
+  resolveViewScissors,
   resolveViewRect,
   validateReadbackRegion,
   COLOR_GRADE_DEFAULTS,
@@ -102,6 +103,8 @@ import {
   type RendererCapabilities,
   type RendererResourceAllocations,
   type ScissorRect,
+  getMaterialEnvironment,
+  type EnvironmentLight,
   type SceneLights,
   type RendererEventMap,
   type RendererOptions,
@@ -1110,6 +1113,20 @@ function readCapabilities(gl: ParticleGlContext): RendererCapabilities {
   } satisfies RendererCapabilities);
 }
 
+const readTargetPixels = /* @__PURE__ */ Symbol();
+
+// WebGL converts coordinates to signed 32-bit integers. A disjoint clip
+// may still have a very large origin after intersection. Keep it empty
+// before crossing the device boundary, regardless of integer wrapping.
+function setGlScissor(
+  gl: Pick<ParticleGlContext, "scissor">,
+  clip: ScissorRect,
+) {
+  if (clip.width > 0 && clip.height > 0)
+    gl.scissor(clip.x, clip.y, clip.width, clip.height);
+  else gl.scissor(0, 0, 0, 0);
+}
+
 // All passes set the clip rectangle before the viewport, including atlas tiles.
 function setViewRectangle(
   gl: Pick<ParticleGlContext, "scissor" | "viewport">,
@@ -1117,8 +1134,10 @@ function setViewRectangle(
   y: number,
   width: number,
   height: number,
+  clip?: ScissorRect,
 ) {
-  gl.scissor(x, y, width, height);
+  if (clip) setGlScissor(gl, clip);
+  else gl.scissor(x, y, width, height);
   gl.viewport(x, y, width, height);
 }
 
@@ -1146,17 +1165,20 @@ function applyEffectDestination(
       destination.multisample?.framebuffer ?? destination.framebuffer,
     );
   }
+  const clip = pass.scissor
+    ? intersectScissor({ x: 0, y: 0, width, height }, pass.scissor)
+    : undefined;
   const dest = pass.rect;
   if (!dest) {
-    setViewRectangle(gl, 0, 0, width, height);
+    setViewRectangle(gl, 0, 0, width, height, clip);
   } else {
-    setViewRectangle(
-      gl,
-      Math.round(dest.x),
-      Math.round(dest.y),
-      Math.max(0, Math.round(dest.width)),
-      Math.max(0, Math.round(dest.height)),
-    );
+    const x = Math.round(dest.x),
+      y = Math.round(dest.y),
+      w = Math.max(0, Math.round(dest.width)),
+      h = Math.max(0, Math.round(dest.height));
+    if (Math.max(Math.abs(x), Math.abs(y), w, h) <= 0x7fffffff)
+      setViewRectangle(gl, x, y, w, h, clip);
+    else setViewRectangle(gl, 0, 0, 0, 0);
   }
   // An effect replaces its destination. Disabling the depth test also
   // disables depth writes, so the existing depth mask can stay enabled.
@@ -1178,8 +1200,7 @@ function applyItemScissor(
   if (item == null) {
     return false;
   }
-  const cut = intersectScissor(view, item);
-  gl.scissor(cut.x, cut.y, cut.width, cut.height);
+  setGlScissor(gl, intersectScissor(view, item));
   return true;
 }
 
@@ -1991,6 +2012,8 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     )
       return;
 
+    textures.releaseDisposedCubes();
+
     // The off-screen surface, if this is an off-screen pass (R-4). Resolved
     // *before* the frame's `try`, because `acquire` is a pure allocation with
     // nothing to unwind and never throws (`gl-render-target.ts`): a target that
@@ -2392,10 +2415,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         restoreStencilWriteMask(gl, state);
         resolveViewRect(view, surfaceWidth, surfaceHeight, rect);
         // Draw hooks may retain this view after the scratch rect is reused.
-        const viewScissor = { ...rect };
-        const { x, y, width, height } = viewScissor;
+        const viewRect = { ...rect };
+        const { x, y, width, height } = viewRect;
+        const { clear, draw: viewScissor } = resolveViewScissors(
+          view,
+          viewRect,
+          surfaceWidth,
+          surfaceHeight,
+        );
+        if (view.scissor && (!clear.width || !clear.height)) continue;
         let itemScissorActive = false;
-        setViewRectangle(gl, x, y, width, height);
+        // Only the scissor affects gl.clear. A surface clear must still
+        // restore this eye's rectangle before drawing its background or items.
+        if (view.clearSurface) setGlScissor(gl, clear);
+        else setViewRectangle(gl, x, y, width, height, viewScissor);
 
         let mask = GL.DEPTH_BUFFER_BIT;
         const clearColor = getSceneBackgroundColor(root) ?? view.clearColor;
@@ -2420,6 +2453,11 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         }
         gl.clearDepth(view.clearDepth ?? (reversed ? 0 : 1));
         gl.clear(mask);
+        if (view.clearSurface) {
+          setViewRectangle(gl, x, y, width, height, viewScissor);
+          // Camera-facing geometry needs nonzero pixel dimensions.
+          if (viewScissor.width === 0 || viewScissor.height === 0) continue;
+        }
 
         const camera = view.camera;
         const projection = glProjection(camera, clipProjection, reversed);
@@ -2502,6 +2540,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
         let appearanceViewUploaded = false;
         let trailViewUploaded = false;
         let litViewUploaded = false;
+        let materialEnvironment: EnvironmentLight | undefined;
         let standardViewUploaded = false;
         let instLitViewUploaded = false;
         let instStandardViewUploaded = false;
@@ -2550,7 +2589,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
             renderItemFace(item, viewMirrored),
           );
           if (itemScissorActive) {
-            gl.scissor(x, y, width, height);
+            setGlScissor(gl, viewScissor);
             itemScissorActive = false;
           }
           // §65 (R-9), and only when the application assigned a batcher: does a
@@ -2738,7 +2777,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               item,
               view,
               shaderViewIndex,
-              viewScissor,
+              viewRect,
               reversed ? "reversed-zero-to-one" : "negative-one-to-one",
             );
             const samplers = nodeProgram.textures;
@@ -3176,14 +3215,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
               activeKind = standardKind;
             }
             applyMaterialState(gl, state, item, false, capture?.opticalPass);
+            const override = getMaterialEnvironment(item.material);
+            if (override !== materialEnvironment) {
+              // Both programs use the same cube sampler unit. Invalidate both
+              // on a change so a later instanced draw restores its own cube.
+              materialEnvironment = override;
+              standardViewUploaded = false;
+              instStandardViewUploaded = false;
+            }
             if (
               instStandard === null
                 ? !standardViewUploaded
                 : !instStandardViewUploaded
             ) {
-              // Per-view state: uniforms live in the program object, so one
-              // upload holds for every standard draw into this view even when
-              // other pipelines run in between.
+              // View uniforms remain valid across draws sharing this environment.
               standardProgram.setViewProjection(viewProjection);
               if (
                 baseStandard.applyViewLighting(
@@ -3192,6 +3237,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
                   camera,
                   root,
                   textures,
+                  materialEnvironment,
                 )
               )
                 mapUnitActive = false;
@@ -3267,9 +3313,7 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
           drawGeometryRange(gl, record, item, statistics);
         }
         state.face = applyGlFace(gl, state.face, 0);
-        if (itemScissorActive) {
-          gl.scissor(x, y, width, height);
-        }
+        if (itemScissorActive) setGlScissor(gl, viewScissor);
       }
       resolveSurface?.();
       // Nested transmission captures share the outer render's palettes.
@@ -3668,12 +3712,12 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
     // rejection, never a synchronous throw — a throw inside the executor is
     // a rejection by construction, so the shape holds on both paths.
     return new Promise((resolve) => {
-      resolve(this.#readPixelsSync(target, region));
+      resolve(this[readTargetPixels](target, region));
     });
   }
 
   /** The synchronous body of {@link WebglRenderer.readPixels}. */
-  #readPixelsSync(target: RenderTarget, region?: Rectangle2): ArrayBuffer {
+  [readTargetPixels](target: RenderTarget, region?: Rectangle2): ArrayBuffer {
     const gl = this.#requireContext("readPixels", true);
     const record = this.#renderTargets!.acquire(target);
     if (!record) {
@@ -4754,4 +4798,20 @@ export class WebglRenderer implements Renderer, ScreenEffectRenderer {
       );
     }
   }
+}
+
+/** Read a target synchronously. The result can use up to 64 MiB. */
+export function readWebglPixelsSync(
+  renderer: WebglRenderer,
+  target: RenderTarget,
+  region?: Rectangle2,
+): ArrayBuffer {
+  if (region) validateReadbackRegion(region, target.width, target.height);
+  const { width, height } = region ?? target;
+  if (
+    width * height * (target.format === "rgba16float" ? 16 : 4) >
+    64 * 1024 * 1024
+  )
+    throw new RangeError("Synchronous readback exceeds 64 MiB.");
+  return renderer[readTargetPixels](target, region);
 }

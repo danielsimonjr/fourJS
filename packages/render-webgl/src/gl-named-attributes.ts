@@ -2,6 +2,7 @@ import { borrowedWebglField } from "./external-buffer-attribute.js";
 import {
   resolveShaderVertexColor,
   resolveShaderAttributeReference,
+  usesGeometryAttributeRate,
 } from "@fourjs/render";
 import type { NodeRenderItem, ShaderCustomAttribute } from "@fourjs/render";
 import type { GeometryRecord } from "./gl-geometry.js";
@@ -70,7 +71,11 @@ export class GlNamedAttributes {
           : item.geometry.getAttribute(field.name));
       if (
         !source ||
-        source.rate !== field.rate ||
+        (source.rate !== field.rate &&
+          !(
+            source.rate === "instance" &&
+            usesGeometryAttributeRate(item.material, field.name)
+          )) ||
         (source.rate === "vertex" &&
           source.count !== item.geometry.vertexCount) ||
         (source.itemSize !==

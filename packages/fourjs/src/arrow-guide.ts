@@ -1,6 +1,6 @@
 import { BufferGeometry, coneGeometry, type Point3D } from "@fourjs/geometry";
 import { UnlitMaterial } from "@fourjs/materials";
-import { Vector3 } from "@fourjs/math";
+import { Vector3, type Quaternion } from "@fourjs/math";
 import { Mesh } from "@fourjs/render";
 import { Group } from "@fourjs/scene";
 
@@ -12,6 +12,22 @@ export interface ArrowGuideOptions {
   readonly headLength?: number;
   readonly headWidth?: number;
   readonly color?: readonly [number, number, number, number];
+}
+
+/** Rotate +Y toward a direction, including antiparallel and very large vectors. */
+export function orientArrow(rotation: Quaternion, { x, y, z }: Point3D): void {
+  const magnitude = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
+  if (!Number.isFinite(magnitude) || magnitude === 0)
+    throw new RangeError("Arrow direction must be finite and nonzero.");
+  x /= magnitude;
+  y /= magnitude;
+  z /= magnitude;
+  const radial = Math.hypot(x, z);
+  const axis =
+    radial === 0
+      ? new Vector3(1, 0, 0)
+      : new Vector3(z / radial, 0, -x / radial);
+  rotation.setFromAxisAngle(axis, Math.atan2(radial, y));
 }
 
 /** A line shaft and solid cone which can be repositioned and resized without rebuilding geometry. */
@@ -44,19 +60,8 @@ export class ArrowGuide extends Group {
   }
 
   /** Rotates the guide's local +Y axis along a finite nonzero direction. */
-  setDirection({ x, y, z }: Point3D): this {
-    const magnitude = Math.max(Math.abs(x), Math.abs(y), Math.abs(z));
-    if (!Number.isFinite(magnitude) || magnitude === 0)
-      throw new RangeError("Arrow direction must be finite and nonzero.");
-    x /= magnitude;
-    y /= magnitude;
-    z /= magnitude;
-    const radial = Math.hypot(x, z);
-    const axis =
-      radial === 0
-        ? new Vector3(1, 0, 0)
-        : new Vector3(z / radial, 0, -x / radial);
-    this.transform.rotation.setFromAxisAngle(axis, Math.atan2(radial, y));
+  setDirection(direction: Point3D): this {
+    orientArrow(this.rotation, direction);
     return this;
   }
 

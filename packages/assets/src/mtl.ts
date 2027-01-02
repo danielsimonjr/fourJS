@@ -133,79 +133,86 @@ const maps = new Map<string, keyof MtlMaterial["maps"]>([
 const srgbMaps = new Set<keyof MtlMaterial["maps"]>(["diffuse", "emissive"]);
 
 /** Reads named Wavefront materials for selection by OBJ usemtl ranges. */
-export function createMtlLoader(
-  options: MtlLoaderOptions = {},
-): AssetLoader<ReadonlyMap<string, MtlMaterial>> {
+export function createMtlLoader(options: MtlLoaderOptions = {}): AssetLoader<
+  ReadonlyMap<string, MtlMaterial>
+> & {
+  /** Decode an in-memory file with the same byte limits as a network request. */
+  parse(bytes: ArrayBuffer): ReadonlyMap<string, MtlMaterial>;
+} {
   const { maximumBytes, maximumDecodedBytes, decode } = meshLoaderSettings(
     options,
     "MTL",
   );
   const { normalizeRGB, ignoreZeroRGBs, invertTrProperty } = options;
+  function parse(bytes: ArrayBuffer): ReadonlyMap<string, MtlMaterial> {
+    if (bytes.byteLength > maximumBytes)
+      invalid("MTL exceeds input limit or lacks a text decoder.");
+    if (!decode) invalid("MTL exceeds input limit or lacks a text decoder.");
+    const budget = new ModelBudget(maximumDecodedBytes, "mtl");
+    const text = decode(bytes);
+    budget.take(text.length * 2);
+    const library = new Map<string, MtlMaterial>();
+    let material: MtlMaterial | undefined;
+    for (const match of text.replace(/\\\r?\n/g, " ").matchAll(/[^\r\n]+/g)) {
+      const line = match[0].split("#", 1)[0].trim();
+      if (!line) continue;
+      if (line.length > 65536) invalid("MTL record exceeds 65536 characters.");
+      const [keyword, ...args] = line.split(/\s+/);
+      const op = keyword.toLowerCase();
+      if (op === "newmtl") {
+        const name = args.join(" ");
+        if (!name) invalid("Missing MTL material name.");
+        budget.take(256);
+        material = { name, maps: {} };
+        library.set(name, material);
+      } else if (material) {
+        const color = colors.get(op);
+        const map = maps.get(op);
+        if (color) {
+          if (args.length !== 3) invalid("Expected RGB MTL color.");
+          const channels: Triplet = [
+            numeric(args[0]),
+            numeric(args[1]),
+            numeric(args[2]),
+          ];
+          if (
+            color !== "emissive" &&
+            ignoreZeroRGBs &&
+            channels.every((channel) => channel === 0)
+          ) {
+            delete material[color];
+          } else {
+            if (color !== "emissive" && normalizeRGB)
+              for (let i = 0; i < channels.length; i++) channels[i] /= 255;
+            material[color] = channels;
+          }
+        } else if (map) {
+          budget.take(128);
+          material.maps[map] = texture(
+            args,
+            srgbMaps.has(map) ? "srgb" : "linear",
+          );
+        } else if (op === "ns") material.shininess = numeric(args[0]);
+        else if (op === "ni") material.opticalDensity = numeric(args[0]);
+        else if (op === "illum") material.illuminationModel = numeric(args[0]);
+        else if (op === "d")
+          material.opacity = numeric(args[0] === "-halo" ? args[1] : args[0]);
+        else if (op === "tr") {
+          const value = numeric(args[0]);
+          material.opacity = invertTrProperty ? value : 1 - value;
+        }
+      }
+    }
+    return library;
+  }
   return {
+    parse,
     name: "mtl",
     async load(response) {
       const bytes = await readBoundedBytes(response, maximumBytes, () =>
         invalid("MTL exceeds input limit or lacks a text decoder."),
       );
-      if (!decode) invalid("MTL exceeds input limit or lacks a text decoder.");
-      const budget = new ModelBudget(maximumDecodedBytes, "mtl");
-      const text = decode(bytes);
-      budget.take(text.length * 2);
-      const library = new Map<string, MtlMaterial>();
-      let material: MtlMaterial | undefined;
-      for (const match of text.replace(/\\\r?\n/g, " ").matchAll(/[^\r\n]+/g)) {
-        const line = match[0].split("#", 1)[0].trim();
-        if (!line) continue;
-        if (line.length > 65536)
-          invalid("MTL record exceeds 65536 characters.");
-        const [keyword, ...args] = line.split(/\s+/);
-        const op = keyword.toLowerCase();
-        if (op === "newmtl") {
-          const name = args.join(" ");
-          if (!name) invalid("Missing MTL material name.");
-          budget.take(256);
-          material = { name, maps: {} };
-          library.set(name, material);
-        } else if (material) {
-          const color = colors.get(op);
-          const map = maps.get(op);
-          if (color) {
-            if (args.length !== 3) invalid("Expected RGB MTL color.");
-            const channels: Triplet = [
-              numeric(args[0]),
-              numeric(args[1]),
-              numeric(args[2]),
-            ];
-            if (
-              color !== "emissive" &&
-              ignoreZeroRGBs &&
-              channels.every((channel) => channel === 0)
-            ) {
-              delete material[color];
-            } else {
-              if (color !== "emissive" && normalizeRGB)
-                for (let i = 0; i < channels.length; i++) channels[i] /= 255;
-              material[color] = channels;
-            }
-          } else if (map) {
-            budget.take(128);
-            material.maps[map] = texture(
-              args,
-              srgbMaps.has(map) ? "srgb" : "linear",
-            );
-          } else if (op === "ns") material.shininess = numeric(args[0]);
-          else if (op === "ni") material.opticalDensity = numeric(args[0]);
-          else if (op === "illum")
-            material.illuminationModel = numeric(args[0]);
-          else if (op === "d")
-            material.opacity = numeric(args[0] === "-halo" ? args[1] : args[0]);
-          else if (op === "tr") {
-            const value = numeric(args[0]);
-            material.opacity = invertTrProperty ? value : 1 - value;
-          }
-        }
-      }
-      return library;
+      return parse(bytes);
     },
   };
 }

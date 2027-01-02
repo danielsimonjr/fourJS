@@ -4,6 +4,7 @@ import {
   reference,
   type ResourceTables,
 } from "./json-resources.js";
+import type { Texture } from "./texture.js";
 import type { Color } from "./basic.js";
 import type { Fog, FogExp2 } from "./fog.js";
 import {
@@ -488,16 +489,17 @@ export class Object3D extends EventDispatcher {
 export class Group extends Object3D {
   readonly isGroup = true;
   override type = "Group";
-  constructor() {
-    super(new NativeGroup());
+  constructor(native: NativeGroup = new NativeGroup()) {
+    super(native);
   }
 }
-/** Root node with optional solid background and atmospheric fog. */
+/** Root node borrowing background and lighting textures independently. */
 export class Scene extends Object3D {
   readonly isScene = true;
   override type = "Scene";
   declare readonly native: NativeScene;
-  background: Color | null = null;
+  background: Color | Texture | null = null;
+  environment: Texture | null = null;
   fog: Fog | FogExp2 | null = null;
   backgroundBlurriness = 0;
   backgroundIntensity = 1;
@@ -509,7 +511,11 @@ export class Scene extends Object3D {
   }
   override copy(source: Scene, recursive = true): this {
     super.copy(source, recursive);
-    this.background = source.background?.clone() ?? null;
+    this.background =
+      source.background && "isTexture" in source.background
+        ? source.background
+        : (source.background?.clone() ?? null);
+    this.environment = source.environment;
     this.fog = source.fog?.clone() ?? null;
     this.backgroundBlurriness = source.backgroundBlurriness;
     this.backgroundIntensity = source.backgroundIntensity;
@@ -518,9 +524,20 @@ export class Scene extends Object3D {
     this.environmentRotation.copy(source.environmentRotation);
     return this;
   }
+  protected override writeResources(
+    object: Record<string, unknown>,
+    tables: ResourceTables,
+  ) {
+    if (this.background)
+      object.background =
+        "isTexture" in this.background
+          ? reference(tables, "textures", this.background)
+          : this.background.toJSON();
+    if (this.environment)
+      object.environment = reference(tables, "textures", this.environment);
+  }
   override toJSON(meta?: unknown) {
     const data = super.toJSON(meta);
-    if (this.background) data.object.background = this.background.toJSON();
     if (this.fog) data.object.fog = this.fog.toJSON();
     Object.assign(data.object, {
       backgroundBlurriness: this.backgroundBlurriness,

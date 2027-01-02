@@ -176,7 +176,7 @@ export interface RenderTargetOptions {
    * depth attachment that something reads back, and a renderbuffer is by
    * definition the attachment nothing reads. The two are the same surface to
    * the pass writing it and different objects to the driver, which is why the
-   * choice is fixed at construction rather than discovered.
+   * choice is explicit. A later change invalidates the complete framebuffer.
    *
    * Requires {@link RenderTargetOptions.depth}; `{ depth: false, depthTexture:
    * true }` is refused (§85) rather than quietly promoted, because the two
@@ -396,6 +396,8 @@ export function validateColorSpace(
  * that matters, and keeping the class private leaves the shape free to change
  * when multiple render targets arrive.
  */
+const updateStorage = /* @__PURE__ */ Symbol();
+
 class RenderTargetColorTexture implements RenderTargetTexture {
   readonly isRenderTargetTexture = true as const;
 
@@ -454,8 +456,8 @@ class RenderTargetColorTexture implements RenderTargetTexture {
  * `id` plus `version` is the cache contract every fourJS GPU resource offers
  * (`BufferGeometry`, `Texture`), and a render target offers it for the same
  * reason: a backend keyed on the pair compares one number per frame instead of
- * holding a subscription per target. {@link RenderTarget.resize} and
- * {@link RenderTarget.dispose} are the only mutations, and both bump the
+ * holding a subscription per target. {@link RenderTarget.resize},
+ * {@link setRenderTargetDepthTextureEnabled} and {@link RenderTarget.dispose} bump the
  * version — so the backend's framebuffer is re-allocated at the new size on the
  * next frame that draws into it, with nothing for the application to call.
  *
@@ -500,7 +502,7 @@ export class RenderTarget implements Disposable {
 
   readonly #depth: boolean;
 
-  readonly #depthTexture: boolean;
+  #depthTexture: boolean;
 
   readonly #stencil: boolean;
 
@@ -573,9 +575,7 @@ export class RenderTarget implements Disposable {
 
   /**
    * Whether the depth attachment is a samplable texture rather than a
-   * renderbuffer (§69) — see {@link RenderTargetOptions.depthTexture}. Fixed
-   * at construction, exactly as {@link RenderTarget.depth} is: the two are one
-   * decision about what the framebuffer *is*.
+   * renderbuffer (§69) — see {@link RenderTargetOptions.depthTexture}.
    */
   get depthTexture(): boolean {
     return this.#depthTexture;
@@ -583,9 +583,7 @@ export class RenderTarget implements Disposable {
 
   /**
    * Whether the target carries a stencil buffer (§67) — see
-   * {@link RenderTargetOptions.stencil}. Fixed at construction, exactly as
-   * {@link RenderTarget.depth} and {@link RenderTarget.depthTexture} are: the
-   * three are one decision about what the framebuffer *is*.
+   * {@link RenderTargetOptions.stencil}. Fixed at construction like {@link RenderTarget.depth}.
    */
   get stencil(): boolean {
     return this.#stencil;
@@ -683,9 +681,15 @@ export class RenderTarget implements Disposable {
       );
     }
     validateSize(width, height);
+    this[updateStorage](width, height, this.#depthTexture);
+  }
+
+  /** Updates storage and invalidates cached framebuffer attachments. */
+  [updateStorage](width: number, height: number, depthTexture: boolean): void {
     const before = this.byteLength;
     this.#width = width;
     this.#height = height;
+    this.#depthTexture = depthTexture;
     noteRenderTarget(0, this.byteLength - before);
     this.#version += 1;
   }
@@ -719,4 +723,24 @@ export class RenderTarget implements Disposable {
     releaseRenderDisposable(this);
     this.#version += 1;
   }
+}
+
+/**
+ * Switch a depth buffer between attachment-only and sampleable storage.
+ * A change discards framebuffer contents on the next bind. The target and
+ * its color sampler retain their identities.
+ */
+export function setRenderTargetDepthTextureEnabled(
+  target: RenderTarget,
+  enabled: boolean,
+): void {
+  if (target.disposed)
+    throw new Error("Cannot reconfigure a disposed render target.");
+  if (typeof enabled !== "boolean")
+    throw new TypeError("Expected a depth texture flag.");
+  if (enabled === target.depthTexture) return;
+  validateDepthAttachment(target.depth, enabled, target.stencil);
+  if (enabled && target.samples > 1)
+    throw new RangeError("Multisample targets require attachment-only depth.");
+  target[updateStorage](target.width, target.height, enabled);
 }
