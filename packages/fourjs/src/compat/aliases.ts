@@ -64,6 +64,28 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/webxr/ARButton.js": prefix + "addons/webxr/ARButton.js",
     "three/addons/webxr/XRButton.js": prefix + "addons/webxr/XRButton.js",
     "three/addons/webxr/Text2D.js": prefix + "addons/webxr/Text2D.js",
+    "three/addons/csm/CSMShader.js": prefix + "addons/csm/CSMShader.js",
+    "three/addons/shaders/ToonShader.js":
+      prefix + "addons/shaders/ToonShader.js",
+    "three/addons/shaders/SubsurfaceScatteringShader.js":
+      prefix + "addons/shaders/SubsurfaceScatteringShader.js",
+    "three/addons/shaders/VolumeShader.js":
+      prefix + "addons/shaders/VolumeShader.js",
+    "three/addons/shaders/WaterRefractionShader.js":
+      prefix + "addons/shaders/WaterRefractionShader.js",
+    "three/addons/shaders/BokehShader2.js":
+      prefix + "addons/shaders/BokehShader2.js",
+    "three/addons/shaders/DepthLimitedBlurShader.js":
+      prefix + "addons/shaders/DepthLimitedBlurShader.js",
+    "three/addons/shaders/GTAOShader.js":
+      prefix + "addons/shaders/GTAOShader.js",
+    "three/addons/shaders/PoissonDenoiseShader.js":
+      prefix + "addons/shaders/PoissonDenoiseShader.js",
+    "three/addons/shaders/SMAAShader.js":
+      prefix + "addons/shaders/SMAAShader.js",
+    "three/addons/shaders/SSAOShader.js":
+      prefix + "addons/shaders/SSAOShader.js",
+    "three/addons/shaders/SSRShader.js": prefix + "addons/shaders/SSRShader.js",
     "three/addons/postprocessing/ShaderPass.js":
       prefix + "addons/postprocessing/ShaderPass.js",
     "three/addons/shaders/ACESFilmicToneMappingShader.js":

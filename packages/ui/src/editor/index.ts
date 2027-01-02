@@ -648,6 +648,176 @@ export {
   type PythonLanguageFeaturesOptions,
 } from "./language/python-language-service.js";
 
+export {
+  YAML_LANGUAGE_CONFIGURATION,
+  YAML_MONARCH_LANGUAGE,
+  analyzeYamlText,
+  formatYamlText,
+  registerYamlLanguage,
+  registerYamlLanguageFeatures,
+  type YamlAliasUsage,
+  type YamlAnalysisResult,
+  type YamlAnchorInfo,
+  type YamlFormatOptions,
+  type YamlLanguageFeaturesHandle,
+  type YamlLanguageFeaturesOptions,
+} from "./language/yaml-language-service.js";
+
+export {
+  DEFAULT_WORKSPACE_SEARCH_LIMIT,
+  DEFAULT_WORKSPACE_SYMBOL_LIMIT,
+  collectWorkspaceProblems,
+  matchUriGlob,
+  queryWorkspaceSymbols,
+  replaceInWorkspace,
+  searchWorkspace,
+  type WorkspaceFileMatches,
+  type WorkspaceFileProblems,
+  type WorkspaceFileReplacement,
+  type WorkspaceFilterOptions,
+  type WorkspaceMatch,
+  type WorkspaceProblemsOptions,
+  type WorkspaceProblemsResult,
+  type WorkspaceReplaceOptions,
+  type WorkspaceReplaceResult,
+  type WorkspaceSearchOptions,
+  type WorkspaceSearchResult,
+  type WorkspaceSymbolMatch,
+  type WorkspaceSymbolQueryOptions,
+} from "./workspace/workspace-service.js";
+
+export {
+  TOML_LANGUAGE_CONFIGURATION,
+  TOML_MONARCH_LANGUAGE,
+  analyzeTomlText,
+  formatTomlText,
+  registerTomlLanguage,
+  registerTomlLanguageFeatures,
+  type TomlAnalysisResult,
+  type TomlLanguageFeaturesHandle,
+  type TomlLanguageFeaturesOptions,
+} from "./language/toml-language-service.js";
+
+export {
+  EditorTabGroupModel,
+  EditorWorkbenchLayout,
+  type CloseAllTabsOptions,
+  type EditorTabEntry,
+  type EditorTabGroupChangeEvent,
+  type EditorTabGroupChangeReason,
+  type EditorWorkbenchChangeEvent,
+  type OpenEditorTabInput,
+} from "./workspace/editor-tabs.js";
+
+export {
+  XML_LANGUAGE_CONFIGURATION,
+  XML_MONARCH_LANGUAGE,
+  analyzeXmlText,
+  formatXmlText,
+  registerXmlLanguage,
+  registerXmlLanguageFeatures,
+  type XmlAnalysisResult,
+  type XmlElementRecord,
+  type XmlFormatOptions,
+  type XmlLanguageFeaturesHandle,
+  type XmlLanguageFeaturesOptions,
+} from "./language/xml-language-service.js";
+
+export {
+  EditorOutlineModel,
+  type OutlineChangeEvent,
+  type OutlineChangeReason,
+  type OutlineSortMode,
+  type OutlineTreeItem,
+} from "./workspace/editor-outline.js";
+
+export {
+  DiffPatchConflictError,
+  DiffReviewSession,
+  createUnifiedDiffFromText,
+  formatUnifiedDiff,
+  parseUnifiedDiff,
+  type CreateUnifiedDiffOptions,
+  type DiffCommentSide,
+  type DiffFileStatus,
+  type DiffLineKind,
+  type DiffReviewChangeEvent,
+  type DiffReviewChangeReason,
+  type DiffReviewComment,
+  type DiffReviewSummary,
+  type DiffReviewThread,
+  type DiffThreadFilter,
+  type HunkReviewStatus,
+  type ParsedDiffFile,
+  type ParsedDiffHunk,
+  type ParsedDiffLine,
+} from "./workspace/diff-review.js";
+
+export {
+  INI_LANGUAGE_CONFIGURATION,
+  INI_MONARCH_LANGUAGE,
+  analyzeIniText,
+  formatIniText,
+  registerIniLanguage,
+  registerIniLanguageFeatures,
+  type IniAnalysisResult,
+  type IniEntry,
+  type IniFormatOptions,
+  type IniLanguageFeaturesHandle,
+  type IniLanguageFeaturesOptions,
+  type IniSection,
+} from "./language/ini-language-service.js";
+
+export {
+  DEFAULT_MAX_MACRO_REPLAY_STEPS,
+  EditorMacroRecorder,
+  EditorMacroRegistry,
+  type EditorMacroDefinition,
+  type EditorMacroReplayOptions,
+  type EditorMacroReplayResult,
+  type EditorMacroReplayTarget,
+  type EditorMacroStep,
+} from "./workspace/editor-macros.js";
+
+export {
+  SnippetLibrary,
+  expandUserSnippet,
+  type SnippetExpansionContext,
+  type UserSnippetDefinition,
+  type UserSnippetJsonMap,
+} from "./workspace/snippet-library.js";
+
+export {
+  EditorBookmarkManager,
+  type EditorBookmark,
+} from "./workspace/editor-bookmarks.js";
+
+export {
+  SHELL_LANGUAGE_CONFIGURATION,
+  SHELL_MONARCH_LANGUAGE,
+  analyzeShellText,
+  registerShellLanguage,
+  registerShellLanguageFeatures,
+  type ShellAnalysisResult,
+  type ShellFunctionDecl,
+  type ShellLanguageFeaturesHandle,
+  type ShellLanguageFeaturesOptions,
+  type ShellVariableDecl,
+} from "./language/shell-language-service.js";
+
+export {
+  SQL_LANGUAGE_CONFIGURATION,
+  SQL_MONARCH_LANGUAGE,
+  analyzeSqlText,
+  formatSqlText,
+  registerSqlLanguage,
+  registerSqlLanguageFeatures,
+  type SqlAnalysisResult,
+  type SqlLanguageFeaturesHandle,
+  type SqlLanguageFeaturesOptions,
+  type SqlSchemaObject,
+} from "./language/sql-language-service.js";
+
 import { createEditor } from "./code-editor.js";
 import { createDiffEditor } from "./diff-editor.js";
 import { CursorChangeReason } from "./interaction/cursor-helpers.js";
@@ -731,3 +901,16 @@ export const editor = {
   ContentWidgetPositionPreference,
   OverlayWidgetPositionPreference,
 } as const;
+
+export {
+  analyzeJsTsText,
+  formatJsTsText,
+  registerJsTsLanguageFeatures,
+  type JsTsAnalysisResult,
+  type JsTsDeclaration,
+  type JsTsDeclarationKind,
+  type JsTsFormatOptions,
+  type JsTsLanguageFeaturesHandle,
+  type JsTsLanguageFeaturesOptions,
+  type JsTsLanguageId,
+} from "./language/js-ts-language-service.js";

@@ -65,6 +65,18 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/webxr/ARButton.js`                      | `./compat/addons/webxr/ARButton.js`                      |
 | `three/addons/webxr/XRButton.js`                      | `./compat/addons/webxr/XRButton.js`                      |
 | `three/addons/webxr/Text2D.js`                        | `./compat/addons/webxr/Text2D.js`                        |
+| `three/addons/csm/CSMShader.js`                       | `./compat/addons/csm/CSMShader.js`                       |
+| `three/addons/shaders/ToonShader.js`                  | `./compat/addons/shaders/ToonShader.js`                  |
+| `three/addons/shaders/SubsurfaceScatteringShader.js`  | `./compat/addons/shaders/SubsurfaceScatteringShader.js`  |
+| `three/addons/shaders/VolumeShader.js`                | `./compat/addons/shaders/VolumeShader.js`                |
+| `three/addons/shaders/WaterRefractionShader.js`       | `./compat/addons/shaders/WaterRefractionShader.js`       |
+| `three/addons/shaders/BokehShader2.js`                | `./compat/addons/shaders/BokehShader2.js`                |
+| `three/addons/shaders/DepthLimitedBlurShader.js`      | `./compat/addons/shaders/DepthLimitedBlurShader.js`      |
+| `three/addons/shaders/GTAOShader.js`                  | `./compat/addons/shaders/GTAOShader.js`                  |
+| `three/addons/shaders/PoissonDenoiseShader.js`        | `./compat/addons/shaders/PoissonDenoiseShader.js`        |
+| `three/addons/shaders/SMAAShader.js`                  | `./compat/addons/shaders/SMAAShader.js`                  |
+| `three/addons/shaders/SSAOShader.js`                  | `./compat/addons/shaders/SSAOShader.js`                  |
+| `three/addons/shaders/SSRShader.js`                   | `./compat/addons/shaders/SSRShader.js`                   |
 | `three/addons/postprocessing/ShaderPass.js`           | `./compat/addons/postprocessing/ShaderPass.js`           |
 | `three/addons/shaders/ACESFilmicToneMappingShader.js` | `./compat/addons/shaders/ACESFilmicToneMappingShader.js` |
 | `three/addons/shaders/BasicShader.js`                 | `./compat/addons/shaders/BasicShader.js`                 |
@@ -100,7 +112,7 @@ Other resolvers can use `threeAliases()`. It returns package specifiers, which m
 | `three/addons/shaders/VerticalTiltShiftShader.js`     | `./compat/addons/shaders/VerticalTiltShiftShader.js`     |
 | `three/addons/shaders/VignetteShader.js`              | `./compat/addons/shaders/VignetteShader.js`              |
 
-On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 70 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
+On 2026-12-31 the runtime name inventory found 352 of 443 exports on `three`, 355 of 637 on `three/webgpu` and 100 of 819 on `three/tsl`. The 82 listed add-on modules expose their recorded named exports with zero missing names or type differences. The 211 shared constants and constant groups describe the targeted revision. For example, `REVISION` identifies the compatibility target, independent of the fourJS package version. The [inventory command](../R187-METHOD-REVIEW.md#import-coverage) lists the missing names.
 
 ## Draw a scene
 

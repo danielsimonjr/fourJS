@@ -165,3 +165,39 @@ test("blankedComments blanks comments but keeps string and template bodies", () 
   assert.equal(out.includes("tail"), false);
   assert.equal(out.indexOf("const c"), src.indexOf("const c"));
 });
+
+test("blankedComments reads quotes inside a regular expression as its pattern", () => {
+  for (const pattern of [
+    'text.replace(/[abt"\\\\]/g, "")',
+    "return /it's/.test(text)",
+    "const q = /[/\"']/;",
+    "const t = /a`b/;",
+    "x = a ? /'/ : b",
+  ]) {
+    const src = `${pattern}\n/* uses @scope/name */ const c = 1;`;
+    const out = blankedComments(src);
+    assert.equal(out.length, src.length);
+    assert.ok(out.startsWith(pattern), pattern);
+    assert.equal(out.includes("@scope/name"), false, pattern);
+    assert.ok(out.endsWith("const c = 1;"), pattern);
+  }
+});
+
+test("blankedComments reads a division as a division", () => {
+  for (const code of [
+    'a / b; const s = "/"; const t = "@scope/name";',
+    'f(x) / 2 + "@scope/name" / 3;',
+    'rows[0] / 2; i++ / 2; "@scope/name";',
+    'this.return / 2; "@scope/name"; 1 / 3;',
+  ]) {
+    assert.equal(blankedComments(code), code);
+  }
+});
+
+test("blankedCommentsAndStrings blanks the pattern of a regular expression", () => {
+  const src = 'const re = /[{"]\\/{2}/g; const o = { a: 1 };';
+  const out = blankedCommentsAndStrings(src);
+  assert.equal(out.length, src.length);
+  assert.equal(out.indexOf("{"), src.indexOf("{ a"));
+  assert.ok(out.includes("/g; const o = { a: 1 };"));
+});
