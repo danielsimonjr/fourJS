@@ -417,6 +417,8 @@ function node(
   }
   const proxy: TslNode = new Proxy({} as TslNode, {
     set(_, key, value: unknown) {
+      if (accessors && Object.getOwnPropertyDescriptor(accessors, key)?.set)
+        return Reflect.set(accessors, key, value);
       if (!uniform || key !== "value") return false;
       checkUniformWrite();
       uniform.value = value;
