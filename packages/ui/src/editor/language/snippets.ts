@@ -60,6 +60,7 @@ export interface SnippetExpansionContext {
   readonly extraVariables?: Readonly<Record<string, string>>;
 }
 
+/** Resolves the file, selection, line and date variables of a snippet from its context. */
 export function resolveSnippetVariables(
   context: SnippetExpansionContext,
 ): SnippetVariables {

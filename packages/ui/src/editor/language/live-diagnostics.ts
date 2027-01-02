@@ -1,6 +1,10 @@
 import type { ITextModel } from "../model/text-model-types.js";
 import type { EditorDisposable } from "../model/uri-events.js";
 
+/**
+ * Keeps diagnostics current for attached models: refreshes on each content or language change and
+ * clears them when the last attachment of a model is disposed.
+ */
 export function createLiveDiagnostics(
   refresh: (model: ITextModel) => void,
   clear: (model: ITextModel) => void,
