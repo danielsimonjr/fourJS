@@ -41,20 +41,20 @@ async function rename(
 }
 
 /**
- * Cost of an eight times larger input relative to the small one. A linear scan
- * gives about 8, a quadratic scan about 64.
+ * Limit in milliseconds of processor time for one scan of a large input. A
+ * linear scan of these inputs needs less than 3 s, also with coverage and on a
+ * busy machine. A quadratic scan needs more than 10 s. The time on the clock
+ * also counts the work of other processes.
  */
-function growth(run: (size: number) => void, size: number): number {
-  const best = (n: number) => {
-    let least = Infinity;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const start = performance.now();
-      run(n);
-      least = Math.min(least, performance.now() - start);
-    }
-    return least;
-  };
-  return best(size * 8) / Math.max(best(size), 4);
+const SCAN_LIMIT = 6_000;
+const scan = { timeout: 120_000 };
+
+/** Milliseconds of processor time that `run` uses. */
+async function cost(run: () => unknown): Promise<number> {
+  const start = process.cpuUsage();
+  await run();
+  const { user, system } = process.cpuUsage(start);
+  return (user + system) / 1000;
 }
 
 describe("CSS nested rules", () => {
@@ -90,10 +90,9 @@ describe("CSS nested rules", () => {
     expect(formatCssText(source)).toContain("from {");
   });
 
-  it("formats long interior whitespace in linear time", () => {
-    const run = (n: number) =>
-      void formatCssText("a{b:c}" + " ".repeat(n) + "d{e:f}");
-    expect(growth(run, 2000)).toBeLessThan(30);
+  it("formats long interior whitespace in linear time", scan, async () => {
+    const text = "a{b:c}" + " ".repeat(200_000) + "d{e:f}";
+    expect(await cost(() => formatCssText(text))).toBeLessThan(SCAN_LIMIT);
   });
 });
 
@@ -197,10 +196,14 @@ describe("JavaScript lexing", () => {
     );
   });
 
-  it("analyzes repeated unterminated regex openers in linear time", () => {
-    const run = (n: number) => void analyzeJsTsText("=/[".repeat(n / 3));
-    expect(growth(run, 1200)).toBeLessThan(30);
-  });
+  it(
+    "analyzes repeated unterminated regex openers in linear time",
+    scan,
+    async () => {
+      const text = "=/[".repeat(80_000);
+      expect(await cost(() => analyzeJsTsText(text))).toBeLessThan(SCAN_LIMIT);
+    },
+  );
 });
 
 describe("HTML close-tag completion", () => {
@@ -233,7 +236,7 @@ describe("HTML close-tag completion", () => {
     expect(await expected(source)).toBe("section");
   });
 
-  it("scans repeated unterminated tags in linear time", async () => {
+  it("scans repeated unterminated tags in linear time", scan, async () => {
     const registry = new LanguageRegistry();
     const modelRegistry = new ModelRegistry();
     const registration = registerHtmlLanguageFeatures({
@@ -241,28 +244,21 @@ describe("HTML close-tag completion", () => {
       modelRegistry,
       markerService: new MarkerService(),
     });
-    const time = async (n: number) => {
-      const source = "<a ".repeat(n) + "</";
-      // The model is not part of the scan, so its creation is not in the time.
-      const model = modelRegistry.createModel(source, "html");
-      const end = model.getPositionAt(source.length);
-      let least = Infinity;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const start = performance.now();
-        await registry.provideCompletionItems(
-          model,
-          end,
-          undefined as never,
-          new CancellationTokenSource().token,
-        );
-        least = Math.min(least, performance.now() - start);
-      }
-      return least;
-    };
-    const small = await time(4000);
-    const large = await time(32000);
+    // The last ">" makes the scan read all the tags before it.
+    const source = "<a ".repeat(64_000) + "></";
+    // The model is not part of the scan, so its creation is not in the time.
+    const model = modelRegistry.createModel(source, "html");
+    const end = model.getPositionAt(source.length);
+    const used = await cost(() =>
+      registry.provideCompletionItems(
+        model,
+        end,
+        undefined as never,
+        new CancellationTokenSource().token,
+      ),
+    );
     registration.dispose();
-    expect(large / Math.max(small, 4)).toBeLessThan(30);
+    expect(used).toBeLessThan(SCAN_LIMIT);
   });
 });
 
