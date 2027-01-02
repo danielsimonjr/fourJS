@@ -97,6 +97,27 @@ describe("live diagnostics of attached models", () => {
     expect(count()).toBe(0);
   });
 
+  it("keeps an attachment that a marker listener attaches and releases again", () => {
+    const markers = new MarkerService();
+    const handle = registerSqlLanguageFeatures(new LanguageRegistry(), {
+      markerService: markers,
+    });
+    const model = new TextModel("select 'open", "sql");
+    const count = () => markers.getModelMarkers({ resource: model.uri }).length;
+    const listener = markers.onDidChangeMarkers(() => {
+      listener.dispose();
+      handle.attachModel(model).dispose();
+    });
+    const attachment = handle.attachModel(model);
+    expect(count()).toBe(1);
+    model.setValue("select 1");
+    expect(count()).toBe(0);
+    model.setValue("select 'open");
+    expect(count()).toBe(1);
+    attachment.dispose();
+    expect(count()).toBe(0);
+  });
+
   it("ignores the release of an attachment whose model was disposed", () => {
     const markers = new MarkerService();
     const handle = registerSqlLanguageFeatures(new LanguageRegistry(), {

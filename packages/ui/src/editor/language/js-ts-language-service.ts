@@ -1380,6 +1380,16 @@ const INFIX_WORDS = new Set([
   "of",
   "satisfies",
 ]);
+/** Words that start a statement with an end of its own. */
+const CONTROL_WORDS = new Set([
+  "do",
+  "for",
+  "if",
+  "switch",
+  "try",
+  "while",
+  "with",
+]);
 const LINE_STARTERS = new Set(["{", "!", "~", "++", "--", "@", "#"]);
 const TYPE_OPERAND_STARTS = new Set(["(", "[", "{", "<", "|", "&", "-"]);
 /** Words that end the search for the body of a class, interface or enum. */
@@ -1420,7 +1430,8 @@ function readStructure(tokens: readonly CodeToken[]) {
   const endsOperand = (i: number): boolean => endsOperandAt(tokens, i);
   const endsExpression = (i: number): boolean => {
     const text = word(i)!;
-    if (EXPRESSION_END.has(text)) return true;
+    if (EXPRESSION_END.has(text) || (text === "else" && !isMember(i)))
+      return true;
     if (!startsLine(i) || !endsOperand(i - 1)) return false;
     return isWord(i) ? !INFIX_WORDS.has(text) : LINE_STARTERS.has(text);
   };
@@ -1432,7 +1443,9 @@ function readStructure(tokens: readonly CodeToken[]) {
     start >= count || EXPRESSION_END.has(tokens[start].text)
       ? Math.min(start, count)
       : expressionEnds[skipGroup(start) + 1];
-  const statementEnd = (start: number): number => {
+  const statementEnd = (first: number): number => {
+    let start = first;
+    while (isName(start) && word(start + 1) === ":") start += 2;
     if (word(start) === "{") return blockEnd(start);
     const known = statementEnds.get(start);
     if (known !== undefined) return known;
@@ -1444,13 +1457,23 @@ function readStructure(tokens: readonly CodeToken[]) {
     expressionEnds[i] = endsExpression(i)
       ? i
       : expressionEnds[skipGroup(i) + 1];
-    const text = word(i);
-    if (
-      (text !== "if" && text !== "for" && text !== "while") ||
-      isMember(i) ||
-      !isWord(i)
-    )
+    const text = word(i)!;
+    if (!CONTROL_WORDS.has(text) || isMember(i) || !isWord(i)) continue;
+    if (text === "do" || text === "try") {
+      let end = statementEnd(i + 1);
+      if (text === "do" && word(end) === "while") {
+        end = skipGroup(end + 1) + 1;
+        if (word(end) === ";") end++;
+      } else if (text === "try") {
+        if (word(end) === "catch")
+          end = statementEnd(
+            word(end + 1) === "(" ? skipGroup(end + 1) + 1 : end + 1,
+          );
+        if (word(end) === "finally") end = statementEnd(end + 1);
+      }
+      statementEnds.set(i, Math.min(end, count));
       continue;
+    }
     const open = word(i + 1) === "await" ? i + 2 : i + 1;
     if (word(open) !== "(" || tokens[open].pair === undefined) continue;
     let end = statementEnd(tokens[open].pair + 1);
@@ -2384,6 +2407,8 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
   const unsure = new Set<number>();
   /** Names in an export list, which stand for a value and a type. */
   const exported = new Set<number>();
+  /** Names of type-only imports, which a type query can still read as a value. */
+  const typeImports = new Set<number>();
   /** Constructor parameters that also declare a property. */
   const parameterProperties = new Set<number>();
 
@@ -2467,18 +2492,20 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     const typeOnly =
       word(i) === "type" && word(i + 1) !== "from" && word(i + 1) !== ",";
     if (typeOnly) i++;
-    const namespace = typeOnly ? "type" : "both";
+    const declareImport = (name: number, isType: boolean): void => {
+      if (isType) typeImports.add(name);
+      declare(name, target, isType ? "type" : "both");
+    };
     if (isName(i)) {
-      declare(i, target, namespace);
+      declareImport(i, typeOnly);
       i += word(i + 1) === "," ? 2 : 1;
     }
-    if (word(i) === "*" && word(i + 1) === "as")
-      declare(i + 2, target, namespace);
+    if (word(i) === "*" && word(i + 1) === "as") declareImport(i + 2, typeOnly);
     if (word(i) !== "{") return;
     readSpecifiers(i, (name, alias, typeName) => {
       if (alias === undefined) prefixes.set(name, tokens[name].text + " as ");
       else notReferences.add(name);
-      declare(alias ?? name, target, typeName ? "type" : namespace);
+      declareImport(alias ?? name, typeOnly || typeName);
     });
   };
 
@@ -2587,30 +2614,32 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     }
     return undefined;
   };
-  /** True when the name at `i` can be a value and a type: an export, a predicate or a computed key. */
-  const namesBoth = (i: number): boolean => {
-    if (!types.has(i)) return exported.has(i) || word(i - 1) === "default";
-    if (word(i + 1) === "is" || word(i - 1) === "asserts") return true;
-    return (
-      word(i - 1) === "[" &&
-      word(i + 1) === "]" &&
-      /^[:?(]$/.test(word(i + 2) ?? "") &&
-      (word(i - 2) === "readonly" ||
-        structure.startsLine(i - 1) ||
-        !endsOperandAt(tokens, i - 2))
-    );
-  };
+  /** True when the name at `i` is in a type but names a value: in a predicate or a computed key. */
+  const namesValue = (i: number): boolean =>
+    word(i + 1) === "is" ||
+    word(i - 1) === "asserts" ||
+    (word(i - 1) === "[" &&
+      (word(i + 1) === "]" || word(i + 1) === ".") &&
+      structure.isMemberBody(parents[i - 1]) &&
+      structure.startsMember(i - 1, true));
   /** Returns the binding of the name at `i`, unless the name is no reference. */
   const resolve = (i: number): LocalBinding | undefined => {
     if (!references[i]) return undefined;
     const declared = declarations.get(i);
     if (declared) return declared;
-    if (types.has(i) && PRIMITIVE_TYPES.has(tokens[i].text)) return undefined;
-    const [first, second] = types.has(i)
-      ? (["types", "names"] as const)
-      : (["names", "types"] as const);
-    const binding = lookUp(i, first);
-    return binding || !namesBoth(i) ? binding : lookUp(i, second);
+    if (types.has(i) && !namesValue(i))
+      return PRIMITIVE_TYPES.has(tokens[i].text)
+        ? undefined
+        : lookUp(i, "types");
+    const value = lookUp(i, "names");
+    if (value) return value;
+    const type = lookUp(i, "types");
+    // An export covers a value and a type. A type that is not imported does not hide a global value.
+    return exported.has(i) ||
+      word(i - 1) === "default" ||
+      (type && typeImports.has(type.declaration))
+      ? type
+      : undefined;
   };
   /** True when the export of the name at `i` covers `binding` and another one. */
   const sharesExport = (i: number, binding: LocalBinding): boolean => {

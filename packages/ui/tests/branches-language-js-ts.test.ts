@@ -801,6 +801,44 @@ describe("JS/TS rename in module, type and class syntax", () => {
         "const |a = Symbol();\ninterface I { [a]: 1; readonly [a]: 1 }",
         "const z = Symbol();\ninterface I { [z]: 1; readonly [z]: 1 }",
       ],
+      // A type with the same name does not hide the value there.
+      [
+        "type a = 1;\nfunction f(|a: unknown): a is string { return !a; }",
+        "type a = 1;\nfunction f(z: unknown): z is string { return !z; }",
+      ],
+      [
+        "type a = 1;\nfunction f(|a: unknown): asserts a is a {}",
+        "type a = 1;\nfunction f(z: unknown): asserts z is a {}",
+      ],
+      [
+        "type a = 1;\nconst |a = Symbol();\ninterface I { [a]: a }",
+        "type a = 1;\nconst z = Symbol();\ninterface I { [z]: a }",
+      ],
+      [
+        "const |a = Symbol();\ninterface I { [a]<T>(): T; b: [a]; c: 1\n [a] }",
+        "const z = Symbol();\ninterface I { [z]<T>(): T; b: [a]; c: 1\n [z] }",
+      ],
+      [
+        "const |a = { b: Symbol() };\ninterface I { [a.b]: 1; c: I[a] }",
+        "const z = { b: Symbol() };\ninterface I { [z.b]: 1; c: I[a] }",
+      ],
+      [
+        'import type { |A } from "a";\ntype B = typeof A;',
+        'import type { A as z } from "a";\ntype B = typeof z;',
+      ],
+      [
+        'import { type |A } from "a";\ntype B = InstanceType<typeof A>;',
+        'import { type A as z } from "a";\ntype B = InstanceType<typeof z>;',
+      ],
+      [
+        'import type * as |A from "a";\ntype B = typeof A.b;',
+        'import type * as z from "a";\ntype B = typeof z.b;',
+      ],
+      // A local type does not hide the global value.
+      [
+        "interface |Date {}\ntype B = typeof Date;\nlet b: Date;",
+        "interface z {}\ntype B = typeof Date;\nlet b: z;",
+      ],
       // An export without a declaration covers values and types.
       [
         "interface |I {}\nexport default I;",
@@ -815,6 +853,22 @@ describe("JS/TS rename in module, type and class syntax", () => {
       [
         "for (const |i of a) if (i) f(i), g(i);\nelse g(i), f(i);",
         "for (const z of a) if (z) f(z), g(z);\nelse g(z), f(z);",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) do f(i), g(i); while (i); h(i);",
+        "const i = 9;\nfor (let z of a) do f(z), g(z); while (z); h(i);",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) if (i) f(i), g(i)\nelse { h(i) } h(i);",
+        "const i = 9;\nfor (let z of a) if (z) f(z), g(z)\nelse { h(z) } h(i);",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) try { f(i) } catch (e) { g(i) } finally { g(i) } h(i);",
+        "const i = 9;\nfor (let z of a) try { f(z) } catch (e) { g(z) } finally { g(z) } h(i);",
+      ],
+      [
+        "const i = 9;\nfor (let |i of a) b: switch (i) { case i: break b; } h(i);",
+        "const i = 9;\nfor (let z of a) b: switch (z) { case z: break b; } h(i);",
       ],
     ])
       expect(await rename(marked, "z"), marked).toBe(renamed);
