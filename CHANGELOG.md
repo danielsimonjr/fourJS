@@ -8,7 +8,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
-- Expose tab, menu, property, toolbar and asset entries and color ramp values to the accessibility mirror. Preserve active tab indices during nested closes and stop workbench value events when a change callback disposes the widget.
+- Expose tab, menu, property, toolbar and asset entries and color ramp values to the accessibility mirror. Preserve active tab indices during nested closes. Stop delivering widget change and activation notifications after disposal.
 - Keep the accessibility mirror in sync with reduced-motion preferences. Render aligned tables, nested lists and emphasis in editor Markdown.
 - Preserve shear in USD and COLLADA scene transforms and in animated COLLADA matrices. Keep stepped COLLADA animation transitions, texture and UV bindings, and initial controller poses.
 - Resolve MaterialX overloads from complete input signatures and honor named outputs, channels, texture placement order, image samplers and archive file prefixes.

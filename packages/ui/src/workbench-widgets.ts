@@ -530,7 +530,7 @@ export class ContextMenu extends UIWidget {
     if (item.type === "action") this.close();
     else this.notifyContentChange();
     this.#onSelect?.({ id: item.id, item });
-    if (this.listenerCount("uiactivate") > 0) {
+    if (!this.disposed && this.listenerCount("uiactivate") > 0) {
       this.emit("uiactivate", {
         widget: this,
         source,

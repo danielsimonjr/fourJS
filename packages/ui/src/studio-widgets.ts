@@ -225,6 +225,7 @@ export class Toolbar extends UIWidget {
       item: { ...target },
       pressed: target.pressed,
     });
+    if (this.disposed) return true;
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
   }
@@ -497,6 +498,7 @@ export class ToastHost extends UIWidget {
     const toast = this.#toasts.find((t) => t.id === id);
     if (!toast || !toast.actionLabel) return false;
     this.#onAction?.({ id: toast.id, toast: { ...toast } });
+    if (this.disposed) return true;
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
   }
@@ -778,6 +780,7 @@ export class AssetGrid extends UIWidget {
     const item = this.#filtered[this.#focusedIndex];
     if (!item || this.disabled || !this.enabled || this.disposed) return false;
     this.#onActivate?.({ item, index: this.#focusedIndex });
+    if (this.disposed) return true;
     this.emit("uiactivate", { widget: this, source, pointerEvent: null });
     return true;
   }

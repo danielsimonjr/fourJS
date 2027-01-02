@@ -253,6 +253,7 @@ export class MenuBar extends UIWidget {
     };
     this.closeMenu();
     this.#onAction?.(payload);
+    if (this.disposed) return true;
     this.emit("uiactivate", {
       widget: this,
       source,
@@ -543,6 +544,7 @@ export class StatusBar extends UIWidget {
     const item = this.getItem(id);
     if (!item || !item.visible || !item.clickable) return false;
     this.#onActivate?.(item.id, item);
+    if (this.disposed) return true;
     this.emit("uiactivate", {
       widget: this,
       source: "programmatic",
@@ -733,6 +735,7 @@ export class BreadcrumbBar extends UIWidget {
     const segment = { ...this.#segments[idx] };
     this.notifyContentChange();
     this.#onSelect?.(segment, idx);
+    if (this.disposed) return true;
     this.emit("uiactivate", {
       widget: this,
       source,

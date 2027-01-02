@@ -234,6 +234,7 @@ describe("installAccessibilityMirror (§75)", () => {
       ],
     });
     const { document } = install(menu);
+    expect(projected(document, menu)).toBeNull();
     menu.openAt(0, 0);
     const element = projected(document, menu)!;
     expect(element.children.map((item) => item.getAttribute("role"))).toEqual([
@@ -261,6 +262,8 @@ describe("installAccessibilityMirror (§75)", () => {
     expect(element.getAttribute("aria-activedescendant")).toBe(
       element.children[0].id,
     );
+    menu.close();
+    expect(projected(document, menu)).toBeNull();
   });
 
   it("mirrors visible property rows and the current row after arrow navigation", () => {
@@ -292,6 +295,10 @@ describe("installAccessibilityMirror (§75)", () => {
     grid.setFilter("Transform");
     expect(element.children).toEqual([x]);
     expect(element.getAttribute("aria-activedescendant")).toBe(x.id);
+    expect(x.children[0].getAttribute("role")).toBe("gridcell");
+    expect(x.children[0].getAttribute("aria-label")).toBe("1");
+    grid.setValue("x", 7);
+    expect(x.children[0].getAttribute("aria-label")).toBe("7");
   });
 
   it("mirrors toolbar navigation, pressed buttons and disabled items", () => {
