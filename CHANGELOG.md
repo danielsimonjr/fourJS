@@ -37,6 +37,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `ColorPicker` reports hue, saturation, value and opacity changes through `onColorChange`, and `colorState` returns all four. Its `uivaluechange` event reports only packed color changes.
 - Preserve aligned decimal bounds and finite values in `NumberInput`. Preserve saved expansion while navigating a filtered `TreeView`. Report each `ColorPicker` transition when a listener changes the color.
 
+### 2026-12-31 — Scene-authoring and layout widgets in `@fourjs/ui`
+
+- Add tree-shakeable `VectorInput` (multi-component tuple editor with linked uniform scaling, pointer scrub, and keyboard navigation), `CurveEditorWidget` (2D linear/step/cubic Hermite curve authoring and sampling), and `SplitPane` (resizable horizontal/vertical 2-pane splitter with min-size clamping and pane collapsing) to `@fourjs/ui`.
+- The accessibility mirror projects the position and axis of a `SplitPane` divider. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
+- Accumulate small vector scrub deltas and preserve aligned decimal bounds. Keep curve points intact after an invalid move and interpolate short segments. Use the visible split divider position for keyboard movement and accessibility.
+
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
 - `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.
