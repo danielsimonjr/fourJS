@@ -69,10 +69,10 @@ export function strippedOfComments(text) {
  * index-preserving answer cannot be had from independent regexes. It tracks
  * line and block comments, `'` / `"` strings with escapes, and template
  * literals including nested `${ … }` expressions — whose contents ARE code and
- * are therefore left intact. Regular-expression literals are deliberately not
- * modelled: telling `/` division from a regex needs the parser's context, and a
- * brace inside a regex literal has never occurred in the sources these checks
- * read. That is a recorded limit, not an oversight.
+ * are therefore left intact. A regular-expression literal counts as a string
+ * body, so a quote or a brace in its pattern does not change the scan. The
+ * token before a `/` tells a pattern from a division. Known limit: a pattern
+ * directly after `)` or `}` reads as a division.
  *
  * @param {string} text Source or emitted code.
  * @returns {string} Same length as `text`; comment and string bodies blanked.
@@ -98,6 +98,59 @@ export function blankedCommentsAndStrings(text) {
  */
 export function blankedComments(text) {
   return scanBlanking(text, false);
+}
+
+/** Keywords that an expression follows, so a `/` after them opens a pattern. */
+const EXPRESSION_KEYWORDS = new Set([
+  "await",
+  "case",
+  "delete",
+  "do",
+  "else",
+  "in",
+  "instanceof",
+  "new",
+  "of",
+  "return",
+  "throw",
+  "typeof",
+  "void",
+  "yield",
+]);
+
+/**
+ * The index of the `/` that closes the regular expression opened at `start`,
+ * or -1 when that `/` is a division.
+ *
+ * @param {string} text Source or emitted code.
+ * @param {string[]} out The characters of `text` with earlier comments blanked.
+ * @param {number} start Index of the opening `/`.
+ * @returns {number} Index of the closing `/`, or -1.
+ */
+function regexEnd(text, out, start) {
+  let before = start - 1;
+  while (before >= 0 && /\s/.test(out[before])) before--;
+  const previous = out[before] ?? "";
+  if (/[\w$]/.test(previous)) {
+    let word = before;
+    while (word > 0 && /[\w$]/.test(out[word - 1])) word--;
+    const name = out.slice(word, before + 1).join("");
+    if (out[word - 1] === "." || !EXPRESSION_KEYWORDS.has(name)) return -1;
+  } else if (previous === "+" || previous === "-") {
+    if (out[before - 1] === previous) return -1;
+  } else if (previous !== "" && !"(,=:[!&|?{;*%~^>".includes(previous)) {
+    return -1;
+  }
+  let inClass = false;
+  for (let index = start + 1; index < text.length; index++) {
+    const c = text[index];
+    if (c === "\n") return -1;
+    if (c === "\\") index++;
+    else if (c === "[") inClass = true;
+    else if (c === "]") inClass = false;
+    else if (c === "/" && !inClass) return index;
+  }
+  return -1;
 }
 
 /**
@@ -136,6 +189,15 @@ function scanBlanking(text, blankStrings) {
       const stop = end === -1 ? text.length : end + 2;
       while (index < stop) blank(index++);
       continue;
+    }
+    if (!inTemplateBody && c === "/") {
+      const close = regexEnd(text, out, index);
+      if (close !== -1) {
+        index += 1; // Keep both delimiters in place.
+        while (index < close) blankBody(index++);
+        index += 1;
+        continue;
+      }
     }
     if (!inTemplateBody && (c === "'" || c === '"')) {
       index += 1; // Keep the opening quote in place.
