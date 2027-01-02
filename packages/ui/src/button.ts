@@ -97,7 +97,7 @@ import type { WidgetActivationSource } from "./widget.js";
  * else on the space bar is still a space bar, and because a source that
  * normalizes only one of the two fields should not silently lose the key.
  */
-function isActivationKey(event: SceneKeyEvent): boolean {
+export function isActivationKey(event: SceneKeyEvent): boolean {
   if (event.repeat) {
     return false;
   }

@@ -49,6 +49,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - `TimelineWidget` playback and frame steps do not snap, its zoom is at least 1, and a scroll offset of 1 shows the end of the timeline. `AccordionSection` also hides children that are added while it is collapsed.
 - Keep timeline playback and keyboard navigation consistent at its endpoints. Prevent disabled command execution and preserve accordion child visibility. Expose timeline values, disclosure state, and command options to assistive technology.
 
+### 2026-12-31 — `@fourjs/ui` workbench widgets
+
+- Add reusable tree-shakeable `DockTabs` (pinnable, closable, dirty-tracked, keyboard-reorderable tab bar), `ContextMenu` (hierarchical popup menu with viewport clamping, checkboxes, radio groups, and nested submenus), and `PropertyGrid` (grouped, searchable, type-validated inspector with modified tracking and reset) widgets to `@fourjs/ui`.
+- `PropertyGrid` rejects invalid initial values and duplicate keys, returns row snapshots, and keeps its selection on a visible row. `DockTabs` returns tab snapshots and renames through `setLabel`. All three widgets ignore keys that bubble from a child control, and Space activates rows and menu items. `ContextMenu` reports `keyboard` as the source of a key activation.
+- Workbench widgets ignore keyboard actions while disabled and consume navigation keys they handle. Closed context menus stay hidden. Dock tabs notify listeners when the first tab is added, and numeric property rows require bounds that allow a finite value.
+
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
 - `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.

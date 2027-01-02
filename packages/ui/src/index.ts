@@ -390,3 +390,21 @@ export {
   type TimelineTrackInit,
   type TimelineWidgetOptions,
 } from "./editor-workspace-widgets.js";
+export {
+  ContextMenu,
+  DockTabs,
+  PropertyGrid,
+  type ContextMenuBounds,
+  type ContextMenuOptions,
+  type ContextMenuSelectEvent,
+  type WorkbenchContextMenuItem,
+  type WorkbenchContextMenuItemType,
+  type DockTabInit,
+  type DockTabItem,
+  type DockTabsOptions,
+  type PropertyDescriptor,
+  type PropertyGridChangeEvent,
+  type PropertyGridOptions,
+  type PropertyRowType,
+  type PropertyValue,
+} from "./workbench-widgets.js";
