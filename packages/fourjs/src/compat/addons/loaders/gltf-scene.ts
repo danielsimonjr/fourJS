@@ -1,7 +1,7 @@
 import type { GltfAsset } from "@fourjs/assets";
 import type { BufferGeometry as NativeGeometry } from "@fourjs/geometry";
 import type { StandardMaterial } from "@fourjs/materials";
-import { Mesh as NativeMesh } from "@fourjs/render";
+import { GaussianSplatMesh, Mesh as NativeMesh } from "@fourjs/render";
 import {
   DirectionalLight as NativeDirectional,
   OrthographicCamera as NativeOrtho,
@@ -30,6 +30,7 @@ import { Mesh } from "../../mesh.js";
 import { Vector3 } from "../../math.js";
 import { Group, type Object3D } from "../../object3d.js";
 import type { DataTexture } from "../../texture.js";
+import { GaussianSplat } from "../objects/GaussianSplat.js";
 import { gltfExtras, gltfSurface } from "./gltf-surface.js";
 
 /** Editable compatibility objects with shared geometry and material resources. */
@@ -90,7 +91,9 @@ function checkFeatures(asset: GltfAsset) {
     asset.meshes.some(
       (mesh) =>
         mesh.morphTargetCount ||
-        mesh.primitives.some((p) => p.mode !== "triangles"),
+        mesh.primitives.some(
+          (p) => p.mode !== "triangles" && !p.gaussianSplats,
+        ),
     )
   )
     throw new Error(
@@ -116,6 +119,7 @@ export function convertGltf(asset: GltfAsset): GLTF {
     instance.materials.map((material, i) => [material, asset.materials[i]]),
   );
   const textures = new Set<DataTexture>();
+  const splatGeometry = new Set<BufferGeometry>();
   function draw(source: NativeMesh<StandardMaterial>) {
     const buffer = source.bindGeometry;
     let geom = geometry.get(buffer);
@@ -130,10 +134,17 @@ export function convertGltf(asset: GltfAsset): GLTF {
     return new Mesh(geom, material);
   }
   function convert(node: Node): Object3D {
-    const object =
-      node instanceof NativeMesh
-        ? draw(node as NativeMesh<StandardMaterial>)
-        : optics(node);
+    let object: Object3D;
+    if (node instanceof GaussianSplatMesh) {
+      const cloud = new GaussianSplat(node);
+      splatGeometry.add(cloud.geometry);
+      object = cloud;
+    } else {
+      object =
+        node instanceof NativeMesh
+          ? draw(node as NativeMesh<StandardMaterial>)
+          : optics(node);
+    }
     objects.set(node, object);
     if (object instanceof Camera) cameras.push(object);
     object.name = node.name;
@@ -144,16 +155,18 @@ export function convertGltf(asset: GltfAsset): GLTF {
     object.quaternion.copy(node.rotation);
     const { pivot } = node.transform;
     if (pivot.x || pivot.y || pivot.z) object.pivot = new Vector3().copy(pivot);
-    for (const child of node.children) object.add(convert(child));
+    for (const child of [...node.children]) object.add(convert(child));
     return object;
   }
   const dispose = () => {
     for (const resource of geometry.values()) resource.dispose();
     for (const resource of materials.values()) resource.dispose();
     for (const texture of textures) texture.dispose();
+    for (const resource of splatGeometry) resource.dispose();
     geometry.clear();
     materials.clear();
     textures.clear();
+    splatGeometry.clear();
     instance.dispose();
   };
   try {

@@ -72,7 +72,8 @@ function linear(rgb: readonly number[]): [number, number, number] {
 export type ColladaTextures =
   | ReadonlyMap<string, MaterialTexture>
   | ((binding: ColladaTextureBinding) => MaterialTexture | undefined);
-function materialFor(
+/** Maps authored COLLADA material channels into native standard surface parameters. */
+export function colladaMaterialOptions(
   m: ColladaMaterial | undefined,
   textures: ColladaTextures,
 ) {
@@ -98,9 +99,9 @@ function materialFor(
   const alpha = Math.max(0, Math.min(1, opacity * (diffuse[3] ?? 1))),
     shininess = m?.channels.get("shininess");
   const map = binding(m, m?.shading === "constant" ? "emission" : "diffuse");
-  return new StandardMaterial({
-    baseColor: [...linear(diffuse), alpha],
-    side: m?.doubleSided ? "double" : "front",
+  return {
+    baseColor: [...linear(diffuse), alpha] as const,
+    side: m?.doubleSided ? ("double" as const) : ("front" as const),
     specularColor: linear(color(m, "specular", [1, 1, 1])),
     textureTransforms:
       map?.offset || map?.repeat
@@ -113,16 +114,19 @@ function materialFor(
       typeof shininess === "number"
         ? Math.min(1, Math.sqrt(2 / (2 + Math.max(0, shininess))))
         : 1,
-    emissive: m?.shading === "constant" ? [0, 0, 0] : linear(emission),
+    emissive:
+      m?.shading === "constant" ? ([0, 0, 0] as const) : linear(emission),
     transparent: alpha < 1,
     map: map
       ? typeof textures === "function"
         ? textures(map)
         : textures.get(map.uri)
       : undefined,
-  });
+  };
 }
-function geometryFor(draw: ColladaMeshDraw, uvSet: number) {
+
+/** Converts a native COLLADA draw to engine geometry, preserving its primitive topology. */
+export function colladaGeometryFor(draw: ColladaMeshDraw, uvSet: number) {
   const p = draw.attributes.get("POSITION");
   if (p?.width !== 3)
     throw new RangeError("Expected three COLLADA position components.");
@@ -230,12 +234,14 @@ export function instantiateCollada(
             : 0;
         let material = materials.get(mat);
         if (!material) {
-          material = materialFor(mat, textures);
+          material = new StandardMaterial(
+            colladaMaterialOptions(mat, textures),
+          );
           materials.set(mat, material);
         }
         let geom: BufferGeometry | undefined;
         if (controller || skin) {
-          geom = geometryFor(draw, set);
+          geom = colladaGeometryFor(draw, set);
           deformable.push(geom);
           parts.push({ draw, geometry: geom });
         } else {
@@ -244,7 +250,7 @@ export function instantiateCollada(
           geometries.set(draw, variants);
           geom = variants.get(set);
           if (!geom) {
-            geom = geometryFor(draw, set);
+            geom = colladaGeometryFor(draw, set);
             variants.set(set, geom);
           }
         }

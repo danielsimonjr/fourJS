@@ -8,7 +8,10 @@
     "url": "git+https://github.com/danielsimonjr/fourJS.git",
     "directory": "packages/fourjs"
   },
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/compat/addons/offscreen/offscreen.js",
+    "./src/compat/addons/offscreen/offscreen.ts"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -230,6 +233,250 @@
       "types": "./dist/compat/addons/utils/UVsDebug.d.ts",
       "import": "./dist/compat/addons/utils/UVsDebug.js"
     },
+    "./compat/addons/loaders/lwo/IFFParser.js": {
+      "types": "./dist/compat/addons/loaders/lwo/IFFParser.d.ts",
+      "import": "./dist/compat/addons/loaders/lwo/IFFParser.js"
+    },
+    "./compat/addons/loaders/lwo/LWO2Parser.js": {
+      "types": "./dist/compat/addons/loaders/lwo/LWO2Parser.d.ts",
+      "import": "./dist/compat/addons/loaders/lwo/LWO2Parser.js"
+    },
+    "./compat/addons/loaders/lwo/LWO3Parser.js": {
+      "types": "./dist/compat/addons/loaders/lwo/LWO3Parser.d.ts",
+      "import": "./dist/compat/addons/loaders/lwo/LWO3Parser.js"
+    },
+    "./compat/addons/loaders/usd/USDAParser.js": {
+      "types": "./dist/compat/addons/loaders/usd/USDAParser.d.ts",
+      "import": "./dist/compat/addons/loaders/usd/USDAParser.js"
+    },
+    "./compat/addons/loaders/usd/USDCParser.js": {
+      "types": "./dist/compat/addons/loaders/usd/USDCParser.d.ts",
+      "import": "./dist/compat/addons/loaders/usd/USDCParser.js"
+    },
+    "./compat/addons/loaders/usd/USDComposer.js": {
+      "types": "./dist/compat/addons/loaders/usd/USDComposer.d.ts",
+      "import": "./dist/compat/addons/loaders/usd/USDComposer.js"
+    },
+    "./compat/addons/loaders/collada/ColladaParser.js": {
+      "types": "./dist/compat/addons/loaders/collada/ColladaParser.d.ts",
+      "import": "./dist/compat/addons/loaders/collada/ColladaParser.js"
+    },
+    "./compat/addons/loaders/collada/ColladaComposer.js": {
+      "types": "./dist/compat/addons/loaders/collada/ColladaComposer.d.ts",
+      "import": "./dist/compat/addons/loaders/collada/ColladaComposer.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXArchive.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXArchive.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXArchive.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXDocument.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXDocument.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXDocument.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXHextile.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXHextile.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXHextile.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXInterfaceValidation.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXInterfaceValidation.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXInterfaceValidation.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXLog.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXLog.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXLog.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXNodeDefs.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXNodeDefs.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXNodeDefs.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXNodeInterfaceRegistry.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXNodeLibrary.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXNodeLibrary.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXNodeLibrary.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXSurfaceMappings.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXSurfaceMappings.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXSurfaceMappings.js"
+    },
+    "./compat/addons/loaders/materialx/MaterialXUtils.js": {
+      "types": "./dist/compat/addons/loaders/materialx/MaterialXUtils.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/MaterialXUtils.js"
+    },
+    "./compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.js": {
+      "types": "./dist/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/compile/MaterialXCompileRegistry.js"
+    },
+    "./compat/addons/loaders/materialx/parse/MaterialXParser.js": {
+      "types": "./dist/compat/addons/loaders/materialx/parse/MaterialXParser.d.ts",
+      "import": "./dist/compat/addons/loaders/materialx/parse/MaterialXParser.js"
+    },
+    "./compat/addons/inspector/Extension.js": {
+      "types": "./dist/compat/addons/inspector/Extension.d.ts",
+      "import": "./dist/compat/addons/inspector/Extension.js"
+    },
+    "./compat/addons/inspector/Inspector.js": {
+      "types": "./dist/compat/addons/inspector/Inspector.d.ts",
+      "import": "./dist/compat/addons/inspector/Inspector.js"
+    },
+    "./compat/addons/inspector/RendererInspector.js": {
+      "types": "./dist/compat/addons/inspector/RendererInspector.d.ts",
+      "import": "./dist/compat/addons/inspector/RendererInspector.js"
+    },
+    "./compat/addons/inspector/Storage.js": {
+      "types": "./dist/compat/addons/inspector/Storage.d.ts",
+      "import": "./dist/compat/addons/inspector/Storage.js"
+    },
+    "./compat/addons/inspector/tabs/Console.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Console.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Console.js"
+    },
+    "./compat/addons/inspector/tabs/Memory.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Memory.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Memory.js"
+    },
+    "./compat/addons/inspector/tabs/Parameters.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Parameters.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Parameters.js"
+    },
+    "./compat/addons/inspector/tabs/Performance.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Performance.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Performance.js"
+    },
+    "./compat/addons/inspector/tabs/Settings.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Settings.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Settings.js"
+    },
+    "./compat/addons/inspector/tabs/Timeline.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Timeline.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Timeline.js"
+    },
+    "./compat/addons/inspector/tabs/Viewer.js": {
+      "types": "./dist/compat/addons/inspector/tabs/Viewer.d.ts",
+      "import": "./dist/compat/addons/inspector/tabs/Viewer.js"
+    },
+    "./compat/addons/inspector/ui/Graph.js": {
+      "types": "./dist/compat/addons/inspector/ui/Graph.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Graph.js"
+    },
+    "./compat/addons/inspector/ui/Item.js": {
+      "types": "./dist/compat/addons/inspector/ui/Item.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Item.js"
+    },
+    "./compat/addons/inspector/ui/List.js": {
+      "types": "./dist/compat/addons/inspector/ui/List.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/List.js"
+    },
+    "./compat/addons/inspector/ui/Profiler.js": {
+      "types": "./dist/compat/addons/inspector/ui/Profiler.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Profiler.js"
+    },
+    "./compat/addons/inspector/ui/Style.js": {
+      "types": "./dist/compat/addons/inspector/ui/Style.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Style.js"
+    },
+    "./compat/addons/inspector/ui/Tab.js": {
+      "types": "./dist/compat/addons/inspector/ui/Tab.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Tab.js"
+    },
+    "./compat/addons/inspector/ui/Values.js": {
+      "types": "./dist/compat/addons/inspector/ui/Values.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/Values.js"
+    },
+    "./compat/addons/inspector/ui/utils.js": {
+      "types": "./dist/compat/addons/inspector/ui/utils.d.ts",
+      "import": "./dist/compat/addons/inspector/ui/utils.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/ColorGrading.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/ColorGrading.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/ColorGrading.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/ColorWheel.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/ColorWheel.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/ColorWheel.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/CurveEditor.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/CurveEditor.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/CurveEditor.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/LUT3DStyle.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/LUT3DStyle.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/LUT3DStyle.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/LUTMath.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/LUTMath.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/LUTMath.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/BrightnessModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ColorWheelModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ContrastModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ContrastModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/CurvesModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/CurvesModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureHueModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ExposureModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ExposureModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/HueModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/HueModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/HueModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/ImportedCubeModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/Module.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/Module.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/Module.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/OutputModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/OutputModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/OutputModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/RendererModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/RendererModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/RendererModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/SatVibranceModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/SaturationModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/SaturationModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/VibranceModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/VibranceModule.js"
+    },
+    "./compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js": {
+      "types": "./dist/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/color-grading/modules/WhiteBalanceModule.js"
+    },
+    "./compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js": {
+      "types": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphEditor.js"
+    },
+    "./compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js": {
+      "types": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.d.ts",
+      "import": "./dist/compat/addons/inspector/extensions/tsl-graph/TSLGraphLoader.js"
+    },
     "./compat/addons/transpiler/AST.js": {
       "types": "./dist/compat/addons/transpiler/AST.d.ts",
       "import": "./dist/compat/addons/transpiler/AST.js"
@@ -261,6 +508,198 @@
     "./compat/addons/transpiler/WGSLEncoder.js": {
       "types": "./dist/compat/addons/transpiler/WGSLEncoder.d.ts",
       "import": "./dist/compat/addons/transpiler/WGSLEncoder.js"
+    },
+    "./compat/addons/misc/Volume.js": {
+      "types": "./dist/compat/addons/misc/Volume.d.ts",
+      "import": "./dist/compat/addons/misc/Volume.js"
+    },
+    "./compat/addons/misc/VolumeSlice.js": {
+      "types": "./dist/compat/addons/misc/VolumeSlice.d.ts",
+      "import": "./dist/compat/addons/misc/VolumeSlice.js"
+    },
+    "./compat/addons/misc/MorphAnimMesh.js": {
+      "types": "./dist/compat/addons/misc/MorphAnimMesh.d.ts",
+      "import": "./dist/compat/addons/misc/MorphAnimMesh.js"
+    },
+    "./compat/addons/misc/MorphBlendMesh.js": {
+      "types": "./dist/compat/addons/misc/MorphBlendMesh.d.ts",
+      "import": "./dist/compat/addons/misc/MorphBlendMesh.js"
+    },
+    "./compat/addons/misc/TileCreasedNormalsPlugin.js": {
+      "types": "./dist/compat/addons/misc/TileCreasedNormalsPlugin.d.ts",
+      "import": "./dist/compat/addons/misc/TileCreasedNormalsPlugin.js"
+    },
+    "./compat/addons/materials/WoodNodeMaterial.js": {
+      "types": "./dist/compat/addons/materials/WoodNodeMaterial.d.ts",
+      "import": "./dist/compat/addons/materials/WoodNodeMaterial.js"
+    },
+    "./compat/addons/materials/LDrawConditionalLineMaterial.js": {
+      "types": "./dist/compat/addons/materials/LDrawConditionalLineMaterial.d.ts",
+      "import": "./dist/compat/addons/materials/LDrawConditionalLineMaterial.js"
+    },
+    "./compat/addons/materials/LDrawConditionalLineNodeMaterial.js": {
+      "types": "./dist/compat/addons/materials/LDrawConditionalLineNodeMaterial.d.ts",
+      "import": "./dist/compat/addons/materials/LDrawConditionalLineNodeMaterial.js"
+    },
+    "./compat/addons/utils/WebGLTextureUtils.js": {
+      "types": "./dist/compat/addons/utils/WebGLTextureUtils.d.ts",
+      "import": "./dist/compat/addons/utils/WebGLTextureUtils.js"
+    },
+    "./compat/addons/utils/WebGPUTextureUtils.js": {
+      "types": "./dist/compat/addons/utils/WebGPUTextureUtils.d.ts",
+      "import": "./dist/compat/addons/utils/WebGPUTextureUtils.js"
+    },
+    "./compat/addons/interaction/InteractionManager.js": {
+      "types": "./dist/compat/addons/interaction/InteractionManager.d.ts",
+      "import": "./dist/compat/addons/interaction/InteractionManager.js"
+    },
+    "./compat/addons/lighting/LightProbeGrid.js": {
+      "types": "./dist/compat/addons/lighting/LightProbeGrid.d.ts",
+      "import": "./dist/compat/addons/lighting/LightProbeGrid.js"
+    },
+    "./compat/addons/lighting/LightProbeGridWebGL.js": {
+      "types": "./dist/compat/addons/lighting/LightProbeGridWebGL.d.ts",
+      "import": "./dist/compat/addons/lighting/LightProbeGridWebGL.js"
+    },
+    "./compat/addons/lighting/LightProbeGridUtils.js": {
+      "types": "./dist/compat/addons/lighting/LightProbeGridUtils.d.ts",
+      "import": "./dist/compat/addons/lighting/LightProbeGridUtils.js"
+    },
+    "./compat/addons/helpers/LightProbeGridHelper.js": {
+      "types": "./dist/compat/addons/helpers/LightProbeGridHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/LightProbeGridHelper.js"
+    },
+    "./compat/addons/helpers/LightProbeGridHelperWebGL.js": {
+      "types": "./dist/compat/addons/helpers/LightProbeGridHelperWebGL.d.ts",
+      "import": "./dist/compat/addons/helpers/LightProbeGridHelperWebGL.js"
+    },
+    "./compat/addons/lights/RectAreaLightUniformsLib.js": {
+      "types": "./dist/compat/addons/lights/RectAreaLightUniformsLib.d.ts",
+      "import": "./dist/compat/addons/lights/RectAreaLightUniformsLib.js"
+    },
+    "./compat/addons/lights/RectAreaLightTexturesLib.js": {
+      "types": "./dist/compat/addons/lights/RectAreaLightTexturesLib.d.ts",
+      "import": "./dist/compat/addons/lights/RectAreaLightTexturesLib.js"
+    },
+    "./compat/addons/lights/SunLight.js": {
+      "types": "./dist/compat/addons/lights/SunLight.d.ts",
+      "import": "./dist/compat/addons/lights/SunLight.js"
+    },
+    "./compat/addons/lights/SunLightShadow.js": {
+      "types": "./dist/compat/addons/lights/SunLightShadow.d.ts",
+      "import": "./dist/compat/addons/lights/SunLightShadow.js"
+    },
+    "./compat/addons/physics/RapierPhysics.js": {
+      "types": "./dist/compat/addons/physics/RapierPhysics.d.ts",
+      "import": "./dist/compat/addons/physics/RapierPhysics.js"
+    },
+    "./compat/addons/helpers/RapierHelper.js": {
+      "types": "./dist/compat/addons/helpers/RapierHelper.d.ts",
+      "import": "./dist/compat/addons/helpers/RapierHelper.js"
+    },
+    "./compat/addons/generators/CityGenerator.js": {
+      "types": "./dist/compat/addons/generators/CityGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/CityGenerator.js"
+    },
+    "./compat/addons/generators/ForestGenerator.js": {
+      "types": "./dist/compat/addons/generators/ForestGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/ForestGenerator.js"
+    },
+    "./compat/addons/generators/TerrainGenerator.js": {
+      "types": "./dist/compat/addons/generators/TerrainGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/TerrainGenerator.js"
+    },
+    "./compat/addons/generators/TreeGenerator.js": {
+      "types": "./dist/compat/addons/generators/TreeGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/TreeGenerator.js"
+    },
+    "./compat/addons/generators/city/BenchGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/BenchGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/BenchGenerator.js"
+    },
+    "./compat/addons/generators/city/CarGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/CarGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/CarGenerator.js"
+    },
+    "./compat/addons/generators/city/CityGeneratorUtils.js": {
+      "types": "./dist/compat/addons/generators/city/CityGeneratorUtils.d.ts",
+      "import": "./dist/compat/addons/generators/city/CityGeneratorUtils.js"
+    },
+    "./compat/addons/generators/city/HydrantGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/HydrantGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/HydrantGenerator.js"
+    },
+    "./compat/addons/generators/city/InstancedMeshGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/InstancedMeshGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/InstancedMeshGenerator.js"
+    },
+    "./compat/addons/generators/city/PersonGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/PersonGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/PersonGenerator.js"
+    },
+    "./compat/addons/generators/city/SidewalkGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/SidewalkGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/SidewalkGenerator.js"
+    },
+    "./compat/addons/generators/city/SkyscraperGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/SkyscraperGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/SkyscraperGenerator.js"
+    },
+    "./compat/addons/generators/city/StreetTreeGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/StreetTreeGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/StreetTreeGenerator.js"
+    },
+    "./compat/addons/generators/city/StreetlightGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/StreetlightGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/StreetlightGenerator.js"
+    },
+    "./compat/addons/generators/city/TrafficlightGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/TrafficlightGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/TrafficlightGenerator.js"
+    },
+    "./compat/addons/generators/city/TrashcanGenerator.js": {
+      "types": "./dist/compat/addons/generators/city/TrashcanGenerator.d.ts",
+      "import": "./dist/compat/addons/generators/city/TrashcanGenerator.js"
+    },
+    "./compat/addons/misc/GPUComputationRenderer.js": {
+      "types": "./dist/compat/addons/misc/GPUComputationRenderer.d.ts",
+      "import": "./dist/compat/addons/misc/GPUComputationRenderer.js"
+    },
+    "./compat/addons/misc/MD2Character.js": {
+      "types": "./dist/compat/addons/misc/MD2Character.d.ts",
+      "import": "./dist/compat/addons/misc/MD2Character.js"
+    },
+    "./compat/addons/misc/MD2CharacterComplex.js": {
+      "types": "./dist/compat/addons/misc/MD2CharacterComplex.d.ts",
+      "import": "./dist/compat/addons/misc/MD2CharacterComplex.js"
+    },
+    "./compat/addons/misc/ProgressiveLightMap.js": {
+      "types": "./dist/compat/addons/misc/ProgressiveLightMap.d.ts",
+      "import": "./dist/compat/addons/misc/ProgressiveLightMap.js"
+    },
+    "./compat/addons/misc/ProgressiveLightMapGPU.js": {
+      "types": "./dist/compat/addons/misc/ProgressiveLightMapGPU.d.ts",
+      "import": "./dist/compat/addons/misc/ProgressiveLightMapGPU.js"
+    },
+    "./compat/addons/misc/RollerCoaster.js": {
+      "types": "./dist/compat/addons/misc/RollerCoaster.d.ts",
+      "import": "./dist/compat/addons/misc/RollerCoaster.js"
+    },
+    "./compat/addons/misc/Sculptor.js": {
+      "types": "./dist/compat/addons/misc/Sculptor.d.ts",
+      "import": "./dist/compat/addons/misc/Sculptor.js"
+    },
+    "./compat/addons/misc/SculptorMesh.js": {
+      "types": "./dist/compat/addons/misc/SculptorMesh.d.ts",
+      "import": "./dist/compat/addons/misc/SculptorMesh.js"
+    },
+    "./compat/addons/misc/SculptorTools.js": {
+      "types": "./dist/compat/addons/misc/SculptorTools.d.ts",
+      "import": "./dist/compat/addons/misc/SculptorTools.js"
+    },
+    "./compat/addons/misc/SculptorUtils.js": {
+      "types": "./dist/compat/addons/misc/SculptorUtils.d.ts",
+      "import": "./dist/compat/addons/misc/SculptorUtils.js"
     },
     "./compat/addons/loaders/TTFLoader.js": {
       "types": "./dist/compat/addons/loaders/TTFLoader.d.ts",
@@ -481,6 +920,110 @@
     "./compat/addons/shaders/VignetteShader.js": {
       "types": "./dist/compat/addons/shaders/VignetteShader.d.ts",
       "import": "./dist/compat/addons/shaders/VignetteShader.js"
+    },
+    "./compat/addons/shaders/AfterimageShader.js": {
+      "types": "./dist/compat/addons/shaders/AfterimageShader.d.ts",
+      "import": "./dist/compat/addons/shaders/AfterimageShader.js"
+    },
+    "./compat/addons/shaders/BokehShader.js": {
+      "types": "./dist/compat/addons/shaders/BokehShader.d.ts",
+      "import": "./dist/compat/addons/shaders/BokehShader.js"
+    },
+    "./compat/addons/shaders/DigitalGlitch.js": {
+      "types": "./dist/compat/addons/shaders/DigitalGlitch.d.ts",
+      "import": "./dist/compat/addons/shaders/DigitalGlitch.js"
+    },
+    "./compat/addons/shaders/DotScreenShader.js": {
+      "types": "./dist/compat/addons/shaders/DotScreenShader.d.ts",
+      "import": "./dist/compat/addons/shaders/DotScreenShader.js"
+    },
+    "./compat/addons/shaders/FilmShader.js": {
+      "types": "./dist/compat/addons/shaders/FilmShader.d.ts",
+      "import": "./dist/compat/addons/shaders/FilmShader.js"
+    },
+    "./compat/addons/shaders/HalftoneShader.js": {
+      "types": "./dist/compat/addons/shaders/HalftoneShader.d.ts",
+      "import": "./dist/compat/addons/shaders/HalftoneShader.js"
+    },
+    "./compat/addons/shaders/SAOShader.js": {
+      "types": "./dist/compat/addons/shaders/SAOShader.d.ts",
+      "import": "./dist/compat/addons/shaders/SAOShader.js"
+    },
+    "./compat/addons/shaders/VelocityShader.js": {
+      "types": "./dist/compat/addons/shaders/VelocityShader.d.ts",
+      "import": "./dist/compat/addons/shaders/VelocityShader.js"
+    },
+    "./compat/addons/physics/AmmoPhysics.js": {
+      "types": "./dist/compat/addons/physics/AmmoPhysics.d.ts",
+      "import": "./dist/compat/addons/physics/AmmoPhysics.js"
+    },
+    "./compat/addons/physics/JoltPhysics.js": {
+      "types": "./dist/compat/addons/physics/JoltPhysics.d.ts",
+      "import": "./dist/compat/addons/physics/JoltPhysics.js"
+    },
+    "./compat/addons/modifiers/CurveModifierGPU.js": {
+      "types": "./dist/compat/addons/modifiers/CurveModifierGPU.d.ts",
+      "import": "./dist/compat/addons/modifiers/CurveModifierGPU.js"
+    },
+    "./compat/addons/offscreen/jank.js": {
+      "types": "./dist/compat/addons/offscreen/jank.d.ts",
+      "import": "./dist/compat/addons/offscreen/jank.js"
+    },
+    "./compat/addons/offscreen/offscreen.js": {
+      "types": "./dist/compat/addons/offscreen/offscreen.d.ts",
+      "import": "./dist/compat/addons/offscreen/offscreen.js"
+    },
+    "./compat/addons/offscreen/scene.js": {
+      "types": "./dist/compat/addons/offscreen/scene.d.ts",
+      "import": "./dist/compat/addons/offscreen/scene.js"
+    },
+    "./compat/addons/gpgpu/CountingSort.js": {
+      "types": "./dist/compat/addons/gpgpu/CountingSort.d.ts",
+      "import": "./dist/compat/addons/gpgpu/CountingSort.js"
+    },
+    "./compat/addons/tsl/utils/TAAUtils.js": {
+      "types": "./dist/compat/addons/tsl/utils/TAAUtils.d.ts",
+      "import": "./dist/compat/addons/tsl/utils/TAAUtils.js"
+    },
+    "./compat/addons/webxr/OculusHandModel.js": {
+      "types": "./dist/compat/addons/webxr/OculusHandModel.d.ts",
+      "import": "./dist/compat/addons/webxr/OculusHandModel.js"
+    },
+    "./compat/addons/webxr/OculusHandPointerModel.js": {
+      "types": "./dist/compat/addons/webxr/OculusHandPointerModel.d.ts",
+      "import": "./dist/compat/addons/webxr/OculusHandPointerModel.js"
+    },
+    "./compat/addons/webxr/WebGLXRFallback.js": {
+      "types": "./dist/compat/addons/webxr/WebGLXRFallback.d.ts",
+      "import": "./dist/compat/addons/webxr/WebGLXRFallback.js"
+    },
+    "./compat/addons/webxr/XRControllerModelFactory.js": {
+      "types": "./dist/compat/addons/webxr/XRControllerModelFactory.d.ts",
+      "import": "./dist/compat/addons/webxr/XRControllerModelFactory.js"
+    },
+    "./compat/addons/webxr/XREstimatedLight.js": {
+      "types": "./dist/compat/addons/webxr/XREstimatedLight.d.ts",
+      "import": "./dist/compat/addons/webxr/XREstimatedLight.js"
+    },
+    "./compat/addons/webxr/XRHandMeshModel.js": {
+      "types": "./dist/compat/addons/webxr/XRHandMeshModel.d.ts",
+      "import": "./dist/compat/addons/webxr/XRHandMeshModel.js"
+    },
+    "./compat/addons/webxr/XRHandModelFactory.js": {
+      "types": "./dist/compat/addons/webxr/XRHandModelFactory.d.ts",
+      "import": "./dist/compat/addons/webxr/XRHandModelFactory.js"
+    },
+    "./compat/addons/webxr/XRHandPrimitiveModel.js": {
+      "types": "./dist/compat/addons/webxr/XRHandPrimitiveModel.d.ts",
+      "import": "./dist/compat/addons/webxr/XRHandPrimitiveModel.js"
+    },
+    "./compat/addons/webxr/XRPlanes.js": {
+      "types": "./dist/compat/addons/webxr/XRPlanes.d.ts",
+      "import": "./dist/compat/addons/webxr/XRPlanes.js"
+    },
+    "./compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js": {
+      "types": "./dist/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.d.ts",
+      "import": "./dist/compat/addons/loaders/GLTFGaussianSplatLoaderExtension.js"
     }
   },
   "files": [

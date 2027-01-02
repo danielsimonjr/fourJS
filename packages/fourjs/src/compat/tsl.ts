@@ -389,6 +389,11 @@ function recipe(build: Build): Build {
   return read;
 }
 
+/** Adapts a deferred native shader expression to the compatibility TSL API. */
+export function nativeTslNode(build: Build): TslNode {
+  return node(build);
+}
+
 function node(build: Build, variable = false): TslNode {
   let current = recipe(build);
   function write(next: Build): TslNode {

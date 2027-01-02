@@ -25,12 +25,15 @@ const transformTypeScript =
       options: { mode: "transform"; sourceMap: boolean; sourceUrl: string },
     ) => string);
 
+/** Import a built file through Node, without Vitest's transform. */
+const importNative = new Script("(specifier) => import(specifier)", {
+  filename: fileURLToPath(import.meta.url),
+  importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+}).runInThisContext() as (specifier: string) => Promise<object>;
+
 // Keep both plain imports in Node so they share the same dependency cache.
 const importBarrel = useNativeImports
-  ? (new Script("(specifier) => import(specifier)", {
-      filename: fileURLToPath(import.meta.url),
-      importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
-    }).runInThisContext() as (specifier: string) => Promise<object>)
+  ? importNative
   : (specifier: string) => import(/* @vite-ignore */ specifier);
 const sourceRoot = new URL("../src/", import.meta.url).href;
 
@@ -82,7 +85,11 @@ const manifest = JSON.parse(
   name: string;
   exports: Record<string, { types: string; import: string }>;
   dependencies: Record<string, string>;
+  sideEffects: readonly string[];
 };
+
+// Entries imported only for their effect. r187 gives them no export.
+const sideEffectOnly = new Set(["./compat/addons/offscreen/offscreen.js"]);
 
 describe("umbrella entry points", { timeout: 30_000 }, () => {
   it("keeps every package, integration and compatibility alias addressable", () => {
@@ -104,6 +111,31 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
         ...Object.values(threeAliases(".")),
       ]),
     );
+  });
+
+  it("lists each side-effect-only entry in exports and sideEffects", () => {
+    for (const path of sideEffectOnly) {
+      const entry = manifest.exports[path];
+      expect(entry).toBeDefined();
+      expect(manifest.sideEffects).toContain(entry?.import);
+    }
+  });
+
+  it("installs the worker message listener when offscreen is imported", async () => {
+    const scope = globalThis as unknown as { onmessage?: unknown };
+    const had = "onmessage" in scope;
+    const previous = scope.onmessage;
+    try {
+      scope.onmessage = null;
+      // No earlier test imports this module, so Node runs it here. A module
+      // reset would load the whole graph again through Vitest's transform.
+      const entry = manifest.exports["./compat/addons/offscreen/offscreen.js"];
+      await importNative(new URL("../" + entry.import, import.meta.url).href);
+      expect(typeof scope.onmessage).toBe("function");
+    } finally {
+      if (had) scope.onmessage = previous;
+      else delete scope.onmessage;
+    }
   });
 
   // Load individual packages before the add-ons that depend on them. A
@@ -136,7 +168,8 @@ describe("umbrella entry points", { timeout: 30_000 }, () => {
         : await importBarrel(source);
       const compiled = await importBarrel(manifest.name + path.slice(1));
       const names = Object.keys(original).sort();
-      expect(names.length).toBeGreaterThan(0);
+      if (sideEffectOnly.has(path)) expect(names).toEqual([]);
+      else expect(names.length).toBeGreaterThan(0);
       expect(Object.keys(compiled).sort()).toEqual(names);
     });
   }

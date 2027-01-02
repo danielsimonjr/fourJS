@@ -33,7 +33,7 @@
   "private": true,
   "overrides": {
     "@yao-pkg/pkg": {
-      "tar": "8.1.8"
+      "tar": "8.2.3"
     }
   }
 }

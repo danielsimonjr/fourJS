@@ -684,3 +684,71 @@ describe("workbench widget events", () => {
     expect(calls).toBe(0);
   });
 });
+
+describe("keyboard review fixes", () => {
+  const cases = [
+    {
+      name: "TransformInspectorWidget",
+      create: () => new TransformInspectorWidget(),
+      key: "ArrowUp",
+      read: (w: UIWidget) =>
+        (w as TransformInspectorWidget).inspectedPosition.join(),
+    },
+    {
+      name: "LayerMatrixWidget",
+      create: () =>
+        new LayerMatrixWidget({
+          layers: [
+            { index: 0, name: "a" },
+            { index: 1, name: "b" },
+          ],
+        }),
+      key: "ArrowRight",
+      read: (w: UIWidget) => String((w as LayerMatrixWidget).focusedCell.col),
+    },
+    {
+      name: "ViewportHudWidget",
+      create: () => new ViewportHudWidget(),
+      key: "e",
+      read: (w: UIWidget) => (w as ViewportHudWidget).gizmoMode,
+    },
+  ];
+
+  for (const { name, create, key, read } of cases) {
+    it(`${name} takes keys when not interactive`, () => {
+      const widget: UIWidget = create();
+      widget.interactive = false;
+      const before = read(widget);
+      widget.emit("keydown", makeKeyEvent(widget, key));
+      expect(read(widget)).not.toBe(before);
+    });
+
+    it(`${name} ignores keys when disabled`, () => {
+      const widget: UIWidget = create();
+      widget.disabled = true;
+      const before = read(widget);
+      widget.emit("keydown", makeKeyEvent(widget, key));
+      expect(read(widget)).toBe(before);
+    });
+
+    it(`${name} releases its key listener on disposal`, () => {
+      const widget: UIWidget = create();
+      const before = read(widget);
+      widget.dispose();
+      widget.emit("keydown", makeKeyEvent(widget, key));
+      expect(read(widget)).toBe(before);
+    });
+  }
+
+  it("prevents page scrolling for the transform inspector arrow keys", () => {
+    const widget = new TransformInspectorWidget();
+    for (const key of ["ArrowUp", "ArrowDown"]) {
+      const event = makeKeyEvent(widget, key);
+      widget.emit("keydown", event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    const other = makeKeyEvent(widget, "r");
+    widget.emit("keydown", other);
+    expect(other.defaultPrevented).toBe(false);
+  });
+});

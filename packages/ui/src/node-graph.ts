@@ -352,9 +352,11 @@ export class NodeGraphWidget extends UIWidget {
       return this.#buildGroup(init, id);
     });
 
-    this.on("keydown", (event) => {
-      this.#handleKeyDown(event);
-    });
+    this.addSubscription(
+      this.on("keydown", (event) => {
+        this.#handleKeyDown(event);
+      }),
+    );
   }
 
   /** Read-only list of graph nodes. */

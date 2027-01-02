@@ -5,7 +5,12 @@ import {
 } from "@fourjs/render";
 import type { Texture } from "./texture.js";
 import { materialResourceUuid } from "./material-id.js";
-import { UnlitMaterial, type StandardMaterial } from "@fourjs/materials";
+import {
+  NodeMaterial,
+  UnlitMaterial,
+  type ShaderGraph,
+  type StandardMaterial,
+} from "@fourjs/materials";
 import {
   packRgbHex,
   parseColorRGB,
@@ -152,7 +157,9 @@ export abstract class MeshMaterialView<
   abstract readonly type: string;
   uuid = materialResourceUuid();
   userData: Record<string, unknown> = {};
+  declare needsUpdate?: boolean;
   readonly #material: M;
+  #inspectorMaterial: NodeMaterial | undefined;
   #map: Texture | RenderTargetTexture | null = null;
   readonly #color: MaterialColor;
   /** The compatibility mesh supplies wireframe geometry for this mode. */
@@ -168,6 +175,29 @@ export abstract class MeshMaterialView<
   get native(): M {
     return this.#material;
   }
+  /** The material submitted by meshes that use this compatibility surface. */
+  get renderMaterial(): M | NodeMaterial {
+    const shader = this.#inspectorMaterial;
+    // Subclasses refresh pending state in their native getter, so read through it.
+    const base = this.native;
+    if (!shader) return base;
+    shader.visible = base.visible;
+    shader.transparent = base.transparent;
+    shader.opacity = base.opacity;
+    shader.depthTest = base.depthTest;
+    shader.depthWrite = base.depthWrite;
+    shader.colorWrite = base.colorWrite;
+    shader.side = base.side;
+    return shader;
+  }
+
+  /** Replaces the rendered surface graph while retaining the original material. */
+  setInspectorShaderGraph(graph?: ShaderGraph): void {
+    const next = graph ? new NodeMaterial(structuredClone(graph)) : undefined;
+    this.#inspectorMaterial?.dispose();
+    this.#inspectorMaterial = next;
+  }
+
   get map(): Texture | RenderTargetTexture | null {
     return this.#map;
   }
@@ -333,6 +363,7 @@ export abstract class MeshMaterialView<
     };
   }
   dispose(): void {
+    this.setInspectorShaderGraph();
     this.#material.dispose();
   }
 }

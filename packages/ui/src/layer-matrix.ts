@@ -111,35 +111,37 @@ export class LayerMatrixWidget extends UIWidget {
     this.addSubscription(() => {
       this.#listeners.clear();
     });
-    this.on("keydown", (event: SceneKeyEvent) => {
-      if (event.target !== this || !this.interactive) return;
-      if (this.#layers.length === 0) return;
-      const count = this.#layers.length;
-      if (event.key === "ArrowUp") {
-        this.setFocusedCell(
-          (this.#focusedRow - 1 + count) % count,
-          this.#focusedCol,
-        );
-        event.preventDefault();
-      } else if (event.key === "ArrowDown") {
-        this.setFocusedCell((this.#focusedRow + 1) % count, this.#focusedCol);
-        event.preventDefault();
-      } else if (event.key === "ArrowLeft") {
-        this.setFocusedCell(
-          this.#focusedRow,
-          (this.#focusedCol - 1 + count) % count,
-        );
-        event.preventDefault();
-      } else if (event.key === "ArrowRight") {
-        this.setFocusedCell(this.#focusedRow, (this.#focusedCol + 1) % count);
-        event.preventDefault();
-      } else if (event.key === " " || event.key === "Enter") {
-        const a = this.#layers[this.#focusedRow].index;
-        const b = this.#layers[this.#focusedCol].index;
-        this.toggleCollision(a, b);
-        event.preventDefault();
-      }
-    });
+    this.addSubscription(
+      this.on("keydown", (event: SceneKeyEvent) => {
+        if (event.target !== this || this.disabled || !this.enabled) return;
+        if (this.#layers.length === 0) return;
+        const count = this.#layers.length;
+        if (event.key === "ArrowUp") {
+          this.setFocusedCell(
+            (this.#focusedRow - 1 + count) % count,
+            this.#focusedCol,
+          );
+          event.preventDefault();
+        } else if (event.key === "ArrowDown") {
+          this.setFocusedCell((this.#focusedRow + 1) % count, this.#focusedCol);
+          event.preventDefault();
+        } else if (event.key === "ArrowLeft") {
+          this.setFocusedCell(
+            this.#focusedRow,
+            (this.#focusedCol - 1 + count) % count,
+          );
+          event.preventDefault();
+        } else if (event.key === "ArrowRight") {
+          this.setFocusedCell(this.#focusedRow, (this.#focusedCol + 1) % count);
+          event.preventDefault();
+        } else if (event.key === " " || event.key === "Enter") {
+          const a = this.#layers[this.#focusedRow].index;
+          const b = this.#layers[this.#focusedCol].index;
+          this.toggleCollision(a, b);
+          event.preventDefault();
+        }
+      }),
+    );
   }
 
   /** Configured layer definitions. */

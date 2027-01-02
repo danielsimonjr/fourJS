@@ -10,6 +10,7 @@ import type { Vector3 } from "@fourjs/math";
 /** A native-backed material supported by the opt-in Mesh adapter. */
 export interface MeshSurface {
   readonly native: Material;
+  readonly renderMaterial?: Material;
   readonly visible: boolean;
   readonly wireframe: boolean;
 }
@@ -26,7 +27,12 @@ export class Mesh<
     public geometry: G = new BufferGeometry() as G,
     public material: M = new MeshBasicMaterial() as MeshSurface as M,
   ) {
-    super(new NativeMesh<Material>(geometry.native, material.native));
+    super(
+      new NativeMesh<Material>(
+        geometry.native,
+        material.renderMaterial ?? material.native,
+      ),
+    );
   }
   /** Refresh replaceable resources and draw flags before handing off to the native renderer. */
   syncResources() {
@@ -34,7 +40,7 @@ export class Mesh<
       ? this.geometry.wireframe()
       : this.geometry.native;
     if (this.native.geometry !== g) this.native.geometry = g;
-    this.native.material = this.material.native;
+    this.native.material = this.material.renderMaterial ?? this.material.native;
     this.native.frustumCulled = this.frustumCulled;
     this.native.castShadow = this.castShadow;
     this.native.receiveShadow = this.receiveShadow;
