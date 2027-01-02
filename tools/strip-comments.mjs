@@ -72,7 +72,8 @@ export function strippedOfComments(text) {
  * are therefore left intact. A regular-expression literal counts as a string
  * body, so a quote or a brace in its pattern does not change the scan. The
  * token before a `/` tells a pattern from a division. Known limit: a pattern
- * directly after `)` or `}` reads as a division.
+ * directly after `)` or `}` reads as a division, which affects the rest of
+ * that line only, because an unescaped line break ends a quoted string.
  *
  * @param {string} text Source or emitted code.
  * @returns {string} Same length as `text`; comment and string bodies blanked.
