@@ -29,14 +29,16 @@ test("loads image sources, refreshes texture pixels and routes offline audio", a
       .join("\n"),
   });
   await page.waitForFunction(
-    () => typeof window.compatibilityMedia === "function",
+    () => typeof window.compatibilityMedia?.sampleMaps === "function",
   );
-  const { maps, audio } = await page.evaluate(() =>
-    window.compatibilityMedia(),
+  const maps = await page.evaluate(() =>
+    window.compatibilityMedia.sampleMaps(),
   );
   expect(maps.slice(0, 4)).toEqual(Array(4).fill([255, 0, 0, 255]));
   expect(maps.length).toBeGreaterThanOrEqual(5);
   for (const pixel of maps.slice(4)) expect(pixel).toEqual([0, 255, 0, 255]);
+  const audio = await page.evaluate(() => window.compatibilityMedia.mix());
+  expect(audio.defaultPanningModel).toBe("HRTF");
   expect(audio.bins).toBe(128);
   expect(audio.samples).toEqual([0.25, 0.25]);
   expect(audio.x).toBeCloseTo(1);
