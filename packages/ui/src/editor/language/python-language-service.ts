@@ -17,6 +17,7 @@ import type { ITextModel } from "../model/text-model-types.js";
 import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import { FoldingRangeKind, type FoldingRange } from "./folding-indent.js";
 import type { LanguageRegistry } from "./language-registry.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import {
   CompletionItemKind,
@@ -694,31 +695,17 @@ export function registerPythonLanguageFeatures(
     }),
   );
 
-  const attachedHandles = new Set<EditorDisposable>();
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
+    languageIds: ["python"],
+    analyze: (model) => analyzePythonText(model.getValue()).diagnostics,
+  });
 
   return {
-    attachModel(model: ITextModel): EditorDisposable {
-      const refresh = () => {
-        const { diagnostics } = analyzePythonText(model.getValue());
-        markerService.setModelMarkers(model, owner, diagnostics);
-      };
-      refresh();
-      const sub = model.onDidChangeContent(refresh);
-      let released = false;
-      const detach: EditorDisposable = {
-        dispose() {
-          if (released) return;
-          released = true;
-          sub.dispose();
-          markerService.setModelMarkers(model, owner, []);
-          attachedHandles.delete(detach);
-        },
-      };
-      attachedHandles.add(detach);
-      return detach;
-    },
+    attachModel: diagnostics.attachModel,
     dispose() {
-      for (const h of Array.from(attachedHandles)) h.dispose();
+      diagnostics.dispose();
       for (const d of disposables) d.dispose();
       disposables.length = 0;
     },
