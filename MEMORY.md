@@ -7063,6 +7063,7 @@ The compatibility reader can replace the native buffers it wraps. Give each edit
 
 - 2026-12-31 — **Compat CSM, LightProbeGenerator, FlakesTexture, ConvexObjectBreaker, and geometry utils:** Added 9 native-backed `three/addons/*` routes directly on `main` (`textures/FlakesTexture.js`, `lights/LightProbeGenerator.js`, `csm/{CSMFrustum,CSM,CSMHelper}.js`, `misc/ConvexObjectBreaker.js`, `utils/{GeometryCompressionUtils,MeshletGeometryUtils,UVsDebug}.js`). Compressed normal/position/UV attributes override `toFloat32()` to unpack via `@fourjs/geometry` (`unpackOctNormals`, `unpackUnsignedNormals`, `dequantizeAttribute`) so native renderers still render compressed meshes without GLSL chunk patching (RFC 0012).
 - 2026-12-31 — **Compat GLSL/ShaderToy transpiler:** Added all 8 `three/addons/transpiler/*` modules directly on `main` (`AST`, `GLSLDecoder`, `Linker`, `ShaderToyDecoder`, `TSLEncoder`, `Transpiler`, `TranspilerUtils`, `WGSLEncoder`), completing `three/addons/transpiler/*` 8/8 for source-to-TSL/WGSL migration while keeping runtime shaders on fourJS's closed IR (RFC 0012).
+
 ### 2026-12-30 — Curved editor tracks
 
 Probe positions at one quarter, one half and three quarters of each source interval before splitting it. Use the source adapter to measure deviations from linear or spherical playback. The 0.001 threshold applies at those probes and leaves narrow variations between them possible. Limit refinement depth to 16 and require distinct float32 times. Count extra material draws and every imported file toward the 20,000-key project limit.
