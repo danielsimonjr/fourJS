@@ -705,6 +705,37 @@ export function threeAliases(packageName = "@danielsimonjr/fourjs") {
     "three/addons/webxr/XRPlanes.js": prefix + "addons/webxr/XRPlanes.js",
     "three/addons/loaders/GLTFGaussianSplatLoaderExtension.js":
       prefix + "addons/loaders/GLTFGaussianSplatLoaderExtension.js",
+    "three/addons/interactive/SelectionBox.js":
+      prefix + "addons/interactive/SelectionBox.js",
+    "three/addons/interactive/SelectionHelper.js":
+      prefix + "addons/interactive/SelectionHelper.js",
+    "three/addons/interactive/InteractiveGroup.js":
+      prefix + "addons/interactive/InteractiveGroup.js",
+    "three/addons/interactive/HTMLMesh.js":
+      prefix + "addons/interactive/HTMLMesh.js",
+    "three/addons/effects/StereoEffect.js":
+      prefix + "addons/effects/StereoEffect.js",
+    "three/addons/effects/AnaglyphEffect.js":
+      prefix + "addons/effects/AnaglyphEffect.js",
+    "three/addons/effects/ParallaxBarrierEffect.js":
+      prefix + "addons/effects/ParallaxBarrierEffect.js",
+    "three/addons/effects/OutlineEffect.js":
+      prefix + "addons/effects/OutlineEffect.js",
+    "three/addons/objects/SkyMesh.js": prefix + "addons/objects/SkyMesh.js",
+    "three/addons/objects/WaterMesh.js": prefix + "addons/objects/WaterMesh.js",
+    "three/addons/objects/Water2Mesh.js":
+      prefix + "addons/objects/Water2Mesh.js",
+    "three/addons/objects/LensflareMesh.js":
+      prefix + "addons/objects/LensflareMesh.js",
+    "three/addons/helpers/LightProbeHelperGPU.js":
+      prefix + "addons/helpers/LightProbeHelperGPU.js",
+    "three/addons/helpers/TextureHelperGPU.js":
+      prefix + "addons/helpers/TextureHelperGPU.js",
+    "three/addons/utils/ShadowMapViewerGPU.js":
+      prefix + "addons/utils/ShadowMapViewerGPU.js",
+    "three/addons/utils/LDrawUtils.js": prefix + "addons/utils/LDrawUtils.js",
+    "three/addons/misc/Gyroscope.js": prefix + "addons/misc/Gyroscope.js",
+    "three/addons/misc/TubePainter.js": prefix + "addons/misc/TubePainter.js",
   });
 }
 
