@@ -8,6 +8,8 @@ specification; until then, entries are grouped by date under **Unreleased**.
 
 ## [Unreleased]
 
+- Mounted editor controls ignore input while their widgets are disabled.
+
 ### 2027-01-01 — Processing performance
 
 - Reduce repeated work when loading models, filling paths and filtering environment maps.

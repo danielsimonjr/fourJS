@@ -1162,7 +1162,7 @@ function mountWorkbenchControls(
   ))
     return;
   const refresh: Array<() => void> = [];
-  const enabled = () => w.interactive && !w.disposed && w.enabled && w.visible;
+  const enabled = () => canUseControls(w);
   function button(
     parent: Surface,
     label: string,
@@ -1564,9 +1564,13 @@ function inspectionSearch(
   return input;
 }
 
-function canUseInspectionControls(widget: UIWidget): boolean {
+function canUseControls(widget: UIWidget): boolean {
   return (
-    !widget.disposed && widget.visible && widget.enabled && widget.interactive
+    !widget.disposed &&
+    widget.visible &&
+    widget.enabled &&
+    widget.interactive &&
+    !widget.disabled
   );
 }
 
@@ -1591,7 +1595,7 @@ function mountDataTableControls<T>(
 ): () => void {
   const body = inspectionElement(el, "div");
   body.setAttribute("data-four", "data-table");
-  const enabled = () => canUseInspectionControls(widget);
+  const enabled = () => canUseControls(widget);
   const search = inspectionSearch(
     body,
     "Filter rows",
@@ -1818,7 +1822,7 @@ function mountFlameGraphControls(
   body.setAttribute("data-four", "flame-graph");
   const toolbar = inspectionElement(body, "div");
   toolbar.setAttribute("data-four", "inspection-toolbar");
-  const enabled = () => canUseInspectionControls(widget);
+  const enabled = () => canUseControls(widget);
   const search = inspectionSearch(
     toolbar,
     "Find frames",
@@ -1944,7 +1948,7 @@ function mountHotkeyControls(
   body.setAttribute("data-four", "hotkey-cheatsheet");
   const toolbar = inspectionElement(body, "div");
   toolbar.setAttribute("data-four", "inspection-toolbar");
-  const enabled = () => canUseInspectionControls(widget);
+  const enabled = () => canUseControls(widget);
   const search = inspectionSearch(
     toolbar,
     "Find shortcuts",

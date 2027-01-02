@@ -1402,3 +1402,40 @@ it("recalls console history with the arrow keys and labels repeated entries", ()
   expect(input.disabled).toBe(true);
   ui.dispose();
 });
+
+it("ignores browser control input while the widget is disabled", () => {
+  const inspector = new TransformInspectorWidget();
+  const table = new DataTableWidget({
+    columns: [{ id: "name", label: "Name", width: 120 }],
+    getRowId: (row: string) => row,
+    getCellValue: (row) => row,
+  });
+  table.setRows(["Cube", "Sphere"]);
+  const { el, ui } = view(inspector, table);
+  const position = control(el(inspector), "Position X");
+  const filter = control(el(table), "Filter rows");
+
+  inspector.disabled = true;
+  table.disabled = true;
+  ui.update();
+  expect(position.disabled).toBe(true);
+  expect(filter.disabled).toBe(true);
+  position.value = "8";
+  position.fire("change");
+  filter.value = "cube";
+  filter.fire("input");
+  expect(inspector.inspectedPosition[0]).toBe(0);
+  expect(position.value).toBe("0");
+  expect(table.filteredRowCount).toBe(2);
+
+  inspector.disabled = false;
+  table.disabled = false;
+  ui.update();
+  position.value = "8";
+  position.fire("change");
+  filter.value = "cube";
+  filter.fire("input");
+  expect(inspector.inspectedPosition[0]).toBe(8);
+  expect(table.filteredRowCount).toBe(1);
+  ui.dispose();
+});
