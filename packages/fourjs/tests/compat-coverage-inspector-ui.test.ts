@@ -168,7 +168,7 @@ describe("inspector browser state", () => {
     toggle.dispatchEvent(new Event("click"));
     expect(viewer.selectedNodeId).toBe("primary");
     expect(comparison.hidden).toBe(false);
-    (select as HTMLSelectElement).value = "replacement";
+    (select as BrowserElement).value = "replacement";
     select.dispatchEvent(new Event("change"));
     expect(viewer.domElement.textContent).toContain("replacement (4 × 4)");
 
