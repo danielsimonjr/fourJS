@@ -1215,7 +1215,7 @@ interface ScopeStart {
   readonly localNamespace?: BindingNamespace;
 }
 
-type BindingNamespace = "value" | "type" | "both";
+type BindingNamespace = "value" | "type" | "both" | "namespace";
 
 /** Words that can never be the name of a binding. */
 const RESERVED_WORDS = new Set([
@@ -1549,6 +1549,8 @@ function readStructure(tokens: readonly CodeToken[]) {
   const types = new Set<number>();
   /** Names that `class`, `interface`, `type`, `enum` and `namespace` declare. */
   const declaredTypes = new Map<number, BindingNamespace>();
+  const typeAliasEnds = new Map<number, number>();
+  const namespaceBodies = new Map<number, number>();
   const scopeStarts = new Map<number, ScopeStart>();
   const implementsEnds = new Map<number, number>();
   let typeEnd = 0;
@@ -1644,11 +1646,17 @@ function readStructure(tokens: readonly CodeToken[]) {
       if (word(equals) !== "=") return;
       typeEnd = expressionEnd(equals + 1);
       declaredTypes.set(i + 1, "type");
+      typeAliasEnds.set(i, word(typeEnd) === ";" ? typeEnd + 1 : typeEnd);
       if (typeParameters)
         scopeStarts.set(typeParameters[0], { end: typeEnd, typeParameters });
     } else if (text === "namespace" || text === "module") {
-      if (isName(i + 1) && (word(i + 2) === "{" || word(i + 2) === "."))
+      if (!isName(i + 1)) return;
+      let open = i + 2;
+      while (word(open) === "." && isName(open + 1)) open += 2;
+      if (word(open) === "{") {
         declaredTypes.set(i + 1, "both");
+        if (skipGroup(open) > open) namespaceBodies.set(i, open);
+      }
     } else if (
       (text === "as" || text === "satisfies") &&
       endsOperand(i - 1) &&
@@ -1748,6 +1756,39 @@ function readStructure(tokens: readonly CodeToken[]) {
     }
     if (skipGroup(i) > i)
       groups.push({ open: i, questions: 0, caseLabel: false });
+  }
+
+  /** A namespace with erased declarations still contributes a type binding. */
+  const namespaceHasValue = (open: number): boolean => {
+    const close = skipGroup(open);
+    for (let i = open + 1; i < close;) {
+      const exported = word(i) === "export";
+      let keyword = exported ? i + 1 : i;
+      if (word(keyword) === "declare") keyword++;
+      const child = namespaceBodies.get(keyword);
+      const interfaceBody =
+        word(keyword) === "interface" ? bodies.get(keyword) : undefined;
+      const aliasEnd = typeAliasEnds.get(keyword);
+      if (
+        child !== undefined &&
+        declaredTypes.get(keyword + 1) === "namespace"
+      ) {
+        i = blockEnd(child);
+      } else if (interfaceBody !== undefined) {
+        i = blockEnd(interfaceBody);
+      } else if (aliasEnd !== undefined) {
+        i = aliasEnd;
+      } else if (!exported && word(keyword) === "import") {
+        i = statementEnd(keyword);
+      } else {
+        return true;
+      }
+    }
+    return false;
+  };
+  // Classify children first. Each body skips its child bodies and declaration ranges.
+  for (const [keyword, open] of Array.from(namespaceBodies).reverse()) {
+    if (!namespaceHasValue(open)) declaredTypes.set(keyword + 1, "namespace");
   }
 
   /** Returns the index after the parameters and the return type that close at `close`. */
@@ -1862,6 +1903,7 @@ function readStructure(tokens: readonly CodeToken[]) {
     bodies,
     types,
     declaredTypes,
+    namespaceBodies,
     scopeStarts,
     methodNames,
     isMemberBody,
@@ -2388,6 +2430,7 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
   const { word, isWord, isName, isMember, skipGroup, blockEnd, parents } =
     structure;
   const { braces, types, expressionEnd, statementEnd } = structure;
+  const namespaceOpens = new Set(structure.namespaceBodies.values());
   const createScope = (
     end: number,
     parent?: BindingScope,
@@ -2411,6 +2454,11 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
   const exported = new Set<number>();
   /** Names of type-only imports, which a type query can still read as a value. */
   const typeImports = new Set<number>();
+  const typeOnlyNamespaces = new Set<LocalBinding>();
+  /** Bindings that can qualify the right-hand side of an import alias. */
+  const namespaceBindings = new Set<LocalBinding>();
+  const qualifiedAliases = new Set<number>();
+  const unqualifiedAliases = new Set<number>();
   /** Constructor parameters that also declare a property. */
   const parameterProperties = new Set<number>();
 
@@ -2418,17 +2466,28 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     i: number,
     target: BindingScope,
     namespace: BindingNamespace = "value",
-  ): void => {
-    if (!isName(i)) return;
+  ): LocalBinding | undefined => {
+    if (!isName(i)) return undefined;
     const name = tokens[i].text;
     const tables =
       namespace === "both"
         ? [target.types, target.names]
-        : [namespace === "type" ? target.types : target.names];
-    const known = tables.map((table) => table.get(name)).find(Boolean);
+        : [
+            namespace === "type" || namespace === "namespace"
+              ? target.types
+              : target.names,
+          ];
+    let known = tables.map((table) => table.get(name)).find(Boolean);
+    if (namespace === "namespace") known ??= target.names.get(name);
+    if (namespace === "value" && known === undefined) {
+      const type = target.types.get(name);
+      if (type !== undefined && typeOnlyNamespaces.has(type)) known = type;
+    }
     const binding = known ?? { declaration: i, scope: target };
+    if (namespace === "namespace") typeOnlyNamespaces.add(binding);
     for (const table of tables) table.set(name, binding);
     declarations.set(i, binding);
+    return binding;
   };
 
   const collectBindings = (
@@ -2496,10 +2555,17 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     if (typeOnly) i++;
     const declareImport = (name: number, isType: boolean): void => {
       if (isType) typeImports.add(name);
-      declare(name, target, isType ? "type" : "both");
+      const binding = declare(name, target, isType ? "type" : "both");
+      if (binding) namespaceBindings.add(binding);
     };
     if (isName(i)) {
       declareImport(i, typeOnly);
+      if (word(i + 1) === "=" && isName(i + 2)) {
+        const following = word(i + 3);
+        if (following === ".") qualifiedAliases.add(i + 2);
+        else if (following !== "(") unqualifiedAliases.add(i + 2);
+        return;
+      }
       i += word(i + 1) === "," ? 2 : 1;
     }
     if (word(i) === "*" && word(i + 1) === "as") declareImport(i + 2, typeOnly);
@@ -2513,6 +2579,7 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
 
   const readExport = (keyword: number): void => {
     const open = word(keyword + 1) === "type" ? keyword + 2 : keyword + 1;
+    if (word(open) === "=") exported.add(open + 1);
     if (word(open) === "*") notReferences.add(open + 2);
     if (word(open) !== "{") return;
     const reExport = word(skipGroup(open) + 1) === "from";
@@ -2547,7 +2614,7 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     const head = word(i - 1) === "await" ? i - 2 : i - 1;
     const loop = current === "(" && word(head) === "for" && !isMember(head);
     if (current === "{") {
-      const block = createScope(blockEnd(i), scope);
+      const block = createScope(blockEnd(i), scope, namespaceOpens.has(i));
       if (headers.has(scope) && block.end === scope.end) scope.body = block;
       scope = block;
     } else if (loop) scope = createScope(statementEnd(skipGroup(i) + 1), scope);
@@ -2555,7 +2622,14 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
 
     if (!isWord(i) || isMember(i)) continue;
     const declared = structure.declaredTypes.get(i);
-    if (declared) declare(i, scope, declared);
+    if (declared) {
+      const binding = declare(i, scope, declared);
+      if (
+        binding &&
+        (structure.namespaceBodies.has(i - 1) || word(i - 1) === "enum")
+      )
+        namespaceBindings.add(binding);
+    }
     if (structure.declaresVariables(i)) {
       let target = scope;
       while (current === "var" && target.parent && !target.functionScope)
@@ -2613,7 +2687,7 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
 
   const lookUp = (
     i: number,
-    table: "names" | "types",
+    table: "names" | "types" | "either",
     accepts: (binding: LocalBinding) => boolean = () => true,
   ) => {
     for (
@@ -2621,7 +2695,11 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
       scope;
       scope = scope.parent
     ) {
-      const binding = scope[table].get(tokens[i].text);
+      const name = tokens[i].text;
+      const binding =
+        table === "either"
+          ? (scope.names.get(name) ?? scope.types.get(name))
+          : scope[table].get(name);
       if (binding && accepts(binding)) return binding;
     }
     return undefined;
@@ -2639,6 +2717,13 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     if (!references[i]) return undefined;
     const declared = declarations.get(i);
     if (declared) return declared;
+    if (qualifiedAliases.has(i)) {
+      return (
+        lookUp(i, "types", (binding) => namespaceBindings.has(binding)) ??
+        lookUp(i, "names")
+      );
+    }
+    if (unqualifiedAliases.has(i)) return lookUp(i, "either");
     if (types.has(i) && !namesValue(i))
       return PRIMITIVE_TYPES.has(tokens[i].text)
         ? undefined

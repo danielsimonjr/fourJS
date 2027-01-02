@@ -26,6 +26,7 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - Preserve regular expression literals when checking package names in release builds.
 
 - Fix renames in JavaScript and TypeScript: a value and a global type with the same name are separate, and the body of a loop without braces holds its complete comma expression.
+- Follow value bindings through type-only namespaces when renaming TypeScript type queries.
 - Publish the editor markers of all languages through one helper. Markdown, Python, shader and XML markers now appear only while the model has that language, and they stay until the last attachment is released.
 - Read JavaScript and TypeScript outlines from tokens in `@fourjs/ui/editor`, so that a header can span lines and a line can hold several declarations. Renames follow types, imports, exports, classes and code without semicolons. INI, SQL and shell markers appear only while the model has that language.
 - Preserve short scale changes when baking additive editor clips for glTF export.

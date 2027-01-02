@@ -569,6 +569,200 @@ describe("JS/TS highlights", () => {
 });
 
 describe("JS/TS rename in module, type and class syntax", () => {
+  it.each([
+    [
+      "const after",
+      "namespace A { export type X = 1; }\nconst |A = 1;\ntype T = A.X; f(A);",
+      "namespace z { export type X = 1; }\nconst z = 1;\ntype T = z.X; f(z);",
+    ],
+    [
+      "const before",
+      "const |A = 1;\nnamespace A { export type X = 1; }\ntype T = A.X; f(A);",
+      "const z = 1;\nnamespace z { export type X = 1; }\ntype T = z.X; f(z);",
+    ],
+    [
+      "from namespace, const after",
+      "namespace |A { export type X = 1; }\nconst A = 1;\ntype T = A.X; f(A);",
+      "namespace z { export type X = 1; }\nconst z = 1;\ntype T = z.X; f(z);",
+    ],
+    [
+      "import alias",
+      "namespace |A { export type X = 1; }\nimport Y = A.X;\nlet v: Y;",
+      "namespace z { export type X = 1; }\nimport Y = z.X;\nlet v: Y;",
+    ],
+    [
+      "export default",
+      "namespace |A { export type X = 1; }\nexport default A;",
+      "namespace z { export type X = 1; }\nexport default z;",
+    ],
+    [
+      "export =",
+      "namespace |A { export type X = 1; }\nexport = A;",
+      "namespace z { export type X = 1; }\nexport = z;",
+    ],
+    [
+      "export list",
+      "namespace |A { export type X = 1; }\nexport { A };",
+      "namespace z { export type X = 1; }\nexport { z as A };",
+    ],
+    [
+      "type position",
+      "namespace |A { export interface I {} }\nclass C implements A.I {}\nlet v: A.I;",
+      "namespace z { export interface I {} }\nclass C implements z.I {}\nlet v: z.I;",
+    ],
+    [
+      "class after",
+      "namespace |A { export type X = 1; }\nclass A {}\nnew A(); let v: A.X;",
+      "namespace z { export type X = 1; }\nclass z {}\nnew z(); let v: z.X;",
+    ],
+    [
+      "const enum only",
+      'import type { |A } from "./mod";\nnamespace N { export namespace A { export const enum E { a } } export type B = typeof A; }',
+      'import type { A as z } from "./mod";\nnamespace N { export namespace A { export const enum E { a } } export type B = typeof A; }',
+    ],
+    [
+      "empty namespace",
+      'import type { |A } from "./mod";\nnamespace N { export namespace A {} export type B = typeof A; }',
+      'import type { A as z } from "./mod";\nnamespace N { export namespace A {} export type B = typeof z; }',
+    ],
+    [
+      "outer value, alias inside",
+      'import { |A } from "./mod";\nnamespace N { export namespace A { export type X = 1 } import Y = A.X; f(A); }',
+      'import { A as z } from "./mod";\nnamespace N { export namespace A { export type X = 1 } import Y = A.X; f(z); }',
+    ],
+    [
+      "comment and semicolon",
+      'import type { |A } from "./mod";\nnamespace N { export namespace A { /* c */ export type X = 1; export interface I {} } export type B = typeof A; }',
+      'import type { A as z } from "./mod";\nnamespace N { export namespace A { /* c */ export type X = 1; export interface I {} } export type B = typeof z; }',
+    ],
+    [
+      "typeof member",
+      'import type { |A } from "./mod";\nnamespace N { export namespace A { export type X = 1 } export type B = typeof A.q; }',
+      'import type { A as z } from "./mod";\nnamespace N { export namespace A { export type X = 1 } export type B = typeof z.q; }',
+    ],
+    [
+      "qualified exported import alias",
+      "namespace N { export namespace |A { export type X = 1; } export import Y = A.X; }",
+      "namespace N { export namespace z { export type X = 1; } export import Y = z.X; }",
+    ],
+    [
+      "unqualified import alias",
+      "namespace |A { export type X = 1; } import Y = A;",
+      "namespace z { export type X = 1; } import Y = z;",
+    ],
+    [
+      "a var merged inside its enclosing namespace",
+      'import type { A } from "./mod";\nnamespace N {\n  namespace |A { export type X = 1; }\n  var A = 1;\n  type T = A.X;\n  type U = typeof A;\n}\ntype V = typeof A;',
+      'import type { A } from "./mod";\nnamespace N {\n  namespace z { export type X = 1; }\n  var z = 1;\n  type T = z.X;\n  type U = typeof z;\n}\ntype V = typeof A;',
+    ],
+    [
+      "let before the merged namespace",
+      "let |A = 1;\nnamespace A { export type X = 1; }\ntype T = A.X; type U = typeof A; f(A);",
+      "let z = 1;\nnamespace z { export type X = 1; }\ntype T = z.X; type U = typeof z; f(z);",
+    ],
+    [
+      "let after the merged namespace",
+      "namespace |A { export type X = 1; }\nlet A = 1;\ntype T = A.X; type U = typeof A; f(A);",
+      "namespace z { export type X = 1; }\nlet z = 1;\ntype T = z.X; type U = typeof z; f(z);",
+    ],
+    [
+      "var before the merged namespace",
+      "var |A = 1;\nnamespace A { export type X = 1; }\ntype T = A.X; type U = typeof A; f(A);",
+      "var z = 1;\nnamespace z { export type X = 1; }\ntype T = z.X; type U = typeof z; f(z);",
+    ],
+    [
+      "var after the merged namespace",
+      "namespace |A { export type X = 1; }\nvar A = 1;\ntype T = A.X; type U = typeof A; f(A);",
+      "namespace z { export type X = 1; }\nvar z = 1;\ntype T = z.X; type U = typeof z; f(z);",
+    ],
+  ])(
+    "renames TypeScript namespaces through %s",
+    async (_name, source, expected) => {
+      expect(await rename(source, "z")).toBe(expected);
+    },
+  );
+
+  it.each([
+    [
+      "a type-only namespace",
+      "export namespace A { export type X = 1; export interface I {} }",
+      "z",
+    ],
+    [
+      "a namespace with a value",
+      "export namespace A { export const X = 1; }",
+      "A",
+    ],
+    [
+      "nested type-only namespaces",
+      "export namespace A { export namespace Inner { export type X = 1; } }",
+      "z",
+    ],
+    [
+      "nested value namespaces",
+      "export namespace A { export namespace Inner { export const X = 1; } }",
+      "A",
+    ],
+    [
+      "a dotted type-only namespace",
+      "export namespace A.Inner.Deep { export type X = { field: number }; }",
+      "z",
+    ],
+    [
+      "a dotted value namespace",
+      "export namespace A.Inner { export const X = 1; }",
+      "A",
+    ],
+    [
+      "a type-only ambient namespace",
+      "export declare namespace A { interface X {} }",
+      "z",
+    ],
+    [
+      "an ambient namespace with a value",
+      "export declare namespace A { const X: number; }",
+      "A",
+    ],
+    [
+      "a class merged with a type-only namespace",
+      "export class A {} export namespace A { export type X = 1; }",
+      "A",
+    ],
+    [
+      "a function merged with a type-only namespace",
+      "export function A() {} export namespace A { export type X = 1; }",
+      "A",
+    ],
+    [
+      "an enum merged with a type-only namespace",
+      "export enum A { X } export namespace A { export type Y = 1; }",
+      "A",
+    ],
+    [
+      "a namespace with a later value declaration",
+      "export namespace A { export type X = 1; } export namespace A { export const Y = 2; }",
+      "A",
+    ],
+  ])("resolves typeof behind %s", async (_name, declarations, expected) => {
+    const body = `\nnamespace N {\n  ${declarations}\n  export type B = typeof `;
+    expect(
+      await rename('import type { |A } from "./mod";' + body + "A;\n}", "z"),
+    ).toBe('import type { A as z } from "./mod";' + body + expected + ";\n}");
+  });
+
+  it.each([
+    ["function first", "function |A() {} namespace A { export type X = 1; }"],
+    ["namespace first", "namespace |A { export type X = 1; } function A() {}"],
+  ])(
+    "renames a merged function and type-only namespace with %s",
+    async (_name, declarations) => {
+      const source = declarations + "\ntype T = A.X; type U = typeof A; A();";
+      expect(await rename(source, "z")).toBe(
+        source.replace("|", "").replace(/\bA\b/g, "z"),
+      );
+    },
+  );
+
   it.each<[string, string, string]>([
     [
       "an inline type import",
