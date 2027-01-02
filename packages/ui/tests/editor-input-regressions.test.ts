@@ -95,7 +95,7 @@ describe("Editor input widgets", () => {
     const f = vi.fn();
     t.on("uiactivate", f);
     t.activate("a");
-    expect(f.mock.calls[0]![0].source).toBe("programmatic");
+    expect(f.mock.calls[0][0].source).toBe("programmatic");
   });
 
   it("selects the visible ancestor when a tree branch collapses", () => {
@@ -168,7 +168,7 @@ describe("Editor input widgets", () => {
       ],
     });
     w.movePoint(2, 0.5, 0.8);
-    expect(w.points[2]!.x).toBe(0.5);
+    expect(w.points[2].x).toBe(0.5);
   });
 
   it("reaches the upper bound on a grid with a negative anchor", () => {

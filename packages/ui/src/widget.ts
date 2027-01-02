@@ -634,7 +634,7 @@ export function registerAccessibilitySync(
 }
 
 /** The topmost ancestor of `node` — `node` itself when it is a root. */
-function scopeRootOf(node: Node): Node {
+export function scopeRootOf(node: Node): Node {
   let root: Node = node;
   for (let parent = node.parent; parent !== null; parent = parent.parent) {
     root = parent;

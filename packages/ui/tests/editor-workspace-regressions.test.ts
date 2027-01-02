@@ -114,13 +114,13 @@ describe("Editor workspace widgets", () => {
     });
     const snap = bar.items;
     bar.activate("a");
-    expect(snap[0]!.pressed).toBe(false);
+    expect(snap[0].pressed).toBe(false);
   });
 
   it("isolates menu items from changes to the visible snapshot", () => {
     const menu = new ContextMenu({ items: menuItems });
     const view = menu.visibleItems;
-    view[0]!.checked = true;
+    view[0].checked = true;
     (view as unknown[]).length = 0;
     expect(menu.visibleItems).toEqual([
       { ...menuItems[0], children: undefined },
@@ -222,7 +222,7 @@ describe("Editor workspace widgets", () => {
       ],
     });
     p.setQuery("open file");
-    expect(p.filteredCommands[0]!.id).toBe("sub");
+    expect(p.filteredCommands[0].id).toBe("sub");
   });
 
   it("clamps context menu placement using its measured size", () => {
@@ -334,7 +334,7 @@ describe("Editor workspace widgets", () => {
       ],
     });
     p.setQuery("abcdefghijklmn");
-    expect(p.filteredCommands[0]!.id).toBe("prefix");
+    expect(p.filteredCommands[0].id).toBe("prefix");
   });
 
   it("rejects non-finite toast timing and asset grid dimensions", () => {

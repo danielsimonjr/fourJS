@@ -11,6 +11,7 @@ import { addDecimalStep } from "./numbers.js";
 import {
   UIWidget,
   focusedWidget,
+  scopeRootOf,
   type UIWidgetOptions,
   type WidgetActivationSource,
 } from "./widget.js";
@@ -429,12 +430,13 @@ export class ContextMenu extends UIWidget {
     this.#previousFocus = null;
     this.visible = false;
     this.blur();
-    if (heldFocus && previous && focusedWidget(this) === null) {
-      let menuRoot: UIWidget["parent"] = this;
-      while (menuRoot.parent !== null) menuRoot = menuRoot.parent;
-      let previousRoot: UIWidget["parent"] = previous;
-      while (previousRoot.parent !== null) previousRoot = previousRoot.parent;
-      if (previousRoot === menuRoot && previous.visible) previous.focus();
+    if (
+      heldFocus &&
+      previous?.visible &&
+      focusedWidget(this) === null &&
+      scopeRootOf(this) === scopeRootOf(previous)
+    ) {
+      previous.focus();
     }
     this.notifyContentChange();
     return true;

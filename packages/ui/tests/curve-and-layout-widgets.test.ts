@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { SceneKeyEvent, dispatchKeyEvent } from "@fourjs/input";
 import { ColorRampEditor, type UIWidget } from "../src/index.js";
 
