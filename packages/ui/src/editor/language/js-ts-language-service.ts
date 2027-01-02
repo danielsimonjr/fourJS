@@ -2383,8 +2383,6 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
   const exported = new Set<number>();
   /** Constructor parameters that also declare a property. */
   const parameterProperties = new Set<number>();
-  /** Names of the properties that a destructuring pattern reads. */
-  const patternKeys = new Set<number>();
 
   const declare = (
     i: number,
@@ -2417,7 +2415,6 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
       }
       const key = i;
       const keyEnd = skipGroup(i);
-      if (pattern === "{" && word(i - 1) !== "...") patternKeys.add(i);
       if (pattern === "{" && word(keyEnd + 1) === ":") {
         if (keyEnd === i) notReferences.add(i);
         i = keyEnd + 2;
@@ -2614,8 +2611,6 @@ function indexLocalBindings(tokens: readonly CodeToken[]) {
     suffixes,
     unsure,
     parameterProperties,
-    patternKeys,
-    parents,
   };
 }
 
@@ -2641,29 +2636,16 @@ function findLocalBinding(model: ITextModel, position: IPosition) {
     : null;
 }
 
-/** True when code that can see a parameter property reads a property of its name. */
-function usesProperty({
-  binding: { declaration },
-  parameterProperties,
-  patternKeys,
-  parents,
-  tokens,
-}: NonNullable<ReturnType<typeof findLocalBinding>>): boolean {
-  if (!parameterProperties.has(declaration)) return false;
-  const { text } = tokens[declaration];
-  let first = declaration - 1;
-  let isPrivate = false;
-  for (; PARAMETER_MODIFIERS.has(tokens[first].text); first--)
-    isPrivate ||= tokens[first].text === "private";
-  const body = isPrivate ? parents[parents[declaration]] : -1;
-  const end = tokens[body]?.pair ?? tokens.length;
-  for (let i = body + 1; i < end; i++)
-    if (
-      tokens[i].text === text &&
-      (isMemberName(tokens, i) || patternKeys.has(i))
-    )
-      return true;
-  return false;
+function findRenamable(model: ITextModel, position: IPosition) {
+  const local = findLocalBinding(model, position);
+  // The names of JSX attributes and text are not tokens of their own, so a
+  // rename could change them.
+  if (!local || local.jsx) return null;
+  // A parameter property is a class member too. Subclasses and other files can
+  // use it, and its new name can be taken by another member.
+  return local.parameterProperties.has(local.binding.declaration)
+    ? null
+    : local;
 }
 
 function localRenameEdits(
@@ -2671,10 +2653,8 @@ function localRenameEdits(
   position: IPosition,
   newName: string,
 ): WorkspaceEdit | null {
-  const local = findLocalBinding(model, position);
-  // The names of JSX attributes and text are not tokens of their own, so a
-  // rename could change them.
-  if (!local || local.jsx) return null;
+  const local = findRenamable(model, position);
+  if (!local) return null;
   const { binding, scopes, tokens, references, resolve } = local;
   const oldName = tokens[binding.declaration].text;
   if (newName === oldName) return { edits: [] };
@@ -2686,7 +2666,6 @@ function localRenameEdits(
     binding.scope.types.get(oldName) === binding
   )
     return null;
-  if (usesProperty(local)) return null;
   /** True when a scope between `scope` and the binding has the new name. */
   const isCaptured = (scope: BindingScope | undefined): boolean => {
     let captured = false;
@@ -3076,8 +3055,8 @@ export function registerJsTsLanguageFeatures(
     disposables.push(
       registry.registerRenameProvider(lang, {
         resolveRenameLocation(model: ITextModel, position: IPosition) {
-          const local = findLocalBinding(model, position);
-          return local && !local.jsx
+          const local = findRenamable(model, position);
+          return local
             ? { range: tokenRange(local.token), text: local.token.text }
             : null;
         },

@@ -241,11 +241,6 @@ describe("JS/TS rename over local bindings", () => {
       "let z: number = 1, r: string = s;\nz++;",
     ],
     [
-      "parameter modifiers",
-      "class C {\n  constructor(private |v: number) {\n    use(v);\n  }\n}",
-      "class C {\n  constructor(private z: number) {\n    use(z);\n  }\n}",
-    ],
-    [
       "a generic function type parameter",
       "function f<|T extends Map<A, B>, U = T>(x: T): U {}",
       "function f<z extends Map<A, B>, U = z>(x: z): U {}",
@@ -736,18 +731,18 @@ describe("JS/TS rename in module, type and class syntax", () => {
 
   it.each([
     [
-      "the class also reads the property of the parameter",
-      "class C {\n  constructor(private |v: V) {}\n  get() { return this.v; }\n}",
+      "a parameter property is private",
+      "class C {\n  constructor(private |v: V) { use(v); }\n}",
       "z",
     ],
     [
-      "other code reads a property with the name of a public parameter property",
-      "class C {\n  constructor(readonly |v: V) {}\n}\nuse(c.v);",
+      "a parameter property is readonly",
+      "class C {\n  constructor(readonly |v: V) {}\n}",
       "z",
     ],
     [
-      "a pattern reads the property of the parameter",
-      "class C {\n  constructor(private readonly |v: V) {}\n  get() { const { v } = this; }\n}",
+      "the class has a field with the new name of a parameter property",
+      "class C {\n  z = 1;\n  constructor(public v: V) { use(|v); }\n}",
       "z",
     ],
     [
@@ -771,18 +766,11 @@ describe("JS/TS rename in module, type and class syntax", () => {
       expect(await rename("const |a = 1;", name)).toBe(`const ${name} = 1;`);
   });
 
-  it("renames a private parameter property that only other code names", async () => {
-    const source =
-      "class C {\n  constructor(private |v: V) { use(v); }\n}\nuse(o.v);";
-    expect(await rename(source, "z")).toBe(
-      "class C {\n  constructor(private z: V) { use(z); }\n}\nuse(o.v);",
-    );
-  });
-
-  it("finds definitions in JSX but offers no rename", async () => {
-    const { registry, model, position } = setup(
-      "const a = 1;\nconst el = <b c={|a} />;",
-    );
+  it.each([
+    ["a name in JSX", "const a = 1;\nconst el = <b c={|a} />;"],
+    ["a parameter property", "class C {\n  constructor(private |v: V) {}\n}"],
+  ])("finds the definition of %s but offers no rename", async (_, source) => {
+    const { registry, model, position } = setup(source);
     const found = await registry.provideDefinition(model, position, token);
     expect(found).toHaveLength(1);
     expect(
