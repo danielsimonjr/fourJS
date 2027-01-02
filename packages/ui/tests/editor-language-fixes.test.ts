@@ -227,10 +227,16 @@ describe("HTML close-tag completion", () => {
     '<section><x-a k="1" />\n</',
     "<section><!-- <b> -->\n</",
     '<section><i t="a>b"></i>\n</',
+    '<section><i t="a>b" </se',
+    "<section><a <a </",
     "<section><script>'<b>'</script>\n</",
     "<div></div><section>\n</",
   ])("suggests section for %s", async (source) => {
     expect(await expected(source)).toBe("section");
+  });
+
+  it("offers no closing tag before the first complete tag", async () => {
+    expect(await expected("<a <a </")).toBeUndefined();
   });
 
   it("scans repeated unterminated tags in linear time", async () => {
