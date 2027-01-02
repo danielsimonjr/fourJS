@@ -43,6 +43,12 @@ specification; until then, entries are grouped by date under **Unreleased**.
 - The accessibility mirror projects the position and axis of a `SplitPane` divider. Custom widgets can override `accessibilityValue` and `accessibilityItems`.
 - Accumulate small vector scrub deltas and preserve aligned decimal bounds. Keep curve points intact after an invalid move and interpolate short segments. Use the visible split divider position for keyboard movement and accessibility.
 
+### 2026-12-31 — `@fourjs/ui` TimelineWidget, CommandPalette, and AccordionSection widgets
+
+- Add tree-shakeable `TimelineWidget` (multi-track keyframe scrubbing, playback, zoom/scroll, keyboard stepping), `CommandPalette` (fuzzy search, shortcut metadata, keyboard execution), and `AccordionSection` (collapsible inspector disclosure section) to `@fourjs/ui`.
+- `TimelineWidget` playback and frame steps do not snap, its zoom is at least 1, and a scroll offset of 1 shows the end of the timeline. `AccordionSection` also hides children that are added while it is collapsed.
+- Keep timeline playback and keyboard navigation consistent at its endpoints. Prevent disabled command execution and preserve accordion child visibility. Expose timeline values, disclosure state, and command options to assistive technology.
+
 ### 2026-12-31 — ci-gate ignores GitHub dynamic agent runs
 
 - `.github/scripts/ci-gate.py` skips GitHub dynamic runs, such as Copilot code review, so a failed or pending one no longer blocks the gate.

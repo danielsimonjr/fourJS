@@ -378,3 +378,15 @@ export {
   type SplitPaneRect,
   type VectorInputOptions,
 } from "./scene-authoring-widgets.js";
+export {
+  AccordionSection,
+  CommandPalette,
+  TimelineWidget,
+  type AccordionSectionOptions,
+  type CommandItem,
+  type CommandPaletteOptions,
+  type TimelineKeyframe,
+  type TimelineTrack,
+  type TimelineTrackInit,
+  type TimelineWidgetOptions,
+} from "./editor-workspace-widgets.js";

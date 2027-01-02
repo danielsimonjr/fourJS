@@ -17,6 +17,11 @@ import {
   type ElementLike,
 } from "../src/accessibility.js";
 import { Button } from "../src/button.js";
+import {
+  AccordionSection,
+  CommandPalette,
+  TimelineWidget,
+} from "../src/editor-workspace-widgets.js";
 import { Checkbox, Toggle } from "../src/checkable.js";
 import { Panel } from "../src/panel.js";
 import {
@@ -673,4 +678,65 @@ it("reports selected tabs separately from checked radios", () => {
   expect(projected(document, a)?.getAttribute("aria-selected")).toBe("false");
   expect(projected(document, b)?.getAttribute("aria-selected")).toBe("true");
   mirror.dispose();
+});
+
+it("mirrors the timeline range, disclosure state and current command options", () => {
+  const root = new Panel({});
+  const timeline = new TimelineWidget({
+    label: "Timeline",
+    duration: 3,
+    currentTime: 1,
+  });
+  const section = new AccordionSection({ title: "Details", expanded: false });
+  const palette = new CommandPalette({
+    label: "Commands",
+    commands: [
+      { id: "copy", label: "Copy" },
+      { id: "paste", label: "Paste" },
+    ],
+  });
+  root.add(timeline, section, palette);
+  palette.show();
+  const document = new FakeDocument();
+  const mirror = installAccessibilityMirror(root, { document });
+  try {
+    const timelineNode = document.getElementById(
+      accessibilityElementId(timeline),
+    );
+    const sectionNode = document.getElementById(
+      accessibilityElementId(section),
+    );
+    const paletteNode = document.getElementById(
+      accessibilityElementId(palette),
+    );
+    expect(timelineNode?.getAttribute("aria-valuemin")).toBe("0");
+    expect(timelineNode?.getAttribute("aria-valuemax")).toBe("3");
+    expect(timelineNode?.getAttribute("aria-valuenow")).toBe("1");
+    timeline.setTime(2);
+    expect(timelineNode?.getAttribute("aria-valuenow")).toBe("2");
+
+    expect(sectionNode?.getAttribute("role")).toBe("button");
+    expect(sectionNode?.getAttribute("aria-expanded")).toBe("false");
+    section.expand();
+    expect(sectionNode?.getAttribute("aria-expanded")).toBe("true");
+
+    const options = () =>
+      paletteNode?.children.filter(
+        (child) => child.getAttribute("role") === "option",
+      );
+    expect(paletteNode?.getAttribute("role")).toBe("listbox");
+    expect(
+      options()?.map((option) => option.getAttribute("aria-label")),
+    ).toEqual(["Copy", "Paste"]);
+    expect(
+      options()?.map((option) => option.getAttribute("aria-selected")),
+    ).toEqual(["true", "false"]);
+    palette.setQuery("paste");
+    expect(
+      options()?.map((option) => option.getAttribute("aria-label")),
+    ).toEqual(["Paste"]);
+    expect(options()?.[0]?.getAttribute("aria-selected")).toBe("true");
+  } finally {
+    mirror.dispose();
+  }
 });
