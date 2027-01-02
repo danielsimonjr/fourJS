@@ -125,11 +125,13 @@ it("uploads the fetched image strip as a two-slice LUT and closes the decoded bi
 
 it("preserves the slice order of a vertical LUT read through a canvas", () => {
   const pixels = Uint8ClampedArray.from({ length: 32 }, (_, index) => index);
+  const clearRect = vi.fn();
   vi.stubGlobal(
     "OffscreenCanvas",
     class {
       getContext() {
         return {
+          clearRect,
           drawImage() {},
           getImageData: () => ({ data: pixels }),
         };
@@ -141,6 +143,7 @@ it("preserves the slice order of a vertical LUT read through a canvas", () => {
   const result = loader.parse({ width: 2, height: 4 });
   try {
     expect(result.size).toBe(2);
+    expect(clearRect).toHaveBeenCalledExactlyOnceWith(0, 0, 2, 4);
     expect(Array.from(result.texture3D.image.data)).toEqual([
       ...pixels.slice(8, 16),
       ...pixels.slice(0, 8),
