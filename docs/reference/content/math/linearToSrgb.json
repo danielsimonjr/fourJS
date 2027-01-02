@@ -1,41 +1,105 @@
 {
   "usage": "linearToSrgb(component)",
-  "definition": "Converts one linear-light component to sRGB.",
+  "definition": "`linearToSrgb(component)` encodes one linear-light color component as sRGB with the IEC 61966-2-1 piecewise transfer function. `srgbToLinear` reverses this transfer, with a small difference possible near the rounded breakpoints.",
   "details": [
-    "The magnitude uses a linear branch near zero and a power branch above the breakpoint.",
-    "Negative inputs use the negative of the result for the corresponding positive magnitude.",
-    "The function accepts out-of-range components without clamping."
+    "With `m = Math.abs(component)`, the magnitude of the result is `m * 12.92` when `m` is at most 0.0031308, and `1.055 * m ** (1 / 2.4) - 0.055` above that. Negative components give negative results.",
+    "The function extends to negative input by odd symmetry: `linearToSrgb(-x)` equals `-linearToSrgb(x)`.",
+    "Nothing is clamped. Clamp the result before you store it as an unsigned byte.",
+    "Non-finite input passes through: `NaN` gives `NaN`, and an infinity gives the same infinity. The function never throws.",
+    "Apply the function to color components only. `linearToSrgbRGBA` encodes the color and copies the alpha."
   ],
-  "exampleImports": "import assert from 'node:assert/strict';",
+  "exampleImports": "import { linearToSrgb, srgbToLinear, linearToSrgbRGB, ColorManagement } from '@danielsimonjr/fourjs-math';\nimport assert from 'node:assert/strict';",
   "examples": [
     {
       "section": "Basic Examples",
+      "description": "Encode a linear intensity. About 21% of full light is the middle of the sRGB scale.",
+      "input": "console.log(linearToSrgb(0), linearToSrgb(1).toFixed(6));\nconsole.log(linearToSrgb(0.21404114048223255).toFixed(6));\nassert.equal(linearToSrgb(0), 0);\nassert.ok(Math.abs(linearToSrgb(1) - 1) < 1e-6);\nassert.ok(Math.abs(linearToSrgb(0.21404114048223255) - 0.5) < 1e-6);",
+      "output": "0 1.000000\n0.500000",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
+      "description": "Encode a linear value as an 8-bit channel.",
+      "input": "console.log(Math.round(linearToSrgb(0.5) * 255));\nassert.equal(Math.round(linearToSrgb(0.5) * 255), 188);",
+      "output": "188",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Small values use the linear segment, which multiplies by 12.92.",
+      "input": "console.log(linearToSrgb(0.003) === 0.003 * 12.92);\nconsole.log(linearToSrgb(0.004) === 0.004 * 12.92);\nassert.equal(linearToSrgb(0.003), 0.003 * 12.92);\nassert.notEqual(linearToSrgb(0.004), 0.004 * 12.92);",
+      "output": "true\nfalse",
+      "executed": true
+    },
+    {
+      "section": "Scope",
+      "description": "Negative and extended-range input is encoded, not clamped.",
+      "input": "console.log(linearToSrgb(-0.25).toFixed(6));\nconsole.log(linearToSrgb(4).toFixed(6));\nassert.equal(linearToSrgb(-0.25).toFixed(6), \"-0.537099\");\nassert.equal(linearToSrgb(4).toFixed(6), \"1.824796\");",
+      "output": "-0.537099\n1.824796",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`srgbToLinear` reverses the encoding for this value within rounding error. The rounded breakpoints can cause a small difference near the branch boundary.",
+      "input": "const worst = Math.max(\n  ...[-1, 0.001, 0.2, 0.5, 0.9, 3].map((c) => Math.abs(srgbToLinear(linearToSrgb(c)) - c)),\n);\nconsole.log(worst < 1e-12);\nassert.ok(worst < 1e-12);",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Properties and Relations",
+      "description": "`linearToSrgbRGB` applies this function to each component.",
+      "input": "const source = [0.2, 0.4, 0.6];\nconst encoded = linearToSrgbRGB(source, [0, 0, 0]);\nconsole.log(encoded.every((c, i) => c === linearToSrgb(source[i])));\nassert.deepEqual(encoded, source.map(linearToSrgb));",
+      "output": "true",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "An extended-range result does not fit in a byte. Clamp it first.",
+      "input": "const encoded = linearToSrgb(4);\nconsole.log(Math.round(encoded * 255), Math.round(Math.min(1, Math.max(0, encoded)) * 255));\nassert.equal(Math.round(encoded * 255), 465);\nassert.equal(Math.round(Math.min(1, Math.max(0, encoded)) * 255), 255);",
+      "output": "465 255",
+      "executed": true
+    },
+    {
+      "section": "Possible Issues",
+      "description": "`ColorManagement` encodes with rounded constants. For a linear value of 0.25, its result differs from this function by about 5.5e-6.",
+      "input": "const [managed] = new ColorManagement().convert([0.25, 0.25, 0.25], 'linear', 'srgb');\nconsole.log(linearToSrgb(0.25).toFixed(7), managed.toFixed(7));\nassert.equal(linearToSrgb(0.25).toFixed(7), \"0.5370987\");\nassert.equal(managed.toFixed(7), \"0.5371042\");\nassert.ok(Math.abs(Math.abs(managed - linearToSrgb(0.25)) - 5.5e-6) < 1e-7);",
+      "output": "0.5370987 0.5371042",
+      "executed": true
+    },
+    {
+      "section": "Basic Examples",
       "description": "Convert a component in the power branch.",
-      "input": "import { linearToSrgb } from '@danielsimonjr/fourjs/math';\nconst result = linearToSrgb(0.5);\nassert.ok(Math.abs(result - 0.7353569830524495) < 1e-12);\nconsole.log(result.toFixed(9));",
+      "input": "const result = linearToSrgb(0.5);\nassert.ok(Math.abs(result - 0.7353569830524495) < 1e-12);\nconsole.log(result.toFixed(9));",
       "output": "0.735356983",
       "executed": true
     },
     {
       "section": "Scope",
       "description": "Convert a small component in the linear branch.",
-      "input": "import { linearToSrgb } from '@danielsimonjr/fourjs/math';\nconst result = linearToSrgb(0.001);\nassert.ok(Math.abs(result - 0.01292) < 1e-12);\nconsole.log(result.toFixed(5));",
+      "input": "const result = linearToSrgb(0.001);\nassert.ok(Math.abs(result - 0.01292) < 1e-12);\nconsole.log(result.toFixed(5));",
       "output": "0.01292",
       "executed": true
     },
     {
       "section": "Properties and Relations",
       "description": "Round-trip a component with the inverse transfer function.",
-      "input": "import { linearToSrgb, srgbToLinear } from '@danielsimonjr/fourjs/math';\nconst restored = srgbToLinear(linearToSrgb(0.25));\nassert.ok(Math.abs(restored - 0.25) < 1e-12);\nconsole.log(restored.toFixed(6));",
+      "input": "const restored = srgbToLinear(linearToSrgb(0.25));\nassert.ok(Math.abs(restored - 0.25) < 1e-12);\nconsole.log(restored.toFixed(6));",
       "output": "0.250000",
       "executed": true
     },
     {
       "section": "Possible Issues",
       "description": "The curve preserves sign and accepts magnitudes above the nominal range.",
-      "input": "import { linearToSrgb } from '@danielsimonjr/fourjs/math';\nconst negative = linearToSrgb(-0.5);\nconst extended = linearToSrgb(2);\nassert.ok(Math.abs(negative + 0.7353569830524495) < 1e-12);\nassert.ok(extended > 1);\nconsole.log(JSON.stringify([Number(negative.toFixed(6)), extended > 1]));",
+      "input": "const negative = linearToSrgb(-0.5);\nconst extended = linearToSrgb(2);\nassert.ok(Math.abs(negative + 0.7353569830524495) < 1e-12);\nassert.ok(extended > 1);\nconsole.log(JSON.stringify([Number(negative.toFixed(6)), extended > 1]));",
       "output": "[-0.735357,true]",
       "executed": true
     }
   ],
-  "seeAlso": ["srgbToLinear", "linearToSrgbRGB", "linearToSrgbRGBA"]
+  "seeAlso": [
+    "srgbToLinear",
+    "linearToSrgbRGB",
+    "linearToSrgbRGBA",
+    "ColorManagement",
+    "ColorSpace"
+  ]
 }
