@@ -9,18 +9,18 @@ import { Rapier3dAdapter } from "@fourjs/physics-rapier";
 import type { Node } from "@fourjs/scene";
 import type { BufferGeometry } from "../../geometry.js";
 import { Matrix4, type Vector3 } from "../../math.js";
-import { ownedPhysicsComponents } from "./native-physics-bridge.js";
+import {
+  ownedPhysicsComponents,
+  type MeshPhysicsUserData,
+  type PhysicsMesh,
+} from "./native-physics-bridge.js";
 import { Mesh, type MeshSurface } from "../../mesh.js";
 import type { Object3D } from "../../object3d.js";
 
-/** Any compatibility mesh accepted by {@link RapierPhysicsController}. */
-export type PhysicsMesh = Mesh<BufferGeometry, MeshSurface>;
-
-/** User-data physics configuration read by {@link RapierPhysicsController.addScene}. */
-export interface MeshPhysicsUserData {
-  readonly mass?: number;
-  readonly restitution?: number;
-}
+export type {
+  MeshPhysicsUserData,
+  PhysicsMesh,
+} from "./native-physics-bridge.js";
 
 /** Handle returned by {@link RapierPhysics} backed by native `@fourjs/physics` and `@fourjs/physics-rapier`. */
 export interface RapierPhysicsController {
