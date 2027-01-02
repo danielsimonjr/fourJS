@@ -16,6 +16,7 @@ import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import { FoldingRangeKind, type FoldingRange } from "./folding-indent.js";
 import type { FormattingOptions, TextEdit } from "./language-config.js";
 import type { LanguageRegistry } from "./language-registry.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import {
   CompletionItemInsertTextRule,
@@ -894,29 +895,21 @@ export function registerShaderLanguageFeatures(
     );
   }
 
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
+    languageIds: ["wgsl", "glsl"],
+    analyze: (model) =>
+      analyzeShaderText(
+        model.getValue(),
+        model.getLanguageId() as ShaderDialect,
+      ).diagnostics,
+  });
+
   return {
-    attachModel(model: ITextModel): EditorDisposable {
-      const sync = () => {
-        const lang = model.getLanguageId();
-        if (lang !== "wgsl" && lang !== "glsl") {
-          markerService.setModelMarkers(model, owner, []);
-          return;
-        }
-        const { diagnostics } = analyzeShaderText(model.getValue(), lang);
-        markerService.setModelMarkers(model, owner, diagnostics);
-      };
-      sync();
-      const sub = model.onDidChangeContent(sync);
-      const langSub = model.onDidChangeLanguage(sync);
-      return {
-        dispose() {
-          sub.dispose();
-          langSub.dispose();
-          markerService.setModelMarkers(model, owner, []);
-        },
-      };
-    },
+    attachModel: diagnostics.attachModel,
     dispose() {
+      diagnostics.dispose();
       for (const d of disposables) d.dispose();
       disposables.length = 0;
     },

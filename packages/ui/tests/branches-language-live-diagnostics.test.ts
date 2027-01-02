@@ -5,11 +5,18 @@ import {
   ModelRegistry,
   TextModel,
   Uri,
+  analyzeShaderText,
   registerCssLanguageFeatures,
   registerIniLanguageFeatures,
   registerJsTsLanguageFeatures,
+  registerMarkdownLanguageFeatures,
+  registerPythonLanguageFeatures,
+  registerShaderLanguageFeatures,
   registerShellLanguageFeatures,
   registerSqlLanguageFeatures,
+  registerTomlLanguageFeatures,
+  registerXmlLanguageFeatures,
+  registerYamlLanguageFeatures,
 } from "../src/editor/index.js";
 
 interface RegistryOptions {
@@ -146,3 +153,98 @@ describe.each([
     });
   },
 );
+
+describe.each([
+  ["markdown", registerMarkdownLanguageFeatures, "```js\nopen"],
+  ["xml", registerXmlLanguageFeatures, "<a>"],
+  ["python", registerPythonLanguageFeatures, "x = ("],
+  ["wgsl", registerShaderLanguageFeatures, "fn main() {"],
+  ["glsl", registerShaderLanguageFeatures, "void main() {"],
+  ["toml", registerTomlLanguageFeatures, "invalid"],
+  ["yaml", registerYamlLanguageFeatures, "a: *unknown"],
+] as const)("%s attached model markers", (language, register, broken) => {
+  const setup = (initial: string) => {
+    const markers = new MarkerService();
+    const handle = register(new LanguageRegistry(), {
+      markerService: markers,
+    });
+    const model = new TextModel(broken, initial);
+    const count = () => markers.getModelMarkers({ resource: model.uri }).length;
+    return { handle, model, count };
+  };
+
+  it("marks nothing in a plaintext model, also after an edit", () => {
+    const { handle, model, count } = setup("plaintext");
+    handle.attachModel(model);
+    expect(count()).toBe(0);
+    model.setValue(`${broken}\n`);
+    expect(count()).toBe(0);
+    handle.dispose();
+  });
+
+  it("publishes after a change to the served language", () => {
+    const { handle, model, count } = setup("plaintext");
+    handle.attachModel(model);
+    expect(count()).toBe(0);
+    model.setLanguage(language);
+    expect(count()).toBeGreaterThan(0);
+    handle.dispose();
+  });
+
+  it("clears after a change away from the served language", () => {
+    const { handle, model, count } = setup(language);
+    handle.attachModel(model);
+    expect(count()).toBeGreaterThan(0);
+    model.setLanguage("plaintext");
+    expect(count()).toBe(0);
+    model.setValue(`${broken}\n`);
+    expect(count()).toBe(0);
+    handle.dispose();
+  });
+
+  it("keeps markers until the last attachment is released", () => {
+    const { handle, model, count } = setup(language);
+    const first = handle.attachModel(model);
+    const second = handle.attachModel(model);
+    first.dispose();
+    first.dispose();
+    expect(count()).toBeGreaterThan(0);
+    second.dispose();
+    expect(count()).toBe(0);
+    handle.dispose();
+  });
+
+  it("clears and stops publishing when the service is disposed", () => {
+    const { handle, model, count } = setup(language);
+    handle.attachModel(model);
+    expect(count()).toBeGreaterThan(0);
+    handle.dispose();
+    expect(count()).toBe(0);
+    model.setValue(`${broken}\n`);
+    expect(count()).toBe(0);
+  });
+});
+
+describe("shader live diagnostics across dialects", () => {
+  it("analyzes with the dialect of the current language", () => {
+    const text = "/* /* */ fn main() {}";
+    const messages = (dialect: "wgsl" | "glsl") =>
+      analyzeShaderText(text, dialect).diagnostics.map((d) => d.message);
+    expect(messages("wgsl")).not.toEqual(messages("glsl"));
+
+    const markers = new MarkerService();
+    const handle = registerShaderLanguageFeatures(new LanguageRegistry(), {
+      markerService: markers,
+    });
+    const model = new TextModel(text, "wgsl");
+    const published = () =>
+      markers
+        .getModelMarkers({ resource: model.uri })
+        .map((marker) => marker.message);
+    handle.attachModel(model);
+    expect(published()).toEqual(messages("wgsl"));
+    model.setLanguage("glsl");
+    expect(published()).toEqual(messages("glsl"));
+    handle.dispose();
+  });
+});

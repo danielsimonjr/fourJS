@@ -18,6 +18,7 @@ import { MarkerSeverity, type EditorDisposable } from "../model/uri-events.js";
 import { FoldingRangeKind, type FoldingRange } from "./folding-indent.js";
 import type { LanguageConfiguration, TextEdit } from "./language-config.js";
 import type { LanguageRegistry } from "./language-registry.js";
+import { createLiveDiagnostics } from "./live-diagnostics.js";
 import { getDefaultLanguageRegistry } from "./languages-facade.js";
 import type { IMonarchLanguage } from "./monarch-tokenizer.js";
 import {
@@ -1380,32 +1381,19 @@ export function registerXmlLanguageFeatures(
     }),
   );
 
-  const attachments = new Set<EditorDisposable>();
-  let disposed = false;
+  const diagnostics = createLiveDiagnostics({
+    markerService,
+    owner,
+    languageIds: ["xml"],
+    analyze: (model) => analyzeXmlText(model.getValue()).diagnostics,
+  });
+
   return {
-    attachModel(model: ITextModel): EditorDisposable {
-      if (disposed) return { dispose() {} };
-      const update = (): void => {
-        const result = analyzeXmlText(model.getValue());
-        markerService.setModelMarkers(model, owner, result.diagnostics);
-      };
-      const sub = model.onDidChangeContent(update);
-      const attachment: EditorDisposable = {
-        dispose(): void {
-          if (!attachments.delete(attachment)) return;
-          sub.dispose();
-          markerService.setModelMarkers(model, owner, []);
-        },
-      };
-      attachments.add(attachment);
-      update();
-      return attachment;
-    },
-    dispose(): void {
-      if (disposed) return;
-      disposed = true;
-      for (const attachment of attachments) attachment.dispose();
+    attachModel: diagnostics.attachModel,
+    dispose() {
+      diagnostics.dispose();
       for (const d of disposables) d.dispose();
+      disposables.length = 0;
     },
   };
 }

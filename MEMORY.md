@@ -8,6 +8,11 @@ the implementation plan), the orchestrator may collapse superseded/expired entri
 one-line pointer at their original position ("superseded by <date> entry") so this file stays
 readable; never delete the pointer itself.
 
+- **2027-01-02 — All editor language services publish live markers through `createLiveDiagnostics`:**
+  this includes Markdown, Python, shaders, TOML, XML and YAML. A new service uses the helper and does not
+  subscribe to model events itself. This supersedes the statement in the 2027-01-01 entry that these six
+  services have their own copies.
+
 - **2027-01-01 — One JavaScript/TypeScript service and one live marker helper in `@fourjs/ui/editor`:**
   `js-ts-language-service.ts` (`analyzeJsTsText`, `formatJsTsText`, `registerJsTsLanguageFeatures`) is the
   only service for both languages; `js-language-service.ts` and its `analyzeJsText` and
