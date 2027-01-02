@@ -6,10 +6,15 @@
  */
 
 import type { SceneKeyEvent } from "@fourjs/input";
-import type { Node } from "@fourjs/scene";
+import { Group, type Node } from "@fourjs/scene";
 
 import { requireFinite, requireNonNegative, resolveValue } from "./numbers.js";
-import { UIWidget, type UIWidgetOptions } from "./widget.js";
+import {
+  UIWidget,
+  type UIWidgetOptions,
+  type WidgetAccessibilityItem,
+  type WidgetAccessibilityValue,
+} from "./widget.js";
 
 /** Keyframe descriptor stored inside a {@link TimelineTrack}. */
 export interface TimelineKeyframe {
@@ -153,6 +158,11 @@ export class TimelineWidget extends UIWidget {
     return this.#currentTime;
   }
 
+  /** The playhead position and range for the accessibility mirror. */
+  override get accessibilityValue(): WidgetAccessibilityValue {
+    return { min: 0, max: this.duration, now: this.#currentTime };
+  }
+
   /** Current playhead position rounded to the nearest integer frame. */
   get currentFrame(): number {
     return Math.round(this.#currentTime * this.fps);
@@ -205,7 +215,8 @@ export class TimelineWidget extends UIWidget {
 
   /** Steps the playhead by `deltaFrames` frames at {@link TimelineWidget.fps}, without snapping. */
   stepFrame(deltaFrames: number): void {
-    this.#advanceTo(this.#currentTime + deltaFrames / this.fps);
+    const frames = requireFinite("TimelineWidget", "deltaFrames", deltaFrames);
+    this.#advanceTo(this.#currentTime + frames / this.fps);
   }
 
   /** Toggles play/pause state and emits `uiactivate`. */
@@ -232,7 +243,8 @@ export class TimelineWidget extends UIWidget {
         this.#advanceTo(raw % this.duration);
       } else {
         this.#playing = false;
-        this.#advanceTo(this.duration);
+        if (this.#currentTime === this.duration) this.notifyContentChange();
+        else this.#advanceTo(this.duration);
       }
       return;
     }
@@ -388,7 +400,8 @@ export class TimelineWidget extends UIWidget {
   }
 
   #resolveTime(value: number): number {
-    return resolveValue(value, 0, this.duration, this.snapInterval);
+    const time = requireFinite("TimelineWidget", "time", value);
+    return resolveValue(time, 0, this.duration, this.snapInterval);
   }
 
   #handleKey(event: SceneKeyEvent): void {
@@ -410,7 +423,7 @@ export class TimelineWidget extends UIWidget {
         return;
       case "End":
         event.preventDefault();
-        this.setTime(this.duration);
+        this.#advanceTo(this.duration);
         return;
       case " ":
         event.preventDefault();
@@ -541,6 +554,17 @@ export class CommandPalette extends UIWidget {
     return this.#activeIndex;
   }
 
+  /** The filtered options and active command for the accessibility mirror. */
+  override get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return this.#filtered.map((command, index) => ({
+      key: command.id,
+      role: "option",
+      label: command.label,
+      selected: index === this.#activeIndex,
+      disabled: command.disabled,
+    }));
+  }
+
   /** Opens the palette and makes it visible. */
   show(): void {
     if (this.#open) return;
@@ -594,7 +618,11 @@ export class CommandPalette extends UIWidget {
 
   /** Executes the currently highlighted command, closes the palette, and emits `uiactivate`. */
   executeActive(): boolean {
-    if (this.#activeIndex < 0 || this.#activeIndex >= this.#filtered.length) {
+    if (
+      !this.#open ||
+      this.#activeIndex < 0 ||
+      this.#activeIndex >= this.#filtered.length
+    ) {
       return false;
     }
     const cmd = this.#filtered[this.#activeIndex];
@@ -612,7 +640,7 @@ export class CommandPalette extends UIWidget {
     cmd: CommandItem,
     source: "keyboard" | "pointer" | "programmatic",
   ): boolean {
-    if (cmd.disabled) return false;
+    if (this.disabled || this.disposed || cmd.disabled) return false;
     cmd.run?.();
     this.hide();
     if (this.listenerCount("uiactivate") > 0) {
@@ -716,13 +744,12 @@ export class AccordionSection extends UIWidget {
   #title: string;
   #badge: string;
   #expanded: boolean;
-  /** Own visibility of each child while the section is collapsed. */
-  readonly #hidden = new Map<Node, boolean>();
+  readonly #body = new Group();
 
   constructor(options: AccordionSectionOptions) {
     super({
       focusable: true,
-      role: "region",
+      role: "button",
       label: options.title,
       ...options,
     });
@@ -740,21 +767,26 @@ export class AccordionSection extends UIWidget {
     this.#badge = options.badge ?? "";
     this.#expanded = options.expanded ?? true;
 
-    this.addSubscription(
-      this.on("childadded", ({ node }) => {
-        if (node.parent === this && !this.#expanded) this.#hide(node);
-      }),
-    );
-    this.addSubscription(
-      this.on("childremoved", ({ node }) => {
-        this.#restore(node);
-      }),
-    );
+    this.#body.visible = this.#expanded;
+    super.add(this.#body);
+    this.accessibility = { ...this.accessibility, expanded: this.#expanded };
     this.addSubscription(
       this.on("keydown", (event) => {
         this.#handleKey(event);
       }),
     );
+  }
+
+  /** Adds nodes to the section body. */
+  override add(...nodes: Node[]): this {
+    this.#body.add(...nodes);
+    return this;
+  }
+
+  /** Removes nodes from the section body. */
+  override remove(...nodes: Node[]): this {
+    this.#body.remove(...nodes);
+    return this;
   }
 
   /** Section title shown in the disclosure header. */
@@ -779,12 +811,12 @@ export class AccordionSection extends UIWidget {
       : this.headerHeight;
   }
 
-  /** Expands the section and gives each direct child its own visibility back. */
+  /** Shows the section body using each child's own visibility. */
   expand(): void {
     this.#setExpanded(true);
   }
 
-  /** Collapses the section and hides its direct children, also those added later. */
+  /** Hides the section body, including any children added later. */
   collapse(): void {
     this.#setExpanded(false);
   }
@@ -808,26 +840,12 @@ export class AccordionSection extends UIWidget {
     this.notifyContentChange();
   }
 
-  #hide(child: Node): void {
-    if (!this.#hidden.has(child)) this.#hidden.set(child, child.visible);
-    child.visible = false;
-  }
-
-  #restore(child: Node): void {
-    const visible = this.#hidden.get(child);
-    if (visible === undefined) return;
-    this.#hidden.delete(child);
-    child.visible = visible;
-  }
-
   #setExpanded(next: boolean): void {
     if (next === this.#expanded) return;
     const previous = this.#expanded ? 1 : 0;
     this.#expanded = next;
-    for (const child of this.children) {
-      if (next) this.#restore(child);
-      else this.#hide(child);
-    }
+    this.#body.visible = next;
+    this.accessibility = { ...this.accessibility, expanded: next };
     this.notifyContentChange();
     if (this.listenerCount("uivaluechange") > 0) {
       this.emit("uivaluechange", {

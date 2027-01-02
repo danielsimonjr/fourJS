@@ -396,6 +396,34 @@ export interface UIFocusEvent {
   readonly related: Node | null;
 }
 
+/** The value of a control, as `aria-value*` attributes report it. */
+export interface WidgetAccessibilityValue {
+  /** Lower bound. Omit it when the control has none. */
+  readonly min?: number;
+  /** Upper bound. Omit it when the control has none. */
+  readonly max?: number;
+  readonly now: number;
+  /** Text that a screen reader says instead of the number. */
+  readonly text?: string;
+  /** Axis of the control. Omit it when the role default is right. */
+  readonly orientation?: "horizontal" | "vertical";
+}
+
+/** One row that a control draws itself, such as an item of a tree. */
+export interface WidgetAccessibilityItem {
+  /** Identifies the row between updates. It must be unique in the control. */
+  readonly key: string;
+  readonly role: string;
+  readonly label: string;
+  /** Nesting level, from 1. */
+  readonly level?: number;
+  /** Open state. Omit it for a row that cannot open. */
+  readonly expanded?: boolean;
+  /** Whether the row is the current one. */
+  readonly selected?: boolean;
+  readonly disabled?: boolean;
+}
+
 /**
  * §75's accessibility description of a widget, carried verbatim as data.
  *
@@ -1765,6 +1793,22 @@ export abstract class UIWidget extends Node implements Disposable {
     } else {
       this.markUiDirty(false);
     }
+  }
+
+  /**
+   * The value that the DOM mirror reports for this control, or `null` for a
+   * control without one. Override it in a control that holds a value.
+   */
+  get accessibilityValue(): WidgetAccessibilityValue | null {
+    return null;
+  }
+
+  /**
+   * The rows that the DOM mirror projects inside this control. Override it in a
+   * control that draws its rows itself instead of using child widgets.
+   */
+  get accessibilityItems(): readonly WidgetAccessibilityItem[] {
+    return [];
   }
 
   /**

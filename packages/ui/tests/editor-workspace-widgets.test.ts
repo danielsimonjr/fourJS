@@ -303,7 +303,8 @@ describe("AccordionSection", () => {
     section.collapse();
     expect(section.expanded).toBe(false);
     expect(section.effectiveHeight).toBe(28);
-    expect(child.visible).toBe(false);
+    expect(child.parent?.visible).toBe(false);
+    expect(child.visible).toBe(true);
     expect(changes).toEqual([0]);
 
     section.collapse(); // idempotent
@@ -389,7 +390,8 @@ describe("workspace widget edge cases", () => {
     const off = new Panel({});
     off.visible = false;
     section.add(late, off);
-    expect(late.visible).toBe(false);
+    expect(late.parent?.visible).toBe(false);
+    expect(late.visible).toBe(true);
     section.expand();
     expect([late.visible, off.visible]).toEqual([true, false]);
     section.collapse();
@@ -455,5 +457,90 @@ describe("workspace widget edge cases", () => {
     expect(tl.tracks[0]?.locked).toBe(true);
     expect(tl.tracks[0]?.keyframes).toEqual([{ id: "k1", time: 0.5 }]);
     expect(tl.addKeyframe("locked", { id: "k3", time: 1 })).toBe(false);
+  });
+});
+
+describe("workspace widget state boundaries", () => {
+  it.each([NaN, Infinity, -Infinity])(
+    "rejects invalid frame and keyframe times (%s) before changing state",
+    (value) => {
+      const timeline = new TimelineWidget({ duration: 2, currentTime: 1 });
+      timeline.addTrack({
+        id: "track",
+        label: "Track",
+        keyframes: [{ id: "key", time: 1 }],
+      });
+
+      expect(() => timeline.stepFrame(value)).toThrow(RangeError);
+      expect(() => timeline.setTime(value)).toThrow(RangeError);
+      expect(() =>
+        timeline.addTrack({
+          id: "invalid",
+          label: "Invalid",
+          keyframes: [{ id: "key", time: value }],
+        }),
+      ).toThrow(RangeError);
+      expect(() =>
+        timeline.addKeyframe("track", { id: "bad", time: value }),
+      ).toThrow(RangeError);
+      expect(() => timeline.moveKeyframe("track", "key", value)).toThrow(
+        RangeError,
+      );
+      expect(timeline.currentTime).toBe(1);
+      expect(timeline.tracks.map((track) => track.keyframes)).toEqual([
+        [{ id: "key", time: 1 }],
+      ]);
+    },
+  );
+
+  it("goes to the exact duration when End does not align with the snap interval", () => {
+    const timeline = new TimelineWidget({ duration: 1, snapInterval: 0.3 });
+    timeline.emit("keydown", keyEvent(timeline, "End"));
+    expect(timeline.currentTime).toBe(1);
+  });
+
+  it("notifies its projection when playback stops at an unchanged playhead", () => {
+    const timeline = new TimelineWidget({ duration: 1, currentTime: 1 });
+    timeline.togglePlay();
+    const version = timeline.accessibilityVersion;
+    const onTime = vi.fn();
+    timeline.on("uivaluechange", onTime);
+    timeline.tick(0.1);
+    expect(timeline.playing).toBe(false);
+    expect(timeline.currentTime).toBe(1);
+    expect(timeline.accessibilityVersion).toBeGreaterThan(version);
+    expect(onTime).not.toHaveBeenCalled();
+  });
+
+  it("blocks active execution while closed and all execution while disabled or disposed", () => {
+    const run = vi.fn();
+    const palette = new CommandPalette({
+      open: false,
+      commands: [{ id: "command", label: "Command", run }],
+    });
+    expect(palette.executeActive()).toBe(false);
+    expect(palette.executeById("command")).toBe(true);
+    palette.show();
+    palette.disabled = true;
+    expect(palette.executeActive()).toBe(false);
+    expect(palette.executeById("command")).toBe(false);
+    palette.disabled = false;
+    palette.dispose();
+    expect(palette.executeActive()).toBe(false);
+    expect(palette.executeById("command")).toBe(false);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("preserves visibility edits while the accordion body is collapsed", () => {
+    const section = new AccordionSection({ title: "Section" });
+    const child = new Panel({});
+    child.visible = false;
+    section.add(child);
+    section.collapse();
+    child.visible = true;
+    expect(child.parent?.visible).toBe(false);
+    section.expand();
+    expect(child.visible).toBe(true);
+    expect(child.parent?.visible).toBe(true);
   });
 });
