@@ -21,6 +21,18 @@ describe("SQL square brackets", () => {
       "SELECT ARRAY[[a], [lower('] select ')]];",
     ],
     ["select t[x[1] + i('] from ')];", "SELECT t[x[1] + i('] from ')];"],
+    [
+      "select ARRAY /* note */ [lower('] select ')];",
+      "SELECT ARRAY /* note */ [lower('] select ')];",
+    ],
+    [
+      "select ARRAY/* a */ /* b */\n[lower('] select ')];",
+      "SELECT ARRAY/* a */ /* b */\n[lower('] select ')];",
+    ],
+    [
+      "select ARRAY -- note\n  [lower('] select ')];",
+      "SELECT ARRAY -- note\n  [lower('] select ')];",
+    ],
   ])("keeps strings inside an array in %s", (source, formatted) => {
     expect(formatSqlText(source)).toBe(formatted);
     expect(analyzeSqlText(source).diagnostics).toEqual([]);
@@ -35,6 +47,8 @@ describe("SQL square brackets", () => {
       "SELECT ARRAY[[a], [b]], [from] FROM [t];",
     ],
     ["select ARRAY[1; select [from];", "SELECT ARRAY[1; SELECT [from];"],
+    ["select /* ARRAY */ [from];", "SELECT /* ARRAY */ [from];"],
+    ["select 'ARRAY' [from];", "SELECT 'ARRAY' [from];"],
   ])("keeps bracket identifiers in %s", (source, formatted) => {
     expect(formatSqlText(source)).toBe(formatted);
   });
