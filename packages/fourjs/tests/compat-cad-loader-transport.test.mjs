@@ -136,3 +136,67 @@ it("loads an LDraw triangle with preloaded color and checks material fallback", 
     fetch.mockRestore();
   }
 });
+
+it("looks up LDraw material codes supplied by application material metadata", () => {
+  const loader = new LDrawLoader().clearMaterials();
+  const getterCode = {
+    get toString() {
+      return () => "palette-getter";
+    },
+  };
+  const inheritedCode = Object.create({ toString: () => "palette-inherited" });
+  const integerCode = { valueOf: () => 17 };
+  const symbolCode = Symbol("palette");
+  const callbackCode = () => "palette";
+  const entries = [
+    [getterCode, "palette-getter"],
+    [inheritedCode, "palette-inherited"],
+    [integerCode, "17"],
+    [symbolCode, "Symbol(palette)"],
+    [callbackCode, callbackCode.toString()],
+    [true, "true"],
+    [42n, "42"],
+    [{}, "[object Object]"],
+  ].map(([code, key]) => {
+    const material = new MeshStandardMaterial();
+    material.userData.code = code;
+    return { key, material };
+  });
+  try {
+    loader.addMaterials(entries.map(({ material }) => material));
+    for (const { key, material } of entries) {
+      expect(loader.getMaterial(key)).toBe(material);
+    }
+    expect(loader.materials).toHaveLength(entries.length);
+  } finally {
+    for (const { material } of entries) material.dispose();
+  }
+});
+
+it("applies a parent material to a parsed LDraw mesh and counts explicit steps", async () => {
+  const loader = new LDrawLoader().clearMaterials();
+  const source = "0 Part\n0 BFC CERTIFY CCW\n3 16 0 0 0 2 0 0 0 3 0\n";
+  const root = await new Promise((resolve, reject) =>
+    loader.parse(source, resolve, reject),
+  );
+  const inherited = new MeshStandardMaterial({ color: 0xa00000 });
+  try {
+    let mesh;
+    root.traverse((part) => {
+      if (part.isMesh) mesh = part;
+    });
+    expect(Array.from(mesh.geometry.getAttribute("position").array)).toEqual([
+      0, 0, 0, 2, 0, 0, 0, 3, 0,
+    ]);
+    const material = mesh.material;
+    mesh.material = null;
+    loader.applyMaterialsToMesh(root, 8, new Map([["8", inherited]]));
+    expect(mesh.material).toBe(inherited);
+    material.dispose();
+    mesh.userData.buildingStep = 2;
+    loader.computeBuildingSteps(root);
+    expect(root.userData.numBuildingSteps).toBe(3);
+  } finally {
+    disposeCompatTree(root);
+  }
+});

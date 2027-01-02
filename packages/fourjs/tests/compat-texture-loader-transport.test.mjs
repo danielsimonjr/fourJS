@@ -123,6 +123,35 @@ it("uploads the fetched image strip as a two-slice LUT and closes the decoded bi
   expect(close).toHaveBeenCalledTimes(2);
 });
 
+it("preserves the slice order of a vertical LUT read through a canvas", () => {
+  const pixels = Uint8ClampedArray.from({ length: 32 }, (_, index) => index);
+  vi.stubGlobal(
+    "OffscreenCanvas",
+    class {
+      getContext() {
+        return {
+          drawImage() {},
+          getImageData: () => ({ data: pixels }),
+        };
+      }
+    },
+  );
+  const loader = new LUTImageLoader();
+  loader.flip = true;
+  const result = loader.parse({ width: 2, height: 4 });
+  try {
+    expect(result.size).toBe(2);
+    expect(Array.from(result.texture3D.image.data)).toEqual([
+      ...pixels.slice(8, 16),
+      ...pixels.slice(0, 8),
+      ...pixels.slice(24, 32),
+      ...pixels.slice(16, 24),
+    ]);
+  } finally {
+    result.texture3D.dispose();
+  }
+});
+
 it("decodes the Ultra HDR base and gain images through browser readback and releases both bitmaps", async () => {
   const bytes = fixture("ultrahdr/patches.jpg");
   const close = vi.fn();

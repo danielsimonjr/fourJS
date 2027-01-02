@@ -193,6 +193,15 @@ it.each([
         disposeCompatTree(root);
       }
       const beforeDiscard = liveGeometryCount();
+      if (Loader !== VRMLLoader && Loader !== TDSLoader) {
+        const parsed = await new Loader().parse(body());
+        const parsedRoot = parsed.scene ?? parsed;
+        try {
+          expectFace(parsedRoot, coordinates);
+        } finally {
+          disposeCompatTree(parsedRoot);
+        }
+      }
       const nextBytes = body();
       fetch.mockResolvedValueOnce(new Response(nextBytes));
       const manager = new LoadingManager();
@@ -213,18 +222,36 @@ it("loads the indexed 3MF pyramid and preserves per-vertex color", async () => {
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response(bytes));
   try {
-    const root = await new ThreeMFLoader().loadAsync("pyramid.3mf");
-    try {
-      const geometry = onlyMesh(root).geometry;
-      expect(Array.from(geometry.index.array)).toEqual([
-        0, 1, 2, 2, 1, 3, 0, 2, 3, 0, 3, 1,
-      ]);
-      expect(Array.from(geometry.getAttribute("color").array)).toEqual([
-        1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1,
-      ]);
-    } finally {
-      disposeCompatTree(root);
+    const loader = new ThreeMFLoader();
+    for (const root of [
+      await loader.loadAsync("pyramid.3mf"),
+      await loader.parse(bytes),
+    ]) {
+      try {
+        const geometry = onlyMesh(root).geometry;
+        expect(Array.from(geometry.index.array)).toEqual([
+          0, 1, 2, 2, 1, 3, 0, 2, 3, 0, 3, 1,
+        ]);
+        expect(Array.from(geometry.getAttribute("color").array)).toEqual([
+          1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1,
+        ]);
+      } finally {
+        disposeCompatTree(root);
+      }
     }
+    const count = liveGeometryCount();
+    fetch.mockResolvedValueOnce(new Response(bytes));
+    const manager = new LoadingManager();
+    await new Promise((resolve, reject) => {
+      manager.onLoad = resolve;
+      new ThreeMFLoader(manager).load(
+        "pyramid.3mf",
+        undefined,
+        undefined,
+        reject,
+      );
+    });
+    expect(liveGeometryCount()).toBe(count);
   } finally {
     fetch.mockRestore();
   }
@@ -268,6 +295,14 @@ it.each([
           disposeCompatTree(root);
         }
       }
+      const count = liveGeometryCount();
+      fetch.mockResolvedValueOnce(new Response(bytes));
+      const manager = new LoadingManager();
+      await new Promise((resolve, reject) => {
+        manager.onLoad = resolve;
+        new Loader(manager).load(name, undefined, undefined, reject);
+      });
+      expect(liveGeometryCount()).toBe(count);
     } finally {
       fetch.mockRestore();
     }

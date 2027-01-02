@@ -70,6 +70,40 @@ function gaussianPly() {
 
 const ksplat = JSON.parse(fixture("ksplat/level-0.json").toString("utf8"));
 
+it("honors a per-read SPZ v4 stream decoder", async () => {
+  const source = new Uint8Array(120);
+  const header = new DataView(source.buffer);
+  header.setUint32(0, 0x5053474e, true);
+  header.setUint32(4, 4, true);
+  header.setUint32(8, 1, true);
+  source[13] = 4;
+  source[15] = 5;
+  header.setUint32(16, 20, true);
+  const streamSizes = [9, 1, 3, 3, 4];
+  streamSizes.forEach((length, index) => {
+    header.setBigUint64(20 + 16 * index, BigInt(length), true);
+    header.setBigUint64(28 + 16 * index, BigInt(length), true);
+  });
+  source.set([240, 255, 255, 32, 0, 0, 48, 0, 0, 240], 100);
+  const loader = new SPZLoader();
+  const defaultDecoder = vi.fn();
+  loader.spzOptions = { decompressZstd: defaultDecoder };
+  const decompressZstd = vi.fn((bytes) => bytes);
+  const geometry = await loader.parseRawSPZV4(source, { decompressZstd });
+  try {
+    expect(Array.from(geometry.getAttribute("position").array)).toEqual([
+      -1, 2, 3,
+    ]);
+    expect(geometry.getAttribute("color").array[3]).toBe(240);
+    expect(defaultDecoder).not.toHaveBeenCalled();
+    expect(decompressZstd.mock.calls.map(([bytes]) => bytes.length)).toEqual(
+      streamSizes,
+    );
+  } finally {
+    geometry.dispose();
+  }
+});
+
 it.each([
   ["cloud.splat", SPLATLoader, splat, [1, 2, 3], [64, 128, 255, 192]],
   [
