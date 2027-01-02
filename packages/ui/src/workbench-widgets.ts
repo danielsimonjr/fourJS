@@ -70,10 +70,10 @@ export class DockTabs extends UIWidget {
         ...options.accessibility,
       },
     });
-    this.#onChange = options.onChange;
     for (const init of options.tabs ?? []) {
       this.addTab(init);
     }
+    this.#onChange = options.onChange;
     if (options.activeId !== undefined) {
       this.select(options.activeId);
     }
@@ -120,9 +120,10 @@ export class DockTabs extends UIWidget {
       this.#tabs.push(item);
     }
     if (this.#activeId === null) {
-      this.#activeId = item.id;
+      this.select(item.id);
+    } else {
+      this.notifyContentChange();
     }
-    this.notifyContentChange();
     return { ...item };
   }
 
@@ -219,7 +220,12 @@ export class DockTabs extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (event.target !== this || !this.enabled || this.#activeId === null) {
+    if (
+      event.target !== this ||
+      !this.enabled ||
+      this.disabled ||
+      this.#activeId === null
+    ) {
       return;
     }
     const index = this.#tabs.findIndex((t) => t.id === this.#activeId);
@@ -245,7 +251,10 @@ export class DockTabs extends UIWidget {
       this.select(this.#tabs[this.#tabs.length - 1].id);
     } else if (event.key === "Delete") {
       this.closeTab(this.#activeId);
+    } else {
+      return;
     }
+    event.preventDefault();
   }
 }
 
@@ -326,6 +335,7 @@ export class ContextMenu extends UIWidget {
   constructor(options: ContextMenuOptions = {}) {
     super({
       ...options,
+      visible: false,
       focusable: options.focusable ?? true,
       accessibility: {
         role: "menu",
@@ -389,6 +399,7 @@ export class ContextMenu extends UIWidget {
     this.#open = true;
     const first = this.visibleItems.find(isNavigableItem);
     this.#highlightedId = first ? first.id : null;
+    this.visible = true;
     this.notifyContentChange();
   }
 
@@ -398,12 +409,14 @@ export class ContextMenu extends UIWidget {
     this.#open = false;
     this.#submenuStack.length = 0;
     this.#highlightedId = null;
+    this.visible = false;
     this.notifyContentChange();
     return true;
   }
 
   /** Opens a submenu item by identifier if it exists and has child items. */
   openSubmenu(id: string): boolean {
+    if (!this.#canInteract()) return false;
     const item = this.visibleItems.find((entry) => entry.id === id);
     if (!item || item.type !== "submenu" || item.disabled || !item.children) {
       return false;
@@ -430,6 +443,7 @@ export class ContextMenu extends UIWidget {
   }
 
   #activate(id: string, source: WidgetActivationSource): boolean {
+    if (!this.#canInteract()) return false;
     const items = this.visibleItems;
     const item = items.find((entry) => entry.id === id);
     if (!item || !isNavigableItem(item)) return false;
@@ -475,16 +489,22 @@ export class ContextMenu extends UIWidget {
     return null;
   }
 
+  #canInteract(): boolean {
+    return this.#open && this.visible && this.enabled && !this.disabled;
+  }
+
   #handleKey(event: SceneKeyEvent): void {
-    if (event.target !== this || !this.#open || !this.enabled) return;
+    if (event.target !== this || !this.#canInteract()) return;
     if (event.key === "Escape") {
       if (!this.closeSubmenu()) {
         this.close();
       }
+      event.preventDefault();
       return;
     }
     if (event.key === "ArrowLeft") {
       this.closeSubmenu();
+      event.preventDefault();
       return;
     }
     const navigable = this.visibleItems.filter(isNavigableItem);
@@ -511,7 +531,10 @@ export class ContextMenu extends UIWidget {
       this.openSubmenu(this.#highlightedId);
     } else if (isActivationKey(event) && this.#highlightedId !== null) {
       this.#activate(this.#highlightedId, "keyboard");
+    } else {
+      return;
     }
+    event.preventDefault();
   }
 }
 
@@ -598,6 +621,11 @@ function createPropertyEntry(init: PropertyDescriptor): PropertyEntry {
   if (!(min <= max) || !(step > 0 && step < Infinity)) {
     throw new RangeError(
       `PropertyGrid: property "${key}" needs min <= max and a finite positive step.`,
+    );
+  }
+  if (init.type === "number" && (min === Infinity || max === -Infinity)) {
+    throw new RangeError(
+      `PropertyGrid: property "${key}" needs bounds that allow a finite value.`,
     );
   }
   const value = resolvePropertyValue(init, init.value);
@@ -774,7 +802,7 @@ export class PropertyGrid extends UIWidget {
   }
 
   #handleKey(event: SceneKeyEvent): void {
-    if (event.target !== this || !this.enabled) return;
+    if (event.target !== this || !this.enabled || this.disabled) return;
     const rows = this.visibleProperties;
     if (rows.length === 0) return;
     const index = rows.findIndex((r) => r.key === this.#selectedKey);
@@ -821,6 +849,9 @@ export class PropertyGrid extends UIWidget {
         const nextOpt = current.options[(optIdx + 1) % current.options.length];
         this.setValue(current.key, nextOpt);
       }
+    } else {
+      return;
     }
+    event.preventDefault();
   }
 }

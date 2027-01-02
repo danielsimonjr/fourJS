@@ -31,8 +31,128 @@ function keyEvent(target: UIWidget, key: string, extra: KeyModifiers = {}) {
 }
 
 function dispatchKey(widget: UIWidget, key: string, extra?: KeyModifiers) {
-  widget.emit("keydown", keyEvent(widget, key, extra));
+  const event = keyEvent(widget, key, extra);
+  widget.emit("keydown", event);
+  return event;
 }
+
+describe("workbench widget interaction", () => {
+  it("announces the first tab added to an empty dock", () => {
+    const onChange = vi.fn();
+    const tabs = new DockTabs({ onChange });
+    const onValueChange = vi.fn();
+    tabs.on("uivaluechange", onValueChange);
+
+    tabs.addTab({ id: "scene", label: "Scene" });
+    tabs.addTab({ id: "assets", label: "Assets" });
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("scene");
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith({
+      widget: tabs,
+      previous: -1,
+      current: 0,
+    });
+    tabs.dispose();
+  });
+
+  it("keeps a closed context menu hidden and refuses activation", () => {
+    const onSelect = vi.fn();
+    const menu = new ContextMenu({
+      items: [
+        { id: "run", label: "Run", type: "action" },
+        {
+          id: "more",
+          label: "More",
+          type: "submenu",
+          children: [{ id: "child", label: "Child", type: "action" }],
+        },
+      ],
+      onSelect,
+    });
+
+    expect(menu.visible).toBe(false);
+    expect(menu.activate("run")).toBe(false);
+    expect(menu.openSubmenu("more")).toBe(false);
+    menu.openAt(0, 0);
+    expect(menu.visible).toBe(true);
+    expect(menu.openSubmenu("more")).toBe(true);
+    expect(menu.close()).toBe(true);
+    expect(menu.visible).toBe(false);
+    expect(menu.activate("run")).toBe(false);
+    expect(onSelect).not.toHaveBeenCalled();
+    menu.dispose();
+  });
+
+  it("ignores keyboard actions on disabled widgets", () => {
+    const tabs = new DockTabs({
+      disabled: true,
+      tabs: [{ id: "scene", label: "Scene", closable: true }],
+    });
+    const onSelect = vi.fn();
+    const menu = new ContextMenu({
+      disabled: true,
+      items: [{ id: "run", label: "Run", type: "action" }],
+      onSelect,
+    });
+    menu.openAt(0, 0);
+    const grid = new PropertyGrid({
+      disabled: true,
+      properties: [
+        { key: "n", label: "N", group: "G", type: "number", value: 1 },
+      ],
+    });
+
+    expect(dispatchKey(tabs, "Delete").defaultPrevented).toBe(false);
+    expect(dispatchKey(menu, "Enter").defaultPrevented).toBe(false);
+    expect(dispatchKey(grid, "ArrowRight").defaultPrevented).toBe(false);
+    expect(tabs.activeId).toBe("scene");
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(grid.getValue("n")).toBe(1);
+    for (const widget of [tabs, menu, grid]) widget.dispose();
+  });
+
+  it("consumes handled keys without consuming unrelated keys", () => {
+    const tabs = new DockTabs({ tabs: [{ id: "scene", label: "Scene" }] });
+    const menu = new ContextMenu({
+      items: [{ id: "run", label: "Run", type: "action" }],
+    });
+    menu.openAt(0, 0);
+    const grid = new PropertyGrid({
+      properties: [
+        { key: "n", label: "N", group: "G", type: "number", value: 1 },
+      ],
+    });
+
+    expect(dispatchKey(tabs, "Home").defaultPrevented).toBe(true);
+    expect(dispatchKey(menu, "ArrowDown").defaultPrevented).toBe(true);
+    expect(dispatchKey(grid, "ArrowRight").defaultPrevented).toBe(true);
+    for (const widget of [tabs, menu, grid]) {
+      expect(dispatchKey(widget, "Tab").defaultPrevented).toBe(false);
+      widget.dispose();
+    }
+  });
+
+  it.each([{ min: Infinity }, { max: -Infinity }])(
+    "rejects bounds that force an infinite property value",
+    (bounds) => {
+      expect(
+        () =>
+          new PropertyGrid({
+            properties: [
+              {
+                key: "n",
+                label: "N",
+                group: "G",
+                type: "number",
+                value: 1,
+                ...bounds,
+              },
+            ],
+          }),
+      ).toThrow(RangeError);
+    },
+  );
+});
 
 describe("DockTabs", () => {
   it("manages tabs, selection, pinning, dirty state, closing, and reordering", () => {
