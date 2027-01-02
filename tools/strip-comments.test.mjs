@@ -57,15 +57,20 @@ test("blankedCommentsAndStrings preserves length and every offset", () => {
 
 test("a quote in a regex leaves comments on later lines visible to the scanner", () => {
   for (const quote of ['"', "'"]) {
-    const source = [
+    for (const line of [
       `const re = /[a${quote}]/g;`,
-      "/** Example only. */",
-      "export const value = 1;",
-    ].join("\n");
-    for (const scan of [blankedComments, blankedCommentsAndStrings]) {
-      const result = scan(source);
-      assert.equal(result.includes("Example"), false);
-      assert.equal(result.indexOf("export"), source.indexOf("export"));
+      `if (ok) /[a${quote}]/.test(input);`,
+    ]) {
+      const source = [
+        line,
+        "/** Example only. */",
+        "export const value = 1;",
+      ].join("\n");
+      for (const scan of [blankedComments, blankedCommentsAndStrings]) {
+        const result = scan(source);
+        assert.equal(result.includes("Example"), false, line);
+        assert.equal(result.indexOf("export"), source.indexOf("export"), line);
+      }
     }
   }
 });
